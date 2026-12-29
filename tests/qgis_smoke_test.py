@@ -15,7 +15,7 @@ def pump(s=0.5):
     while time.time()-t<s: QApplication.processEvents(); time.sleep(.01)
 def flush():
     from qgis.PyQt.QtCore import QCoreApplication,QEvent
-    QCoreApplication.sendPostedEvents(None,QEvent.DeferredDelete); pump(.3)
+    QCoreApplication.sendPostedEvents(None,QEvent.Type.DeferredDelete); pump(.3)
 def shot(w,n): pump(.4); w.grab().save(OUT+'/'+n+'.png')
 random.seed(1)
 def data():
@@ -90,16 +90,16 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
     b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
     # drag a card from the first day to the last one, with the same calls as the mouse
-    a=b.columns[1]; z=b.columns[7]; a.setCurrentRow(0); i=a.item(0).data(Qt.UserRole); a.item(0).setSelected(True)
+    a=b.columns[1]; z=b.columns[7]; a.setCurrentRow(0); i=a.item(0).data(Qt.ItemDataRole.UserRole); a.item(0).setSelected(True)
     class Drop:
         def source(self): return a
         def setDropAction(self,x): pass
         def accept(self): pass
         def ignore(self): raise RuntimeError('ignored')
-    z.dropEvent(Drop()); pump(.4); ok('drag to another day',b.drafts.get(i)==z.day and [z.item(k).data(Qt.UserRole) for k in range(z.count())]==[i])
-    b.move([i],''); pump(.2); ok('back to the list',i not in b.drafts and i in [b.columns[0].item(k).data(Qt.UserRole) for k in range(b.columns[0].count())]); b.move([i],b.columns[1].day)
+    z.dropEvent(Drop()); pump(.4); ok('drag to another day',b.drafts.get(i)==z.day and [z.item(k).data(Qt.ItemDataRole.UserRole) for k in range(z.count())]==[i])
+    b.move([i],''); pump(.2); ok('back to the list',i not in b.drafts and i in [b.columns[0].item(k).data(Qt.ItemDataRole.UserRole) for k in range(b.columns[0].count())]); b.move([i],b.columns[1].day)
     m0=len(M.circle_layers()); d0=len(b.drafts); b.save(); pump(1.5); ok('plan saved',len(M.circle_layers())==m0+d0 and not b.drafts and not b.save_button.isVisible(),(m0,d0,len(M.circle_layers()),b.status.text()))
-    day=b.columns[2]; i=day.item(0).data(Qt.UserRole); b.move([i],b.columns[4].day); pump(.3); ok('saved circle moved',M.day_key(M.circle_info(P.mapLayer(i))[1])==b.columns[4].day and i in [x['id'] for x in b.stops[b.columns[4].day]]); b.show_day(b.columns[4].day); pump(.3)
+    day=b.columns[2]; i=day.item(0).data(Qt.ItemDataRole.UserRole); b.move([i],b.columns[4].day); pump(.3); ok('saved circle moved',M.day_key(M.circle_info(P.mapLayer(i))[1])==b.columns[4].day and i in [x['id'] for x in b.stops[b.columns[4].day]]); b.show_day(b.columns[4].day); pump(.3)
     ok('planner keeps days compact',(lambda q:sorted(map(len,q.values())))(PL.spread([dict(score=1,at=(16+k//5*.5,120+k%5*.01)) for k in range(15)],{1:[],2:[],3:[]},lambda x:len(x)<=5))==[5,5,5])
     # the team's layer of active sources is found by name, and our own points are no sources
     r.setName('Appsheet'); keep=c.src_combo.currentData(); QgsSettings().setValue(M.settings_key('sources_key'),''); P.removeEntry('SiteCircles','sources_key'); c.src_combo.setCurrentIndex(0); ok('own points are no sources',WL.find() is not None and WL.find() not in M.get_source_layers([])); c.restore_choices(); ok('Appsheet is found',c.src_combo.currentData()=='l:'+r.id(),c.src_combo.currentText())
@@ -114,6 +114,38 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     for n in ('SITE003','SITE002'):
         t=time.time(); R.write(OUT+'/proof_%s.pdf'%n,res[n]); ok('pdf '+n,open(OUT+'/proof_%s.pdf'%n,'rb').read(4)==b'%PDF' and os.path.getsize(OUT+'/proof_%s.pdf'%n)>20000,'%.1f s'%(time.time()-t))
     P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); b.hide()
+def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
+    """What the mouse does: right-click menus, a click on the map with the circle tool, and the wedge diagram."""
+    from qgis.PyQt.QtCore import QEvent,QPoint,QPointF
+    from qgis.PyQt.QtGui import QHelpEvent,QWheelEvent
+    from qgis.PyQt.QtTest import QTest
+    left,none=Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier; c,d=sc.panel,sg.page
+    def menu(name,call):
+        seen=[]
+        def close():
+            m=QApplication.activePopupWidget(); seen.append(len(m.actions()) if m else 0); m and m.close()
+        QTimer.singleShot(400,close); err=''
+        try: call()
+        except Exception as e: err=repr(e)
+        pump(.5); ok('menu '+name,not err and seen and seen[0]>0,(err,seen))
+    c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); c.refresh_schedule(); menu('schedule',lambda:c.tree_menu(QPoint(20,10)))
+    sg.find(['BCF003','BCF004'],s); pump(.5); menu('search',lambda:d.show_menu(d.results.visualItemRect(d.results.topLevelItem(0)).center()))
+    for name,page in (('wedges',cw.page),('locate',sf.page),('weeks',wm.page)):
+        T.panel.go({'wedges':'cells_interfered_wedge','locate':'source_finder','weeks':'week_memory'}[name]); pump(.5); t=page.tree
+        if name=='weeks': page.tabs.setCurrentIndex(0); pump(.2)
+        if t.topLevelItemCount(): menu(name,lambda:page.menu(t.visualItemRect(t.topLevelItem(0)).center()))
+        else: L('no rows for the menu of',name)
+    canvas=iface.mapCanvas(); f=next(s.getFeatures()); at=f.geometry().asPoint(); canvas.setExtent(QgsRectangle(at.x()-.01,at.y()-.01,at.x()+.01,at.y()+.01)); canvas.refresh(); pump(1.5)
+    T.panel.go('site_circles'); hits=[]; keep=c.tool_sel.callback; c.tool_sel.callback=lambda l,x:hits.append((l.id(),x.id())); c.btn_sel.setChecked(True); pump(.2)
+    q=canvas.getCoordinateTransform().transform(at); QTest.mouseClick(canvas.viewport(),left,none,QPoint(round(q.x()),round(q.y()))); pump(.3)
+    ok('click on the map finds the site',hits==[(s.id(),f.id())],hits); c.btn_sel.setChecked(False); c.tool_sel.callback=keep
+    cw.show(); g=cw.window.stage; pump(1); key=next(iter(g.blocks)); s2,ox,oy=g._fit(); m=g.blocks[key].center(); m=QPoint(int(m.x()*s2+ox),int(m.y()*s2+oy))
+    QTest.mouseMove(g,m); QTest.mouseClick(g,left,none,m); g.hover=key; tip=QHelpEvent(QEvent.Type.ToolTip,m,g.mapToGlobal(m)); ok('diagram tip',g.event(tip) is True)
+    if g._map_ready():
+        m=g._map_inner.center(); m=QPointF(m.x()*s2+ox,m.y()*s2+oy); z=g.mv[0]
+        g.wheelEvent(QWheelEvent(m,QPointF(g.mapToGlobal(m.toPoint())),QPoint(0,0),QPoint(0,120),Qt.MouseButton.NoButton,none,Qt.ScrollPhase.NoScrollPhase,False)); ok('diagram zoom',g.mv[0]>z,g.mv)
+        QTest.mousePress(g,left,none,m.toPoint()); QTest.mouseMove(g,m.toPoint()+QPoint(30,20)); pump(.1); QTest.mouseRelease(g,left,none,m.toPoint()+QPoint(30,20)); QTest.mouseDClick(g,left,none,m.toPoint()); ok('diagram back to full size',g.mv[0]==1.0,g.mv)
+    cw.window.close(); pump(.3)
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -163,7 +195,7 @@ def main():
     p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p).readlines())==n+1); 
     d.clear_all(); pump(.7); ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
     # circles
-    QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
+    QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.StandardButton.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
     sc.toggle(); pump(1); c=sc.panel
     ok('switched page',T.panel.current()=='site_circles' and c.isVisible() and not d.isVisible()); ok('one panel',len(win.findChildren(QDockWidget,'InterferenceToolkitPanel'))==1)
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
@@ -247,6 +279,7 @@ def main():
     b=found[0]['sites'][0]; T.show_site(b); card=T.card; ok('card without the Sites layer',card.isVisible() and 'dBm' in card.values['Interfered'].text() and card.values['Likely source'].text().startswith(found[0]['rating']) and card.zoom_button.isEnabled() and not card.plan_button.isEnabled(),[v.text() for v in card.values.values()])
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')
     s.removeSelection(); s.selectByIds([next(f.id() for f in s.getFeatures() if f['BCF Name']=='BCF004')]); pump(.5); ok('card follows the map',card.bcf=='BCF004' and 'within' in card.values['Known sources'].text(),(card.bcf,[v.text() for v in card.values.values()]))
+    mouse_test(T,sc,sg,cw,sf,wm,s,r,P); T.panel.go('site_circles'); T.show_site('BCF004'); pump(.3)
     cells=[dict(cell='CELL004-1',bcf='BCF004',days=2,level=-108.,lat=16.,lon=120.58)]; T.history.save('2026WK53',cells); T.refresh_site(); ok('weeks in order',[x['week'] for x in T.history.site('BCF004')]==['2026WK52','2026WK53'] and card.bars.isVisible() and card.state.text()=='Cleared, 2026WK53'); shot(T.panel,'card')
     T.history.save('2026WK53',cells); ok('same week replaced',len(T.history.site('BCF004'))==2)
     dated=any(x for x in sc.planned(['BCF004']).values()); card.plan() if not dated else None; pump(.5); ok('plan from card',not card.plan_button.isEnabled() and card.values['Drive test'].text()!='Not planned',card.values['Drive test'].text())

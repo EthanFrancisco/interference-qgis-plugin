@@ -25,8 +25,8 @@ class Bars(QWidget):
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(Qt.NoPen)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
         top = max([w["bad"] for w in self.weeks] or [1]) or 1
         step = self.width() / float(max(6, len(self.weeks)))
         for i, w in enumerate(self.weeks):
@@ -43,10 +43,10 @@ class SiteCard(QWidget):
         self.bcf = self.site_name = ""
         self.place = None                     # QgsPointXY in WGS 84
         self.setObjectName("card")
-        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.title = QLabel()
         self.title.setObjectName("title")
-        self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.state = QLabel()
         self.state.setObjectName("tag")
         close = QPushButton("\u00d7")
@@ -68,7 +68,7 @@ class SiteCard(QWidget):
             label, value = QLabel(name), QLabel()
             label.setObjectName("tag")
             value.setWordWrap(True)
-            self.grid.addWidget(label, i, 0, Qt.AlignTop)
+            self.grid.addWidget(label, i, 0, Qt.AlignmentFlag.AlignTop)
             self.grid.addWidget(value, i, 1)
             self.values[name] = value
         self.zoom_button = QPushButton("Zoom")

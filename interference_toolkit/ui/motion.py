@@ -59,7 +59,7 @@ class Pulses:
         self.seconds = spread + 0.9
 
     def paint(self, p, s, px):
-        p.setBrush(Qt.NoBrush)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         n = max(1, len(self.points))
         for i, point in enumerate(self.points):
             t = (s - self.spread * i / n) / 0.9
@@ -80,7 +80,7 @@ class LockOn:
         t = ease_out(s / 0.6)
         fade = 1 - max(0.0, (s - 0.9) / 0.4)
         c, r = px(self.point), 70 - 54 * t
-        p.setBrush(Qt.NoBrush)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(shade("#ffffff", fade * 0.8), 5))
         p.drawEllipse(c, r, r)
         p.setPen(QPen(shade(self.color, fade), 2.5))
@@ -123,10 +123,10 @@ class Radar:
             sweep.setColorAt(0, shade(self.color, 0.55))
             sweep.setColorAt(min(0.25, max(0.001, turn)), shade(self.color, 0))
             sweep.setColorAt(1, shade(self.color, 0))
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(sweep)
             p.drawPolygon(QPolygonF([px(q) for q in self.ring]))
-        p.setBrush(Qt.NoBrush)
+        p.setBrush(Qt.BrushStyle.NoBrush)
         for point in self.points:
             q = px(point)
             d = q - c
@@ -157,10 +157,10 @@ class Route:
         if done < len(pts) - 1:
             path = path + [pts[done] + (pts[done + 1] - pts[done]) * (at - done)]
         for color, width in (("#ffffff", 7), (self.color, 3.5)):
-            p.setPen(QPen(shade(color, fade * 0.9), width, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setPen(QPen(shade(color, fade * 0.9), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPolyline(QPolygonF(path))
         if done < len(pts) - 1:
-            p.setPen(Qt.NoPen)
+            p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(shade(ORANGE, 0.35))
             p.drawEllipse(path[-1], 12, 12)
             p.setBrush(shade(ORANGE, 1))
@@ -176,7 +176,7 @@ class Route:
             p.setPen(QPen(shade("#ffffff", fade), 2))
             p.setBrush(shade(self.color, fade))
             p.drawEllipse(pts[i], r, r)
-            p.drawText(QRectF(pts[i].x() - 15, pts[i].y() - 15, 30, 30), Qt.AlignCenter, str(i + 1))
+            p.drawText(QRectF(pts[i].x() - 15, pts[i].y() - 15, 30, 30), Qt.AlignmentFlag.AlignCenter, str(i + 1))
 
 
 # ---- the layer above the map that draws them ----
@@ -212,7 +212,7 @@ class MapMotion(QgsMapCanvasItem):
 
     def paint(self, painter, option=None, widget=None):
         now = time.monotonic()
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         for t0, effect in self.effects:
             if now >= t0:
                 painter.save()

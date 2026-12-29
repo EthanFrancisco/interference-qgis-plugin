@@ -17,7 +17,7 @@ from qgis.core import QgsSettings
 from qgis.utils import iface
 
 from ...layer_cache import heavy_end, heavy_start
-from ...ui.theme import arrow_style, is_dark_theme, make_style
+from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
 from . import core, layers
 from . import stage as stage_mod
 from .stage import Stage
@@ -109,7 +109,7 @@ class RowsModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.UserRole:
             return self.payload[r]
         if role == Qt.ItemDataRole.TextAlignmentRole and c in self.numeric:
-            return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            return flags(Qt.AlignmentFlag.AlignRight, Qt.AlignmentFlag.AlignVCenter)
         return None
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):

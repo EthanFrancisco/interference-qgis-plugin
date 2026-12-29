@@ -6,6 +6,7 @@ from qgis.utils import iface
 
 from ...history import LIMIT_DAYS
 from ...ui import motion
+from ...ui.theme import flags
 from . import visits
 
 WIDTH, HEIGHT = 1190.0, 1684.0      # A4 in the units used below
@@ -34,7 +35,7 @@ def map_picture(case, size):
     job.start()
     if job.isActive():
         QTimer.singleShot(MAP_SECONDS * 1000, loop.quit)
-        loop.exec_(QEventLoop.ExcludeUserInputEvents)
+        loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
     image = job.renderedImage()
     if job.isActive():
         job.cancelWithoutBlocking()
@@ -51,8 +52,8 @@ def map_picture(case, size):
 def write(path, case):
     image, spot = map_picture(case, QSize(1030, 560))
     pdf = QPdfWriter(path)
-    pdf.setPageSize(QPageSize(QPageSize.A4))
-    pdf.setPageOrientation(QPageLayout.Portrait)
+    pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    pdf.setPageOrientation(QPageLayout.Orientation.Portrait)
     pdf.setPageMargins(QMarginsF(0, 0, 0, 0))
     pdf.setResolution(200)
     pdf.setTitle("Proof of fix: " + case["name"])
@@ -61,7 +62,7 @@ def write(path, case):
     if not p.begin(pdf):
         raise OSError("the file can't be written. Is it open in another program?")
     try:
-        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         p.scale(pdf.width() / WIDTH, pdf.height() / HEIGHT)
         draw(p, case, image, spot)
     finally:
@@ -76,13 +77,13 @@ def draw(p, case, image, spot):
         p.setFont(f)
         return QFontMetricsF(f)
 
-    def text(x, y, w, h, words, size, color=INK, bold=False, align=Qt.AlignLeft | Qt.AlignVCenter, wrap=False):
+    def text(x, y, w, h, words, size, color=INK, bold=False, align=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, wrap=False):
         fm = font(size, bold)
         p.setPen(color)
         if wrap:
-            p.drawText(QRectF(x, y, w, h), int(Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap), words)
+            p.drawText(QRectF(x, y, w, h), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignTop, Qt.TextFlag.TextWordWrap), words)
         else:
-            p.drawText(QRectF(x, y, w, h), int(align), fm.elidedText(words, Qt.ElideRight, w))
+            p.drawText(QRectF(x, y, w, h), int(align), fm.elidedText(words, Qt.TextElideMode.ElideRight, w))
 
     wide = WIDTH - 2 * EDGE
     color = QColor(visits.COLORS[case["verdict"]])
@@ -90,10 +91,10 @@ def draw(p, case, image, spot):
     tag = {"Not yet": "Not fixed yet", "Better": "Partly recovered"}.get(case["verdict"], case["verdict"])
     size = font(24, True).horizontalAdvance(tag) + 48
     text(EDGE, 90, wide - size - 24, 54, case["name"], 40, INK, True)
-    p.setPen(Qt.NoPen)
+    p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(color)
     p.drawRoundedRect(QRectF(WIDTH - EDGE - size, 94, size, 46), 23, 23)
-    text(WIDTH - EDGE - size, 94, size, 46, tag, 24, QColor("#ffffff") if color.lightness() < 150 else INK, True, Qt.AlignCenter)
+    text(WIDTH - EDGE - size, 94, size, 46, tag, 24, QColor("#ffffff") if color.lightness() < 150 else INK, True, Qt.AlignmentFlag.AlignCenter)
     text(EDGE, 148, wide, 28, "Visited %s (%s)   |   %.4f, %.4f   |   circle of %s m, %d site(s) inside" % (
         case["day"].toString("d MMMM yyyy"), case["week"], case["place"].y(), case["place"].x(),
         format(int(round(case["radius"], -1)), ","), len(case["sites"])), 19, SOFT)
@@ -110,7 +111,7 @@ def draw(p, case, image, spot):
     middle, north = spot(case["place"]), spot(type(case["place"])(case["place"].x(), case["place"].y() + dlat))
     r = abs(middle.y() - north.y()) * scale
     at = QPointF(box.x() + middle.x() * scale, box.y() + middle.y() * scale)
-    p.setBrush(Qt.NoBrush)
+    p.setBrush(Qt.BrushStyle.NoBrush)
     for pen in (QPen(QColor("#ffffff"), 8), QPen(QColor("#2e7d32"), 4)):
         p.setPen(pen)
         p.drawEllipse(at, r, r)
@@ -129,14 +130,14 @@ def draw(p, case, image, spot):
             p.drawEllipse(QPointF(box.x() + q.x() * scale, box.y() + q.y() * scale), 10, 10)
     p.restore()
     p.setPen(QPen(LINE, 1.5))
-    p.setBrush(Qt.NoBrush)
+    p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawRect(box)
     x, y = EDGE, top + high + 8
     names = (("Not yet", "still interfered"), ("Cleared", "recovered"), ("Not in the file", "not in the newer file"))
     if not case["after"]:
         names = (("Not yet", "interfered before the visit"),)
     for state, words in names:
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(visits.COLORS[state]))
         p.drawEllipse(QPointF(x + 8, y + 13), 7, 7)
         text(x + 22, y, 300, 26, words, 17, SOFT)
@@ -194,17 +195,17 @@ def bars(p, case, box, text):
     for week, value in trend:
         h = (floor - box.y() - 24) * value / top
         visit = week == case["week"]
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor("#fb8c00" if visit else "#90a4ae" if week < case["week"] else "#43a047" if not value else "#e53935"))
         p.drawRoundedRect(QRectF(x + 6, floor - max(h, 3), step - 12, max(h, 3)), 4, 4)
-        text(x, floor - max(h, 3) - 24, step, 22, str(value), 16, INK, True, Qt.AlignCenter)
-        text(x, floor + 4, step, 22, week[-4:], 15, SOFT, False, Qt.AlignCenter)
+        text(x, floor - max(h, 3) - 24, step, 22, str(value), 16, INK, True, Qt.AlignmentFlag.AlignCenter)
+        text(x, floor + 4, step, 22, week[-4:], 15, SOFT, False, Qt.AlignmentFlag.AlignCenter)
         x += step
     # the visit falls between two bars when its own week was not saved
     n = sum(1 for w, _ in trend if w < case["week"])
     own = any(w == case["week"] for w, _ in trend)
     at = box.x() + step * (n + (0.5 if own else 0))
-    p.setPen(Qt.NoPen)
+    p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor("#fb8c00"))
     p.drawPolygon(QPolygonF([QPointF(at - 7, floor + 38), QPointF(at + 7, floor + 38), QPointF(at, floor + 27)]))
     text(at + 12, floor + 24, 160, 22, "visit", 15, QColor("#b35f00"), True)

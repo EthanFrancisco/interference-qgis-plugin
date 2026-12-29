@@ -1306,7 +1306,7 @@ class Stage(QWidget):
         self.update()
 
     def wheelEvent(self, e):
-        lp = self._to_logical(e.pos())
+        lp = self._to_logical(e.position())
         inner, g = getattr(self, "_map_inner", None), self.map_geom
         if not (inner and g and self._map_ready() and inner.contains(lp)):
             return super().wheelEvent(e)

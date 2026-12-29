@@ -13,10 +13,10 @@ SHORTCUT = "Ctrl+Alt+L"
 
 def make_icon():
     pm = QPixmap(64, 64)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(Qt.NoPen)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
     for r, color in ((27, "#ffd54f"), (19, "#fb8c00"), (11, "#d81b60")):
         p.setBrush(QColor(color))
         p.drawEllipse(QPointF(32, 32), r, r)

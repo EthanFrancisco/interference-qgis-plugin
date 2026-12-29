@@ -25,7 +25,7 @@ The screenshots use made-up data.
 
 ## Install
 
-Needs QGIS 3.22 or later (3.x). QGIS 4 is not supported yet.
+Needs QGIS 3.22 or later, or QGIS 4.
 
 1. If you load any of these tools from `startup.py`, remove that code first.
 2. Download the ZIP from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest). Older versions are also in [`releases/`](releases).

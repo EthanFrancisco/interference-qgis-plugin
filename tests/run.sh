@@ -4,7 +4,9 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ -n "$T_ZIP" ] || T_ZIP=$(python3 "$ROOT/scripts/build_zip.py")   # set T_ZIP to test a ZIP you already have
 # the new version is installed over this one, to test updating
-export T_PREV=${T_PREV-$ROOT/releases/interference_toolkit-1.1.0.zip}
+PREV=$ROOT/releases/interference_toolkit-1.1.0.zip
+QT_QPA_PLATFORM=offscreen qgis --version 2>/dev/null | grep -q "^QGIS 4" && PREV=       # versions before QGIS 4 support do not start there
+export T_PREV=${T_PREV-$PREV}
 export T_ZIP T_OUT=$(mktemp -d) T_DARK=0
 [ "$1" = dark ] && T_DARK=1
 QT_QPA_PLATFORM=xcb timeout 280 xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \

@@ -130,15 +130,15 @@ def settings_key(name):
 
 def make_icon(select=False):
     pm = QPixmap(64, 64)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(Qt.NoBrush)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(QPen(QColor('#1b1b1b'), 9))
     p.drawEllipse(8, 8, 48, 48)
     p.setPen(QPen(QColor('#39FF14'), 5))
     p.drawEllipse(8, 8, 48, 48)
-    p.setPen(Qt.NoPen)
+    p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor('#d00000'))
     p.drawEllipse(27, 27, 10, 10)
     if select:
@@ -560,7 +560,7 @@ class QuietMap:
                 end = time.monotonic() + limit
                 while canvas.isDrawing() and time.monotonic() < end:
                     QApplication.processEvents(
-                        QEventLoop.ExcludeUserInputEvents, 10)
+                        QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents, 10)
                 if canvas.isDrawing():      # a slow map, for example tiles
                     canvas.stopRendering()
                     time.sleep(0.05)
@@ -936,10 +936,10 @@ def visit_icon(state):
     cache = SC.setdefault('visit_icons', {})
     if state not in cache:
         pm = QPixmap(14, 14)
-        pm.fill(Qt.transparent)
+        pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(Qt.NoPen)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(VISIT_COLORS.get(state, '#78909c')))
         p.drawEllipse(2, 2, 10, 10)
         p.end()
@@ -1091,7 +1091,7 @@ def write_xlsx(path, sheet, heads, rows):
 
 
 def tree_tag(item):
-    return item.data(0, Qt.UserRole) or ''
+    return item.data(0, Qt.ItemDataRole.UserRole) or ''
 
 
 def collect_circle_ids(item, out):
@@ -1138,7 +1138,7 @@ class SiteTool(QgsMapToolIdentify):
                 'Pick a site layer or group in the panel first.')
             return
         mode = QgsMapToolIdentify.TopDownStopAtFirst
-        results = self.identify(event.x(), event.y(), layers, mode)
+        results = self.identify(event.pos().x(), event.pos().y(), layers, mode)
         if not results:
             return
         hit = results[0]
@@ -1158,8 +1158,8 @@ class TargetCombo(QComboBox):
 def make_table(headers, on_click):
     table = QTableWidget(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
-    table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-    table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setSortingEnabled(True)
     table.setMinimumHeight(80)
     table.setAlternatingRowColors(True)
@@ -1216,9 +1216,9 @@ class SiteCirclesPanel(QWidget):
         self.date_edit.setDisplayFormat(DATE_FORMAT)
         cal = QCalendarWidget()
         cal.setGridVisible(False)
-        cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
-        cal.setHorizontalHeaderFormat(QCalendarWidget.ShortDayNames)
-        cal.setFirstDayOfWeek(Qt.Monday)
+        cal.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        cal.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
+        cal.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.date_edit.setCalendarWidget(cal)
         self.radius = QSpinBox()
         self.radius.setRange(100, 20000)
@@ -1254,7 +1254,7 @@ class SiteCirclesPanel(QWidget):
 
         self.status = QLabel()
         self.status.setWordWrap(True)
-        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         lay.addWidget(self.status)
 
         # table headers
@@ -1271,7 +1271,7 @@ class SiteCirclesPanel(QWidget):
         self.src_table = make_table(src_headers, self.pan_to_row)
         for table, header in ((self.site_table, SITE_COLS[0][0]),
                               (self.src_table, 'Source Name')):
-            table.setContextMenuPolicy(Qt.CustomContextMenu)
+            table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             table.customContextMenuRequested.connect(
                 lambda pos, t=table, h=header: self.table_menu(t, h, pos))
 
@@ -1341,7 +1341,7 @@ class SiteCirclesPanel(QWidget):
 
         bar = QToolBar()
         bar.setMovable(False)
-        bar.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         bar.addAction(self.act_refresh)
 
         visit_menu = QMenu(self)
@@ -1352,7 +1352,7 @@ class SiteCirclesPanel(QWidget):
         visit_btn = QToolButton()
         visit_btn.setText('Visit')
         visit_btn.setMenu(visit_menu)
-        visit_btn.setPopupMode(QToolButton.InstantPopup)
+        visit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addWidget(visit_btn)
 
         edit_menu = QMenu(self)
@@ -1361,7 +1361,7 @@ class SiteCirclesPanel(QWidget):
         edit_btn = QToolButton()
         edit_btn.setText('Edit')
         edit_btn.setMenu(edit_menu)
-        edit_btn.setPopupMode(QToolButton.InstantPopup)
+        edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addWidget(edit_btn)
 
         bar.addAction(self.act_route)
@@ -1372,11 +1372,11 @@ class SiteCirclesPanel(QWidget):
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(SCHED_HEADS)
-        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setUniformRowHeights(True)
         self.tree.setAlternatingRowColors(True)
         self.tree.setMinimumHeight(80)
-        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.tree_menu)
         self.tree.itemDoubleClicked.connect(self.zoom_item)
         self.tree.itemExpanded.connect(self.on_expanded)
@@ -1450,13 +1450,13 @@ class SiteCirclesPanel(QWidget):
         heads = [table.horizontalHeaderItem(c).text()
                  for c in range(table.columnCount())]
         cell = table.item(item.row(), heads.index(header))
-        data = table.item(item.row(), 0).data(Qt.UserRole) or ''
+        data = table.item(item.row(), 0).data(Qt.ItemDataRole.UserRole) or ''
         layer = QgsProject.instance().mapLayer(data.split('|')[0])
         text = cell.text() if cell is not None else ''
         menu = QMenu(self)
         find = menu.addAction('Find "' + text + '" in Search Group')
         find.setEnabled(bool(text))
-        if menu.exec_(table.viewport().mapToGlobal(pos)) == find:
+        if menu.exec(table.viewport().mapToGlobal(pos)) == find:
             self.find_in_search(text, layer)
 
     # ---- small ui helpers ----
@@ -1643,7 +1643,7 @@ class SiteCirclesPanel(QWidget):
         item = table.item(row, 0)
         if item is None:
             return
-        data = item.data(Qt.UserRole)
+        data = item.data(Qt.ItemDataRole.UserRole)
         if not data:
             return
         layer_id, fid = data.split('|')
@@ -1800,8 +1800,8 @@ class SiteCirclesPanel(QWidget):
                              + '\n'.join(problems))
             msg = '\n\n'.join(parts) + '\n\nAdd it anyway?'
             answer = QMessageBox.question(
-                None, name, msg, QMessageBox.Yes | QMessageBox.No)
-            if answer != QMessageBox.Yes:
+                None, name, msg, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
                 self.status.setText('Cancelled: ' + name)
                 return
 
@@ -1954,16 +1954,16 @@ class SiteCirclesPanel(QWidget):
         last = len(SITE_COLS) + 1
         for r, (lyr, f, dist) in enumerate(rows):
             first = QTableWidgetItem(lyr.name())
-            first.setData(Qt.UserRole, lyr.id() + '|' + str(f.id()))
+            first.setData(Qt.ItemDataRole.UserRole, lyr.id() + '|' + str(f.id()))
             table.setItem(r, 0, first)
             vals = row_values(lyr, f, SITE_COLS)
             for c, v in enumerate(vals):
                 table.setItem(r, c + 1, QTableWidgetItem(v))
             dist_item = QTableWidgetItem()
-            dist_item.setData(Qt.DisplayRole, int(round(dist)))
+            dist_item.setData(Qt.ItemDataRole.DisplayRole, int(round(dist)))
             table.setItem(r, last, dist_item)
         table.setSortingEnabled(True)
-        table.sortItems(last, Qt.AscendingOrder)
+        table.sortItems(last, Qt.SortOrder.AscendingOrder)
         table.resizeColumnsToContents()
         self.tabs.setTabText(0, 'Sites (' + str(len(rows)) + ')')
 
@@ -2035,7 +2035,7 @@ class SiteCirclesPanel(QWidget):
         ncols = table.columnCount()
         for r, (lyr, f, label, vals) in enumerate(shown):
             first = QTableWidgetItem(lyr.name())
-            first.setData(Qt.UserRole, lyr.id() + '|' + str(f.id()))
+            first.setData(Qt.ItemDataRole.UserRole, lyr.id() + '|' + str(f.id()))
             table.setItem(r, 0, first)
             for c, v in enumerate(vals):
                 table.setItem(r, c + 1, QTableWidgetItem(v))
@@ -2106,9 +2106,9 @@ class SiteCirclesPanel(QWidget):
 
     def add_item(self, parent, texts, tag):
         item = QTreeWidgetItem(texts)
-        item.setData(0, Qt.UserRole, tag)
+        item.setData(0, Qt.ItemDataRole.UserRole, tag)
         for c in range(1, 6):
-            item.setTextAlignment(c, Qt.AlignRight | Qt.AlignVCenter)
+            item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if parent is None:
             self.tree.addTopLevelItem(item)
         else:
@@ -2367,8 +2367,8 @@ class SiteCirclesPanel(QWidget):
                'project?\n(The saved data stays in ' + GPKG_NAME + '.)')
         answer = QMessageBox.question(
             None, 'Delete circles', msg,
-            QMessageBox.Yes | QMessageBox.No)
-        if answer != QMessageBox.Yes:
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
             return
         for lyr in layers:
             QgsProject.instance().removeMapLayer(lyr.id())

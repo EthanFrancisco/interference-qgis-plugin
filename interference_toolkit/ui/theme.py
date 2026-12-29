@@ -174,3 +174,11 @@ QSlider::handle:horizontal:hover { background: #aed581; }
 
 def panel_style(dark):
     return _themed(PANEL_DARK, dark) + arrow_style()
+
+
+def flags(*parts):
+    """Qt flags of any kind as one number. Qt 6 can't add flags of two kinds, and int() does not work on them."""
+    total = 0
+    for part in parts:
+        total |= int(getattr(part, "value", part))
+    return total

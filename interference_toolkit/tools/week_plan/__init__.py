@@ -9,10 +9,10 @@ SHORTCUT = "Ctrl+Alt+B"
 
 def make_icon():
     pm = QPixmap(64, 64)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(Qt.NoPen)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
     for x, blocks in ((5, ((8, 16), (28, 12))), (25, ((8, 10), (22, 20), (46, 10))), (45, ((8, 24),))):
         p.setBrush(QColor(120, 144, 156, 90))
         p.drawRoundedRect(QRectF(x - 2, 4, 18, 56), 4, 4)
@@ -33,7 +33,7 @@ class WeekPlanTool:
         from .board import Board
         main = self.host.iface.mainWindow()
         self.board = Board(self)
-        self.host.iface.addDockWidget(Qt.BottomDockWidgetArea, self.board)
+        self.host.iface.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.board)
         self.board.hide()
         sites = self.host.tool("site_circles").panel
         for combo in (sites.combo, sites.src_combo, sites.int_combo):

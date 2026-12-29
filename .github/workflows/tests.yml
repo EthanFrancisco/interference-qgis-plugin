@@ -24,6 +24,7 @@ jobs:
       matrix:
         include:
           - { name: QGIS 3.44, image: "qgis/qgis:3.44-noble", themes: light dark }
+          - { name: QGIS 4.4, image: "qgis/qgis:4.4-trixie", themes: light }
           - { name: QGIS 3.22 (oldest supported), image: "ubuntu:22.04", themes: light }
     container: ${{ matrix.image }}
     steps:
@@ -46,7 +47,7 @@ jobs:
 
       - name: Use every tool in QGIS (${{ matrix.themes }})
         shell: bash
-        env: { T_ZIP: /tmp/plugin.zip }
+        env: { T_ZIP: /tmp/plugin.zip, QTWEBENGINE_DISABLE_SANDBOX: 1 }   # QGIS 4 runs as root here
         run: |
           mkdir -p out; export TMPDIR=$PWD/out
           pids=()
@@ -60,7 +61,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: failed-${{ matrix.themes == 'light' && 'qgis-3.22' || 'qgis-3.44' }}
+          name: failed-${{ startsWith(matrix.image, 'ubuntu') && 'qgis-3.22' || matrix.name }}
           path: |
             out/**/*.txt
             out/**/*.png

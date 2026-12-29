@@ -20,6 +20,10 @@ class LocatePage(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.warning = QLabel()
+        self.warning.setWordWrap(True)
+        self.warning.setTextFormat(Qt.PlainText)
+        lay.addWidget(self.warning)
         self.read = QLabel()
         self.read.setObjectName("hint")
         self.read.setWordWrap(True)
@@ -75,6 +79,8 @@ class LocatePage(QWidget):
         self.weak.setVisible(counts["Weak"] > 0 and not self.only_weak)
         facts = layers.facts()
         self.status.setText(self.message(facts))
+        self.warning.setText(self.wide_area(facts))
+        self.warning.setVisible(bool(self.warning.text()))
         self.read.setText(self.what_was_read(facts))
         self.read.setVisible(bool(self.read.text()))
         self.fill()
@@ -116,6 +122,14 @@ class LocatePage(QWidget):
             return done + "Only one mast is interfered, and it takes two or more to point to a place."
         return done + ("You did nothing wrong: the interfered cells don't point to a common place. "
                        "They may each have a cause of their own, such as a fault at the site.")
+
+    def wide_area(self, facts):
+        """A warning when a whole area is bad on one band, because there is no single source to look for then."""
+        return "\n".join(
+            "%s is bad over a whole area around %s: %s of %s sites there are interfered. That often comes from far-away "
+            "stations or a timing fault, so check that first. Only spots that stand out from it are listed."
+            % (a["band"] or "One band", a["site"], format(a["bad"], ","), format(a["sites"], ","))
+            for a in facts.get("raised") or [])
 
     def what_was_read(self, facts):
         if not facts:

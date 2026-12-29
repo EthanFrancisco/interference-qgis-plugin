@@ -63,7 +63,10 @@ class SearchTask(QgsTask):
             self.facts = {"week": self.week, "read": len(cells), "used": len(usable), "bad": len(bad), "daily": bool(daily),
                           "placed": sum(1 for c in cells if c["lat"] is not None),
                           "masts": len({(round(c["lat"], 5), round(c["lon"], 5)) for c in bad})}
-            self.result = core.find_sources(usable, tick)
+            raised = []
+            result = core.find_sources(usable, tick, raised=raised)
+            self.facts["raised"] = raised
+            self.result = result
             return True
         except Cancelled:
             return False

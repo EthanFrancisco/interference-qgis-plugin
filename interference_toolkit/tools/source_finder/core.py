@@ -17,6 +17,7 @@ NEAR_M = 2500.0           # spots further than this from every interfered cell a
 LIMIT_DBM = -105.0
 AROUND_M = 6000.0         # the surroundings of a cell, to see whether a whole area is raised
 AROUND_DBM = -108.0       # surroundings below this are normal, a strong source alone can lift them a little
+AROUND_SHARE = 0.4        # warn when this share of the sectors there is interfered
 AROUND_MIN = 30           # sectors that are needed to judge that
 SLOPE = 35.0              # loss for ten times the distance, dB
 BEAM = 65.0               # horizontal beam of a sector antenna, degrees
@@ -70,7 +71,9 @@ class Band:
         clean = self.level[self.level < LIMIT_DBM]
         # the quiet level of this band; the lower half, so a busy network does not hide it
         quiet = float(np.percentile(clean, 40)) if len(clean) else -115.0
-        self.floor = np.maximum(self.around(), min(quiet, -110.0))
+        usual = self.around()
+        self.raised = np.nonzero(np.isfinite(usual))[0]
+        self.floor = np.maximum(usual, min(quiet, -110.0))
         # where many cells are interfered, a few next to each other mean less
         self.odd = max(OUTLIER / 50.0, float((self.level >= LIMIT_DBM).mean()) / ODD_DB)
         self.gain = np.zeros((len(self.level), X_COUNT), "f4")
@@ -97,6 +100,19 @@ class Band:
                 if usual > AROUND_DBM:
                     out[part] = usual
         return out
+
+    def raised_area(self):
+        """{sites, bad, site, lat, lon} when a whole area is raised on this band, else None. site is one in the middle."""
+        idx = self.raised
+        if len(idx) < AROUND_MIN or (self.level[idx] >= LIMIT_DBM).mean() < AROUND_SHARE:
+            return None
+        lat, lon = float(np.median(self.lat[idx])), float(np.median(self.lon[idx]))
+        cos = math.cos(math.radians(lat))
+        mid = idx[np.argmin(np.hypot(self.lat[idx] - lat, (self.lon[idx] - lon) * cos))]
+        sites = set().union(*(self.sectors[i]["sites"] for i in idx))
+        bad = set().union(*(self.sectors[i]["sites"] for i in idx if self.level[i] >= LIMIT_DBM))
+        return {"sites": len(sites), "bad": len(bad), "site": min(self.sectors[mid]["sites"]),
+                "lat": float(self.lat[mid]), "lon": float(self.lon[mid])}
 
     def geometry(self, lat, lon, idx):
         """Path from spots to sectors: relative level (dB, 0 = 1 km, middle of the beam) and distance."""
@@ -255,10 +271,10 @@ def distance_m(lat1, lon1, lat2, lon2):
     return math.hypot((lat1 - lat2) * DEG_M, (lon1 - lon2) * DEG_M * cos)
 
 
-def find_sources(cells, tick=None, limit=150):
+def find_sources(cells, tick=None, limit=150, raised=None):
     """cells = [{cell, bcf, lat, lon, azimuths, band, level (dBm)}], clean cells included.
 
-    Returns the sources, best first.
+    Returns the sources, best first. raised, if given, is a list that gets the areas where a whole band is bad.
     """
     tick = tick or (lambda done, total: None)
     bad = [c for c in cells if c["level"] >= LIMIT_DBM]
@@ -272,7 +288,11 @@ def find_sources(cells, tick=None, limit=150):
     todo = sorted({c["band"] or "" for c in bad})
     for n, name in enumerate(todo):
         tick(n, len(todo))
-        found += _search(Band(bands[name]), name or "?", dlat, dlon, lambda share: tick(n + share, len(todo)), limit)
+        band = Band(bands[name])
+        area = band.raised_area() if raised is not None else None
+        if area:
+            raised.append(dict(area, band=name))
+        found += _search(band, name or "?", dlat, dlon, lambda share: tick(n + share, len(todo)), limit)
     found.sort(key=lambda s: -s["score"])
     out = []
     for s in found:

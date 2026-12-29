@@ -342,6 +342,28 @@ def select_on_map(rows):
 
 # ---- circle layers -------------------------------------------------
 
+def circle_table(name):
+    """The table for the circle of this site. Names that differ only in
+    symbols or capitals must not share one, SQLite sees them as the same."""
+    used, own = {}, []
+    for lyr in QgsProject.instance().mapLayers().values():
+        site = lyr.customProperty('circle_site')
+        found = re.search(r'\|layername=([^|]+)', lyr.source())
+        if site and found:
+            used.setdefault(found.group(1).lower(), set()).add(site)
+            if site == name:
+                own.append(found.group(1))
+    for table in own:
+        if used[table.lower()] == {name}:
+            return table
+    base = re.sub(r'\W+', '_', name)
+    table, n = base, 1
+    while table.lower() in used:
+        n += 1
+        table = '%s_%d' % (base, n)
+    return table
+
+
 def circle_layers():
     layers = []
     for lyr in QgsProject.instance().mapLayers().values():
@@ -1593,16 +1615,16 @@ class SiteCirclesPanel(QWidget):
         # clicking the same site again replaces its old circle,
         # and keeps its visit log
         keep = {}
-        for lyr in list(project.mapLayers().values()):
-            if lyr.customProperty('circle_site') == name:
-                for prop in ('visit_status', 'visit_note', 'visit_logged'):
-                    val = lyr.customProperty(prop)
-                    if val:
-                        keep[prop] = val
-                project.removeMapLayer(lyr.id())
+        old = [lyr for lyr in project.mapLayers().values()
+               if lyr.customProperty('circle_site') == name]
+        for lyr in old:
+            for prop in ('visit_status', 'visit_note', 'visit_logged'):
+                val = lyr.customProperty(prop)
+                if val:
+                    keep[prop] = val
 
         path = os.path.join(project.homePath(), GPKG_NAME)
-        table = re.sub(r'\W+', '_', name)
+        table = circle_table(name)
         writer = QgsVectorFileWriter
         opts = writer.SaveVectorOptions()
         opts.driverName = 'GPKG'
@@ -1614,6 +1636,8 @@ class SiteCirclesPanel(QWidget):
         if result[0] != writer.NoError:
             QMessageBox.warning(None, 'Site circle', str(result[1]))
             return False
+        # only now: when saving fails, the old circle has to stay
+        project.removeMapLayers([lyr.id() for lyr in old])
 
         circle = QgsVectorLayer(path + '|layername=' + table, name, 'ogr')
         circle.setCustomProperty('circle_site', name)
@@ -2305,12 +2329,7 @@ class SiteCirclesPanel(QWidget):
                 feats.append(nf)
         temp.dataProvider().addFeatures(feats)
 
-        # replace an older copy for the same site
         key = kind + '|' + site
-        for old in list(project.mapLayers().values()):
-            if old.customProperty('sources_of') == key:
-                project.removeMapLayer(old.id())
-
         path = os.path.join(project.homePath(), SAVED_GPKG)
         table = re.sub(r'\W+', '_', title)
         writer = QgsVectorFileWriter
@@ -2325,6 +2344,10 @@ class SiteCirclesPanel(QWidget):
             QMessageBox.warning(None, kind, str(result[1]))
             return
 
+        # replace an older copy for the same site, now that saving worked
+        for old in list(project.mapLayers().values()):
+            if old.customProperty('sources_of') == key:
+                project.removeMapLayer(old.id())
         new_layer = QgsVectorLayer(path + '|layername=' + table,
                                    title, 'ogr')
         new_layer.setCustomProperty('sources_of', key)

@@ -14,7 +14,7 @@ from world import F, network
 runs = int(sys.argv[1]) if len(sys.argv) > 1 else 15
 for area, n in (("city", 6), ("town", 8)):
     for name, days in (("no wide event", 0), ("wide event on 2 days", 2), ("wide event on 5 days", 5)):
-        spots = warned = bad = 0
+        spots = warned = told = bad = 0
         for seed in range(runs):
             rng = np.random.default_rng([seed, days, n])
             cells, P, src = network(rng, area, n)
@@ -34,9 +34,11 @@ for area, n in (("city", 6), ("town", 8)):
             share = mast_bad.mean(1)
             warned += bool(((share[1] >= .4) & (share[0] < share[1] / 2)).any() or ((share[0] >= .4) & (share[1] < share[0] / 2)).any())
             bad += sum(c["level"] >= F.LIMIT_DBM and c["b"] == 1 for c in cells)
-            for s in F.find_sources(cells):
+            areas = []
+            for s in F.find_sources(cells, raised=areas):
                 if s["rating"] != "Weak" and "L1" in s["bands"]:
                     x, y = (s["lon"] - 120.5) * F.DEG_M * np.cos(np.radians(16)), (s["lat"] - 16) * F.DEG_M
                     spots += np.hypot(*(src["xy"][src["band"] == 1] - (x, y)).T).min(initial=1e9) > 1500
-        print("%-4s %-21s: %d networks, %.0f interfered cells each on that band, %d false Strong or Fair spots in all, warning given in %d"
-              % (area, name, runs, bad / runs, spots, warned), flush=True)
+            told += bool(areas)
+        print("%-4s %-21s: %d networks, %.0f interfered cells each on that band, %d false Strong or Fair spots in all, warning by day in %d, Locate warns in %d"
+              % (area, name, runs, bad / runs, spots, warned, told), flush=True)

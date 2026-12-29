@@ -6,6 +6,7 @@
 - **Week Memory** (Ctrl+Alt+K, the *Weeks* page). Every interfered site is New, Still or Came back, and sites that recovered are Cleared. A slider goes through the saved weeks and *Play* runs them on the map.
 - **Add older weeks.** Reads several older weekly files at once in the background, so there is something to compare with.
 - **Plan my week** (Ctrl+Alt+B, or the button on the *Sites* page). A board under the map with a column for each day. *Fill the week* spreads the likely sources and the worst sites over the working days, close together and within the daily limits. Drag cards to adjust, then save the plan. Circles that are already in the schedule can be dragged to another day too.
+- **Whole-area warning.** Locate says when a whole area is bad on one band. That often comes from far-away stations or a timing fault, and there is no single source to find.
 - **Proof of fix**, on the *Weeks* page. For each visited circle it compares the last week before the visit with the newest week after it, and saves one page as PDF with the map, the weeks and the cells.
 
 ### Changed
@@ -15,6 +16,8 @@
 ### Fixed
 - With no Sources layer chosen, the points of Locate were counted as known sources.
 - Locate showed false sources when a whole area went bad on one band. A source now has to stand out from its surroundings within 6 km. In invented networks this took 29 false spots down to 2, and the real ones were still found (issue 3).
+- A circle moved to another site when two site names differed only in symbols or capitals, like `TOWN-A 1` and `TOWN A-1` (issue 13). Circles that already moved have to be added again.
+- A circle and its visit note were lost when saving its replacement failed (issue 14).
 
 ## 1.2.5 (2026-12-29)
 

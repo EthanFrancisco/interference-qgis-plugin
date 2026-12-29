@@ -192,6 +192,20 @@ def main():
     p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.getsize(p)>1000,c.status.text())
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
+    # names that differ only in symbols or capitals keep their own circle, and a failed save keeps the old one
+    names=('TOWN-A 1','TOWN A-1','town a 1'); mine=lambda n:[l for l in QgsProject.instance().mapLayers().values() if l.customProperty('circle_site')==n]
+    for i,n in enumerate(names): c.make_circle(n,QgsPointXY(121+i*.1,17),QDate(2026,12,30))
+    where=lambda n:[round(l.extent().center().x(),3) for l in mine(n)]
+    ok('almost the same names',[where(n) for n in names]==[[121.0],[121.1],[121.2]],[where(n) for n in names])
+    mine(names[1])[0].setCustomProperty('visit_note','keep me'); src0=mine(names[1])[0].source(); c.make_circle(names[1],QgsPointXY(121.15,17),QDate(2026,12,30))
+    ok('replace keeps the table',where(names[1])==[121.15] and mine(names[1])[0].source()==src0 and mine(names[1])[0].customProperty('visit_note')=='keep me' and where(names[0])==[121.0],(where(names[1]),src0))
+    save0=M.QgsVectorFileWriter.writeAsVectorFormatV3; warn0=M.QMessageBox.warning; M.QMessageBox.warning=staticmethod(lambda *x:None)
+    try:
+        M.QgsVectorFileWriter.writeAsVectorFormatV3=staticmethod(lambda *x:(2,'disk full','','')); made=c.make_circle(names[1],QgsPointXY(122,17),QDate(2026,12,30))
+    finally: M.QgsVectorFileWriter.writeAsVectorFormatV3=save0; M.QMessageBox.warning=warn0
+    ok('failed save keeps the circle',made is False and where(names[1])==[121.15] and mine(names[1])[0].customProperty('visit_note')=='keep me')
+    for n in names: QgsProject.instance().removeMapLayers([l.id() for l in mine(n)])
+    M.cleanup_groups(); pump(.3)
     QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()=='Interfered Cells (Outdoor)',c.int_combo.currentText())
     # tools hand work to each other
     s,r=[QgsProject.instance().mapLayersByName(n)[0] for n in ('sites','sources')] if QgsProject.instance().mapLayersByName('sites')[0].featureCount() else data()
@@ -249,6 +263,10 @@ def main():
     near+=[dict(far[5],cell='Q%d'%i,bcf='Q%d'%i,lat=17+i*.2) for i in range(27)]
     t=run(near,lambda:P.write(OUT+'/renamed.qgz')); ok('project saved during the search',P.fileName().endswith('renamed.qgz') and bool(sf.page.found) and sf.page.week=='2026WK54',(t,sf.page.week))
     ok('weak guesses shown at once',all(x['rating']=='Weak' for x in sf.page.found) and sf.page.tree.topLevelItemCount()==len(sf.page.found)>0 and 'weak guesses' in t,t); pump(.3); shot(T.panel,'locate_weak')
+    # a whole area that is bad on one band is not a source
+    ok('no warning without a raised area',not sf.page.warning.text())
+    area=[dict(far[0],cell='W%d_%d'%(i,k),bcf='W%d'%i,lat=16+(i//10)*.009,lon=120.5+(i%10)*.009,azimuths=[(i*37+k*120)%360],band=b,days=5 if b=='L1' else 0,level=(-98. if b=='L1' else -114.)+random.gauss(0,3)) for i in range(100) for k in range(3) for b in ('L1','L2')]
+    t=run(area); ok('raised area warned',sf.page.warning.isVisibleTo(sf.page) and sf.page.warning.text().startswith('L1 is bad over a whole area') and 'L2' not in sf.page.warning.text() and not [x for x in sf.page.found if x['rating']!='Weak'],(sf.page.warning.text(),t)); T.panel.go('source_finder'); pump(.4); shot(T.panel,'locate_raised')
     # real names are long, and one long list must not empty the table
     many=[dict(x,cell='REGION_PROVINCE_TOWN_%s_L1800_%02d'%(x['cell'],k),bcf='LONG_SITE_NAME_IN_A_TOWN_'+x['bcf']) for x in near for k in range(30)]
     t=run(many); ok('long cell lists',sf.page.tree.topLevelItemCount()>0 and max(x['cells'] for x in sf.page.found)>=100 and len(P.mapLayersByName(SL.POINTS))==1,(t,[x['cells'] for x in sf.page.found]))

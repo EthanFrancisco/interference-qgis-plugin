@@ -38,6 +38,8 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 **What to expect.** On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.
 
+**A whole area on one band.** When most sectors around are bad on one band, there is usually no local source. Far-away stations can reach the area over the air, or a timing fault can cause it. The page then warns, and lists only spots that stand out from their surroundings within 6 km. The limits (`AROUND_*` in `source_finder/core.py`) were set on invented networks and need a look at real weeks.
+
 The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 ## Site card

@@ -51,7 +51,6 @@ These came up while Site Circles was being planned.
 Each has an issue with the [`idea` label](https://github.com/EthanFrancisco/interference-qgis-plugin/issues?q=label%3Aidea). The tries behind them are in [`experiments/`](../experiments/README.md).
 
 - Separate known from new sources, with the layer of active sources (#2)
-- Warn when a whole area goes bad on one band (#3). The false spots it caused are fixed in 1.3.0, the warning is still open
 - Use four weeks of daily levels to find sources Locate misses (#4)
 - Score Locate against the active sources (#5)
 - Rank sites by how much customers feel it (#6)

@@ -139,6 +139,7 @@ class WedgePage(QWidget):
             layers.zoom_to_wedges(iface, recs)
             motion.play(motion.LockOn(motion.to_map(
                 [layers.QgsPointXY(recs[0]["lon"], recs[0]["lat"])], motion.WGS)[0], motion.ORANGE), 0.15)
+            self.host.show_site(item.text(0))
 
     def plan(self, *args):
         names = self.names()

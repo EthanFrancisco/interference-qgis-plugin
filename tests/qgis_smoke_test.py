@@ -33,11 +33,25 @@ def data():
     r.dataProvider().addFeatures(fs); r.updateExtents()
     for l,gg in((s,g),(r,g2)): p.addMapLayer(l,False); gg.addLayer(l)
     p.write(OUT+'/proj.qgz'); return s,r
+DAYS=['12/%d/2026'%d for d in range(21,28)]      # UL interference and Health Index share these headers
+def network():
+    import math
+    lat0,lon0=15.5,120.9; src=(15.5031,120.9042)
+    with open(OUT+'/weekly2.csv','w',newline='') as f, open(OUT+'/master2.csv','w',newline='') as g:
+        w=csv.writer(f); m=csv.writer(g); w.writerow(['Weekly report']); w.writerow(['BCF Name','Town','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+DAYS+DAYS)
+        m.writerow(['Transceiver Name','Cell Name','Valid Cell Name','U2000 Cell Name w/o 4RFS','LTE Band','Azimuth','Coverage Type','Latitude','Longitude'])
+        for i in range(81):
+            la,lo=lat0+(i//9-4)*.0072,lon0+(i%9-4)*.0075
+            for k in range(3):
+                az=(i*37+k*120)%360; dy,dx=(src[0]-la)*111320,(src[1]-lo)*107270; r=max(80,math.hypot(dx,dy)); off=abs((math.degrees(math.atan2(dx,dy))-az+180)%360-180)
+                v=10*math.log10(10**-11.4+10**((-98-35*math.log10(r/1000)-min(23,12*(off/65)**2))/10)); d=[round(v+random.gauss(0,1),1) for _ in range(7)]
+                n='NET%03d-%d'%(i,k+1); w.writerow(['NBCF%03d'%i,'T','X',n,sum(x>-105 for x in d),'']+d+[90]*7); m.writerow([n,n,n,n,'L1800',az,'Outdoor',la,lo])
+    return src
 def csvs():
     with open(OUT+'/weekly.csv','w',newline='') as f:
-        w=csv.writer(f); w.writerow(['Weekly report']); w.writerow(['BCF Name','Town','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks'])
+        w=csv.writer(f); w.writerow(['Weekly report']); w.writerow(['BCF Name','Town','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+DAYS+['Avg']+DAYS)
         for i in range(30):
-            for k in range(3): w.writerow(['BCF%03d'%i,'T','X','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),(i+k)%8,'r'])
+            for k in range(3): w.writerow(['BCF%03d'%i,'T','X','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),(i+k)%8,'r']+[-100.5 if x<(i+k)%8 else -113.2 for x in range(7)]+[-107]+[80+x for x in range(7)])
         w.writerow(['ZZ','T','X','NOPE-1',7,''])
     with open(OUT+'/master.csv','w',newline='') as f:
         w=csv.writer(f); w.writerow(['Transceiver Name','Cell Name','Valid Cell Name','U2000 Cell Name w/o 4RFS','LTE Band','Azimuth','Coverage Type','Latitude','Longitude'])
@@ -57,15 +71,15 @@ def main():
         if isinstance(d,QMessageBox): L('BOX',d.text())
     ok('installed and active','interference_toolkit' in qgis.utils.active_plugins)
     T=qgis.utils.plugins['interference_toolkit']; pump(5)
-    ok('3 tools',[t.name for t in T.tools]==['Site Circles','Search Group','Cells Interfered Wedge'])
-    ok('toolbar',len(T.toolbar.actions())==3); ok('menu',T.menu.menuAction() in iface.pluginMenu().actions())
+    ok('4 tools',[t.name for t in T.tools]==['Site Circles','Search Group','Cells Interfered Wedge','Source Finder'])
+    ok('toolbar',len(T.toolbar.actions())==4); ok('menu',T.menu.menuAction() in iface.pluginMenu().actions())
     if OLD:
         ok('old warning',T.message is not None,T.message.text() if T.message else '')
         shot(win,'old'); T.turn_off([n for n in ('search_group','site_circles','cells_interfered_wedge') if n in qgis.utils.active_plugins]); pump(1)
         ok('old off',qgis.utils.active_plugins==['interference_toolkit'] or not {'search_group','site_circles','cells_interfered_wedge'}&set(qgis.utils.active_plugins),qgis.utils.active_plugins)
-    ok('shortcuts',[a.shortcut().toString() for a,_ in T.shortcuts]==['Ctrl+Alt+D','Ctrl+Alt+F','Ctrl+Alt+W'],[a.shortcut().toString() for a,_ in T.shortcuts])
+    ok('shortcuts',[a.shortcut().toString() for a,_ in T.shortcuts]==['Ctrl+Alt+D','Ctrl+Alt+F','Ctrl+Alt+W','Ctrl+Alt+L'],[a.shortcut().toString() for a,_ in T.shortcuts])
     s,r=data(); csvs(); iface.mapCanvas().setExtent(s.extent()); pump(1)
-    sc,sg,cw=T.tools
+    sc,sg,cw,sf=T.tools
     from interference_toolkit.ui import motion as Mo
     cost=[]; real=Mo.MapMotion.paint
     def timed(self,*a):
@@ -126,6 +140,30 @@ def main():
     Q=__import__('interference_toolkit.ui.panel',fromlist=['x']); T.panel.go('site_circles'); pump(.1); win.grab().save(OUT+'/m_slide.png'); pump(.6); flush(); ok('slide ends',not T.panel.stack.findChildren(Q.Slide))
     sc.toggle(); ok('same button hides',not T.panel.isVisible()); sc.toggle(); pump(.3); ok('and shows',T.panel.in_front())
     c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('wrong layer explained','Setup' in c.status.text(),c.status.text())
+    # history, source finder and site card
+    H=T.history.site('bcf004'); ok('week saved',len(H)==1 and H[0]['week']=='2026WK52' and H[0]['cells']==3 and H[0]['bad']==3 and H[0]['level']==-100.5,H)
+    ok('clean site saved',T.history.site('BCF001')[0]['bad']==0 and len(T.history.site('BCF001'))==1,T.history.site('BCF001'))
+    from interference_toolkit.tools.source_finder import layers as SL, core as SC2
+    from interference_toolkit.tools.cells_interfered_wedge import core as WC
+    ok('header dates',[str(x) for x in WC.header_dates(['21-Dec','22-Dec'],__import__('datetime').date(2027,1,3))]==['2026-12-21','2026-12-22'] and WC.header_dates(['13/12/2026','14/12/2026'])[0].month==12 and WC.header_dates(['1/2/2026','5/9/2026'])==[])
+    tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb))
+    src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
+    while sf.task is not None and time.time()-t0<30: pump(.2)
+    w.close(); pump(1); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
+    ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))
+    P=QgsProject.instance(); ok('finder layers',all(len(P.mapLayersByName(n))==1 for n in (SL.POINTS,SL.HEAT)))
+    sm=P.mapLayersByName(SL.HEAT)[0].dataProvider().sample(found[0]['place'],1); ok('heat is under the source',sm[1] and sm[0]>SC2.FAIR,sm)
+    sf.page.tree.setCurrentItem(sf.page.tree.topLevelItem(0)); sf.page.zoom(); pump(2); shot(win,'finder_win'); shot(T.panel,'finder')
+    n0=len(M.circle_layers()); sf.page.plan(); pump(1); ok('plan the source',len(M.circle_layers())==n0+1 and any('Source near' in str(l.customProperty('circle_site')) for l in M.circle_layers()),c.status.text())
+    b=found[0]['sites'][0]; T.show_site(b); card=T.card; ok('card without the Sites layer',card.isVisible() and 'dBm' in card.values['Interfered'].text() and card.values['Likely source'].text().startswith(found[0]['rating']) and card.zoom_button.isEnabled() and not card.plan_button.isEnabled(),[v.text() for v in card.values.values()])
+    c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')
+    s.removeSelection(); s.selectByIds([next(f.id() for f in s.getFeatures() if f['BCF Name']=='BCF004')]); pump(.5); ok('card follows the map',card.bcf=='BCF004' and 'within' in card.values['Known sources'].text(),(card.bcf,[v.text() for v in card.values.values()]))
+    cells=[dict(cell='CELL004-1',bcf='BCF004',days=2,level=-108.,lat=16.,lon=120.58)]; T.history.save('2026WK53',cells); T.refresh_site(); ok('weeks in order',[x['week'] for x in T.history.site('BCF004')]==['2026WK52','2026WK53'] and card.bars.isVisible() and card.state.text().startswith('Clean')); shot(T.panel,'card')
+    T.history.save('2026WK53',cells); ok('same week replaced',len(T.history.site('BCF004'))==2)
+    dated=any(x for x in sc.planned(['BCF004']).values()); card.plan() if not dated else None; pump(.5); ok('plan from card',not card.plan_button.isEnabled() and card.values['Drive test'].text()!='Not planned',card.values['Drive test'].text())
+    P.write(); P.read(OUT+'/proj.qgz'); pump(1); ok('sources after reopen',len(sf.page.found)==len(found) and sf.page.week=='2026WK52',len(sf.page.found))
+    sf.start([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2026WK53',OUT,'x',True); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
+    c=sc.panel; T.card.close_card()
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

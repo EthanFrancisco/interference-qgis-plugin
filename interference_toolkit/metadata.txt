@@ -1,9 +1,9 @@
 [general]
 name=Interference Toolkit
 qgisMinimumVersion=3.22
-description=The interference team's QGIS tools in one plugin: Site Circles, Search Group and Cells Interfered Wedge
-about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
-version=1.1.0
+description=The interference team's QGIS tools in one plugin: Site Circles, Search Group, Cells Interfered Wedge and Source Finder
+about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Source Finder shows where the interference probably comes from. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
+version=1.2.0
 author=RFI Drive Test Team
 email=
 homepage=
@@ -15,7 +15,11 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.1.0
+changelog=1.2.0
+    - Source Finder: heat map and rated list of where the interference probably comes from, after every wedge run
+    - Site card: click a site anywhere to see its cells, saved weeks, likely source, known sources and drive test
+    - Every weekly run is saved, ready for comparing weeks
+ 1.1.0
     - One side panel with a page for each tool, instead of separate panels
     - Tools hand work to each other: plan sites from the wedges, add circles from a search result, search from a circle
     - A finished wedge run becomes the interference layer of Site Circles by itself

@@ -1,5 +1,9 @@
 """Cells Interfered Wedge: the animated window (Ctrl+Alt+W) and the Wedges page of the side panel."""
+import datetime
+
 from qgis.PyQt.QtWidgets import QAction
+
+from . import core
 
 SHORTCUT = "Ctrl+Alt+W"
 
@@ -35,12 +39,24 @@ class CellsInterferedWedgeTool:
         self.host.panel.open("cells_interfered_wedge")
         self.host.iface.mainWindow().activateWindow()
 
-    def run_done(self, layer):
-        """A run has finished: Site Circles gets the new wedges without anyone picking them."""
+    def run_done(self, layer, weekly, master, out_dir, stamp):
+        """A run has finished: the other tools get its results without anyone picking them."""
         sites = self.host.tool("site_circles")
         if sites is not None and layer is not None:
             sites.use_wedges(layer)
         self.page.refresh()
+        try:
+            cells, info = core.cell_levels(weekly, master)
+            # without dates in the file, the week of the run is the best guess
+            week = info["week"] or core.week_name(datetime.date.today())
+            self.host.history.save(week, cells)
+        except Exception as e:                # the run itself went fine, so only say it
+            self.host.iface.messageBar().pushWarning(self.name, "Could not save this week to the history: %s" % e)
+            return
+        self.host.refresh_site()
+        finder = self.host.tool("source_finder")
+        if finder is not None:
+            finder.start(cells, week, out_dir, stamp, bool(info["levels"]))
 
     def unload(self):
         if self.window is not None:

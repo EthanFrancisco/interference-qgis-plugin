@@ -6,7 +6,7 @@ coordinates, never layers or features, so removing a layer while one plays is sa
 import math
 import time
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject, QgsSettings
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject, QgsRectangle, QgsSettings
 from qgis.gui import QgsMapCanvasItem
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QConicalGradient, QFont, QPainter, QPen, QPolygonF
@@ -246,3 +246,13 @@ def unload():
         _item.timer.deleteLater()
         iface.mapCanvas().scene().removeItem(_item)
         _item = None
+
+
+def zoom_to(points, margin):
+    """Show these WGS 84 points, with a margin in degrees around them."""
+    canvas = iface.mapCanvas()
+    xs, ys = [p.x() for p in points], [p.y() for p in points]
+    box = QgsRectangle(min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin)
+    xf = QgsCoordinateTransform(WGS, canvas.mapSettings().destinationCrs(), QgsProject.instance())
+    canvas.setExtent(xf.transformBoundingBox(box))
+    canvas.refresh()

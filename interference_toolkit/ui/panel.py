@@ -60,6 +60,7 @@ class ToolkitPanel(QDockWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addLayout(self.nav)
+        self.top = layout                     # the site card goes between the switcher and the page
         layout.addWidget(self.stack, 1)
         self.setWidget(self.body)
         self.visibilityChanged.connect(self.apply_theme)

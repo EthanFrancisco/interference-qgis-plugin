@@ -6,7 +6,7 @@ import re
 import traceback
 from urllib.parse import quote, unquote
 
-from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QTimer
+from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QTimer, QVariant
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
@@ -352,6 +352,14 @@ def circle_info(lyr):
             date_text = fmt(f['date'])
         break
     return site, date_text
+
+
+def circle_ring(center, radius):
+    """A true circle on the ground: corner points around a WGS 84 point."""
+    da = QgsDistanceArea()
+    da.setEllipsoid('WGS84')
+    return [da.computeSpheroidProject(center, radius, math.radians(i * 5))
+            for i in range(73)]
 
 
 def circle_shape(lyr):
@@ -1389,6 +1397,12 @@ class SiteCirclesPanel(QWidget):
         layer = QgsProject.instance().mapLayer(layer_id)
         if layer is not None:
             iface.mapCanvas().panToFeatureIds(layer, [int(fid)])
+            self.show_card(layer, layer.getFeature(int(fid)))
+
+    def show_card(self, layer, feat):
+        tool = self.host.tool('site_circles')
+        if tool is not None:
+            tool.show_card(layer, feat)
 
     # ---- export ----
 
@@ -1493,13 +1507,7 @@ class SiteCirclesPanel(QWidget):
         radius = self.radius.value()
 
         center = wgs_point(layer, feat)
-        da = QgsDistanceArea()
-        da.setEllipsoid('WGS84')
-        ring = []
-        for i in range(73):
-            angle = math.radians(i * 5)
-            point = da.computeSpheroidProject(center, radius, angle)
-            ring.append(point)
+        ring = circle_ring(center, radius)
         new_geom = QgsGeometry.fromPolygonXY([ring])
 
         # overlap and daily-limit warnings
@@ -1584,6 +1592,7 @@ class SiteCirclesPanel(QWidget):
             note = '. Overlaps ' + str(quiet) + ' other circle(s), '
             note += 'no sources in the overlap'
         self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+        self.show_card(layer, feat)
         spots = motion.to_map([center] + ring, WGS)
         motion.play(motion.GrowCircle(spots[0], spots[1:],
                                       current_circle_color()))
@@ -1632,6 +1641,7 @@ class SiteCirclesPanel(QWidget):
 
         self.site_rows = site_rows
         self.last_site = name
+        self.show_card(layer, feat)
         self.fill_sites(site_rows)
         self.set_sources(src_rows)
         self.status.setText(
@@ -2012,6 +2022,9 @@ class SiteCirclesPanel(QWidget):
             if lyr is not None:
                 layers.append(lyr)
         zoom_to_layers(layers)
+        tool = self.host.tool('site_circles')
+        if len(layers) == 1 and tool is not None:
+            tool.show_card_of(circle_info(layers[0])[0])
 
     def change_date(self):
         layers = self.selected_circles()
@@ -2326,6 +2339,57 @@ class SiteCirclesTool:
     def select_inside(self, layer, feat):
         self.host.panel.open('site_circles')
         self.panel.do_select(layer, feat)
+
+    def names_of(self, feat):
+        """(BCF name, site name) of a feature of the Sites layer."""
+        header, pos = SITE_COLS[0]
+        return get_col(feat, header, pos), name_of(feat)
+
+    def show_card(self, layer, feat):
+        """The site card, if this feature is a site."""
+        if self.is_site(layer):
+            self.host.show_site(*self.names_of(feat))
+
+    def show_card_of(self, site_name):
+        """The site card for a circle, which only knows the site name."""
+        for lyr in get_click_layers():
+            for f in lyr.getFeatures():
+                if name_of(f) == site_name:
+                    self.show_card(lyr, f)
+                    return
+
+    def site_info(self, bcf):
+        """What the site card shows, or None when the site is not in the Sites layer."""
+        found = self.find_sites([bcf])
+        if not found:
+            return None
+        lyr, feat = found[bcf]
+        name = name_of(feat)
+        place = wgs_point(lyr, feat)
+        radius = self.panel.radius.value()
+        shape = QgsGeometry.fromPolygonXY([circle_ring(place, radius)])
+        sources = 0
+        for src in get_source_layers(get_click_layers()):
+            sources += len(features_in_shape(src, shape, WGS))
+        plan = ''
+        for circle in circle_layers():
+            if circle.customProperty('circle_site') == name:
+                plan = (circle_info(circle)[1] + ', '
+                        + (circle.customProperty('visit_status') or 'Planned'))
+        return {'name': name, 'place': place, 'sources': sources,
+                'radius': radius, 'plan': plan}
+
+    def plan_spot(self, name, place):
+        """Add a circle around a place that is not a site."""
+        self.host.panel.open('site_circles')
+        spot = QgsVectorLayer('Point?crs=EPSG:4326', 'spot', 'memory')
+        spot.dataProvider().addAttributes([QgsField(NAME_FIELD, QVariant.String)])
+        spot.updateFields()
+        feat = QgsFeature(spot.fields())
+        feat.setGeometry(QgsGeometry.fromPointXY(place))
+        feat.setAttributes([name])
+        self.panel.do_add(spot, feat)
+        self.panel.tabs.setCurrentIndex(2)
 
     def find_sites(self, bcf_names):
         """BCF name -> (layer, feature) for the names in the Sites layers."""

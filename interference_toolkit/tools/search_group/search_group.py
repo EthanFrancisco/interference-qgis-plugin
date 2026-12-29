@@ -496,6 +496,9 @@ class SearchGroupPage(QWidget):
                 motion.play(motion.LockOn(motion.to_map([spot], layer.crs())[0]), 0.15)
             else:
                 iface.mapCanvas().flashFeatureIds(layer, [feature.id()])
+            sites = self.host.tool("site_circles")
+            if sites is not None:
+                sites.show_card(layer, feature)
 
     def zoom_all(self):
         canvas = iface.mapCanvas()

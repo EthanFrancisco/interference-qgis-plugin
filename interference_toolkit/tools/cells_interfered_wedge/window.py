@@ -615,7 +615,7 @@ class WedgeWindow(QWidget):
             st = res["stats"]
             self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. Click a wedge row to zoom to it on the map."
                                 % (format(st["wedges"], ","), format(st["weekly_kept"], ","), format(st["unmatched_cells"], ",")))
-            self.on_done(self.wedge_layer)
+            self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)
             self.stage.celebrate()
             self.drawer.setText(self._drawer_text())
             self.drawer.setProperty("fresh", True)

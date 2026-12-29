@@ -5,15 +5,17 @@ import os
 import traceback
 
 import qgis.utils
-from qgis.core import Qgis, QgsMessageLog, QgsSettings
+from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsSettings
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
+from .history import History
 from .registry import OLD_PLUGINS, TOOLS
 from .ui import motion
 from .ui.panel import ToolkitPanel
+from .ui.site_card import SiteCard
 
 NAME = "Interference Toolkit"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,7 +35,7 @@ class InterferenceToolkit:
     def __init__(self, iface):
         self.iface = iface
         self.icon = QIcon(os.path.join(HERE, "icon.svg"))
-        self.toolbar = self.menu = self.docks = self.panel = None
+        self.toolbar = self.menu = self.docks = self.panel = self.card = None
         self.tools = []          # tools that loaded
         self.by_folder = {}
         self.shortcuts = []      # (action, default keys)
@@ -54,6 +56,15 @@ class InterferenceToolkit:
         """Another tool, to hand it work. None if it did not load, so always check."""
         return self.by_folder.get(folder)
 
+    def show_site(self, bcf, name=""):
+        """Someone clicked a site, in any tool: show its card above the page."""
+        if self.card is not None:
+            self.card.show_site(bcf, name)
+
+    def refresh_site(self):
+        if self.card is not None:
+            self.card.refresh()
+
     # ---------- QGIS calls these ----------
     def initGui(self):
         self.toolbar = self.iface.addToolBar(NAME)
@@ -64,6 +75,10 @@ class InterferenceToolkit:
         self.docks = DockManager(self.iface)
         self.panel = ToolkitPanel(self.docks)
         self.docks.add(self.panel)
+        self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
+        self.card = SiteCard(self)
+        self.panel.top.insertLayout(1, self.card.framed())
+        self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
 
         failed = []
         for folder in TOOLS:
@@ -100,6 +115,8 @@ class InterferenceToolkit:
 
     def unload(self):
         self.close_message()
+        if self.card is not None:
+            self.iface.mapCanvas().selectionChanged.disconnect(self.card.map_selection)
         for action, _ in self.shortcuts:
             self.iface.unregisterMainWindowAction(action)
         self.shortcuts = []
@@ -119,7 +136,7 @@ class InterferenceToolkit:
         if self.toolbar is not None:
             self.iface.mainWindow().removeToolBar(self.toolbar)
             self.toolbar.deleteLater()
-        self.toolbar = self.menu = self.docks = self.panel = None
+        self.toolbar = self.menu = self.docks = self.panel = self.card = None
 
     # ---------- old separate plugins ----------
     def check_old_plugins(self):

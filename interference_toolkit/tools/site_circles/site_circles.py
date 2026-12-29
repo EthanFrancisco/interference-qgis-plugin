@@ -1,0 +1,2232 @@
+import csv
+import itertools
+import math
+import os
+import re
+import traceback
+from urllib.parse import quote, unquote
+
+from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QTimer
+from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
+from qgis.PyQt.QtWidgets import QComboBox, QMenu
+from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar
+from qgis.PyQt.QtWidgets import QToolButton, QCalendarWidget
+from qgis.PyQt.QtWidgets import QDateEdit, QFileDialog, QFormLayout
+from qgis.PyQt.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QLineEdit
+from qgis.PyQt.QtWidgets import QMessageBox, QPushButton, QSpinBox
+from qgis.PyQt.QtWidgets import QTabWidget, QTableWidget, QTableWidgetItem
+from qgis.PyQt.QtWidgets import QTreeWidget, QTreeWidgetItem
+from qgis.PyQt.QtWidgets import QVBoxLayout, QWidget
+from qgis.core import *
+from qgis.gui import QgsMapToolIdentify, QgsDockWidget
+from qgis.gui import QgsCollapsibleGroupBox
+from qgis.utils import iface
+
+from ...ui.widgets import PanelShell, compact, row
+
+# ---- settings you can edit ----------------------------------------
+# column used to name each circle layer (4th column = index 3)
+NAME_FIELD = 'SITE NAME'
+NAME_INDEX = 3
+
+# (column name, fallback column position or None)
+SITE_COLS = [
+    ('BCF Name', 3),
+    ('Site Type', 12),
+]
+SRC_COLS = [
+    ('Source Number', 0),
+    ('Source Name', 1),
+    ('Source Address', 2),
+    ('Longitude', 8),
+    ('Latitude', 9),
+    ('Activity', 18),
+    ('Last Visit Date', None),
+    ('Status', None),
+    ('Affected Site', 10),
+    ('Affected Band', None),
+]
+
+DEFAULT_RADIUS_M = 1500
+DATE_FORMAT = 'MM-dd-yyyy'
+OUTLINE_WIDTH = '0.8'
+GPKG_NAME = 'site_circles.gpkg'
+SAVED_GPKG = 'selected_sources.gpkg'
+
+# layer tree: DT Scheduling > 2026WK53 > 12-28-2026 > site circle
+SCHEDULE_GROUP = 'DT Scheduling'
+WEEK_FORMAT = '{}WK{:02d}'
+
+# circle colour depends on which basemap is switched on
+OSM_COLOR = '#FF0000'            # red on OpenStreetMap
+SAT_COLOR = '#39FF14'            # neon green on Google satellite
+OSM_KEYWORDS = ['openstreetmap', 'osm']
+SAT_KEYWORDS = ['satellite', 'google', 'hybrid', 'imagery']
+# layers with these words in the name are overlays, not basemaps
+IGNORE_KEYWORDS = ['road', 'overlay']
+
+# ---- route order and drive estimate --------------------------------
+# Fixed start point as (latitude, longitude), for example (16.05, 120.33).
+# None = no fixed start, the route simply links the circles of the day.
+START_LATLON = None
+RETURN_TO_START = False          # add the drive back to the start point
+ROAD_FACTOR = 1.3                # straight-line km x this = road km
+AVG_SPEED_KMH = 30.0             # used for the estimated drive hours
+
+# ---- daily limits (0 = no limit). These are guesses, set your own ---
+MAX_SITES_PER_DAY = 5
+MAX_SOURCES_PER_DAY = 40
+MAX_KM_PER_DAY = 120
+MAX_HOURS_PER_DAY = 0
+
+# ---- interference priority -----------------------------------------
+# Load your weekly assessment CSV in QGIS as an attribute-only table,
+# then pick it in the panel. These are the column names it looks for.
+INT_BCF_NAMES = ['BCF Name', 'BCF', 'BCF_Name']
+INT_DAYS_NAMES = ['Days >-105', 'Days > -105', 'Days Interfered',
+                  'Days Above -105',
+                  'Days']          # the wedge layer of Cells Interfered Wedge
+INT_MIN_DAYS = 5                 # interfered = more than 4 days > -105 dBm
+HIGH_CELLS = 10                  # interfered cells for a High priority
+MED_CELLS = 3                    # interfered cells for a Medium priority
+
+VISIT_STATES = ['Planned', 'Ongoing', 'Visited']
+VISIT_COLORS = {'Planned': '#78909c', 'Ongoing': '#f9a825',
+                'Visited': '#43a047'}
+
+# Shortcut that shows or hides the panel ('' = none)
+PANEL_SHORTCUT = 'Ctrl+Alt+D'
+
+# Export: these table headers are written as numbers in Excel
+INT_HEADERS = ('Distance (m)', 'Sources', 'Order', 'Interfered Cells',
+               'Max Days')
+FLOAT_HEADERS = ('Longitude', 'Latitude', 'Leg km')
+# -------------------------------------------------------------------
+
+SC = {}
+SC_SCOPE = 'SiteCircles'
+WGS = QgsCoordinateReferenceSystem('EPSG:4326')
+SCHED_HEADS = ['Schedule', '#', 'Sources', 'Cells', 'Max d', 'Prio',
+               'Visit', 'Flags', 'Note']
+SCHED_FLAT_HEADS = ['Week', 'Date', 'Order', 'Site', 'Sources',
+                    'Interfered Cells', 'Max Days', 'Priority',
+                    'Visit', 'Note']
+
+
+def settings_key(name):
+    path = QgsProject.instance().fileName() or 'unsaved'
+    path = re.sub(r'[\\/]+', '_', path)
+    return 'SiteCircles/' + path + '/' + name
+
+
+def make_icon(select=False):
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(QColor('#1b1b1b'), 9))
+    p.drawEllipse(8, 8, 48, 48)
+    p.setPen(QPen(QColor('#39FF14'), 5))
+    p.drawEllipse(8, 8, 48, 48)
+    p.setPen(Qt.NoPen)
+    p.setBrush(QColor('#d00000'))
+    p.drawEllipse(27, 27, 10, 10)
+    if select:
+        p.setBrush(QColor('#ffd400'))
+        for x, y in [(17, 29), (40, 16), (39, 41)]:
+            p.drawEllipse(x, y, 8, 8)
+    p.end()
+    return QIcon(pm)
+
+
+def fmt(val):
+    if val is None:
+        return ''
+    if isinstance(val, (QDate, QDateTime)):
+        return val.toString(DATE_FORMAT)
+    if val == NULL:
+        return ''
+    if isinstance(val, float):
+        return ('%.6f' % val).rstrip('0').rstrip('.')
+    return str(val)
+
+
+def norm(text):
+    return re.sub(r'[\s_]+', ' ', str(text).strip().lower())
+
+
+def get_col(feat, field_name, index):
+    """Value by column name (ignores case/spaces), else by position."""
+    fields = feat.fields()
+    want = norm(field_name)
+    idx = -1
+    for i in range(len(fields)):
+        if norm(fields[i].name()) == want:
+            idx = i
+            break
+    if idx < 0:
+        if index is None or index >= len(fields):
+            return ''
+        idx = index
+    return fmt(feat[idx])
+
+
+def name_of(feat):
+    return get_col(feat, NAME_FIELD, NAME_INDEX)
+
+
+def wgs_point(layer, feat):
+    geom = QgsGeometry(feat.geometry())
+    xform = QgsCoordinateTransform(
+        layer.crs(), WGS, QgsProject.instance())
+    geom.transform(xform)
+    return geom.centroid().asPoint()
+
+
+def row_values(lyr, feat, cols):
+    vals = []
+    for header, index in cols:
+        v = get_col(feat, header, index)
+        if v == '' and header in ('Longitude', 'Latitude'):
+            pt = wgs_point(lyr, feat)
+            num = pt.x() if header == 'Longitude' else pt.y()
+            v = '%.6f' % num
+        vals.append(v)
+    return vals
+
+
+def col_pos(cols, header):
+    for i, (h, idx) in enumerate(cols):
+        if h == header:
+            return i
+    return -1
+
+
+def is_site_layer(lyr):
+    if not isinstance(lyr, QgsVectorLayer):
+        return False
+    if lyr.customProperty('circle_site'):
+        return False
+    if lyr.customProperty('sources_of'):
+        return False
+    return lyr.geometryType() == QgsWkbTypes.PointGeometry
+
+
+def find_group(path):
+    node = QgsProject.instance().layerTreeRoot()
+    for part in path.split('/')[1:]:
+        nxt = None
+        for child in node.children():
+            if QgsLayerTree.isGroup(child) and child.name() == part:
+                nxt = child
+                break
+        if nxt is None:
+            return None
+        node = nxt
+    return node
+
+
+def layers_in_group(group):
+    layers = []
+    for ln in group.findLayers():
+        lyr = ln.layer()
+        if ln.isVisible() and is_site_layer(lyr):
+            layers.append(lyr)
+    return layers
+
+
+def all_visible_site_layers():
+    layers = []
+    root = QgsProject.instance().layerTreeRoot()
+    for ln in root.findLayers():
+        lyr = ln.layer()
+        if ln.isVisible() and is_site_layer(lyr):
+            layers.append(lyr)
+    return layers
+
+
+def layers_from_key(key):
+    layers = []
+    if key.startswith('g:'):
+        group = find_group(key[2:])
+        if group is not None:
+            layers = layers_in_group(group)
+    elif key.startswith('l:'):
+        lyr = QgsProject.instance().mapLayer(key[2:])
+        if is_site_layer(lyr):
+            layers.append(lyr)
+    return layers
+
+
+def get_click_layers():
+    panel = SC.get('panel')
+    key = ''
+    if panel is not None:
+        key = panel.combo.currentData() or ''
+    if key:
+        return layers_from_key(key)
+    node = iface.layerTreeView().currentNode()
+    if node is not None and QgsLayerTree.isGroup(node):
+        return layers_in_group(node)
+    lyr = iface.activeLayer()
+    if is_site_layer(lyr):
+        return [lyr]
+    return []
+
+
+def get_source_layers(site_layers):
+    panel = SC.get('panel')
+    key = ''
+    if panel is not None:
+        key = panel.src_combo.currentData() or ''
+    if key:
+        return layers_from_key(key)
+    skip = [l.id() for l in site_layers]
+    layers = []
+    for lyr in all_visible_site_layers():
+        if lyr.id() not in skip:
+            layers.append(lyr)
+    return layers
+
+
+def get_interference_layer():
+    panel = SC.get('panel')
+    if panel is None:
+        return None
+    key = panel.int_combo.currentData() or ''
+    if key.startswith('l:'):
+        return QgsProject.instance().mapLayer(key[2:])
+    return None
+
+
+def features_in_shape(lyr, shape, shape_crs):
+    area = QgsGeometry(shape)
+    xform = QgsCoordinateTransform(
+        shape_crs, lyr.crs(), QgsProject.instance())
+    area.transform(xform)
+    req = QgsFeatureRequest()
+    req.setFilterRect(area.boundingBox())
+    found = []
+    for f in lyr.getFeatures(req):
+        if f.hasGeometry() and area.intersects(f.geometry()):
+            found.append(f)
+    return found
+
+
+def clear_selections():
+    for lyr in QgsProject.instance().mapLayers().values():
+        if isinstance(lyr, QgsVectorLayer):
+            lyr.removeSelection()
+
+
+def select_on_map(rows):
+    clear_selections()
+    per = {}
+    for lyr, f, label in rows:
+        if lyr.id() not in per:
+            per[lyr.id()] = (lyr, [])
+        per[lyr.id()][1].append(f.id())
+    for lyr, ids in per.values():
+        lyr.selectByIds(ids)
+
+
+# ---- circle layers -------------------------------------------------
+
+def circle_layers():
+    layers = []
+    for lyr in QgsProject.instance().mapLayers().values():
+        if isinstance(lyr, QgsVectorLayer):
+            if lyr.customProperty('circle_site'):
+                layers.append(lyr)
+    return layers
+
+
+def circle_info(lyr):
+    site = str(lyr.customProperty('circle_site'))
+    date_text = ''
+    for f in lyr.getFeatures():
+        if 'date' in f.fields().names():
+            date_text = fmt(f['date'])
+        break
+    return site, date_text
+
+
+def circle_shape(lyr):
+    geoms = [f.geometry() for f in lyr.getFeatures()]
+    return QgsGeometry.unaryUnion(geoms)
+
+
+def week_of(date_text):
+    d = QDate.fromString(date_text, DATE_FORMAT)
+    if not d.isValid():
+        return ''
+    week, year = d.weekNumber()
+    return WEEK_FORMAT.format(year, week)
+
+
+def day_key(date_text):
+    d = QDate.fromString(date_text, DATE_FORMAT)
+    if d.isValid():
+        return d.toString('yyyy-MM-dd')
+    return date_text
+
+
+def file_circle(layer, date):
+    """Put a circle layer in DT Scheduling > week > day."""
+    project = QgsProject.instance()
+    root = project.layerTreeRoot()
+    text = date.toString(DATE_FORMAT)
+    week, year = date.weekNumber()
+    week_name = WEEK_FORMAT.format(year, week)
+
+    node = root.findLayer(layer.id())
+    if node is not None:
+        node.parent().removeChildNode(node)
+
+    dt_group = root.findGroup(SCHEDULE_GROUP)
+    if dt_group is None:
+        dt_group = root.insertGroup(0, SCHEDULE_GROUP)
+
+    week_group = dt_group.findGroup(week_name)
+    if week_group is None:
+        week_group = dt_group.insertGroup(0, week_name)
+
+    day_group = week_group.findGroup(text)
+    if day_group is None:
+        day_group = week_group.addGroup(text)
+
+    day_group.addLayer(layer)
+
+
+def cleanup_groups():
+    root = QgsProject.instance().layerTreeRoot()
+    dt_group = root.findGroup(SCHEDULE_GROUP)
+    if dt_group is None:
+        return
+    for week in list(dt_group.children()):
+        if not QgsLayerTree.isGroup(week):
+            continue
+        for day in list(week.children()):
+            if QgsLayerTree.isGroup(day) and not day.children():
+                week.removeChildNode(day)
+        if not week.children():
+            dt_group.removeChildNode(week)
+
+
+# ---- circle colour follows the basemap ---------------------------------
+
+def classify_basemap(lyr):
+    """Returns 'sat', 'osm', 'ignore' or None for a raster layer."""
+    name = lyr.name().lower()
+    src = unquote(lyr.source()).lower()
+    if 'lyrs=h' in src:
+        return 'ignore'                 # Google roads-only overlay
+    if 'lyrs=s' in src or 'lyrs=y' in src:
+        return 'sat'                    # Google satellite / hybrid tiles
+    if 'openstreetmap' in src or 'tile.osm' in src:
+        return 'osm'
+    if any(k in name for k in IGNORE_KEYWORDS):
+        return 'ignore'
+    if any(k in name for k in OSM_KEYWORDS):
+        return 'osm'
+    if any(k in name for k in SAT_KEYWORDS):
+        return 'sat'
+    return None
+
+
+def basemap_kind():
+    """Looks at the visible raster layers, top of the panel first."""
+    root = QgsProject.instance().layerTreeRoot()
+    for ln in root.findLayers():
+        lyr = ln.layer()
+        if lyr is None or not ln.isVisible():
+            continue
+        if not isinstance(lyr, QgsRasterLayer):
+            continue
+        kind = classify_basemap(lyr)
+        if kind in ('osm', 'sat'):
+            return kind
+    return None
+
+
+def set_circle_color(lyr, qcolor):
+    renderer = lyr.renderer()
+    if renderer is None:
+        return
+    getter = getattr(renderer, 'symbol', None)
+    if getter is None:
+        return
+    sym = getter()
+    if sym is None:
+        return
+    changed = False
+    for i in range(sym.symbolLayerCount()):
+        sl = sym.symbolLayer(i)
+        if hasattr(sl, 'setStrokeColor'):
+            if sl.strokeColor() != qcolor:
+                sl.setStrokeColor(qcolor)
+                changed = True
+    if changed:
+        lyr.triggerRepaint()
+        iface.layerTreeView().refreshLayerSymbology(lyr.id())
+
+
+def current_circle_color():
+    kind = basemap_kind()
+    if kind == 'osm':
+        return OSM_COLOR
+    return SAT_COLOR
+
+
+def update_circle_colors(*args):
+    try:
+        kind = basemap_kind()
+        if kind is None:
+            return
+        color = OSM_COLOR if kind == 'osm' else SAT_COLOR
+        qcolor = QColor(color)
+        for lyr in circle_layers():
+            try:
+                set_circle_color(lyr, qcolor)
+            except Exception:
+                print('Site Circles: could not recolour ' + lyr.name()
+                      + ':\n' + traceback.format_exc())
+        if SC.get('kind') != kind:
+            SC['kind'] = kind
+            panel = SC.get('panel')
+            if panel is not None:
+                if kind == 'osm':
+                    panel.status.setText('Circle colour: OpenStreetMap')
+                else:
+                    panel.status.setText('Circle colour: satellite')
+    except Exception:
+        print('Site Circles colour update failed:\n'
+              + traceback.format_exc())
+
+
+def queue_color_update(*args):
+    """Waits a moment so a burst of signals only runs one update."""
+    timer = SC.get('timer')
+    if timer is None:
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(update_circle_colors)
+        SC['timer'] = timer
+    timer.start(80)
+
+
+# ---- route order and distance ------------------------------------------
+
+def hav_km(a, b):
+    r = 6371.0088
+    p1 = math.radians(a.y())
+    p2 = math.radians(b.y())
+    dphi = p2 - p1
+    dlam = math.radians(b.x() - a.x())
+    h = math.sin(dphi / 2) ** 2
+    h += math.cos(p1) * math.cos(p2) * math.sin(dlam / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def start_point():
+    if START_LATLON:
+        return QgsPointXY(START_LATLON[1], START_LATLON[0])
+    return None
+
+
+def best_route(points):
+    """Visiting order (list of indexes) with the shortest total drive."""
+    n = len(points)
+    if n <= 1:
+        return list(range(n))
+    start = start_point()
+    dist = []
+    for a in points:
+        dist.append([hav_km(a, b) for b in points])
+    d_start = None
+    if start is not None:
+        d_start = [hav_km(start, p) for p in points]
+
+    def cost(order):
+        total = d_start[order[0]] if d_start else 0.0
+        for i in range(len(order) - 1):
+            total += dist[order[i]][order[i + 1]]
+        if RETURN_TO_START and d_start:
+            total += d_start[order[-1]]
+        return total
+
+    if n <= 8:
+        best = None
+        best_cost = None
+        for perm in itertools.permutations(range(n)):
+            if d_start is None and perm[0] > perm[-1]:
+                continue
+            c = cost(perm)
+            if best_cost is None or c < best_cost:
+                best = perm
+                best_cost = c
+        return list(best)
+
+    # many circles: nearest neighbour
+    if d_start:
+        cur = min(range(n), key=lambda i: d_start[i])
+    else:
+        cx = sum(p.x() for p in points) / n
+        cy = sum(p.y() for p in points) / n
+        centre = QgsPointXY(cx, cy)
+        cur = max(range(n), key=lambda i: hav_km(centre, points[i]))
+    order = [cur]
+    left = set(range(n))
+    left.discard(cur)
+    while left:
+        nxt = min(left, key=lambda j: dist[order[-1]][j])
+        order.append(nxt)
+        left.discard(nxt)
+    return order
+
+
+def route_legs(pts):
+    legs = []
+    start = start_point()
+    for i, p in enumerate(pts):
+        if i == 0:
+            legs.append(hav_km(start, p) if start is not None else 0.0)
+        else:
+            legs.append(hav_km(pts[i - 1], p))
+    return legs
+
+
+def plan_day(recs):
+    """Orders a day's circle records and returns (ordered, km, hours)."""
+    centers = [r['center'] for r in recs]
+    order = best_route(centers)
+    ordered = [recs[i] for i in order]
+    pts = [r['center'] for r in ordered]
+    legs = route_legs(pts)
+    for n, r in enumerate(ordered):
+        r['order'] = n + 1
+        r['leg_km'] = legs[n] * ROAD_FACTOR
+    km = sum(legs) * ROAD_FACTOR
+    start = start_point()
+    if RETURN_TO_START and start is not None and pts:
+        km += hav_km(pts[-1], start) * ROAD_FACTOR
+    hrs = km / AVG_SPEED_KMH if AVG_SPEED_KMH else 0.0
+    return ordered, km, hrs
+
+
+def day_summary(ordered):
+    keys = set()
+    info = {}
+    for r in ordered:
+        keys |= r['src_keys']
+        for b, v in r['bcf_info'].items():
+            info[b] = v
+    return keys, info
+
+
+def info_totals(info):
+    cells = sum(v[0] for v in info.values())
+    maxd = max([v[1] for v in info.values()] or [0])
+    return cells, maxd
+
+
+def limit_flags(n, src, km, hrs):
+    out = []
+    if MAX_SITES_PER_DAY and n > MAX_SITES_PER_DAY:
+        out.append('sites %d > %d' % (n, MAX_SITES_PER_DAY))
+    if MAX_SOURCES_PER_DAY and src > MAX_SOURCES_PER_DAY:
+        out.append('sources %d > %d' % (src, MAX_SOURCES_PER_DAY))
+    if MAX_KM_PER_DAY and km > MAX_KM_PER_DAY:
+        out.append('km %.0f > %d' % (km, MAX_KM_PER_DAY))
+    if MAX_HOURS_PER_DAY and hrs > MAX_HOURS_PER_DAY:
+        out.append('hours %.1f > %s' % (hrs, MAX_HOURS_PER_DAY))
+    return out
+
+
+# ---- interference priority ---------------------------------------------
+
+def squash(text):
+    return re.sub(r'[\s_]+', '', str(text).lower())
+
+
+def find_col_index(fields, names):
+    """Column position by name, ignoring case, spaces and underscores."""
+    wanted = [squash(n) for n in names]
+    for i in range(len(fields)):
+        if squash(fields[i].name()) in wanted:
+            return i
+    return -1
+
+
+def build_interference_index(layer):
+    """BCF name -> {'cells', 'total', 'max'} from the weekly table."""
+    index = {}
+    if layer is None:
+        return index, ''
+    fields = layer.fields()
+    bi = find_col_index(fields, INT_BCF_NAMES)
+    di = find_col_index(fields, INT_DAYS_NAMES)
+    if bi < 0 or di < 0:
+        msg = ('Could not find the BCF Name or days column in '
+               + layer.name() + '.')
+        return index, msg
+    for f in layer.getFeatures():
+        key = norm(fmt(f[bi]))
+        if not key:
+            continue
+        try:
+            days = float(f[di])
+        except (TypeError, ValueError):
+            continue
+        if key not in index:
+            index[key] = {'cells': 0, 'total': 0, 'max': 0}
+        entry = index[key]
+        entry['total'] += 1
+        if days >= INT_MIN_DAYS:
+            entry['cells'] += 1
+        if days > entry['max']:
+            entry['max'] = days
+    return index, ''
+
+
+def priority_text(cells):
+    if cells >= HIGH_CELLS:
+        return 'High'
+    if cells >= MED_CELLS:
+        return 'Medium'
+    if cells > 0:
+        return 'Low'
+    return '-'
+
+
+def visit_icon(state):
+    """A small coloured dot for a visit state."""
+    cache = SC.setdefault('visit_icons', {})
+    if state not in cache:
+        pm = QPixmap(14, 14)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(VISIT_COLORS.get(state, '#78909c')))
+        p.drawEllipse(2, 2, 10, 10)
+        p.end()
+        cache[state] = QIcon(pm)
+    return cache[state]
+
+
+def group_state(total, visited, ongoing):
+    """Dot colour for a day or week: all done, started, or not started."""
+    if total and visited == total:
+        return 'Visited'
+    if visited or ongoing:
+        return 'Ongoing'
+    return 'Planned'
+
+
+def make_record(layer, site, date_text, shape, crs, ctx):
+    keys = set()
+    for lyr in ctx['src_layers']:
+        for f in features_in_shape(lyr, shape, crs):
+            keys.add((lyr.id(), f.id()))
+    info = {}
+    header, pos = SITE_COLS[0]
+    for lyr in ctx['site_layers']:
+        for f in features_in_shape(lyr, shape, crs):
+            b = norm(get_col(f, header, pos))
+            if b and b not in info:
+                e = ctx['index'].get(b)
+                if e:
+                    info[b] = (e['cells'], e['max'])
+                else:
+                    info[b] = (0, 0)
+    visit = 'Planned'
+    note = ''
+    if layer is not None:
+        visit = layer.customProperty('visit_status') or 'Planned'
+        if visit not in VISIT_STATES:
+            visit = 'Planned'          # old 'Not visited' entries
+        note = layer.customProperty('visit_note') or ''
+    return {
+        'layer': layer,
+        'site': site,
+        'date': date_text,
+        'week': week_of(date_text),
+        'shape': shape,
+        'center': shape.centroid().asPoint(),
+        'src_keys': keys,
+        'bcf_info': info,
+        'visit': str(visit),
+        'note': str(note),
+        'order': 0,
+        'leg_km': 0.0,
+    }
+
+
+# ---- export helpers ------------------------------------------------
+
+def table_data(table):
+    heads = []
+    for c in range(table.columnCount()):
+        heads.append(table.horizontalHeaderItem(c).text())
+    rows = []
+    for r in range(table.rowCount()):
+        row = []
+        for c in range(table.columnCount()):
+            item = table.item(r, c)
+            row.append(item.text() if item is not None else '')
+        rows.append(row)
+    return heads, rows
+
+
+def write_csv(path, heads, rows):
+    with open(path, 'w', newline='', encoding='utf-8-sig') as fh:
+        writer = csv.writer(fh)
+        writer.writerow(heads)
+        writer.writerows(rows)
+
+
+def column_types(heads, rows):
+    types = []
+    for c, h in enumerate(heads):
+        kind = 'string'
+        if h in INT_HEADERS:
+            kind = 'integer'
+        elif h in FLOAT_HEADERS:
+            kind = 'double'
+        if kind != 'string':
+            for row in rows:
+                v = row[c]
+                if v == '':
+                    continue
+                try:
+                    float(v)
+                except ValueError:
+                    kind = 'string'
+                    break
+        types.append(kind)
+    return types
+
+
+def write_xlsx(path, sheet, heads, rows):
+    try:
+        types = column_types(heads, rows)
+        parts = []
+        for h, t in zip(heads, types):
+            parts.append('field=' + quote(h, safe='') + ':' + t)
+        mem = QgsVectorLayer('none?' + '&'.join(parts), sheet, 'memory')
+        if not mem.isValid() or mem.fields().count() != len(heads):
+            return False, 'could not build the table'
+        feats = []
+        for row in rows:
+            nf = QgsFeature(mem.fields())
+            attrs = []
+            for v, t in zip(row, types):
+                if t == 'string':
+                    attrs.append(v)
+                elif v == '':
+                    attrs.append(None)
+                elif t == 'integer':
+                    attrs.append(int(round(float(v))))
+                else:
+                    attrs.append(float(v))
+            nf.setAttributes(attrs)
+            feats.append(nf)
+        mem.dataProvider().addFeatures(feats)
+
+        opts = QgsVectorFileWriter.SaveVectorOptions()
+        opts.driverName = 'XLSX'
+        opts.layerName = sheet
+        ctx = QgsProject.instance().transformContext()
+        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+            mem, path, ctx, opts)
+        if result[0] != QgsVectorFileWriter.NoError:
+            return False, str(result[1])
+        return True, ''
+    except Exception as e:
+        return False, str(e)
+
+
+# ---- schedule tree helpers ----
+
+
+def tree_tag(item):
+    return item.data(0, Qt.UserRole) or ''
+
+
+def collect_circle_ids(item, out):
+    tag = tree_tag(item)
+    if tag.startswith('c|'):
+        if tag[2:] not in out:
+            out.append(tag[2:])
+        return
+    for i in range(item.childCount()):
+        collect_circle_ids(item.child(i), out)
+
+
+def zoom_to_layers(layers):
+    if not layers:
+        return
+    canvas = iface.mapCanvas()
+    dest = canvas.mapSettings().destinationCrs()
+    project = QgsProject.instance()
+    rect = None
+    for lyr in layers:
+        xform = QgsCoordinateTransform(lyr.crs(), dest, project)
+        r = xform.transformBoundingBox(lyr.extent())
+        if rect is None:
+            rect = QgsRectangle(r)
+        else:
+            rect.combineExtentWith(r)
+    rect.scale(1.3)
+    canvas.setExtent(rect)
+    canvas.refresh()
+
+
+# ---- map tool, combos, tables ---------------------------------------
+
+class SiteTool(QgsMapToolIdentify):
+    def __init__(self, callback):
+        super().__init__(iface.mapCanvas())
+        self.callback = callback
+
+    def canvasReleaseEvent(self, event):
+        layers = get_click_layers()
+        if not layers:
+            iface.messageBar().pushWarning(
+                'Site Circles',
+                'Pick a site layer or group in the panel first.')
+            return
+        mode = QgsMapToolIdentify.TopDownStopAtFirst
+        results = self.identify(event.x(), event.y(), layers, mode)
+        if not results:
+            return
+        hit = results[0]
+        self.callback(hit.mLayer, hit.mFeature)
+
+
+class TargetCombo(QComboBox):
+    def __init__(self, refresh):
+        super().__init__()
+        self._refresh = refresh
+
+    def showPopup(self):
+        self._refresh()
+        super().showPopup()
+
+
+def make_table(headers, on_click):
+    table = QTableWidget(0, len(headers))
+    table.setHorizontalHeaderLabels(headers)
+    table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectRows)
+    table.setSortingEnabled(True)
+    table.setMinimumHeight(80)
+    table.setAlternatingRowColors(True)
+    table.setShowGrid(False)
+    table.verticalHeader().setVisible(False)
+    table.cellClicked.connect(lambda r, c: on_click(table, r))
+    return table
+
+
+class Cancelled(Exception):
+    """Raised inside a long task when the Cancel button was pressed."""
+
+
+class SiteCirclesPanel(QgsDockWidget):
+    def __init__(self):
+        super().__init__('Site Circles', iface.mainWindow())
+        self.setObjectName('SiteCirclesPanel')
+        self.setMinimumWidth(300)
+        self.site_rows = []
+        self.src_rows = []
+        self.src_vals = []
+        self.src_shown = []
+        self.last_site = ''
+        self.restoring = False
+        self.sched_dirty = True
+        self.sched_data = None
+        self.sched_flat = []
+        self.expanded = set()
+        self.expanded_init = False
+        self.rendering = False
+
+        box = QWidget()
+        lay = QVBoxLayout(box)
+        lay.setSpacing(8)
+
+        # 1) Setup: the three dropdowns, folded away once they are chosen
+        self.setup_box = QgsCollapsibleGroupBox('Setup')
+        sform = QFormLayout(self.setup_box)
+        self.combo = compact(TargetCombo(self.refresh_targets))
+        self.src_combo = compact(TargetCombo(self.refresh_targets))
+        self.int_combo = compact(TargetCombo(self.refresh_targets))
+        sform.addRow('Sites', self.combo)
+        sform.addRow('Sources', self.src_combo)
+        sform.addRow('Interference', self.int_combo)
+        lay.addWidget(self.setup_box)
+
+        # 2) Date and radius on one slim row
+        drow = QHBoxLayout()
+        drow.setSpacing(6)
+        self.date_edit = QDateEdit(QDate.currentDate())
+        self.date_edit.setCalendarPopup(True)
+        self.date_edit.setDisplayFormat(DATE_FORMAT)
+        cal = QCalendarWidget()
+        cal.setGridVisible(False)
+        cal.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
+        cal.setHorizontalHeaderFormat(QCalendarWidget.ShortDayNames)
+        cal.setFirstDayOfWeek(Qt.Monday)
+        self.date_edit.setCalendarWidget(cal)
+        self.radius = QSpinBox()
+        self.radius.setRange(100, 20000)
+        self.radius.setSingleStep(100)
+        self.radius.setSuffix(' m')
+        self.radius.setValue(DEFAULT_RADIUS_M)
+        drow.addWidget(QLabel('Date'))
+        drow.addWidget(self.date_edit, 1)
+        drow.addWidget(QLabel('Radius'))
+        drow.addWidget(self.radius, 1)
+        lay.addLayout(drow)
+
+        # 3) The two map tools
+        self.btn_add = QPushButton(make_icon(False), ' Add circle')
+        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
+        self.btn_add.setObjectName('primary')
+        self.tool_add = SiteTool(self.do_add)
+        self.tool_sel = SiteTool(self.do_select)
+        pairs = [(self.btn_add, self.tool_add),
+                 (self.btn_sel, self.tool_sel)]
+        for btn, tool in pairs:
+            btn.setCheckable(True)
+            btn.toggled.connect(
+                lambda on, t=tool: self.activate(t, on))
+            tool.deactivated.connect(
+                lambda b=btn: b.setChecked(False))
+        lay.addLayout(row(self.btn_add, self.btn_sel))
+
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        lay.addWidget(self.status)
+
+        # table headers
+        site_headers = ['Layer']
+        for header, index in SITE_COLS:
+            site_headers.append(header)
+        site_headers.append('Distance (m)')
+        src_headers = ['Layer']
+        for header, index in SRC_COLS:
+            src_headers.append(header)
+        src_headers.append('Circle Site(s)')
+
+        self.site_table = make_table(site_headers, self.pan_to_row)
+        self.src_table = make_table(src_headers, self.pan_to_row)
+
+        # Sources tab = one slim filter row + table
+        src_page = QWidget()
+        sl = QVBoxLayout(src_page)
+        sl.setContentsMargins(6, 6, 6, 6)
+        sl.setSpacing(6)
+        self.f_activity = compact(QComboBox())
+        self.f_status = compact(QComboBox())
+        self.f_search = QLineEdit()
+        self.f_search.setObjectName('search')
+        self.f_search.setPlaceholderText('Search...')
+        self.f_search.setClearButtonEnabled(True)
+        self.f_search.setMinimumWidth(60)
+        frow = QHBoxLayout()
+        frow.setSpacing(6)
+        frow.addWidget(self.f_activity, 1)
+        frow.addWidget(self.f_status, 1)
+        frow.addWidget(self.f_search, 1)
+        sl.addLayout(frow)
+        sl.addWidget(self.src_table, 1)
+        self.fill_filter(self.f_activity, 'All activities', [])
+        self.fill_filter(self.f_status, 'All statuses', [])
+        self.f_activity.currentIndexChanged.connect(self.show_sources)
+        self.f_status.currentIndexChanged.connect(self.show_sources)
+        self.f_search.textChanged.connect(self.show_sources)
+
+        # Schedule tab = filters, one toolbar and the week > day tree
+        sched_page = QWidget()
+        cl = QVBoxLayout(sched_page)
+        cl.setContentsMargins(6, 6, 6, 6)
+        cl.setSpacing(6)
+
+        self.f_week = compact(QComboBox())
+        self.f_visit = compact(QComboBox())
+        self.f_order = compact(QComboBox())
+        self.f_week.addItem('All weeks', '')
+        self.f_visit.addItem('All visits', '')
+        for s in VISIT_STATES:
+            self.f_visit.addItem(visit_icon(s), s, s)
+        self.f_order.addItem('Route order', 'route')
+        self.f_order.addItem('Priority first', 'priority')
+        for combo in (self.f_week, self.f_visit, self.f_order):
+            combo.currentIndexChanged.connect(self.render_schedule)
+        cl.addLayout(row(self.f_week, self.f_visit, self.f_order))
+
+        # the same actions feed the toolbar and the right-click menu
+        self.act_refresh = self.make_action('Refresh', self.refresh_schedule)
+        self.act_plan = self.make_action(
+            'Planned', lambda: self.set_visit('Planned'))
+        self.act_ongoing = self.make_action(
+            'Ongoing', lambda: self.set_visit('Ongoing'))
+        self.act_done = self.make_action(
+            'Visited', lambda: self.set_visit('Visited'))
+        self.act_plan.setIcon(visit_icon('Planned'))
+        self.act_ongoing.setIcon(visit_icon('Ongoing'))
+        self.act_done.setIcon(visit_icon('Visited'))
+        self.act_note = self.make_action('Add note...', self.edit_note)
+        self.act_date = self.make_action('Change date...', self.change_date)
+        self.act_delete = self.make_action('Delete...', self.delete_circles)
+        self.act_list = self.make_action(
+            'Sources of selection', self.list_sources)
+
+        bar = QToolBar()
+        bar.setMovable(False)
+        bar.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        bar.addAction(self.act_refresh)
+
+        visit_menu = QMenu(self)
+        for a in (self.act_plan, self.act_ongoing, self.act_done):
+            visit_menu.addAction(a)
+        visit_menu.addSeparator()
+        visit_menu.addAction(self.act_note)
+        visit_btn = QToolButton()
+        visit_btn.setText('Visit')
+        visit_btn.setMenu(visit_menu)
+        visit_btn.setPopupMode(QToolButton.InstantPopup)
+        bar.addWidget(visit_btn)
+
+        edit_menu = QMenu(self)
+        edit_menu.addAction(self.act_date)
+        edit_menu.addAction(self.act_delete)
+        edit_btn = QToolButton()
+        edit_btn.setText('Edit')
+        edit_btn.setMenu(edit_menu)
+        edit_btn.setPopupMode(QToolButton.InstantPopup)
+        bar.addWidget(edit_btn)
+
+        bar.addAction(self.act_list)
+        cl.addWidget(bar)
+
+        self.tree = QTreeWidget()
+        self.tree.setHeaderLabels(SCHED_HEADS)
+        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tree.setUniformRowHeights(True)
+        self.tree.setAlternatingRowColors(True)
+        self.tree.setMinimumHeight(80)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self.tree_menu)
+        self.tree.itemDoubleClicked.connect(self.zoom_item)
+        self.tree.itemExpanded.connect(self.on_expanded)
+        self.tree.itemCollapsed.connect(self.on_collapsed)
+        cl.addWidget(self.tree, 1)
+
+        # the tabs take all the spare room
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.site_table, 'Sites (0)')
+        self.tabs.addTab(src_page, 'Sources (0)')
+        self.tabs.addTab(sched_page, 'Schedule (0)')
+        self.tabs.currentChanged.connect(self.on_tab_changed)
+        lay.addWidget(self.tabs, 1)
+
+        # two everyday buttons, the rest tucked into "More actions"
+        self.btn_export = QPushButton('Export table')
+        self.btn_clear = QPushButton('Deselect all')
+        self.btn_layer = QPushButton('Save tab as new layer')
+        self.btn_copy = QPushButton('Copy table')
+        self.btn_export.clicked.connect(self.export_table)
+        self.btn_clear.clicked.connect(self.deselect_all)
+        self.btn_layer.clicked.connect(self.save_layer)
+        self.btn_copy.clicked.connect(self.copy_table)
+        lay.addLayout(row(self.btn_export, self.btn_clear))
+        more = QgsCollapsibleGroupBox('More actions')
+        more_layout = QVBoxLayout(more)
+        more_layout.addWidget(self.btn_layer)
+        more_layout.addWidget(self.btn_copy)
+        lay.addWidget(more)
+
+        # progress bar + Cancel live under the content, like Search Group
+        self.shell = PanelShell(self, box, make_icon(False), 'Site Circles',
+                                'plan drive tests around your sites',
+                                'sources')
+        self.progress = self.shell.progress
+        self.setWidget(self.shell)
+        self.setup_box.setCollapsed(True)
+        more.setCollapsed(True)
+        QgsProject.instance().cleared.connect(self.progress.cancel)
+
+        self.refresh_targets()
+
+        # remember the choices in the project file and QGIS settings
+        self.combo.currentIndexChanged.connect(self.save_choices)
+        self.src_combo.currentIndexChanged.connect(self.save_choices)
+        self.int_combo.currentIndexChanged.connect(self.save_choices)
+
+    # ---- small ui helpers ----
+
+    def make_action(self, text, slot):
+        act = QAction(text, self)
+        act.triggered.connect(lambda checked=False: slot())
+        return act
+
+    def tree_menu(self, pos):
+        menu = QMenu(self)
+        for a in (self.act_plan, self.act_ongoing, self.act_done,
+                  self.act_note):
+            menu.addAction(a)
+        menu.addSeparator()
+        menu.addAction(self.act_date)
+        menu.addAction(self.act_delete)
+        menu.addSeparator()
+        menu.addAction(self.act_list)
+        point = self.tree.viewport().mapToGlobal(pos)
+        run = getattr(menu, 'exec_', None) or menu.exec
+        run(point)
+
+    def busy_start(self, total, text=''):
+        self.progress.start(text or 'Working...', total)
+
+    def busy_step(self, text=None):
+        if text:
+            self.progress.label.setText(text)
+        self.progress.update_to(self.progress.bar.value() + 1)
+        if self.progress.canceled:
+            raise Cancelled()
+
+    def busy_end(self):
+        self.progress.finish()
+
+    # ---- remembered dropdown choices ----
+
+    def save_choices(self, *args):
+        if self.restoring:
+            return
+        project = QgsProject.instance()
+        settings = QgsSettings()
+        pairs = [('sites_key', self.combo),
+                 ('sources_key', self.src_combo),
+                 ('int_key', self.int_combo)]
+        for entry, combo in pairs:
+            key = combo.currentData() or ''
+            project.writeEntry(SC_SCOPE, entry, key)
+            settings.setValue(settings_key(entry), key)
+        self.sched_dirty = True
+
+    def restore_choices(self, *args):
+        project = QgsProject.instance()
+        settings = QgsSettings()
+        self.restoring = True
+        try:
+            self.refresh_targets()
+            pairs = [(self.combo, 'sites_key'),
+                     (self.src_combo, 'sources_key'),
+                     (self.int_combo, 'int_key')]
+            for combo, entry in pairs:
+                key = settings.value(settings_key(entry), '')
+                if not key:
+                    key, ok = project.readEntry(SC_SCOPE, entry, '')
+                idx = combo.findData(key)
+                combo.setCurrentIndex(idx if idx >= 0 else 0)
+        finally:
+            self.restoring = False
+        self.sched_dirty = True
+
+    def refresh_targets(self):
+        self.fill_combo(self.combo, 'Current Layers panel selection')
+        self.fill_combo(self.src_combo,
+                        'All visible point layers (except site layers)')
+        self.fill_int_combo()
+
+    def fill_int_combo(self):
+        combo = self.int_combo
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem('None (no interference data)', '')
+        for lyr in QgsProject.instance().mapLayers().values():
+            if not isinstance(lyr, QgsVectorLayer):
+                continue
+            if lyr.customProperty('circle_site'):
+                continue
+            if lyr.customProperty('sources_of'):
+                continue
+            fields = lyr.fields()
+            if find_col_index(fields, INT_BCF_NAMES) < 0:
+                continue
+            if find_col_index(fields, INT_DAYS_NAMES) < 0:
+                continue
+            combo.addItem(lyr.name(), 'l:' + lyr.id())
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+
+    def fill_combo(self, combo, first_text):
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(first_text, '')
+        root = QgsProject.instance().layerTreeRoot()
+        self.add_children(combo, root, 0, '')
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+
+    def add_children(self, combo, group, depth, path):
+        pad = '    ' * depth
+        for child in group.children():
+            if QgsLayerTree.isGroup(child):
+                cpath = path + '/' + child.name()
+                combo.addItem(pad + '[Group] ' + child.name(),
+                              'g:' + cpath)
+                self.add_children(combo, child, depth + 1, cpath)
+            elif QgsLayerTree.isLayer(child):
+                lyr = child.layer()
+                if is_site_layer(lyr):
+                    combo.addItem(pad + lyr.name(), 'l:' + lyr.id())
+
+    def activate(self, tool, on):
+        if on:
+            iface.mapCanvas().setMapTool(tool)
+        elif iface.mapCanvas().mapTool() == tool:
+            iface.actionPan().trigger()
+
+    # ---- table helpers ----
+
+    def current_data(self):
+        """(name, headers, rows) of the tab that is open."""
+        idx = self.tabs.currentIndex()
+        if idx == 2:
+            if self.sched_dirty:
+                self.refresh_schedule()
+            return 'Schedule', SCHED_FLAT_HEADS, self.sched_flat
+        table = self.site_table if idx == 0 else self.src_table
+        heads, rows = table_data(table)
+        return ['Sites', 'Sources'][idx], heads, rows
+
+    def on_tab_changed(self, index):
+        if index == 2 and self.sched_dirty:
+            self.refresh_schedule()
+
+    def deselect_all(self):
+        clear_selections()
+        iface.mapCanvas().refresh()
+        self.site_rows = []
+        self.set_sources([])
+        self.fill_sites([])
+        self.status.setText('')
+
+    def copy_table(self):
+        name, heads, rows = self.current_data()
+        lines = ['\t'.join(heads)]
+        for row in rows:
+            lines.append('\t'.join([str(v) for v in row]))
+        QApplication.clipboard().setText('\n'.join(lines))
+        self.status.setText('Table copied. Paste it into Excel.')
+
+    def pan_to_row(self, table, row):
+        item = table.item(row, 0)
+        if item is None:
+            return
+        data = item.data(Qt.UserRole)
+        if not data:
+            return
+        layer_id, fid = data.split('|')
+        layer = QgsProject.instance().mapLayer(layer_id)
+        if layer is not None:
+            iface.mapCanvas().panToFeatureIds(layer, [int(fid)])
+
+    # ---- export ----
+
+    def export_table(self):
+        name, heads, rows = self.current_data()
+        if not rows:
+            self.status.setText('Nothing in the ' + name + ' tab yet.')
+            return
+        rows = [[str(v) for v in row] for row in rows]
+        project = QgsProject.instance()
+        folder = project.homePath() or os.path.expanduser('~')
+        stamp = QDate.currentDate().toString('yyyyMMdd')
+        default = os.path.join(folder, name + '_' + stamp)
+        path, chosen = QFileDialog.getSaveFileName(
+            None, 'Export ' + name, default,
+            'Excel workbook (*.xlsx);;CSV file (*.csv)')
+        if not path:
+            return
+        low = path.lower()
+        if not (low.endswith('.xlsx') or low.endswith('.csv')):
+            path += '.csv' if 'csv' in chosen.lower() else '.xlsx'
+        try:
+            if path.lower().endswith('.csv'):
+                write_csv(path, heads, rows)
+                self.status.setText('Saved: ' + path)
+                return
+            ok, msg = write_xlsx(path, name, heads, rows)
+            if ok:
+                self.status.setText('Saved: ' + path)
+                return
+            csv_path = path[:-5] + '.csv'
+            write_csv(csv_path, heads, rows)
+            QMessageBox.warning(
+                None, 'Export',
+                'Excel export failed (' + msg + ').\n'
+                'Saved as CSV instead:\n' + csv_path)
+            self.status.setText('Saved: ' + csv_path)
+        except Exception as e:
+            QMessageBox.warning(
+                None, 'Export',
+                'Could not save the file. Is it open in Excel?\n' + str(e))
+
+    # ---- adding circles ----
+
+    def make_context(self):
+        site_layers = get_click_layers()
+        src_layers = get_source_layers(site_layers)
+        index, msg = build_interference_index(get_interference_layer())
+        return {'site_layers': site_layers, 'src_layers': src_layers,
+                'index': index, 'msg': msg}
+
+    def check_overlap(self, name, new_geom):
+        src_layers = get_source_layers(get_click_layers())
+        lines = []
+        quiet = 0
+        for clyr in circle_layers():
+            site, date_text = circle_info(clyr)
+            if site == name:
+                continue
+            inter = new_geom.intersection(circle_shape(clyr))
+            if inter is None or inter.isEmpty() or inter.area() <= 0:
+                continue
+            total = 0
+            for lyr in src_layers:
+                total += len(features_in_shape(lyr, inter, WGS))
+            if total > 0:
+                lines.append(site + ' (' + date_text + '): '
+                             + str(total) + ' sources already covered')
+            else:
+                quiet += 1
+        return lines, quiet
+
+    def limit_problems(self, name, text, new_geom, ctx):
+        recs = []
+        for clyr in circle_layers():
+            site, dt = circle_info(clyr)
+            if site == name or dt != text:
+                continue
+            recs.append(make_record(clyr, site, dt, circle_shape(clyr),
+                                    clyr.crs(), ctx))
+        recs.append(make_record(None, name, text, new_geom, WGS, ctx))
+        ordered, km, hrs = plan_day(recs)
+        keys, info = day_summary(ordered)
+        flags = limit_flags(len(ordered), len(keys), km, hrs)
+        if not flags:
+            return []
+        total = ('Day total: %d sites, %d sources, %.0f km (~%.1f h)'
+                 % (len(ordered), len(keys), km, hrs))
+        return flags + [total]
+
+    def do_add(self, layer, feat):
+        project = QgsProject.instance()
+        name = name_of(feat)
+
+        if not project.homePath():
+            QMessageBox.warning(None, 'Site circle',
+                                'Save your QGIS project first.')
+            return
+
+        date = self.date_edit.date()
+        text = date.toString(DATE_FORMAT)
+        radius = self.radius.value()
+
+        center = wgs_point(layer, feat)
+        da = QgsDistanceArea()
+        da.setEllipsoid('WGS84')
+        ring = []
+        for i in range(73):
+            angle = math.radians(i * 5)
+            point = da.computeSpheroidProject(center, radius, angle)
+            ring.append(point)
+        new_geom = QgsGeometry.fromPolygonXY([ring])
+
+        # overlap and daily-limit warnings
+        lines, quiet = self.check_overlap(name, new_geom)
+        ctx = self.make_context()
+        problems = self.limit_problems(name, text, new_geom, ctx)
+        if lines or problems:
+            parts = []
+            if lines:
+                shown = lines[:10]
+                if len(lines) > 10:
+                    shown.append('... and ' + str(len(lines) - 10)
+                                 + ' more')
+                parts.append('Overlaps circles that already cover '
+                             'sources:\n' + '\n'.join(shown))
+            if problems:
+                parts.append('Daily limits for ' + text + ':\n'
+                             + '\n'.join(problems))
+            msg = '\n\n'.join(parts) + '\n\nAdd it anyway?'
+            answer = QMessageBox.question(
+                None, name, msg, QMessageBox.Yes | QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                self.status.setText('Cancelled: ' + name)
+                return
+
+        uri = 'Polygon?crs=EPSG:4326'
+        uri = uri + '&field=site:string'
+        uri = uri + '&field=date:string'
+        temp = QgsVectorLayer(uri, 'temp', 'memory')
+        f = QgsFeature(temp.fields())
+        f.setGeometry(new_geom)
+        f.setAttributes([name, text])
+        temp.dataProvider().addFeatures([f])
+
+        # clicking the same site again replaces its old circle,
+        # and keeps its visit log
+        keep = {}
+        for lyr in list(project.mapLayers().values()):
+            if lyr.customProperty('circle_site') == name:
+                for prop in ('visit_status', 'visit_note', 'visit_logged'):
+                    val = lyr.customProperty(prop)
+                    if val:
+                        keep[prop] = val
+                project.removeMapLayer(lyr.id())
+
+        path = os.path.join(project.homePath(), GPKG_NAME)
+        table = re.sub(r'\W+', '_', name)
+        writer = QgsVectorFileWriter
+        opts = writer.SaveVectorOptions()
+        opts.driverName = 'GPKG'
+        opts.layerName = table
+        if os.path.exists(path):
+            opts.actionOnExistingFile = writer.CreateOrOverwriteLayer
+        wctx = project.transformContext()
+        result = writer.writeAsVectorFormatV3(temp, path, wctx, opts)
+        if result[0] != writer.NoError:
+            QMessageBox.warning(None, 'Site circle', str(result[1]))
+            return
+
+        circle = QgsVectorLayer(path + '|layername=' + table, name, 'ogr')
+        circle.setCustomProperty('circle_site', name)
+        for prop, val in keep.items():
+            circle.setCustomProperty(prop, val)
+        style = {}
+        style['style'] = 'no'
+        style['outline_color'] = current_circle_color()
+        style['outline_width'] = OUTLINE_WIDTH
+        circle.renderer().setSymbol(QgsFillSymbol.createSimple(style))
+
+        project.addMapLayer(circle, False)
+        file_circle(circle, date)
+        cleanup_groups()
+        update_circle_colors()
+
+        self.expanded.add('w|' + week_of(text))
+        self.expanded.add('d|' + text)
+        self.sched_dirty = True
+        if self.tabs.currentIndex() == 2:
+            self.refresh_schedule()
+        note = ''
+        if quiet:
+            note = '. Overlaps ' + str(quiet) + ' other circle(s), '
+            note += 'no sources in the overlap'
+        self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+
+    # ---- selecting inside a circle ----
+
+    def inside(self, lyr, shape, circle_crs):
+        found = features_in_shape(lyr, shape, circle_crs)
+        lyr.selectByIds([f.id() for f in found])
+        return found
+
+    def do_select(self, layer, feat):
+        project = QgsProject.instance()
+        name = name_of(feat)
+
+        circles = []
+        for l in circle_layers():
+            if l.customProperty('circle_site') == name:
+                circles.append(l)
+        if not circles:
+            QMessageBox.information(None, name,
+                                    'No circle yet for this site.')
+            return
+        circle = circles[0]
+        shape = circle_shape(circle)
+
+        center = wgs_point(layer, feat)
+        da = QgsDistanceArea()
+        da.setSourceCrs(WGS, project.transformContext())
+        da.setEllipsoid('WGS84')
+
+        # clear the old selection first
+        clear_selections()
+
+        site_layers = get_click_layers()
+        site_rows = []
+        for lyr in site_layers:
+            for f in self.inside(lyr, shape, circle.crs()):
+                dist = da.measureLine(center, wgs_point(lyr, f))
+                site_rows.append((lyr, f, dist))
+
+        src_rows = []
+        for lyr in get_source_layers(site_layers):
+            for f in self.inside(lyr, shape, circle.crs()):
+                src_rows.append((lyr, f, name))
+
+        self.site_rows = site_rows
+        self.last_site = name
+        self.fill_sites(site_rows)
+        self.set_sources(src_rows)
+        self.status.setText(
+            name + ': ' + str(len(site_rows)) + ' sites, '
+            + str(len(src_rows)) + ' sources inside the circle')
+
+    # ---- sites table ----
+
+    def fill_sites(self, rows):
+        table = self.site_table
+        table.setSortingEnabled(False)
+        table.setRowCount(len(rows))
+        last = len(SITE_COLS) + 1
+        for r, (lyr, f, dist) in enumerate(rows):
+            first = QTableWidgetItem(lyr.name())
+            first.setData(Qt.UserRole, lyr.id() + '|' + str(f.id()))
+            table.setItem(r, 0, first)
+            vals = row_values(lyr, f, SITE_COLS)
+            for c, v in enumerate(vals):
+                table.setItem(r, c + 1, QTableWidgetItem(v))
+            dist_item = QTableWidgetItem()
+            dist_item.setData(Qt.DisplayRole, int(round(dist)))
+            table.setItem(r, last, dist_item)
+        table.setSortingEnabled(True)
+        table.sortItems(last, Qt.AscendingOrder)
+        table.resizeColumnsToContents()
+        self.tabs.setTabText(0, 'Sites (' + str(len(rows)) + ')')
+
+    # ---- sources table and filters ----
+
+    def fill_filter(self, combo, first, values):
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem(first, '')
+        for v in sorted(values):
+            if v:
+                combo.addItem(v, v)
+        combo.setCurrentIndex(0)
+        combo.blockSignals(False)
+
+    def set_sources(self, rows):
+        """rows = list of (layer, feature, circle label)."""
+        self.src_rows = rows
+        self.src_vals = []
+        acts = set()
+        sts = set()
+        ai = col_pos(SRC_COLS, 'Activity')
+        si = col_pos(SRC_COLS, 'Status')
+        for lyr, f, label in rows:
+            vals = row_values(lyr, f, SRC_COLS)
+            self.src_vals.append(vals)
+            if ai >= 0:
+                acts.add(vals[ai])
+            if si >= 0:
+                sts.add(vals[si])
+        self.fill_filter(self.f_activity, 'All activities', acts)
+        self.fill_filter(self.f_status, 'All statuses', sts)
+        self.f_search.blockSignals(True)
+        self.f_search.clear()
+        self.f_search.blockSignals(False)
+        self.show_sources()
+
+    def show_sources(self, *args):
+        act = self.f_activity.currentData() or ''
+        st = self.f_status.currentData() or ''
+        text = self.f_search.text().strip().lower()
+        ai = col_pos(SRC_COLS, 'Activity')
+        si = col_pos(SRC_COLS, 'Status')
+        shown = []
+        for (lyr, f, label), vals in zip(self.src_rows, self.src_vals):
+            if act and ai >= 0 and vals[ai] != act:
+                continue
+            if st and si >= 0 and vals[si] != st:
+                continue
+            if text:
+                hay = lyr.name() + ' ' + ' '.join(vals) + ' ' + label
+                if text not in hay.lower():
+                    continue
+            shown.append((lyr, f, label, vals))
+        self.src_shown = shown
+        self.fill_sources(shown)
+        self.shell.header.set_count(len(shown))
+        total = len(self.src_rows)
+        if len(shown) == total:
+            label = 'Sources (' + str(total) + ')'
+        else:
+            label = 'Sources (' + str(len(shown)) + '/' + str(total) + ')'
+        self.tabs.setTabText(1, label)
+
+    def fill_sources(self, shown):
+        table = self.src_table
+        table.setSortingEnabled(False)
+        table.setRowCount(len(shown))
+        ncols = table.columnCount()
+        for r, (lyr, f, label, vals) in enumerate(shown):
+            first = QTableWidgetItem(lyr.name())
+            first.setData(Qt.UserRole, lyr.id() + '|' + str(f.id()))
+            table.setItem(r, 0, first)
+            for c, v in enumerate(vals):
+                table.setItem(r, c + 1, QTableWidgetItem(v))
+            table.setItem(r, ncols - 1, QTableWidgetItem(label))
+        table.setSortingEnabled(True)
+        table.resizeColumnsToContents()
+
+    # ---- schedule tab: calculation ----
+
+    def refresh_schedule(self, *args):
+        circles = circle_layers()
+        self.busy_start(len(circles) + 2, 'Reading the schedule...')
+        try:
+            ctx = self.make_context()
+            self.busy_step()
+            recs = []
+            for clyr in circles:
+                site, dt = circle_info(clyr)
+                recs.append(make_record(clyr, site, dt, circle_shape(clyr),
+                                        clyr.crs(), ctx))
+                self.busy_step()
+            days = {}
+            for r in recs:
+                days.setdefault(r['date'], []).append(r)
+            plans = {}
+            for dt, drecs in days.items():
+                ordered, km, hrs = plan_day(drecs)
+                keys, info = day_summary(ordered)
+                flags = limit_flags(len(ordered), len(keys), km, hrs)
+                plans[dt] = {'ordered': ordered, 'km': km, 'hrs': hrs,
+                             'keys': keys, 'info': info, 'flags': flags}
+            weeks = {}
+            for dt in plans:
+                wk = week_of(dt) or '(no date)'
+                weeks.setdefault(wk, []).append(dt)
+            self.sched_data = {'plans': plans, 'weeks': weeks,
+                               'has_int': bool(ctx['index']),
+                               'msg': ctx['msg']}
+            self.sched_dirty = False
+            self.fill_week_filter(sorted(weeks, reverse=True))
+            self.busy_step('Drawing the schedule...')
+        except Cancelled:
+            self.status.setText('Cancelled.')
+            return
+        finally:
+            self.busy_end()
+        self.render_schedule()
+
+    def fill_week_filter(self, weeks):
+        combo = self.f_week
+        current = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem('All weeks', '')
+        for wk in weeks:
+            combo.addItem(wk, wk)
+        idx = combo.findData(current)
+        combo.setCurrentIndex(idx if idx >= 0 else 0)
+        combo.blockSignals(False)
+
+    # ---- schedule tab: drawing the tree ----
+
+    def add_item(self, parent, texts, tag):
+        item = QTreeWidgetItem(texts)
+        item.setData(0, Qt.UserRole, tag)
+        for c in range(1, 6):
+            item.setTextAlignment(c, Qt.AlignRight | Qt.AlignVCenter)
+        if parent is None:
+            self.tree.addTopLevelItem(item)
+        else:
+            parent.addChild(item)
+        return item
+
+    def render_schedule(self, *args):
+        data = self.sched_data
+        self.tree.clear()
+        self.sched_flat = []
+        if data is None:
+            return
+        plans = data['plans']
+        weeks = data['weeks']
+        has_int = data['has_int']
+        wsel = self.f_week.currentData() or ''
+        vsel = self.f_visit.currentData() or ''
+        by_priority = self.f_order.currentData() == 'priority'
+        red = QColor('#e53935')
+
+        if not self.expanded_init and weeks:
+            today = QDate.currentDate().toString(DATE_FORMAT)
+            wk = week_of(today)
+            if wk not in weeks:
+                wk = sorted(weeks)[-1]
+            self.expanded.add('w|' + wk)
+            for dt in weeks[wk]:
+                self.expanded.add('d|' + dt)
+            self.expanded_init = True
+
+        total_circles = 0
+        self.rendering = True
+        try:
+            for wk in sorted(weeks, reverse=True):
+                if wsel and wk != wsel:
+                    continue
+                wdays = sorted(weeks[wk], key=day_key)
+
+                shown_days = []
+                for dt in wdays:
+                    shown = []
+                    for r in plans[dt]['ordered']:
+                        if vsel and r['visit'] != vsel:
+                            continue
+                        shown.append(r)
+                    if shown:
+                        shown_days.append((dt, shown))
+                if not shown_days:
+                    continue
+
+                # week totals use every day, even filtered-out circles
+                w_keys = set()
+                w_info = {}
+                w_km = 0.0
+                w_hrs = 0.0
+                w_over = 0
+                w_n = 0
+                w_vis = 0
+                w_ong = 0
+                for dt in wdays:
+                    p = plans[dt]
+                    w_keys |= p['keys']
+                    for b, v in p['info'].items():
+                        w_info[b] = v
+                    w_km += p['km']
+                    w_hrs += p['hrs']
+                    if p['flags']:
+                        w_over += 1
+                    for r in p['ordered']:
+                        w_n += 1
+                        if r['visit'] == 'Visited':
+                            w_vis += 1
+                        elif r['visit'] == 'Ongoing':
+                            w_ong += 1
+                w_cells, w_maxd = info_totals(w_info)
+                week_texts = [
+                    wk + '  (' + str(len(wdays)) + ' days, '
+                    + str(w_n) + ' circles)',
+                    '', str(len(w_keys)),
+                    str(w_cells) if has_int else '',
+                    str(int(w_maxd)) if has_int else '',
+                    '',
+                    str(w_vis) + '/' + str(w_n) + ' visited',
+                    (str(w_over) + ' day(s) over') if w_over else '', '']
+                wtag = 'w|' + wk
+                week_item = self.add_item(None, week_texts, wtag)
+                fnt = week_item.font(0)
+                fnt.setBold(True)
+                week_item.setFont(0, fnt)
+                week_item.setIcon(6, visit_icon(group_state(w_n, w_vis, w_ong)))
+                if w_over:
+                    week_item.setForeground(7, red)
+
+                for dt, shown in shown_days:
+                    p = plans[dt]
+                    cells, maxd = info_totals(p['info'])
+                    d = QDate.fromString(dt, DATE_FORMAT)
+                    label = dt
+                    if d.isValid():
+                        label = dt + '  (' + d.toString('ddd') + ')'
+                    d_vis = 0
+                    d_ong = 0
+                    for r in p['ordered']:
+                        if r['visit'] == 'Visited':
+                            d_vis += 1
+                        elif r['visit'] == 'Ongoing':
+                            d_ong += 1
+                    flags_txt = ''
+                    if p['flags']:
+                        flags_txt = 'Over: ' + ', '.join(p['flags'])
+                    day_texts = [
+                        label, str(len(p['ordered'])), str(len(p['keys'])),
+                        str(cells) if has_int else '',
+                        str(int(maxd)) if has_int else '',
+                        priority_text(cells) if has_int else '',
+                        str(d_vis) + '/' + str(len(p['ordered'])),
+                        flags_txt, '']
+                    dtag = 'd|' + dt
+                    day_item = self.add_item(week_item, day_texts, dtag)
+                    day_item.setIcon(6, visit_icon(group_state(
+                        len(p['ordered']), d_vis, d_ong)))
+                    if p['flags']:
+                        day_item.setForeground(7, red)
+
+                    rows = list(shown)
+                    if by_priority:
+                        rows.sort(key=lambda r: (
+                            -info_totals(r['bcf_info'])[0],
+                            -info_totals(r['bcf_info'])[1]))
+                    for r in rows:
+                        rc, rm = info_totals(r['bcf_info'])
+                        circle_texts = [
+                            r['site'], str(r['order']),
+                            str(len(r['src_keys'])),
+                            str(rc) if has_int else '',
+                            str(int(rm)) if has_int else '',
+                            priority_text(rc) if has_int else '',
+                            r['visit'], '', r['note']]
+                        citem = self.add_item(day_item, circle_texts,
+                                              'c|' + r['layer'].id())
+                        citem.setIcon(6, visit_icon(r['visit']))
+                        citem.setForeground(
+                            6, QColor(VISIT_COLORS.get(r['visit'], '#78909c')))
+                        total_circles += 1
+                        self.sched_flat.append([
+                            wk, dt, str(r['order']), r['site'],
+                            str(len(r['src_keys'])),
+                            str(rc) if has_int else '',
+                            str(int(rm)) if has_int else '',
+                            priority_text(rc) if has_int else '',
+                            r['visit'], r['note']])
+                    day_item.setExpanded(dtag in self.expanded)
+                week_item.setExpanded(wtag in self.expanded)
+        finally:
+            self.rendering = False
+
+        for c in range(len(SCHED_HEADS)):
+            self.tree.resizeColumnToContents(c)
+        self.tabs.setTabText(2, 'Schedule (' + str(total_circles) + ')')
+        msg = data['msg']
+        if msg:
+            self.status.setText(msg)
+
+    def on_expanded(self, item):
+        if not self.rendering:
+            self.expanded.add(tree_tag(item))
+
+    def on_collapsed(self, item):
+        if not self.rendering:
+            self.expanded.discard(tree_tag(item))
+
+    # ---- schedule tab: working with the selection ----
+
+    def selected_circles(self):
+        project = QgsProject.instance()
+        ids = []
+        for item in self.tree.selectedItems():
+            collect_circle_ids(item, ids)
+        layers = []
+        for lid in ids:
+            lyr = project.mapLayer(lid)
+            if lyr is not None:
+                layers.append(lyr)
+        return layers
+
+    def selected_days(self):
+        days = set()
+        for lyr in self.selected_circles():
+            days.add(circle_info(lyr)[1])
+        return sorted(days)
+
+    def zoom_item(self, item, col):
+        ids = []
+        collect_circle_ids(item, ids)
+        project = QgsProject.instance()
+        layers = []
+        for lid in ids:
+            lyr = project.mapLayer(lid)
+            if lyr is not None:
+                layers.append(lyr)
+        zoom_to_layers(layers)
+
+    def change_date(self):
+        layers = self.selected_circles()
+        if not layers:
+            self.status.setText('Select a week, day or circle in the '
+                                'Schedule tab first.')
+            return
+        today = QDate.currentDate().toString(DATE_FORMAT)
+        label = 'New date (' + DATE_FORMAT.upper() + '):'
+        text, ok = QInputDialog.getText(
+            None, 'Change date', label, text=today)
+        date = QDate.fromString(text, DATE_FORMAT)
+        if not ok or not date.isValid():
+            return
+        for lyr in layers:
+            idx = lyr.fields().indexOf('date')
+            if idx >= 0:
+                changes = {}
+                for f in lyr.getFeatures():
+                    changes[f.id()] = {idx: text}
+                lyr.dataProvider().changeAttributeValues(changes)
+            file_circle(lyr, date)
+        cleanup_groups()
+        self.expanded.add('w|' + week_of(text))
+        self.expanded.add('d|' + text)
+        self.refresh_schedule()
+        self.status.setText('Moved ' + str(len(layers))
+                            + ' circle(s) to ' + text)
+
+    def delete_circles(self):
+        layers = self.selected_circles()
+        if not layers:
+            self.status.setText('Select a week, day or circle in the '
+                                'Schedule tab first.')
+            return
+        msg = ('Remove ' + str(len(layers)) + ' circle layer(s) from the '
+               'project?\n(The saved data stays in ' + GPKG_NAME + '.)')
+        answer = QMessageBox.question(
+            None, 'Delete circles', msg,
+            QMessageBox.Yes | QMessageBox.No)
+        if answer != QMessageBox.Yes:
+            return
+        for lyr in layers:
+            QgsProject.instance().removeMapLayer(lyr.id())
+        cleanup_groups()
+        self.refresh_schedule()
+        self.status.setText('Removed ' + str(len(layers)) + ' circle(s)')
+
+    # ---- visit log ----
+
+    def set_visit(self, status):
+        layers = self.selected_circles()
+        if not layers:
+            self.status.setText('Select a week, day or circle in the '
+                                'Schedule tab first.')
+            return
+        stamp = QDate.currentDate().toString(DATE_FORMAT)
+        for lyr in layers:
+            lyr.setCustomProperty('visit_status', status)
+            if status == 'Planned':
+                lyr.setCustomProperty('visit_logged', '')
+            else:
+                lyr.setCustomProperty('visit_logged', stamp)
+        QgsProject.instance().setDirty(True)
+        self.refresh_schedule()
+        self.status.setText(str(len(layers)) + ' circle(s) marked '
+                            + status + '. Save the project to keep it.')
+
+    def edit_note(self):
+        layers = self.selected_circles()
+        if not layers:
+            self.status.setText('Select a week, day or circle in the '
+                                'Schedule tab first.')
+            return
+        current = layers[0].customProperty('visit_note') or ''
+        label = 'Note for ' + str(len(layers)) + ' circle(s):'
+        text, ok = QInputDialog.getText(
+            None, 'Visit note', label, text=str(current))
+        if not ok:
+            return
+        for lyr in layers:
+            lyr.setCustomProperty('visit_note', text)
+        QgsProject.instance().setDirty(True)
+        self.refresh_schedule()
+
+    # ---- list the sources of the selection ----
+
+    def gather_sources(self, circles, step=None):
+        src_layers = get_source_layers(get_click_layers())
+        seen = {}
+        order = []
+        for clyr in circles:
+            site = circle_info(clyr)[0]
+            shape = circle_shape(clyr)
+            for lyr in src_layers:
+                for f in features_in_shape(lyr, shape, clyr.crs()):
+                    key = (lyr.id(), f.id())
+                    if key not in seen:
+                        seen[key] = [lyr, f, [site]]
+                        order.append(key)
+                    elif site not in seen[key][2]:
+                        seen[key][2].append(site)
+            if step:
+                step()
+        rows = []
+        for key in order:
+            lyr, f, sites = seen[key]
+            rows.append((lyr, f, ', '.join(sites)))
+        return rows
+
+    def list_sources(self):
+        circles = self.selected_circles()
+        if not circles:
+            self.status.setText('Select a week, day or circle in the '
+                                'Schedule tab first.')
+            return
+        days = set()
+        weeks = set()
+        for lyr in circles:
+            dt = circle_info(lyr)[1]
+            days.add(dt)
+            weeks.add(week_of(dt))
+        if len(circles) == 1:
+            label = circle_info(circles[0])[0]
+        elif len(days) == 1:
+            label = sorted(days)[0]
+        elif len(weeks) == 1:
+            label = sorted(weeks)[0]
+        else:
+            label = 'Selected circles'
+        self.busy_start(len(circles) + 1, 'Finding the sources...')
+        try:
+            rows = self.gather_sources(circles, self.busy_step)
+            select_on_map(rows)
+            self.busy_step()
+        except Cancelled:
+            self.status.setText('Cancelled.')
+            return
+        finally:
+            self.busy_end()
+        self.site_rows = []
+        self.fill_sites([])
+        self.last_site = label
+        self.set_sources(rows)
+        self.tabs.setCurrentIndex(1)
+        self.status.setText(
+            label + ': ' + str(len(rows)) + ' sources in '
+            + str(len(circles)) + ' circle(s), duplicates removed')
+
+    # ---- save a tab as a layer ----
+
+    def save_layer(self):
+        project = QgsProject.instance()
+        idx = self.tabs.currentIndex()
+        if idx == 2:
+            self.status.setText('Open the Sites or Sources tab to save '
+                                'a layer.')
+            return
+        is_sites = idx == 0
+        kind = 'Sites' if is_sites else 'Sources'
+        cols = SITE_COLS if is_sites else SRC_COLS
+        count = len(self.site_rows) if is_sites else len(self.src_shown)
+        if count == 0:
+            self.status.setText('Nothing in the ' + kind + ' tab yet.')
+            return
+        if not project.homePath():
+            QMessageBox.warning(None, kind,
+                                'Save your QGIS project first.')
+            return
+
+        site = self.last_site
+        title = kind + ' - ' + site
+
+        names = ['layer']
+        for header, index in cols:
+            names.append(re.sub(r'\W+', '_', header).lower().strip('_'))
+        if not is_sites:
+            names.append('circle_sites')
+        uri = 'Point?crs=EPSG:4326'
+        for n in names:
+            uri = uri + '&field=' + n + ':string'
+        if is_sites:
+            uri = uri + '&field=distance_m:integer'
+        temp = QgsVectorLayer(uri, 'temp', 'memory')
+
+        feats = []
+        if is_sites:
+            for lyr, f, dist in self.site_rows:
+                nf = QgsFeature(temp.fields())
+                pt = wgs_point(lyr, f)
+                nf.setGeometry(QgsGeometry.fromPointXY(pt))
+                attrs = [lyr.name()] + row_values(lyr, f, cols)
+                attrs.append(int(round(dist)))
+                nf.setAttributes(attrs)
+                feats.append(nf)
+        else:
+            for lyr, f, label, vals in self.src_shown:
+                nf = QgsFeature(temp.fields())
+                pt = wgs_point(lyr, f)
+                nf.setGeometry(QgsGeometry.fromPointXY(pt))
+                nf.setAttributes([lyr.name()] + vals + [label])
+                feats.append(nf)
+        temp.dataProvider().addFeatures(feats)
+
+        # replace an older copy for the same site
+        key = kind + '|' + site
+        for old in list(project.mapLayers().values()):
+            if old.customProperty('sources_of') == key:
+                project.removeMapLayer(old.id())
+
+        path = os.path.join(project.homePath(), SAVED_GPKG)
+        table = re.sub(r'\W+', '_', title)
+        writer = QgsVectorFileWriter
+        opts = writer.SaveVectorOptions()
+        opts.driverName = 'GPKG'
+        opts.layerName = table
+        if os.path.exists(path):
+            opts.actionOnExistingFile = writer.CreateOrOverwriteLayer
+        ctx = project.transformContext()
+        result = writer.writeAsVectorFormatV3(temp, path, ctx, opts)
+        if result[0] != writer.NoError:
+            QMessageBox.warning(None, kind, str(result[1]))
+            return
+
+        new_layer = QgsVectorLayer(path + '|layername=' + table,
+                                   title, 'ogr')
+        new_layer.setCustomProperty('sources_of', key)
+        project.addMapLayer(new_layer)
+        self.status.setText('Saved layer: ' + title)
+
+
+class SiteCirclesTool:
+    """Builds the panel on load, cleans up on unload."""
+    name = 'Site Circles'
+
+    def __init__(self, host):
+        self.host = host
+        self.panel = None
+        self.connections = []
+
+    def _connect(self, signal, slot):
+        signal.connect(slot)
+        self.connections.append((signal, slot))
+
+    def load(self):
+        panel = SiteCirclesPanel()
+        self.panel = panel
+        SC['panel'] = panel
+        self.host.docks.add(panel)
+        self.action = QAction(make_icon(False), self.name, iface.mainWindow())
+        self.action.setToolTip('Show or hide the Site Circles panel')
+        self.action.triggered.connect(self.toggle)
+        self.host.add_action(self.action, PANEL_SHORTCUT)
+
+        # recolour the circles whenever the basemap changes
+        project = QgsProject.instance()
+        self._connect(project.layerTreeRoot().visibilityChanged,
+                      queue_color_update)
+        self._connect(iface.mapCanvas().layersChanged, queue_color_update)
+        self._connect(project.readProject, queue_color_update)
+        self._connect(project.readProject, panel.restore_choices)
+        panel.restore_choices()
+        queue_color_update()
+
+    def toggle(self, *args):
+        self.host.docks.toggle(self.panel)
+
+    def unload(self):
+        for signal, slot in self.connections:
+            try:
+                signal.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+        self.connections = []
+        if 'timer' in SC:
+            SC['timer'].stop()
+        canvas = iface.mapCanvas()
+        for tool in (self.panel.tool_add, self.panel.tool_sel):
+            if canvas.mapTool() == tool:
+                canvas.unsetMapTool(tool)
+        self.panel.progress.cancel()
+        self.action.deleteLater()
+        self.host.docks.remove(self.panel)
+        self.panel = None
+        SC.clear()

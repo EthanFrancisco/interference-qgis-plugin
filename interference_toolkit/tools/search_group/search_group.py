@@ -12,13 +12,15 @@ from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox,
                                  QWidget)
 from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException,
                        QgsFeatureRequest, QgsProject, QgsReadWriteContext, QgsRectangle,
-                       QgsRuleBasedRenderer, QgsVectorLayer, NULL)
+                       QgsRuleBasedRenderer, QgsVectorLayer, QgsWkbTypes, NULL)
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.PyQt.QtWidgets import QFormLayout
 from qgis.utils import iface
 
+from ...layer_cache import LAYERS
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
+from ..site_circles.site_circles import build_places, needs_places
 
 SETTING = "search_group/last_group"
 MAX_ROWS = 1000
@@ -26,6 +28,80 @@ HISTORY = "search_group/history"
 MAX_HISTORY = 10
 SHORTCUT = "Ctrl+Alt+F"
 ICON_PATH = os.path.join(os.path.dirname(__file__), "search_group.svg")
+
+
+STEP = 500                # rows to read at a time
+KEEP_TEXT = 500000        # the text of larger layers is read again for each search, it would take too much memory
+
+
+def read_text(layer):
+    """Every row as text, for LAYERS: [(feature ids, rows)]. The columns of a row are joined with \x1f."""
+    out = []
+    for ids, rows in _read_blocks(layer):
+        out.append((ids, rows))
+        yield
+    return out
+
+
+def _read_blocks(layer):
+    ids, rows = [], []
+    for feature in layer.getFeatures(QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry)):
+        ids.append(feature.id())
+        rows.append("\x1f".join(["" if v == NULL else str(v) for v in feature.attributes()]))
+        if len(ids) == STEP:
+            yield ids, rows
+            ids, rows = [], []
+    if ids:
+        yield ids, rows
+
+
+def text_blocks(layer, tick):
+    """The rows of a layer as text. Reading a layer takes most of a search, so the next search uses the same text."""
+    if 0 <= layer.featureCount() <= KEEP_TEXT:
+        yield from LAYERS.read(layer, "text", read_text, tick) or []
+        return
+    for block in _read_blocks(layer):
+        if not tick():
+            return
+        yield block
+
+
+def candidates(blocks, any_term, progress):
+    """(feature id, columns) of each row that holds a term somewhere."""
+    for ids, rows in blocks:
+        if progress.canceled:
+            return
+        progress.pump()
+        if any_term("\n".join(rows).lower()):
+            for fid, text in zip(ids, rows):
+                if any_term(text.lower()):
+                    yield fid, text.split("\x1f")
+
+
+def zoom_to_feature(layer, feature):
+    """What zoomToFeatureIds() of the map does. That reads a layer without a spatial index twice, which takes
+    seconds with a large CSV file, so those use the index that the plugin has made."""
+    canvas = iface.mapCanvas()
+    if not needs_places(layer) or layer.geometryType() != QgsWkbTypes.PointGeometry or not feature.hasGeometry():
+        canvas.zoomToFeatureIds(layer, [feature.id()])
+        return
+    index = LAYERS.get(layer, "places", build_places)[0]
+    here = feature.geometry().boundingBox().center()
+    around = canvas.mapSettings().mapToLayerCoordinates(layer, canvas.extent()).scaled(0.05, here)
+    nearest, count = None, 0
+    while nearest is None and count < 1000:   # more and more, as many cells can share one place
+        count = count * 4 or 16
+        spots = [index.geometry(i).boundingBox().center() for i in index.nearestNeighbor(here, count)]
+        spots = [p for p in spots if here.sqrDist(p) > 1e-15]
+        nearest = min(spots, key=here.sqrDist, default=None)
+    if nearest is not None and not around.contains(nearest):
+        nearest = None
+    center = canvas.mapSettings().layerToMapCoordinates(layer, here)
+    box = QgsRectangle(center, center)
+    if nearest is not None:                   # close enough to see it apart from the one beside it
+        box.combineExtentWith(canvas.mapSettings().layerToMapCoordinates(layer, nearest))
+        box.scale(5, center)
+    canvas.zoomToFeatureExtent(box)
 
 
 def with_progress(task):
@@ -227,40 +303,33 @@ class SearchGroupPage(QWidget):
             if field and field not in names:
                 continue
 
-            request = QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry)
-            if field:
-                request.setSubsetOfAttributes([field], layer.fields())
-
             columns = [(name, layer.fields().indexOf(name)) for name in ([field] if field else names)]
             ids = []
             progress.label.setText(f"Searching {layer.name()}...")
-            for feature in layer.getFeatures(request):
-                done += 1
-                if done % 200 == 0:
-                    progress.update_to(done)
-                    if progress.canceled:
-                        break
-                row = feature.attributes()
-                # one look at the whole row: most rows hold none of the terms
-                whole = "\n".join([str(row[i]) for _, i in columns]).lower()
-                if not any_term(whole):
-                    continue
+
+            def tick():
+                nonlocal done
+                done += STEP
+                progress.update_to(min(done, total))
+                return not progress.canceled
+
+            for fid, row in candidates(text_blocks(layer, tick), any_term, progress):
                 first = None
                 for name, i in columns:
                     value = row[i]
-                    if value == NULL:
+                    if not value:             # empty, or NULL
                         continue
-                    text = str(value).strip().lower()
+                    text = value.strip().lower()
                     if exact:
                         hits = [text] if text in terms else []
                     else:
                         hits = [t for t in terms if t in text] if any_term(text) else []
                     if hits:
                         found.update(hits)
-                        first = first or (name, str(value))
+                        first = first or (name, value)
                 if first:
-                    ids.append(feature.id())
-                    self.matches.append((layer.id(), feature.id()) + first)
+                    ids.append(fid)
+                    self.matches.append((layer.id(), fid) + first)
                     if len(self.matches) <= MAX_ROWS:
                         item = QTreeWidgetItem([layer.name(), f"{first[0]}: {first[1]}"])
                         item.setData(0, Qt.ItemDataRole.UserRole, len(self.matches) - 1)
@@ -315,6 +384,14 @@ class SearchGroupPage(QWidget):
             try:
                 area = view.transformBoundingBox(canvas.extent())
                 found = []
+                if needs_places(layer):       # asking the layer would read the whole file again
+                    index = LAYERS.get(layer, "places", build_places)[0]
+                    chosen = set(layer.selectedFeatureIds())
+                    for i in index.intersects(area):
+                        if i in chosen and len(points) + len(found) < motion.MAX_PULSES:
+                            found.append(index.geometry(i).pointOnSurface().asPoint())
+                    points += motion.to_map(found, layer.crs())
+                    continue
                 for feature in layer.getSelectedFeatures(QgsFeatureRequest(area)):
                     if feature.hasGeometry():
                         found.append(feature.geometry().pointOnSurface().asPoint())
@@ -515,7 +592,7 @@ class SearchGroupPage(QWidget):
     def go_to(self, item, column=0):
         layer, feature = self.lookup(item.data(0, Qt.ItemDataRole.UserRole))
         if feature is not None and layer.isSpatial():
-            iface.mapCanvas().zoomToFeatureIds(layer, [feature.id()])
+            zoom_to_feature(layer, feature)
             if motion.enabled() and feature.hasGeometry():
                 spot = feature.geometry().pointOnSurface().asPoint()
                 motion.play(motion.LockOn(motion.to_map([spot], layer.crs())[0]), 0.15)
@@ -538,7 +615,12 @@ class SearchGroupPage(QWidget):
                 continue
             transform = QgsCoordinateTransform(
                 layer.crs(), canvas.mapSettings().destinationCrs(), QgsProject.instance())
-            for feature in layer.getFeatures(QgsFeatureRequest().setFilterFids(ids)):
+            if needs_places(layer):
+                index = LAYERS.get(layer, "places", build_places)[0]
+                places = set(index.intersects(layer.extent().buffered(1))).intersection(ids)
+                boxes += [transform.transformBoundingBox(index.geometry(i).boundingBox()) for i in places]
+                continue
+            for feature in layer.getFeatures(QgsFeatureRequest().setFilterFids(ids).setNoAttributes()):
                 if feature.hasGeometry():
                     boxes.append(transform.transformBoundingBox(
                         feature.geometry().boundingBox()))

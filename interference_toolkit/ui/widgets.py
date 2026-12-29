@@ -248,6 +248,10 @@ class InlineProgress(QWidget):
             QApplication.processEvents()
             self.pumped = time.monotonic()
 
+    def pump(self):
+        """The work goes on, but there is no new number to show."""
+        self.update_to(self.bar.value())
+
     def cancel(self, *args):
         self.canceled = True
 

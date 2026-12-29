@@ -132,6 +132,23 @@ class LayerCache:
             entry.values[name] = finish(entry.started.pop(name, None) or build(layer))
         return entry.values[name]
 
+    def has(self, layer, name):
+        return name in self._entry(layer).values
+
+    def read(self, layer, name, build, tick):
+        """Like get(), and calls tick() between the steps. None when tick() says False: stop."""
+        if not self.has(layer, name):
+            steps = build(layer)
+            while True:
+                try:
+                    next(steps)
+                except StopIteration as end:
+                    self._entry(layer).values[name] = end.value
+                    return end.value
+                if not tick():
+                    return None
+        return self._entry(layer).values[name]
+
     def warm(self, layer, name, build):
         if (layer.id(), name) not in [q[:2] for q in self.queue]:
             self.queue.append((layer.id(), name, build))

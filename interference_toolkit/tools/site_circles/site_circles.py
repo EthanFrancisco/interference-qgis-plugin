@@ -367,7 +367,9 @@ def build_places(lyr):
 
 
 def needs_places(lyr):
-    return lyr.hasSpatialIndex() != QgsFeatureSource.SpatialIndexPresent
+    """Only layers that say they have no index. Others may be on a server,
+    and must not be read as a whole for this."""
+    return lyr.hasSpatialIndex() == QgsFeatureSource.SpatialIndexNotPresent
 
 
 def warm_up():

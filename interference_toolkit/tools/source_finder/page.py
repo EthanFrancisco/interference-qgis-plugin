@@ -36,6 +36,11 @@ class LocatePage(QWidget):
         self.tree.customContextMenuRequested.connect(self.menu)
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
+        self.run_button = QPushButton("Choose files and run")
+        self.run_button.setObjectName("primary")
+        self.run_button.setToolTip("Opens the wedge block diagram. The search starts when its run is done")
+        self.run_button.clicked.connect(self.open_wedges)
+        lay.addWidget(self.run_button)
         self.plan_button = QPushButton("Plan this source")
         self.plan_button.setObjectName("primary")
         self.plan_button.setToolTip("Add a circle around the likely source, on the date set in Site Circles")
@@ -57,10 +62,14 @@ class LocatePage(QWidget):
         self.shell.header.set_count(counts["Strong"] + counts["Fair"])
         self.bar.set_parts([(k, counts[k], layers.COLORS[k]) for k in ("Strong", "Fair", "Weak")])
         self.weak.setVisible(counts["Weak"] > 0)
+        self.run_button.setVisible(not self.found)
+        self.plan_button.setVisible(bool(self.found))
+        self.sites_button.setVisible(bool(self.found))
         if self.found:
             self.status.setText("%s: strong and fair spots are worth a drive test. Check them on the map first." % self.week)
         else:
-            self.status.setText("No likely sources yet. Run the wedges and they are searched right after.")
+            self.status.setText("No likely sources yet. Choose the weekly and masterlist files and press Run. "
+                                "The search starts by itself when the wedges are done.")
         self.fill()
 
     def fill(self, *args):
@@ -79,7 +88,13 @@ class LocatePage(QWidget):
         for c in range(6):
             self.tree.resizeColumnToContents(c)
         if self.found and not self.tree.topLevelItemCount():
-            self.status.setText("%s: only weak guesses, too few cells point to one place." % self.week)
+            self.status.setText("%s: only weak guesses, too few cells point to one place. "
+                                "Tick the box to see them." % self.week)
+
+    def open_wedges(self, *args):
+        tool = self.host.tool("cells_interfered_wedge")
+        if tool is not None:
+            tool.show()
 
     def chosen(self):
         item = self.tree.currentItem()

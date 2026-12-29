@@ -22,7 +22,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 ## Test
 
-`tests/run.sh` (or `tests/run.sh dark`) installs the ZIP into a throwaway QGIS profile, uses every tool on made-up data, then reloads and unloads the plugin. It needs `qgis` and `xvfb-run`.
+`tests/run.sh` (or `tests/run.sh dark`) installs the ZIP into a throwaway QGIS profile over version 1.1.0 without a restart, uses every tool on made-up data, then reloads and unloads the plugin. It needs `qgis` and `xvfb-run`.
 
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 

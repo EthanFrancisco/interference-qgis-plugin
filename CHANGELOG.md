@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1 (2026-12-29)
+
+### Fixed
+- Updating without restarting QGIS mixed old and new code, which gave the error *'SiteCirclesTool' object has no attribute 'site_info'* and kept Source Finder from starting.
+
+### Added
+- The empty Locate page has a button, *Choose files and run*, that opens the wedge block diagram.
+
 ## 1.2.0 (2026-12-29)
 
 ### Added

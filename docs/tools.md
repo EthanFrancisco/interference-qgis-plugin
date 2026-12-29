@@ -26,7 +26,7 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 ## Source Finder (Ctrl+Alt+L)
 
-It starts by itself after a wedge run, and the result is on the **Locate** page.
+It starts by itself after a wedge run (**Choose files and run** on the empty page opens it), and the result is on the **Locate** page.
 
 1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hidden at first.
 2. Click a spot to zoom to it. The sites it explains pulse on the map.

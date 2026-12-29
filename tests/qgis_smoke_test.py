@@ -66,7 +66,16 @@ def main():
     if OLD:
         for z in OLD.split(','): pyplugin_installer.instance().installFromZipFile(z)
         L('old active',qgis.utils.active_plugins)
+    if os.environ.get('T_PREV'):           # an update without a restart, as many people do it
+        pyplugin_installer.instance().installFromZipFile(os.environ['T_PREV']); pump(1)
+        ok('previous release active','interference_toolkit' in qgis.utils.active_plugins); flush()
     pyplugin_installer.instance().installFromZipFile(os.environ['T_ZIP'])
+    if 'interference_toolkit' not in qgis.utils.active_plugins:      # QGIS leaves an updated plugin off: tick it again
+        qgis.utils.loadPlugin('interference_toolkit'); qgis.utils.startPlugin('interference_toolkit'); L('ticked again')
+    flush()
+    try: qgis.utils.plugins['interference_toolkit'].show_site('X'); qgis.utils.plugins['interference_toolkit'].card.close_card(); err=''
+    except Exception as e: err=repr(e)
+    ok('site card works after the update',not err,err)
     for d in QApplication.topLevelWidgets():
         if isinstance(d,QMessageBox): L('BOX',d.text())
     ok('installed and active','interference_toolkit' in qgis.utils.active_plugins)
@@ -147,13 +156,14 @@ def main():
     from interference_toolkit.tools.cells_interfered_wedge import core as WC
     ok('header dates',[str(x) for x in WC.header_dates(['21-Dec','22-Dec'],__import__('datetime').date(2027,1,3))]==['2026-12-21','2026-12-22'] and WC.header_dates(['13/12/2026','14/12/2026'])[0].month==12 and WC.header_dates(['1/2/2026','5/9/2026'])==[])
     tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb))
-    src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
+    T.panel.open('source_finder'); pump(.5); shot(T.panel,'locate_empty') if not sf.page.found else None
+    ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
     while sf.task is not None and time.time()-t0<30: pump(.2)
     w.close(); pump(1); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
     ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))
     P=QgsProject.instance(); ok('finder layers',all(len(P.mapLayersByName(n))==1 for n in (SL.POINTS,SL.HEAT)))
     sm=P.mapLayersByName(SL.HEAT)[0].dataProvider().sample(found[0]['place'],1); ok('heat is under the source',sm[1] and sm[0]>SC2.FAIR,sm)
-    sf.page.tree.setCurrentItem(sf.page.tree.topLevelItem(0)); sf.page.zoom(); pump(2); shot(win,'finder_win'); shot(T.panel,'finder')
+    ok('results replace the run button',not sf.page.run_button.isVisible() and sf.page.plan_button.isVisible()); sf.page.tree.setCurrentItem(sf.page.tree.topLevelItem(0)); sf.page.zoom(); pump(2); shot(win,'finder_win'); shot(T.panel,'finder')
     n0=len(M.circle_layers()); sf.page.plan(); pump(1); ok('plan the source',len(M.circle_layers())==n0+1 and any('Source near' in str(l.customProperty('circle_site')) for l in M.circle_layers()),c.status.text())
     b=found[0]['sites'][0]; T.show_site(b); card=T.card; ok('card without the Sites layer',card.isVisible() and 'dBm' in card.values['Interfered'].text() and card.values['Likely source'].text().startswith(found[0]['rating']) and card.zoom_button.isEnabled() and not card.plan_button.isEnabled(),[v.text() for v in card.values.values()])
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')

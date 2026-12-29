@@ -205,7 +205,7 @@ def weeks(T, sites):
     page.search.clear()
     act("Show only one state", lambda: page.state.setCurrentIndex(1))
     page.state.setCurrentIndex(0)
-    act("Sort by site", lambda: page.tree.sortByColumn(0, Qt.AscendingOrder))
+    act("Sort by site", lambda: page.tree.sortByColumn(0, Qt.SortOrder.AscendingOrder))
     act("Click a site in Weeks", lambda: page.zoom(page.tree.topLevelItem(5)))
     act("Click another site in Weeks", lambda: page.zoom(page.tree.topLevelItem(9)))
     act("Play all weeks", lambda: page.play.setChecked(True), 14)

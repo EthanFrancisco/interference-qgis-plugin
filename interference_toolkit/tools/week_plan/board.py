@@ -507,7 +507,7 @@ class Board(QDockWidget):
                         break                 # make_circle has said why
                     self.drafts.pop(i, None)
                     saved += 1
-                    QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)    # they appear one by one
+                    QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)    # they appear one by one
         finally:
             self.busy = False
         panel.sched_dirty = True

@@ -560,7 +560,7 @@ class QuietMap:
                 end = time.monotonic() + limit
                 while canvas.isDrawing() and time.monotonic() < end:
                     QApplication.processEvents(
-                        QEventLoop.ExcludeUserInputEvents, 10)
+                        QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents, 10)
                 if canvas.isDrawing():      # a slow map, for example tiles
                     canvas.stopRendering()
                     time.sleep(0.05)

@@ -1,6 +1,6 @@
 # Interference Toolkit
 
-One QGIS plugin with the interference team's tools. QGIS 3.22 or later (3.x).
+One QGIS plugin with the interference team's tools. QGIS 3.22 or later, or QGIS 4.
 
 | Tool | What it does | Shortcut |
 |---|---|---|

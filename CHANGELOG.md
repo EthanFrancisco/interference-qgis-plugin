@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 (2026-12-30)
+
+### Added
+- **QGIS 4.** The same ZIP now runs on QGIS 3.22 and newer and on QGIS 4 (issue 15). Before, the plugin did not start there. Tested with every tool on 3.34 and 4.4.1, now also with right-click menus, a click on the map with the circle tool, and zooming in the wedge diagram. Nothing works differently on QGIS 3.
+
 ## 1.3.1 (2026-12-30)
 
 Makes the new pages of 1.3.0 as quick as the rest, and fixes one bug. The results are the same as in 1.3.0. Measured in QGIS 3.34 on Linux with an invented network of 206,700 cells, 22,966 sites, 12 saved weeks and 75 circles (`T_PART=weeks tests/speed.sh`).

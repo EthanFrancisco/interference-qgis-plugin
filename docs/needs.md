@@ -45,7 +45,7 @@ These came up while Site Circles was being planned.
 - Source checklist for each circle: found, not found, cleared
 - Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)
 - Back up the visit log beside the project
-- Support QGIS 4 (needed by about March 2027, when the long-term version moves to it)
+- ~~Support QGIS 4~~: done in 1.3.2
 - Publish on plugins.qgis.org (needs a contact email and a public repository)
 
 ## Second round of ideas (2026-12-29), waiting for a pick

@@ -40,3 +40,9 @@ GitHub Actions runs both on every pull request that touches the plugin, in QGIS 
 2. Run the tests in light and dark.
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
 4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.
+
+## Issues
+
+- One label says what kind it is: `bug`, `enhancement`, or `enhancement` with `idea` while it still waits for a pick.
+- `tool: ...` labels say which tool it is about. Others are `performance`, `compatibility` and `tests and releases`.
+- A [milestone](https://github.com/EthanFrancisco/interference-qgis-plugin/milestones) is one coming version. Ideas get one only after they are picked. Close it when the version is released.

@@ -44,3 +44,16 @@ These came up while Site Circles was being planned.
 - Back up the visit log beside the project
 - Support QGIS 4 (needed by about March 2027, when the long-term version moves to it)
 - Publish on plugins.qgis.org (needs a contact email and a public repository)
+
+## Second round of ideas (2026-12-29), waiting for a pick
+
+Each has an issue with the [`idea` label](https://github.com/EthanFrancisco/interference-qgis-plugin/issues?q=label%3Aidea). The tries behind them are in [`experiments/`](../experiments/README.md).
+
+- Check known sources first (#2)
+- Warn when a whole area goes bad on one band (#3)
+- Use four weeks of daily levels to find sources Locate misses (#4)
+- Score Locate against sources the team already found (#5)
+- Rank sites by how much customers feel it (#6)
+- Say what to look for on each band (#7)
+
+Tried and dropped: telling a fault at the site from an outside source by levels alone.

@@ -2,6 +2,8 @@
 from qgis.PyQt.QtCore import QObject, Qt, QTimer
 from qgis.PyQt.QtWidgets import QDockWidget
 
+from .layer_cache import heavy
+
 # Where the side panel goes:
 #   'tab'   = share one tab group with the other right-hand panels
 #   'float' = a free window you can drag next to the map
@@ -37,6 +39,11 @@ class DockManager(QObject):
         panel.deleteLater()
 
     # ---------- placement ----------
+    def docks(self):
+        """Every dock of the main window. Without FindDirectChildrenOnly Qt looks through all of QGIS, thousands of
+        widgets, and while a background task runs that stops QGIS for seconds."""
+        return self.main.findChildren(QDockWidget, "", Qt.FindDirectChildrenOnly)
+
     def on_right(self, dock):
         return (not dock.isFloating()
                 and self.main.dockWidgetArea(dock) == Qt.RightDockWidgetArea)
@@ -51,7 +58,7 @@ class DockManager(QObject):
             return
         if self.main.tabifiedDockWidgets(panel):
             return                            # already sharing a tab group
-        for other in self.main.findChildren(QDockWidget):
+        for other in self.docks():
             if other is not panel and other.isVisible() and self.on_right(other):
                 self.main.tabifyDockWidget(other, panel)
                 panel.raise_()
@@ -59,9 +66,9 @@ class DockManager(QObject):
 
     def watch(self):
         """Hook every dock, so one that opens later joins the tabs instead of stacking."""
-        if PANEL_MODE != 'tab':
+        if PANEL_MODE != 'tab' or heavy():    # a later turn will do
             return
-        for dock in self.main.findChildren(QDockWidget):
+        for dock in self.docks():
             if dock in self.watched:
                 continue
 

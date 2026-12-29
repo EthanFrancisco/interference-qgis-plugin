@@ -16,6 +16,7 @@ from qgis.PyQt.QtWidgets import (
 from qgis.core import QgsSettings
 from qgis.utils import iface
 
+from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, is_dark_theme, make_style
 from . import core, layers
 from . import stage as stage_mod
@@ -150,12 +151,14 @@ def make_table(headers, numeric=(), on_click=None):
     return view
 
 
-def set_table(view, rows, payload=None):
+def set_table(view, rows, payload=None, fit=True):
+    """fit=False keeps the widths of the columns, for a search that shows part of the same rows."""
     view.proxy.sort(-1)                       # back to file order, no sorting work while filling
     view.sort_state = [-1, Qt.SortOrder.AscendingOrder]
     view.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
     view.src.set_rows(rows, payload)
-    view.resizeColumnsToContents()
+    if fit:
+        view.resizeColumnsToContents()
     view.horizontalHeader().setStretchLastSection(True)
 
 
@@ -501,7 +504,8 @@ class WedgeWindow(QWidget):
         if self._cur is None:
             return
         self.stage.progress(self._cur, (done / total) if total else 1.0)
-        if time.monotonic() - self._last_pump > 0.03:
+        # drawing takes at most a quarter of the time, so a large screen does not slow the run down
+        if time.monotonic() - self._last_pump > max(0.04, 4 * self.stage.paint_ema):
             self._pump()
         if self.cancel_flag:
             raise Cancelled()
@@ -574,6 +578,7 @@ class WedgeWindow(QWidget):
         self._open_results(False)
         self._reset_stage()
         self._set_busy(True)
+        heavy_start()
         try:
             self.begin("read_w")
             c = core.DEFAULT_COLS
@@ -611,10 +616,12 @@ class WedgeWindow(QWidget):
                 self.end("layers", "table + wedge layer added to the project", {})
 
             self.fill_tables(res)
+            self._pump()                      # a breath between the long steps, so the window keeps moving
             self.fill_summary(res, settings, stamp, out_dir)
             st = res["stats"]
             self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. Click a wedge row to zoom to it on the map."
                                 % (format(st["wedges"], ","), format(st["weekly_kept"], ","), format(st["unmatched_cells"], ",")))
+            self._pump()
             self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)
             self.stage.celebrate()
             self.drawer.setText(self._drawer_text())
@@ -634,6 +641,7 @@ class WedgeWindow(QWidget):
             except Exception:
                 pass
         finally:
+            heavy_end()
             self._set_busy(False)
 
     def replay(self):
@@ -674,15 +682,16 @@ class WedgeWindow(QWidget):
     def fill_tables(self, res):
         for v in (self.unm_table, self.attr_table):
             v.search_box.clear()
-        self.show_wedges()
+        self.show_wedges(None)
         rows = [(r.get(res["unmatched_cell_col"], ""), r.get(res["unmatched_bcf_col"], "") if res["unmatched_bcf_col"] else "",
                  r.get(res["unmatched_days_col"], "")) for r in res["unmatched"]]
         set_table(self.unm_table, rows)
         self.tabs.setTabText(1, "Unmatched (%d)" % len(rows))
+        self._pump()
         set_table(self.attr_table, res["table_rows"])
         self.tabs.setTabText(2, "Table (%d)" % len(res["table_rows"]))
 
-    def show_wedges(self, *args):
+    def show_wedges(self, text=None):
         if not self.res:
             return
         q = self.f_search.text().strip().lower()
@@ -693,7 +702,7 @@ class WedgeWindow(QWidget):
             rows.append((w["cell"], w["bcf"], w["band"], "%.0f" % w["azimuth"], w["beam_type"],
                          "%g" % w["beam_width"], w["matched_by"], w["days"]))
             payload.append(i)
-        set_table(self.wedge_table, rows, payload)
+        set_table(self.wedge_table, rows, payload, fit=text is None)
         self.tabs.setTabText(0, "Wedges (%d)" % len(rows))
 
     def site_wedges(self, i):

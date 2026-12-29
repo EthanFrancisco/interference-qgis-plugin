@@ -3,6 +3,7 @@
 Everything is painted by hand on one widget so it can glow, stream data along the arrows, ripple,
 sparkle and draw the finished wedges on a small map. Logical size is LW x LH and it scales to fit.
 """
+import bisect
 import math
 import random
 import time
@@ -122,13 +123,14 @@ STEP_TITLES = {k: t for k, t, _ in core.STEP_DEFS}
 
 
 class Particle:
-    __slots__ = ("kind", "path", "t", "dur", "col", "size", "x", "y", "vx", "vy", "life", "age", "rot", "vrot", "delay")
+    __slots__ = ("kind", "path", "t", "dur", "col", "size", "x", "y", "vx", "vy", "life", "age", "rot", "vrot", "delay", "calm")
 
     def __init__(self, kind, col, size=3.0, **kw):
         self.kind, self.col, self.size = kind, col, size
         self.path, self.t, self.dur = None, 0.0, 1.0
         self.x = self.y = self.vx = self.vy = self.rot = self.vrot = 0.0
         self.life, self.age, self.delay = 1.0, 0.0, 0.0
+        self.calm = False                       # only there to look alive while nothing runs
         for k, v in kw.items():
             setattr(self, k, v)
 
@@ -177,6 +179,7 @@ class Stage(QWidget):
         self.rand = random.Random(7)
         self.grid = None
         self._bg, self._bgkey = None, None
+        self._still, self._stillkey, self._quiet = None, None, 0.0
         self._fonts, self._fms, self._elide = {}, {}, {}
         self.lowq, self.paint_ema, self._interval = False, 0.012, 33
         self.twinkle = [(self.rand.random() * LW, self.rand.random() * LH, self.rand.random() * 6.28)
@@ -281,6 +284,7 @@ class Stage(QWidget):
         self.sub[bid] = text
 
     def reset_visuals(self):
+        self._quiet = 0.0
         self.counts = {}
         self.particles, self.ripples, self.queue = [], [], []
         self.group_done, self.celebrate_t = {}, 0.0
@@ -303,6 +307,7 @@ class Stage(QWidget):
         self.update()
 
     def begin(self, key):
+        self._quiet = 0.0
         r = self.index.get(key)
         if r:
             r.state, r.t0, r.frac, r.detail = ACTIVE, time.monotonic(), None, ""
@@ -332,6 +337,7 @@ class Stage(QWidget):
         self._finish(key, ERROR, detail)
 
     def _finish(self, key, state, detail):
+        self._quiet = 0.0
         r = self.index.get(key)
         if r:
             now = time.monotonic()
@@ -360,6 +366,7 @@ class Stage(QWidget):
 
     def feed(self, key, d):
         """Called when a step finishes with its numbers."""
+        self._quiet = 0.0
         d = d or {}
         now = time.monotonic()
         cnt = lambda b, v: self.counts.__setitem__(b, (v, now))
@@ -465,6 +472,7 @@ class Stage(QWidget):
                for i, w in enumerate(wedges)]
         pts.sort(key=lambda t: t[0])
         self.map_pts = pts
+        self.map_xs = [t[0] for t in pts]
         self.map_by_orig = {t[5][5]: k for k, t in enumerate(pts)}
         self.map_sites = {}
         for k, t in enumerate(pts):
@@ -505,9 +513,11 @@ class Stage(QWidget):
         for i, (a, b, _) in enumerate(EDGE_DEFS):
             if states.get(b, states["wedgeout"]) == ACTIVE and self.rand.random() < dt * 7:
                 self.particles.append(Particle("flow", GREEN_HI, 3.0, path=self.samples[i], dur=0.8))
-        if not any(r.state == ACTIVE for r in self.rows) and self.rand.random() < dt * 1.6:    # ambient life
+        # someone is working in another window: draw nothing there, so QGIS stays quick
+        away = not self.isActiveWindow()
+        if not away and not any(r.state == ACTIVE for r in self.rows) and self.rand.random() < dt * 1.6:    # ambient life
             i = self.rand.randrange(len(self.paths))
-            self.particles.append(Particle("flow", _ne(110), 2.2, path=self.samples[i], dur=1.6))
+            self.particles.append(Particle("flow", _ne(110), 2.2, path=self.samples[i], dur=1.6, calm=True))
         keep = []
         for p in self.particles:
             if p.delay > 0:
@@ -540,14 +550,19 @@ class Stage(QWidget):
             moving = moving or any(abs(v / (sum(x[1] for x in b.target) or 1.0) - sh) > 0.002
                                    for (_, v, _), sh in zip(b.target, b.shown))
         # busy: full speed. idle: just a gentle ambient refresh, so QGIS is not kept busy for nothing
-        busy = (self.particles or self.ripples or moving or any(r.state == ACTIVE for r in self.rows)
+        busy = (any(not q.calm for q in self.particles) or self.ripples or moving or any(r.state == ACTIVE for r in self.rows)
                 or (self.celebrate_t and now - self.celebrate_t < 3.0) or (self.map_t0 and now - self.map_t0 < 3.2)
                 or any(now - t0 < 1.2 for t0 in self.group_done.values()))
-        want = (50 if self.lowq else 33) if busy else (90 if self.map_pts and self.map_t0 else 160)
+        if busy:
+            self._quiet = 0.0
+        elif not self._quiet:
+            self._quiet = now
+        want = (50 if self.lowq else 33) if busy else 400 if away else 50 if self.particles else 160
         if want != self._interval:
             self._interval = want
             self.timer.setInterval(want)
-        self.update()
+        if want < 400:
+            self.update()
 
     # ------------------------------------------------------------ state helpers
     def _bstate(self, bid, now):
@@ -633,11 +648,14 @@ class Stage(QWidget):
                 p.setBrush(QColor(170, 200, 255, int(70 + 60 * math.sin(now * 1.6 + ph))))
                 p.drawEllipse(QPointF(x, y), 1.6, 1.6)
 
-        states = {b: self._bstate(b, now) for b in BLOCK}
-        self._paint_groups(p, now, states)
-        self._paint_edges(p, now, states)
-        self._paint_blocks(p, now, states)
-        self._paint_dash(p, now)
+        if self._quiet and now - self._quiet > 1.5:
+            p.save()
+            p.resetTransform()
+            p.drawPixmap(0, 0, self._still_picture(now))
+            p.restore()
+        else:
+            self._still = None
+            self._paint_diagram(p, now)
         self._paint_map(p, now)
         self._paint_particles(p, now)
         self._paint_ripples(p, now)
@@ -654,6 +672,33 @@ class Stage(QWidget):
             self.lowq = True
         elif self.lowq and self.paint_ema < 0.016:
             self.lowq = False
+
+    def _paint_diagram(self, p, now):
+        states = {b: self._bstate(b, now) for b in BLOCK}
+        self._paint_groups(p, now, states)
+        self._paint_edges(p, now, states)
+        self._paint_blocks(p, now, states)
+        self._paint_dash(p, now)
+
+    def _still_picture(self, now):
+        """The blocks, arrows and numbers while nothing moves: painted once, until something in them changes."""
+        dpr = self.devicePixelRatioF()
+        key = (self.width(), self.height(), DARK, dpr, self.lowq, self.hover, self.min_days, tuple(self.cols),
+               tuple(self.sub.items()), tuple(self.counts.items()), tuple((r.state, r.title, r.detail) for r in self.rows))
+        if self._still is None or self._stillkey != key:
+            pm = QPixmap(int(self.width() * dpr) + 1, int(self.height() * dpr) + 1)
+            pm.setDevicePixelRatio(dpr)
+            pm.fill(Qt.GlobalColor.transparent)
+            q = QPainter(pm)
+            q.setRenderHint(QPainter.RenderHint.Antialiasing)
+            q.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+            s, ox, oy = self._fit()
+            q.translate(ox, oy)
+            q.scale(s, s)
+            self._paint_diagram(q, now)
+            q.end()
+            self._still, self._stillkey = pm, key
+        return self._still
 
     def _paint_groups(self, p, now, states):
         for gid, title, col, _, _, _ in GROUP_DEFS:
@@ -1124,14 +1169,15 @@ class Stage(QWidget):
         self.mv = [zz, ppx, ppy]
         rrk = rad * min(zz ** 0.6, 6.0)
 
+        line, fill = QPen(_alpha(WEDGE, 0.95), 0.7), QBrush(_alpha(WEDGE, 0.55))     # the same for all of them
+        cp.setPen(line)
+        cp.setBrush(fill)
+
         def draw(pp, pt, ox, oy, scale, rrx):
             x, y = self._screen(pt, g)
             if x < -rrx or y < -rrx or x > W + rrx or y > H + rrx:
                 return
-            c = WEDGE
             q = rrx * scale
-            pp.setPen(QPen(_alpha(c, 0.95), 0.7))
-            pp.setBrush(_alpha(c, 0.55))
             pp.drawPie(QRectF(ox + x - q, oy + y - q, 2 * q, 2 * q), int((90 - (pt[2] + pt[3] / 2.0)) * 16), int(pt[3] * 16))
         while self.map_idx < n and self.map_pts[self.map_idx][0] < lim:
             draw(cp, self.map_pts[self.map_idx], 0, 0, 1.0, rrk)
@@ -1155,6 +1201,8 @@ class Stage(QWidget):
         p.restore()
         if reveal:
             k = self.map_idx
+            p.setPen(line)
+            p.setBrush(fill)
             while k < n and self.map_pts[k][0] < scan:
                 u = (scan - self.map_pts[k][0]) / grow
                 draw(p, self.map_pts[k], inner.left(), inner.top(), _ease_out_back(u), rr)
@@ -1238,7 +1286,11 @@ class Stage(QWidget):
         z, px, py = self.mv
         cx, cy = g["w"] / 2.0, g["h"] / 2.0
         ax, ay, iw, ih = g["pad_x"] - cx, g["pad_y"] - cy, g["iw"], g["ih"]
-        for k, pt in enumerate(self.map_pts):
+        # the wedges are sorted from west to east, so only look at the ones near the mouse
+        near, to_x = math.sqrt(bd) / (iw * z), ((mx - px - cx) / z - ax) / iw
+        first, last = bisect.bisect_left(self.map_xs, to_x - near), bisect.bisect_right(self.map_xs, to_x + near)
+        for k in range(first, last):
+            pt = self.map_pts[k]
             dx = cx + (ax + pt[0] * iw) * z + px - mx
             if dx * dx > bd:
                 continue

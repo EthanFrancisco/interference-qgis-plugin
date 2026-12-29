@@ -6,6 +6,8 @@ from qgis.PyQt.QtCore import QPointF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
+from ...layer_cache import heavy_end, heavy_start
+
 SHORTCUT = "Ctrl+Alt+L"
 
 
@@ -72,6 +74,7 @@ class SearchTask(QgsTask):
             return False
 
     def finished(self, ok):
+        heavy_end()
         self.done(self)
 
 
@@ -82,6 +85,7 @@ class SourceFinderTool:
         self.host = host
         self.task = None
         self.job = None
+        self.best = (None, {})                # (result, site -> its best source)
         self.project = 0                      # goes up when another project is opened
 
     def load(self):
@@ -111,6 +115,7 @@ class SourceFinderTool:
         self.page.shell.progress.start("Reading the cells...", 100)
         self.task = SearchTask(prepare, self.finish)
         self.task.progressChanged.connect(self.progress)
+        heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)
 
     def progress(self, value):
@@ -161,22 +166,23 @@ class SourceFinderTool:
     # ---------- used by the other tools ----------
     def places(self, sites):
         """Where these sites are, from the saved weeks."""
-        out = []
-        for bcf in sites[:40]:
-            weeks = self.host.history.site(bcf, 1)
-            if weeks and weeks[-1]["lat"] is not None:
-                out.append(QgsPointXY(weeks[-1]["lon"], weeks[-1]["lat"]))
-        return out
+        return [QgsPointXY(lon, lat) for lat, lon in self.host.history.places(sites[:40])]
 
     def near_site(self, bcf, place):
         """One line for the site card: the best source that explains this site."""
         from ...history import key
         from . import layers
-        for s in self.page.found:
-            if key(bcf) in [key(n) for n in s["sites"]]:
-                where = ", " + layers.direction(place, s["place"]) if place is not None else ""
-                return "%s %d%s" % (s["rating"], s["rank"], where)
-        return ""
+        if self.best[0] is not self.page.found:   # a new result: note the best source of every site
+            best = {}
+            for s in self.page.found:
+                for n in s["sites"]:
+                    best.setdefault(key(n), s)
+            self.best = (self.page.found, best)
+        s = self.best[1].get(key(bcf))
+        if s is None:
+            return ""
+        where = ", " + layers.direction(place, s["place"]) if place is not None else ""
+        return "%s %d%s" % (s["rating"], s["rank"], where)
 
     def unload(self):
         self.cancel()

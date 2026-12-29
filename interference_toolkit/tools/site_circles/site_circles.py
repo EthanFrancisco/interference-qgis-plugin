@@ -23,6 +23,7 @@ from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
+from ...layer_cache import LAYERS
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 
@@ -154,24 +155,29 @@ def fmt(val):
     return str(val)
 
 
+SPACES = re.compile(r'[\s_]+')
+
+
 def norm(text):
-    return re.sub(r'[\s_]+', ' ', str(text).strip().lower())
+    return SPACES.sub(' ', str(text).strip().lower())
+
+
+def find_col(fields, field_name, index):
+    """Position by column name (ignores case/spaces), else the given one.
+    -1 when there is no such column."""
+    want = norm(field_name)
+    for i in range(len(fields)):
+        if norm(fields[i].name()) == want:
+            return i
+    if index is None or index >= len(fields):
+        return -1
+    return index
 
 
 def get_col(feat, field_name, index):
     """Value by column name (ignores case/spaces), else by position."""
-    fields = feat.fields()
-    want = norm(field_name)
-    idx = -1
-    for i in range(len(fields)):
-        if norm(fields[i].name()) == want:
-            idx = i
-            break
-    if idx < 0:
-        if index is None or index >= len(fields):
-            return ''
-        idx = index
-    return fmt(feat[idx])
+    idx = find_col(feat.fields(), field_name, index)
+    return fmt(feat[idx]) if idx >= 0 else ''
 
 
 def name_of(feat):
@@ -302,11 +308,124 @@ def get_interference_layer():
     return None
 
 
-def features_in_shape(lyr, shape, shape_crs):
+class SiteIndex:
+    """Where each site is in a Sites layer, read once for every click.
+    The first row wins, and only rows with a place count for the BCF name."""
+
+    def __init__(self):
+        self.names = {}         # feature id -> (BCF name, site name)
+        self.by_bcf = {}        # normal BCF name -> (feature id, geometry)
+        self.by_name = {}       # site name -> feature id
+
+
+def build_site_index(lyr):
+    fields = lyr.fields()
+    header, pos = SITE_COLS[0]
+    bi = find_col(fields, header, pos)
+    ni = find_col(fields, NAME_FIELD, NAME_INDEX)
+    req = QgsFeatureRequest()
+    req.setSubsetOfAttributes([i for i in {bi, ni} if i >= 0])
+    out = SiteIndex()
+    for n, f in enumerate(lyr.getFeatures(req)):
+        if n % 200 == 199:
+            yield
+        name = fmt(f.attribute(ni)) if ni >= 0 else ''
+        bcf = fmt(f.attribute(bi)) if bi >= 0 else ''
+        out.names[f.id()] = (bcf, name)
+        out.by_name.setdefault(name, f.id())
+        if f.hasGeometry():
+            key = norm(bcf)
+            if key not in out.by_bcf:
+                out.by_bcf[key] = (f.id(), f.geometry())
+    return out
+
+
+def site_index(lyr):
+    return LAYERS.get(lyr, 'site index', build_site_index)
+
+
+KEEP_ROWS = 30000       # a CSV layer up to this size stays in memory
+
+
+def build_places(lyr):
+    """(spatial index, rows) for layers without a spatial index of their own,
+    such as CSV. rows = {feature id: feature}, or None when there are too
+    many."""
+    index = QgsSpatialIndex(QgsSpatialIndex.FlagStoreFeatureGeometries)
+    rows = {} if lyr.featureCount() <= KEEP_ROWS else None
+    req = QgsFeatureRequest()
+    if rows is None:
+        req.setNoAttributes()
+    for n, f in enumerate(lyr.getFeatures(req)):
+        if n % 200 == 199:
+            yield
+        if f.hasGeometry():
+            index.addFeature(f)
+            if rows is not None:
+                rows[f.id()] = f
+    return index, rows
+
+
+def needs_places(lyr):
+    """Only layers that say they have no index. Others may be on a server,
+    and must not be read as a whole for this."""
+    return lyr.hasSpatialIndex() == QgsFeatureSource.SpatialIndexNotPresent
+
+
+def warm_up():
+    """Read the chosen layers while nothing else happens, so the first
+    click is as quick as the next one."""
+    if SC.get('panel') is None:
+        return                  # the plugin was turned off in the meantime
+    sites = get_click_layers()
+    for lyr in sites:
+        LAYERS.warm(lyr, 'site index', build_site_index)
+    for lyr in sites + get_source_layers(sites):
+        if needs_places(lyr):
+            LAYERS.warm(lyr, 'places', build_places)
+
+
+def area_in(lyr, shape, shape_crs):
     area = QgsGeometry(shape)
-    xform = QgsCoordinateTransform(
-        shape_crs, lyr.crs(), QgsProject.instance())
-    area.transform(xform)
+    area.transform(QgsCoordinateTransform(
+        shape_crs, lyr.crs(), QgsProject.instance()))
+    return area
+
+
+def ids_in_shape(lyr, shape, shape_crs):
+    """Ids of the features inside, without reading their columns."""
+    area = area_in(lyr, shape, shape_crs)
+    box = area.boundingBox()
+    if needs_places(lyr):
+        index = LAYERS.get(lyr, 'places', build_places)[0]
+        return sorted(i for i in index.intersects(box)
+                      if area.intersects(index.geometry(i)))
+    req = QgsFeatureRequest()
+    req.setFilterRect(box)
+    req.setNoAttributes()
+    return [f.id() for f in lyr.getFeatures(req)
+            if f.hasGeometry() and area.intersects(f.geometry())]
+
+
+def get_rows(lyr, ids):
+    """These features. Reading many by id takes a CSV layer through its whole
+    file, so a few are read one by one."""
+    if needs_places(lyr):
+        rows = LAYERS.get(lyr, 'places', build_places)[1]
+        if rows is not None:
+            return [rows[i] if i in rows else lyr.getFeature(i) for i in ids]
+        if len(ids) <= 15:
+            return [lyr.getFeature(i) for i in ids]
+    req = QgsFeatureRequest()
+    req.setFilterFids(list(ids))
+    found = {f.id(): f for f in lyr.getFeatures(req)}
+    return [found[i] for i in ids if i in found]
+
+
+def features_in_shape(lyr, shape, shape_crs):
+    if needs_places(lyr):
+        return get_rows(lyr, ids_in_shape(lyr, shape, shape_crs))
+    area = area_in(lyr, shape, shape_crs)
     req = QgsFeatureRequest()
     req.setFilterRect(area.boundingBox())
     found = []
@@ -674,9 +793,13 @@ def find_col_index(fields, names):
 
 def build_interference_index(layer):
     """BCF name -> {'cells', 'total', 'max'} from the weekly table."""
-    index = {}
     if layer is None:
-        return index, ''
+        return {}, ''
+    return LAYERS.get(layer, 'interference', read_interference)
+
+
+def read_interference(layer):
+    index = {}
     fields = layer.fields()
     bi = find_col_index(fields, INT_BCF_NAMES)
     di = find_col_index(fields, INT_DAYS_NAMES)
@@ -684,12 +807,17 @@ def build_interference_index(layer):
         msg = ('Could not find the BCF Name or days column in '
                + layer.name() + '.')
         return index, msg
-    for f in layer.getFeatures():
-        key = norm(fmt(f[bi]))
+    req = QgsFeatureRequest()
+    req.setFlags(QgsFeatureRequest.NoGeometry)
+    req.setSubsetOfAttributes([bi, di])
+    for n, f in enumerate(layer.getFeatures(req)):
+        if n % 200 == 199:
+            yield
+        key = norm(fmt(f.attribute(bi)))
         if not key:
             continue
         try:
-            days = float(f[di])
+            days = float(f.attribute(di))
         except (TypeError, ValueError):
             continue
         if key not in index:
@@ -739,21 +867,29 @@ def group_state(total, visited, ongoing):
 
 
 def make_record(layer, site, date_text, shape, crs, ctx):
-    keys = set()
-    for lyr in ctx['src_layers']:
-        for f in features_in_shape(lyr, shape, crs):
-            keys.add((lyr.id(), f.id()))
+    # what is inside a circle stays the same until a layer changes
+    memo = ctx.get('memo', {})
+    where = (bytes(shape.asWkb()), crs.authid() or crs.toWkt())
+    if where not in memo:
+        keys = set()
+        for lyr in ctx['src_layers']:
+            for fid in ids_in_shape(lyr, shape, crs):
+                keys.add((lyr.id(), fid))
+        names = []
+        for lyr in ctx['site_layers']:
+            known = site_index(lyr).names
+            for fid in ids_in_shape(lyr, shape, crs):
+                names.append(norm(known[fid][0]))
+        memo[where] = (keys, names)
+    keys, names = memo[where]
     info = {}
-    header, pos = SITE_COLS[0]
-    for lyr in ctx['site_layers']:
-        for f in features_in_shape(lyr, shape, crs):
-            b = norm(get_col(f, header, pos))
-            if b and b not in info:
-                e = ctx['index'].get(b)
-                if e:
-                    info[b] = (e['cells'], e['max'])
-                else:
-                    info[b] = (0, 0)
+    for b in names:
+        if b and b not in info:
+            e = ctx['index'].get(b)
+            if e:
+                info[b] = (e['cells'], e['max'])
+            else:
+                info[b] = (0, 0)
     visit = 'Planned'
     note = ''
     if layer is not None:
@@ -768,7 +904,7 @@ def make_record(layer, site, date_text, shape, crs, ctx):
         'week': week_of(date_text),
         'shape': shape,
         'center': shape.centroid().asPoint(),
-        'src_keys': keys,
+        'src_keys': set(keys),
         'bcf_info': info,
         'visit': str(visit),
         'note': str(note),
@@ -964,6 +1100,8 @@ class SiteCirclesPanel(QWidget):
         self.expanded = set()
         self.expanded_init = False
         self.rendering = False
+        self.many = False       # several circles are being added
+        self.memo = (None, {})  # what is inside each circle
 
         box = QWidget()
         lay = QVBoxLayout(box)
@@ -1250,7 +1388,7 @@ class SiteCirclesPanel(QWidget):
         run(point)
 
     def busy_start(self, total, text=''):
-        self.progress.start(text or 'Working...', total)
+        self.progress.start(text or 'Working...', total, wait=True)
 
     def busy_step(self, text=None):
         if text:
@@ -1277,6 +1415,7 @@ class SiteCirclesPanel(QWidget):
             project.writeEntry(SC_SCOPE, entry, key)
             settings.setValue(settings_key(entry), key)
         self.sched_dirty = True
+        QTimer.singleShot(300, warm_up)
 
     def restore_choices(self, *args):
         project = QgsProject.instance()
@@ -1296,6 +1435,7 @@ class SiteCirclesPanel(QWidget):
         finally:
             self.restoring = False
         self.sched_dirty = True
+        QTimer.singleShot(1500, warm_up)
 
     def refresh_targets(self):
         self.fill_combo(self.combo, 'Current Layers panel selection')
@@ -1398,9 +1538,21 @@ class SiteCirclesPanel(QWidget):
             return
         layer_id, fid = data.split('|')
         layer = QgsProject.instance().mapLayer(layer_id)
-        if layer is not None:
+        if layer is None:
+            return
+        # the rows of the tables hold their features, no need to read them
+        feat = next((r[1] for r in self.site_rows + self.src_rows
+                     if r[1].id() == int(fid) and r[0] == layer), None)
+        if feat is None or not feat.hasGeometry():
             iface.mapCanvas().panToFeatureIds(layer, [int(fid)])
-            self.show_card(layer, layer.getFeature(int(fid)))
+        else:
+            box = feat.geometry().boundingBox()
+            iface.mapCanvas().setCenter(
+                motion.to_map([box.center()], layer.crs())[0])
+            iface.mapCanvas().refresh()
+        tool = self.host.tool('site_circles')
+        if tool is not None:
+            tool.show_card_by_id(layer, int(fid))
 
     def show_card(self, layer, feat):
         tool = self.host.tool('site_circles')
@@ -1454,8 +1606,12 @@ class SiteCirclesPanel(QWidget):
         site_layers = get_click_layers()
         src_layers = get_source_layers(site_layers)
         index, msg = build_interference_index(get_interference_layer())
+        stamp = [[LAYERS.stamp(lyr) for lyr in group]
+                 for group in (site_layers, src_layers)]
+        if self.memo[0] != stamp:
+            self.memo = (stamp, {})
         return {'site_layers': site_layers, 'src_layers': src_layers,
-                'index': index, 'msg': msg}
+                'index': index, 'msg': msg, 'memo': self.memo[1]}
 
     def check_overlap(self, name, new_geom):
         src_layers = get_source_layers(get_click_layers())
@@ -1465,12 +1621,15 @@ class SiteCirclesPanel(QWidget):
             site, date_text = circle_info(clyr)
             if site == name:
                 continue
-            inter = new_geom.intersection(circle_shape(clyr))
+            shape = circle_shape(clyr)
+            if not shape.boundingBoxIntersects(new_geom):
+                continue
+            inter = new_geom.intersection(shape)
             if inter is None or inter.isEmpty() or inter.area() <= 0:
                 continue
             total = 0
             for lyr in src_layers:
-                total += len(features_in_shape(lyr, inter, WGS))
+                total += len(ids_in_shape(lyr, inter, WGS))
             if total > 0:
                 lines.append(site + ' (' + date_text + '): '
                              + str(total) + ' sources already covered')
@@ -1761,6 +1920,9 @@ class SiteCirclesPanel(QWidget):
     # ---- schedule tab: calculation ----
 
     def refresh_schedule(self, *args):
+        if self.many:
+            self.sched_dirty = True
+            return
         circles = circle_layers()
         self.busy_start(len(circles) + 2, 'Reading the schedule...')
         try:
@@ -2353,27 +2515,41 @@ class SiteCirclesTool:
         if self.is_site(layer):
             self.host.show_site(*self.names_of(feat))
 
+    def show_card_by_id(self, layer, fid):
+        """The same, without reading the feature again."""
+        if self.is_site(layer):
+            names = site_index(layer).names.get(fid)
+            if names is not None:
+                self.host.show_site(*names)
+
     def show_card_of(self, site_name):
         """The site card for a circle, which only knows the site name."""
         for lyr in get_click_layers():
-            for f in lyr.getFeatures():
-                if name_of(f) == site_name:
-                    self.show_card(lyr, f)
-                    return
+            index = site_index(lyr)
+            fid = index.by_name.get(site_name)
+            if fid is not None:
+                self.host.show_site(*index.names[fid])
+                return
 
     def site_info(self, bcf):
         """What the site card shows, or None when the site is not in the Sites layer."""
-        found = self.find_sites([bcf])
-        if not found:
+        for lyr in get_click_layers():
+            index = site_index(lyr)
+            if norm(bcf) in index.by_bcf:
+                break
+        else:
             return None
-        lyr, feat = found[bcf]
-        name = name_of(feat)
-        place = wgs_point(lyr, feat)
+        fid, geom = index.by_bcf[norm(bcf)]
+        name = index.names[fid][1]
+        geom = QgsGeometry(geom)
+        geom.transform(QgsCoordinateTransform(
+            lyr.crs(), WGS, QgsProject.instance()))
+        place = geom.centroid().asPoint()
         radius = self.panel.radius.value()
         shape = QgsGeometry.fromPolygonXY([circle_ring(place, radius)])
         sources = 0
         for src in get_source_layers(get_click_layers()):
-            sources += len(features_in_shape(src, shape, WGS))
+            sources += len(ids_in_shape(src, shape, WGS))
         plan = ''
         for circle in circle_layers():
             if circle.customProperty('circle_site') == name:
@@ -2397,13 +2573,13 @@ class SiteCirclesTool:
     def find_sites(self, bcf_names):
         """BCF name -> (layer, feature) for the names in the Sites layers."""
         wanted = {norm(n): n for n in bcf_names}
-        header, pos = SITE_COLS[0]
         found = {}
         for lyr in get_click_layers():
-            for f in lyr.getFeatures():
-                name = wanted.get(norm(get_col(f, header, pos)))
-                if name is not None and name not in found and f.hasGeometry():
-                    found[name] = (lyr, f)
+            by_bcf = site_index(lyr).by_bcf
+            ids = {by_bcf[b][0]: n for b, n in wanted.items()
+                   if b in by_bcf and n not in found}
+            for f in get_rows(lyr, list(ids)):
+                found[ids[f.id()]] = (lyr, f)
         return found
 
     def planned(self, bcf_names):
@@ -2411,9 +2587,19 @@ class SiteCirclesTool:
         dates = dict(circle_info(c) for c in circle_layers())
         if not dates:
             return {}
-        return {n: dates[name_of(f)]
-                for n, (lyr, f) in self.find_sites(bcf_names).items()
-                if name_of(f) in dates}
+        out = {}
+        seen = set()
+        for lyr in get_click_layers():
+            index = site_index(lyr)
+            for n in bcf_names:
+                site = index.by_bcf.get(norm(n))
+                if site is None or n in seen:
+                    continue
+                seen.add(n)
+                name = index.names[site[0]][1]
+                if name in dates:
+                    out[n] = dates[name]
+        return out
 
     def plan(self, bcf_names):
         """Add a circle for each site that has none, on the date in the panel."""
@@ -2431,9 +2617,15 @@ class SiteCirclesTool:
             return
         already = [n for n in found if self.has_circle(found[n][1])]
         before = len(circle_layers())
-        for name in bcf_names:
-            if name in found and name not in already:
-                panel.do_add(*found[name])
+        panel.many = True       # one refresh at the end
+        try:
+            for name in bcf_names:
+                if name in found and name not in already:
+                    panel.do_add(*found[name])
+        finally:
+            panel.many = False
+        if panel.sched_dirty and panel.tabs.currentIndex() == 2:
+            panel.refresh_schedule()
         parts = [str(len(circle_layers()) - before) + ' circle(s) added for '
                  + panel.date_edit.date().toString(DATE_FORMAT)]
         if already:

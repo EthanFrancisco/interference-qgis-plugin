@@ -9,6 +9,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
                                  QWidget)
 
 from ...history import STATES
+from ...layer_cache import Slices
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from . import layer as weeks_layer
@@ -44,6 +45,7 @@ class WeeksPage(QWidget):
         self.tool, self.host = tool, tool.host
         self.weeks, self.rows = [], []
         self.dirty, self.layer_id, self.cases = True, "", []
+        self.sized = False
         box = QWidget()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
@@ -64,6 +66,8 @@ class WeeksPage(QWidget):
         self.timer = QTimer(self)             # Play
         self.timer.setInterval(1100)
         self.timer.timeout.connect(self.next_week)
+        self.points = Slices(self)            # fills the map layer
+        self.proof = Slices(self)             # looks up what became of the visits
         self.wait = QTimer(self)              # while the slider moves, draw only the week it rests on
         self.wait.setSingleShot(True)
         self.wait.setInterval(90)
@@ -172,6 +176,10 @@ class WeeksPage(QWidget):
         self.dirty = True
         if not self.isVisible():
             return
+        if not self.host.when_ready("timeline", self.reload):
+            if not self.weeks:
+                self.title.setText("Reading the saved weeks...")
+            return
         self.dirty = False
         self.weeks = self.host.history.timeline()
         n = len(self.weeks)
@@ -192,7 +200,7 @@ class WeeksPage(QWidget):
         if found is not None and not self.isVisible():
             weeks = self.host.history.timeline()   # the points are not in the project file
             if weeks:
-                weeks_layer.fill(found, weeks[-1]["week"], weeks[-1]["rows"])
+                self.points.start(weeks_layer.fill(found, weeks[-1]["week"], weeks[-1]["rows"]))
         self.reload()
 
     def slid(self, *args):
@@ -253,8 +261,12 @@ class WeeksPage(QWidget):
             items.append(item)
         self.tree.addTopLevelItems(items)
         self.tree.setSortingEnabled(True)
-        for c in range(5):
-            self.tree.resizeColumnToContents(c)
+        if not self.sized and items:          # the widths stay right for every week, and measuring takes a moment
+            self.sized = True
+            text = self.tree.fontMetrics().horizontalAdvance
+            for c in range(5):
+                self.tree.resizeColumnToContents(c)
+            self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), max(text(k) for k in STATES) + 40))
         self.tree.headerItem().setToolTip(2, "Interfered cells in this week")
         self.tree.headerItem().setToolTip(3, "Interfered cells in the week before")
         self.tree.headerItem().setToolTip(4, "Days of the worst cell")
@@ -273,7 +285,7 @@ class WeeksPage(QWidget):
         if layer is None:
             layer = weeks_layer.create()
         self.layer_id = layer.id()
-        weeks_layer.fill(layer, now["week"], now["rows"])
+        self.points.start(weeks_layer.fill(layer, now["week"], now["rows"]))
         fresh = [QgsPointXY(r["lon"], r["lat"]) for r in now["rows"] if r["state"] == "New" and r["lat"] is not None]
         if self.play.isChecked() and fresh:
             motion.stop()
@@ -285,6 +297,7 @@ class WeeksPage(QWidget):
             self.show_week()
         else:
             self.layer_id = ""
+            self.points.stop()
             weeks_layer.remove()
 
     def play_toggled(self, on):
@@ -345,8 +358,17 @@ class WeeksPage(QWidget):
             self.fill_proof()
 
     def fill_proof(self):
+        if not self.isVisible():
+            return
+        if not self.cases:
+            self.proof_text.setText("Reading the saved weeks...")
+        self.proof.start(visits.steps(self.host.history), self.show_proof)
+
+    def show_proof(self, cases):
+        if cases is None:                     # a week is being saved. The page is filled again after that
+            return
         chosen = self.case()
-        self.cases = visits.cases(self.host.history)
+        self.cases = cases
         self.proof_tree.clear()
         for n, c in enumerate(self.cases):
             done = "%d of %d" % (c["cleared"], c["bad"]) if c["after"] and c["bad"] else str(c["bad"])

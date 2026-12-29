@@ -55,5 +55,7 @@ Each has an issue with the [`idea` label](https://github.com/EthanFrancisco/inte
 - Score Locate against the active sources (#5)
 - Rank sites by how much customers feel it (#6)
 - Say what to look for on each band (#7)
+- Use a smaller circle for Locate spots (#16)
+- Suggest close names when a search term is not found (#17)
 
 Tried and dropped: telling a fault at the site from an outside source by levels alone.

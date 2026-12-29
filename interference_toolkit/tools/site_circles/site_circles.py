@@ -824,7 +824,7 @@ def write_xlsx(path, sheet, heads, rows):
         types = column_types(heads, rows)
         parts = []
         for h, t in zip(heads, types):
-            parts.append('field=' + quote(h, safe='') + ':' + t)
+            parts.append('field=' + quote(h, safe='') + ':' + t.replace('string', 'string(0)'))
         mem = QgsVectorLayer('none?' + '&'.join(parts), sheet, 'memory')
         if not mem.isValid() or mem.fields().count() != len(heads):
             return False, 'could not build the table'
@@ -1534,8 +1534,8 @@ class SiteCirclesPanel(QWidget):
                 return
 
         uri = 'Polygon?crs=EPSG:4326'
-        uri = uri + '&field=site:string'
-        uri = uri + '&field=date:string'
+        uri = uri + '&field=site:string(0)'
+        uri = uri + '&field=date:string(0)'
         temp = QgsVectorLayer(uri, 'temp', 'memory')
         f = QgsFeature(temp.fields())
         f.setGeometry(new_geom)
@@ -2231,7 +2231,7 @@ class SiteCirclesPanel(QWidget):
             names.append('circle_sites')
         uri = 'Point?crs=EPSG:4326'
         for n in names:
-            uri = uri + '&field=' + n + ':string'
+            uri = uri + '&field=' + n + ':string(0)'
         if is_sites:
             uri = uri + '&field=distance_m:integer'
         temp = QgsVectorLayer(uri, 'temp', 'memory')

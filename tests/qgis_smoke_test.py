@@ -51,7 +51,7 @@ def csvs():
     with open(OUT+'/weekly.csv','w',newline='') as f:
         w=csv.writer(f); w.writerow(['Weekly report']); w.writerow(['BCF Name','Town','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+DAYS+['Avg']+DAYS)
         for i in range(30):
-            for k in range(3): w.writerow(['BCF%03d'%i,'T','X','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),(i+k)%8,'r']+[-100.5 if x<(i+k)%8 else -113.2 for x in range(7)]+[-107]+[80+x for x in range(7)])
+            for k in range(3): w.writerow(['BCF%03d'%i,'T','X','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),(i+k)%8,'r'*(300 if i==4 else 1)]+[-100.5 if x<(i+k)%8 else -113.2 for x in range(7)]+[-107]+[80+x for x in range(7)])
         w.writerow(['ZZ','T','X','NOPE-1',7,''])
     with open(OUT+'/master.csv','w',newline='') as f:
         w=csv.writer(f); w.writerow(['Transceiver Name','Cell Name','Valid Cell Name','U2000 Cell Name w/o 4RFS','LTE Band','Azimuth','Coverage Type','Latitude','Longitude'])
@@ -120,7 +120,7 @@ def main():
     # wedge
     cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); w.build(); pump(4)
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
-    exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
+    exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
     # wedge -> circles
     c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; ok('wedge layers offered',{'Interfered Cells (Outdoor)','Interfered Cells'}<=set(names),names)
     ok('new wedges picked by themselves',c.int_combo.currentData()=='l:'+wl.id()); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
@@ -166,8 +166,7 @@ def main():
     while sf.task is not None and time.time()-t0<30: pump(.2)
     w.close(); pump(1); ok('search done',sf.task is None); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
     ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))
-    P=QgsProject.instance(); ok('finder layers',all(len(P.mapLayersByName(n))==1 for n in (SL.POINTS,SL.HEAT)))
-    sm=P.mapLayersByName(SL.HEAT)[0].dataProvider().sample(found[0]['place'],1); ok('heat is under the source',sm[1] and sm[0]>SC2.FAIR,sm)
+    P=QgsProject.instance(); ok('finder layers',len(P.mapLayersByName(SL.POINTS))==1 and not P.mapLayersByName('Source heat map'))
     ok('results replace the run button',not sf.page.run_button.isVisible() and sf.page.plan_button.isVisible()); sf.page.tree.setCurrentItem(sf.page.tree.topLevelItem(0)); sf.page.zoom(); pump(2); shot(win,'finder_win'); shot(T.panel,'finder')
     n0=len(M.circle_layers()); sf.page.plan(); pump(1); ok('plan the source',len(M.circle_layers())==n0+1 and any('Source near' in str(l.customProperty('circle_site')) for l in M.circle_layers()),c.status.text())
     b=found[0]['sites'][0]; T.show_site(b); card=T.card; ok('card without the Sites layer',card.isVisible() and 'dBm' in card.values['Interfered'].text() and card.values['Likely source'].text().startswith(found[0]['rating']) and card.zoom_button.isEnabled() and not card.plan_button.isEnabled(),[v.text() for v in card.values.values()])
@@ -190,6 +189,9 @@ def main():
     near+=[dict(far[5],cell='Q%d'%i,bcf='Q%d'%i,lat=17+i*.2) for i in range(27)]
     t=run(near,lambda:P.write(OUT+'/renamed.qgz')); ok('project saved during the search',P.fileName().endswith('renamed.qgz') and bool(sf.page.found) and sf.page.week=='2026WK54',(t,sf.page.week))
     ok('weak guesses shown at once',all(x['rating']=='Weak' for x in sf.page.found) and sf.page.tree.topLevelItemCount()==len(sf.page.found)>0 and 'weak guesses' in t,t); pump(.3); shot(T.panel,'locate_weak')
+    # real names are long, and one long list must not empty the table
+    many=[dict(x,cell='REGION_PROVINCE_TOWN_%s_L1800_%02d'%(x['cell'],k),bcf='LONG_SITE_NAME_IN_A_TOWN_'+x['bcf']) for x in near for k in range(30)]
+    t=run(many); ok('long cell lists',sf.page.tree.topLevelItemCount()>0 and max(x['cells'] for x in sf.page.found)>=100 and len(P.mapLayersByName(SL.POINTS))==1,(t,[x['cells'] for x in sf.page.found]))
     P.write(); P.read(OUT+'/renamed.qgz'); pump(.5); ok('explanation after reopen','weak guesses' in sf.page.status.text() and sf.page.read.isVisibleTo(sf.page))
     # daily levels: other dBm columns with dates, compact dates, no dates
     def tab(names,extra): return WC.Table(['Days >-105']+extra+names,[dict([('Days >-105',str(i%8))]+[(h,'-90') for h in extra]+[(h,'-100' if x<i%8 else '-112') for x,h in enumerate(names)]) for i in range(80)])

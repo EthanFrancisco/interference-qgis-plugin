@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.4 (2026-12-29)
+
+### Fixed
+- The heat map loaded but the Locate table stayed empty. A source with a long list of cells went over a limit of 255 characters, and QGIS then refused every source. Versions 1.2.0 to 1.2.3 had this.
+- If sources ever can't be saved, Locate now says so instead of showing an empty list.
+- The wedge, export and Site Circles layers had the same limit and no longer do.
+
+### Changed
+- All interfered wedges are one red, on the map and in the block diagram, whatever their beam width. The beam type is still in the attribute table and in the counts.
+- The plugin no longer picks up `wedge_style.qml` from the old model's folder in Downloads, because that would bring the colours back.
+- Strong sources are purple on the map, so they stand out from the red wedges.
+
+### Removed
+- The heat map. Its squares covered a lot of ground and looked more exact than they were. Locate keeps the rated list and the points on the map. An old heat map layer goes away at the next run.
+
 ## 1.2.3 (2026-12-29)
 
 ### Fixed

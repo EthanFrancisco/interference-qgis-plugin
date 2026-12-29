@@ -3,7 +3,7 @@ name=Interference Toolkit
 qgisMinimumVersion=3.22
 description=The interference team's QGIS tools in one plugin: Site Circles, Search Group, Cells Interfered Wedge and Source Finder
 about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Source Finder shows where the interference probably comes from. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
-version=1.2.3
+version=1.2.4
 author=RFI Drive Test Team
 email=
 homepage=
@@ -15,7 +15,11 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.2.3
+changelog=1.2.4
+    - All interfered wedges are one red
+    - The heat map is gone: Locate shows a list and points on the map
+    - The Locate table is no longer empty when a source has many cells or long cell names
+ 1.2.3
     - Locate says what it read and why a list is empty, and shows weak guesses when there is nothing better
     - A result is no longer lost when the project is saved during the search
     - Daily levels are checked against the number of days

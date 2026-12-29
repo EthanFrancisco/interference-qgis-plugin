@@ -36,7 +36,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 **What to expect.** On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.
 
-The files `source_heat_*.tif` and `likely_sources_*.gpkg` go to the output folder of the run.
+The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 ## Site card
 
@@ -57,4 +57,4 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.
 
-To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.
+All wedges have one red. To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.

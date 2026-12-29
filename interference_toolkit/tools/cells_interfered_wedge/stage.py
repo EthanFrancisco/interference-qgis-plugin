@@ -20,7 +20,8 @@ from .widgets import ACTIVE, DONE, ERROR, PENDING, SKIPPED, _alpha, _ease_out_ba
 LW, LH = 1660, 752
 GREEN = QColor("#7cb342")
 AMBER, RED, CYAN = QColor("#ffca28"), QColor("#ff5252"), QColor("#40c4ff")
-BEAM_COL = {core.BEAM_STD: QColor("#4c9be8"), core.BEAM_TWIN: QColor("#f4a261"), core.BEAM_QUAD: QColor("#ff5c8a")}
+WEDGE = QColor("#ef5350")                 # every wedge on the map; the counts by beam type are shades of it
+BEAM_COL = {core.BEAM_STD: WEDGE, core.BEAM_TWIN: QColor("#ffab91"), core.BEAM_QUAD: QColor("#ef9a9a")}
 
 
 def set_theme(dark):
@@ -1127,7 +1128,7 @@ class Stage(QWidget):
             x, y = self._screen(pt, g)
             if x < -rrx or y < -rrx or x > W + rrx or y > H + rrx:
                 return
-            c = BEAM_COL[pt[4]]
+            c = WEDGE
             q = rrx * scale
             pp.setPen(QPen(_alpha(c, 0.95), 0.7))
             pp.setBrush(_alpha(c, 0.55))
@@ -1200,7 +1201,7 @@ class Stage(QWidget):
                 y = bar.top() + 22
                 for j in shown:
                     cell, band, az, bt, days, _, _k = self.map_pts[j][5]
-                    p.setBrush(BEAM_COL[bt])
+                    p.setBrush(WEDGE)
                     p.setPen(Qt.PenStyle.NoPen)
                     p.drawEllipse(QPointF(bar.left() + 12, y + 7), 3.2, 3.2)
                     p.setPen(TXT if j == self.map_sel or j == self.map_hov else DIM)
@@ -1214,7 +1215,7 @@ class Stage(QWidget):
         # legend
         lx = inner.left() + 10
         p.setFont(self._font(10, True))
-        for name, col in BEAM_COL.items():
+        for name, col in (("Interfered", WEDGE),):
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(col)
             p.drawRoundedRect(QRectF(lx, inner.bottom() - 18, 9, 9), 2, 2)

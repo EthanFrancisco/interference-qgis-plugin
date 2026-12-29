@@ -28,19 +28,19 @@ INT_HEADERS = ("Days >-105", "Width", "Days", "Lookup")
 FLOAT_HEADERS = ("Longitude", "Latitude", "Azimuth")
 
 def make_icon():
-    """Site point with three wedges (standard, twin, quad colours)."""
+    """Site point with three red wedges."""
     pm = QPixmap(64, 64)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for start, col in ((30, "#4c9be8"), (150, "#f4a261"), (270, "#e74c6f")):
-        c = QColor(col)
+    for start in (30, 150, 270):
+        c = QColor("#e53935")
         c.setAlpha(210)
         p.setBrush(c)
         p.setPen(QPen(QColor("#1b1b1b"), 2))
         p.drawPie(4, 4, 56, 56, start * 16, 60 * 16)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#d00000"))
+    p.setBrush(QColor("#ffffff"))
     p.drawEllipse(26, 26, 12, 12)
     p.end()
     return QIcon(pm)
@@ -183,7 +183,7 @@ def write_xlsx(path, sheet, heads, rows):
                         kind = "string"
                         break
             types.append(kind)
-        mem = QgsVectorLayer("none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t)
+        mem = QgsVectorLayer("none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
                                                 for h, t in zip(heads, types)), sheet, "memory")
         feats = []
         for r in rows:

@@ -156,7 +156,7 @@ def _first_look(band, rc, idx, dlat, dlon):
     return rc[keep], score[keep], strength[keep]
 
 
-def _search(band, name, dlat, dlon, heat, tick, limit):
+def _search(band, name, dlat, dlon, tick, limit):
     """tick gets the share of this band that is done, 0 to 1."""
     tiles = _tiles(band, dlat, dlon)
     place, squares, queue = {}, {}, []
@@ -180,9 +180,6 @@ def _search(band, name, dlat, dlon, heat, tick, limit):
         if not len(rc):
             continue
         place[key], squares[key] = idx, rc
-        for (r, c), v in zip(rc.tolist(), score.tolist()):
-            if v > 1.0:
-                heat[(r, c)] = max(v, heat.get((r, c), 0))
         enter(key, score, strength)
 
     found, dirty = [], set()
@@ -230,22 +227,21 @@ def distance_m(lat1, lon1, lat2, lon2):
 def find_sources(cells, tick=None, limit=150):
     """cells = [{cell, bcf, lat, lon, azimuths, band, level (dBm)}], clean cells included.
 
-    Returns (sources, heat, (dlat, dlon)). sources are sorted best first. heat maps a grid square
-    (row, col) to its best score; its middle is at lat = row * dlat, lon = col * dlon.
+    Returns the sources, best first.
     """
     tick = tick or (lambda done, total: None)
     bad = [c for c in cells if c["level"] >= LIMIT_DBM]
     if not bad:
-        return [], {}, (0.0, 0.0)
+        return []
     dlat = STEP_M / DEG_M
     dlon = STEP_M / (DEG_M * math.cos(math.radians(sum(c["lat"] for c in bad) / len(bad))))
-    bands, found, heat = {}, [], {}
+    bands, found = {}, []
     for c in cells:
         bands.setdefault(c["band"] or "", []).append(c)
     todo = sorted({c["band"] or "" for c in bad})
     for n, name in enumerate(todo):
         tick(n, len(todo))
-        found += _search(Band(bands[name]), name or "?", dlat, dlon, heat, lambda share: tick(n + share, len(todo)), limit)
+        found += _search(Band(bands[name]), name or "?", dlat, dlon, lambda share: tick(n + share, len(todo)), limit)
     found.sort(key=lambda s: -s["score"])
     out = []
     for s in found:
@@ -262,4 +258,4 @@ def find_sources(cells, tick=None, limit=150):
     out.sort(key=lambda s: -s["score"])
     for s in out:
         s["rating"] = rating(s["score"], len(s["sites"]))
-    return out, heat, (dlat, dlon)
+    return out

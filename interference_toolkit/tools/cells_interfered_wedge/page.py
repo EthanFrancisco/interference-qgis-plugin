@@ -10,7 +10,8 @@ from ...ui.widgets import PanelShell, StackBar, row
 from . import core, layers
 from .window import make_icon
 
-BEAMS = ((core.BEAM_STD, "#4c9be8"), (core.BEAM_TWIN, "#f4a261"), (core.BEAM_QUAD, "#e74c6f"))
+# all wedges are red on the map, so the counts are only shades of it
+BEAMS = ((core.BEAM_STD, "#ef5350"), (core.BEAM_TWIN, "#ffab91"), (core.BEAM_QUAD, "#ef9a9a"))
 
 
 def newest_wedges():

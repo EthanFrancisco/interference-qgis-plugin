@@ -30,7 +30,7 @@ for _ in range(trials):
                 if rng.random()<.03: day=np.maximum(day,rng.uniform(-104,-92)+rng.normal(0,2,7))
                 bad=int((day>-105).sum())
                 cells.append(dict(cell='C%d-%d-%d'%(s,k,b),bcf='B%d'%s,lat=LAT0+py/F.DEG_M,lon=LON0+px/KX,azimuths=[az],band='L%d'%b,level=F.DAYS_DBM[bad] if days_only else float(np.median(day)),bad=bad))
-    found,heat,_s=F.find_sources(cells)
+    found=F.find_sources(cells)
     pos=[((s['lon']-LON0)*KX,(s['lat']-LAT0)*F.DEG_M) for s in found]
     for s,q in zip(found,pos): rows.append((['Weak','Fair','Strong'].index(s['rating']),np.hypot(*(src-q).T).min() if nsrc else 1e9))
     for q in src: near.append(min([np.hypot(*(q-np.array(u))) for u,s in zip(pos,found) if s['rating']!='Weak'] or [1e9]))

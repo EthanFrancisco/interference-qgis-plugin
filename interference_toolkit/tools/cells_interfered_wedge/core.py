@@ -33,8 +33,6 @@ DEFAULT_SETTINGS = {"min_days": 4}          # the model's only parameter besides
 RADIUS_DEG = 0.00065                        # wedge_buffer(..., 0.00065, 0) in EPSG:4326 (about 72 m)
 OUTDOOR = "outdoor"                         # lower(trim("Coverage Type")) = 'outdoor'
 WIDTH_STD, WIDTH_TWIN, WIDTH_QUAD = 60.0, 35.0, 20.0     # Beam width step of the model
-# the model's Set layer style step; the plugin also looks for wedge_style.qml next to its own files
-STYLE_QML = os.path.join(os.path.expanduser("~"), "Downloads", "QGIS", "RFI Interference Model", "wedge_style.qml")
 
 ATTR_HEADERS = [
     "BCF Name", "Town", "Territory", "Cell Name", "Cell name w/out 4RFS",

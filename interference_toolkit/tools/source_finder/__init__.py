@@ -143,9 +143,9 @@ class SourceFinderTool:
                 self.log(task.error)
             return
         from . import layers
-        found, heat, step = task.result
+        found = task.result
         try:
-            layers.add_to_map(found, heat, step, task.week, folder, stamp)
+            layers.add_to_map(found, task.week, folder, stamp)
             layers.save_facts(task.facts)
         except Exception as e:
             self.log(traceback.format_exc())

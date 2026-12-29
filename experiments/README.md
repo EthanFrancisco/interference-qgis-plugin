@@ -9,7 +9,7 @@ Where a limit had to be chosen, it was chosen on some networks and tested on oth
 | `known_sources.py` | Which sources that were turned off are on again? | Holds up, best in towns and rural areas ([#2](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/2)) |
 | `active_sources.py city` | Can cells be matched to the sources known to be active? | Yes: 86 to 94% of matches were right. Mark known spots in Locate, but keep them in the search ([#2](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/2)) |
 | `known_speed.py` | Is that fast enough for a real run? | Yes: 3,000 places against 207,000 cells in about 7 seconds |
-| `wide_area.py` | What if a whole area goes bad on one band? | Locate shows false spots, and a simple check catches it ([#3](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/3)) |
+| `wide_area.py` | What if a whole area goes bad on one band? | Locate showed false spots up to 1.2.6, fixed in 1.3.0. Locate also warns about it now ([#3](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/3)) |
 | `day_pattern.py` | Do cells with one source go bad on the same days? | Clear with 28 days, too little with 7 |
 | `four_weeks.py city` | Does that find sources Locate misses? | Yes, if sources switch off now and then ([#4](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/4)) |
 | `search_area.py` | How large should the circle around a Locate spot be? | 800 m held 99% of the sources, in 28% of the area of 1500 m. Fitting it to each spot was worse ([#16](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/16)) |

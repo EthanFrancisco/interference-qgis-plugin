@@ -13,9 +13,9 @@
 | Count 4 days or more as interfered in every tool | Done in 1.1.0 |
 | Source finder | Done in 1.2.0 |
 | Site card | Done in 1.2.0 |
-| Week memory: New, Still, Cleared, Came back, with a week slider | Started in 1.2.0: every run is saved |
-| Plan my week: spread the best circles over the days, drag to adjust | Next |
-| Proof of fix: did the cells recover after a visit, with a one-page PDF | Next |
+| Week memory: New, Still, Cleared, Came back, with a week slider | Done in 1.3.0 |
+| Plan my week: spread the best circles over the days, drag to adjust | Done in 1.3.0 |
+| Proof of fix: did the cells recover after a visit, with a one-page PDF | Done in 1.3.0 |
 | Tests and releases that run by themselves on GitHub | Done: see [Development](development.md) |
 | No lag with a real run of 206,700 cells | Done in 1.2.6, and measured with `tests/speed.sh` before each release that touches it |
 | Document everything in this repository | Started, kept up with each change |
@@ -29,6 +29,8 @@
 - Source Finder on past weeks where the real source is known. So far it was only checked on invented networks.
 - First run on a team computer with real data. So far it has only run on made-up data in QGIS 3.34 on Linux.
 
+- Does more than one person edit the schedule? It is kept in one project file, and the history on one computer.
+
 ## Decided against (ethan, 2026-12-29)
 
 Field kit on a phone, bearings, search from the QGIS bar, Undo instead of pop-ups.
@@ -40,7 +42,6 @@ These came up while Site Circles was being planned.
 - Colour circles on the map by visit state
 - Flag overdue circles and move them to a new date together
 - Show sources that no circle covers yet
-- Suggest a day's sites from priority and daily limits
 - Source checklist for each circle: found, not found, cleared
 - Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)
 - Back up the visit log beside the project
@@ -52,7 +53,6 @@ These came up while Site Circles was being planned.
 Each has an issue with the [`idea` label](https://github.com/EthanFrancisco/interference-qgis-plugin/issues?q=label%3Aidea). The tries behind them are in [`experiments/`](../experiments/README.md).
 
 - Separate known from new sources, with the layer of active sources (#2)
-- Warn when a whole area goes bad on one band (#3)
 - Use four weeks of daily levels to find sources Locate misses (#4)
 - Score Locate against the active sources (#5)
 - Rank sites by how much customers feel it (#6)

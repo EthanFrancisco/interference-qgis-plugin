@@ -20,6 +20,8 @@ TOOLS = [
     "search_group",
     "cells_interfered_wedge",
     "source_finder",
+    "week_memory",
+    "week_plan",
 ]
 
 # separate plugins that this toolkit replaces (folder names)

@@ -65,7 +65,10 @@ class SearchTask(QgsTask):
             self.facts = {"week": self.week, "read": len(cells), "used": len(usable), "bad": len(bad), "daily": bool(daily),
                           "placed": sum(1 for c in cells if c["lat"] is not None),
                           "masts": len({(round(c["lat"], 5), round(c["lon"], 5)) for c in bad})}
-            self.result = core.find_sources(usable, tick)
+            raised = []
+            result = core.find_sources(usable, tick, raised=raised)
+            self.facts["raised"] = raised
+            self.result = result
             return True
         except Cancelled:
             return False
@@ -136,7 +139,7 @@ class SourceFinderTool:
         folder, stamp, project = self.job
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
-        self.host.refresh_site()              # the week is saved, also when the search was cancelled
+        self.host.week_saved()                # also when the search was cancelled
         if project != self.project:
             self.page.refresh()
             self.page.status.setText("Another project was opened during the search, so the result was not added. "

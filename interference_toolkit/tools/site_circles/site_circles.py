@@ -50,6 +50,10 @@ SRC_COLS = [
     ('Affected Band', None),
 ]
 
+# the team's layer of active sources: chosen by itself when no Sources layer
+# was chosen. A source that is turned off disappears from it.
+SOURCES_LAYER = 'appsheet'
+
 DEFAULT_RADIUS_M = 1500
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
@@ -217,6 +221,9 @@ def is_site_layer(lyr):
     if lyr.customProperty('circle_site'):
         return False
     if lyr.customProperty('sources_of'):
+        return False
+    # points that the toolkit made itself are not sites or sources
+    if lyr.customProperty('week_memory') or lyr.customProperty('source_finder'):
         return False
     return lyr.geometryType() == QgsWkbTypes.PointGeometry
 
@@ -453,6 +460,28 @@ def select_on_map(rows):
 
 
 # ---- circle layers -------------------------------------------------
+
+def circle_table(name):
+    """The table for the circle of this site. Names that differ only in
+    symbols or capitals must not share one, SQLite sees them as the same."""
+    used, own = {}, []
+    for lyr in QgsProject.instance().mapLayers().values():
+        site = lyr.customProperty('circle_site')
+        found = re.search(r'\|layername=([^|]+)', lyr.source())
+        if site and found:
+            used.setdefault(found.group(1).lower(), set()).add(site)
+            if site == name:
+                own.append(found.group(1))
+    for table in own:
+        if used[table.lower()] == {name}:
+            return table
+    base = re.sub(r'\W+', '_', name)
+    table, n = base, 1
+    while table.lower() in used:
+        n += 1
+        table = '%s_%d' % (base, n)
+    return table
+
 
 def circle_layers():
     layers = []
@@ -1156,6 +1185,11 @@ class SiteCirclesPanel(QWidget):
             tool.deactivated.connect(
                 lambda b=btn: b.setChecked(False))
         lay.addLayout(row(self.btn_add, self.btn_sel))
+        self.btn_week = QPushButton('Plan my week')
+        self.btn_week.setToolTip('Open the board under the map: suggestions '
+                                 'for each day, drag to adjust')
+        self.btn_week.clicked.connect(self.open_board)
+        lay.addWidget(self.btn_week)
 
         self.status = QLabel()
         self.status.setWordWrap(True)
@@ -1338,6 +1372,11 @@ class SiteCirclesPanel(QWidget):
 
     # ---- handing work to Search Group ----
 
+    def open_board(self, *args):
+        tool = self.host.tool('week_plan')
+        if tool is not None:
+            tool.open()
+
     def find_in_search(self, text, layer=None):
         search = self.host.tool('search_group')
         if search is not None and text:
@@ -1430,12 +1469,22 @@ class SiteCirclesPanel(QWidget):
                 key = settings.value(settings_key(entry), '')
                 if not key:
                     key, ok = project.readEntry(SC_SCOPE, entry, '')
-                idx = combo.findData(key)
+                idx = combo.findData(key) if key else -1
+                if idx < 0 and combo is self.src_combo:
+                    idx = self.team_sources()
                 combo.setCurrentIndex(idx if idx >= 0 else 0)
         finally:
             self.restoring = False
         self.sched_dirty = True
         QTimer.singleShot(1500, warm_up)
+
+    def team_sources(self):
+        """Position of the team's sources layer in the dropdown, or -1."""
+        for i in range(self.src_combo.count()):
+            if (SOURCES_LAYER in squash(self.src_combo.itemText(i))
+                    and str(self.src_combo.itemData(i)).startswith('l:')):
+                return i
+        return -1
 
     def refresh_targets(self):
         self.fill_combo(self.combo, 'Current Layers panel selection')
@@ -1695,6 +1744,24 @@ class SiteCirclesPanel(QWidget):
                 self.status.setText('Cancelled: ' + name)
                 return
 
+        if not self.make_circle(name, center, date, radius):
+            return
+        self.sched_dirty = True
+        if self.tabs.currentIndex() == 2:
+            self.refresh_schedule()
+        note = ''
+        if quiet:
+            note = '. Overlaps ' + str(quiet) + ' other circle(s), '
+            note += 'no sources in the overlap'
+        self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+        self.show_card(layer, feat)
+
+    def make_circle(self, name, center, date, radius=None):
+        """Save a circle and put it in the schedule, without questions."""
+        project = QgsProject.instance()
+        text = date.toString(DATE_FORMAT)
+        ring = circle_ring(center, radius or self.radius.value())
+        new_geom = QgsGeometry.fromPolygonXY([ring])
         uri = 'Polygon?crs=EPSG:4326'
         uri = uri + '&field=site:string(0)'
         uri = uri + '&field=date:string(0)'
@@ -1707,16 +1774,16 @@ class SiteCirclesPanel(QWidget):
         # clicking the same site again replaces its old circle,
         # and keeps its visit log
         keep = {}
-        for lyr in list(project.mapLayers().values()):
-            if lyr.customProperty('circle_site') == name:
-                for prop in ('visit_status', 'visit_note', 'visit_logged'):
-                    val = lyr.customProperty(prop)
-                    if val:
-                        keep[prop] = val
-                project.removeMapLayer(lyr.id())
+        old = [lyr for lyr in project.mapLayers().values()
+               if lyr.customProperty('circle_site') == name]
+        for lyr in old:
+            for prop in ('visit_status', 'visit_note', 'visit_logged'):
+                val = lyr.customProperty(prop)
+                if val:
+                    keep[prop] = val
 
         path = os.path.join(project.homePath(), GPKG_NAME)
-        table = re.sub(r'\W+', '_', name)
+        table = circle_table(name)
         writer = QgsVectorFileWriter
         opts = writer.SaveVectorOptions()
         opts.driverName = 'GPKG'
@@ -1727,7 +1794,9 @@ class SiteCirclesPanel(QWidget):
         result = writer.writeAsVectorFormatV3(temp, path, wctx, opts)
         if result[0] != writer.NoError:
             QMessageBox.warning(None, 'Site circle', str(result[1]))
-            return
+            return False
+        # only now: when saving fails, the old circle has to stay
+        project.removeMapLayers([lyr.id() for lyr in old])
 
         circle = QgsVectorLayer(path + '|layername=' + table, name, 'ogr')
         circle.setCustomProperty('circle_site', name)
@@ -1746,18 +1815,10 @@ class SiteCirclesPanel(QWidget):
 
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
-        self.sched_dirty = True
-        if self.tabs.currentIndex() == 2:
-            self.refresh_schedule()
-        note = ''
-        if quiet:
-            note = '. Overlaps ' + str(quiet) + ' other circle(s), '
-            note += 'no sources in the overlap'
-        self.status.setText('Added: ' + name + ' (' + text + ')' + note)
-        self.show_card(layer, feat)
         spots = motion.to_map([center] + ring, WGS)
         motion.play(motion.GrowCircle(spots[0], spots[1:],
                                       current_circle_color()))
+        return True
 
     # ---- selecting inside a circle ----
 
@@ -1960,6 +2021,9 @@ class SiteCirclesPanel(QWidget):
         finally:
             self.busy_end()
         self.render_schedule()
+        board = self.host.tool('week_plan')
+        if board is not None:
+            board.week_saved()
 
     def fill_week_filter(self, weeks):
         combo = self.f_week
@@ -2204,6 +2268,14 @@ class SiteCirclesPanel(QWidget):
         date = QDate.fromString(text, DATE_FORMAT)
         if not ok or not date.isValid():
             return
+        self.move_circles(layers, date)
+        self.refresh_schedule()
+        self.status.setText('Moved ' + str(len(layers))
+                            + ' circle(s) to ' + text)
+
+    def move_circles(self, layers, date):
+        """Give circles another day, without questions."""
+        text = date.toString(DATE_FORMAT)
         for lyr in layers:
             idx = lyr.fields().indexOf('date')
             if idx >= 0:
@@ -2215,9 +2287,8 @@ class SiteCirclesPanel(QWidget):
         cleanup_groups()
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
-        self.refresh_schedule()
-        self.status.setText('Moved ' + str(len(layers))
-                            + ' circle(s) to ' + text)
+        self.sched_dirty = True
+        QgsProject.instance().setDirty(True)
 
     def delete_circles(self):
         layers = self.selected_circles()
@@ -2420,12 +2491,7 @@ class SiteCirclesPanel(QWidget):
                 feats.append(nf)
         temp.dataProvider().addFeatures(feats)
 
-        # replace an older copy for the same site
         key = kind + '|' + site
-        for old in list(project.mapLayers().values()):
-            if old.customProperty('sources_of') == key:
-                project.removeMapLayer(old.id())
-
         path = os.path.join(project.homePath(), SAVED_GPKG)
         table = re.sub(r'\W+', '_', title)
         writer = QgsVectorFileWriter
@@ -2440,6 +2506,10 @@ class SiteCirclesPanel(QWidget):
             QMessageBox.warning(None, kind, str(result[1]))
             return
 
+        # replace an older copy for the same site, now that saving worked
+        for old in list(project.mapLayers().values()):
+            if old.customProperty('sources_of') == key:
+                project.removeMapLayer(old.id())
         new_layer = QgsVectorLayer(path + '|layername=' + table,
                                    title, 'ogr')
         new_layer.setCustomProperty('sources_of', key)

@@ -6,7 +6,8 @@ Where a limit had to be chosen, it was chosen on some networks and tested on oth
 
 | Script | Question | Result |
 |---|---|---|
-| `known_sources.py` | Which known sources are on again? | Holds up, best in towns and rural areas ([#2](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/2)) |
+| `known_sources.py` | Which sources that were turned off are on again? | Holds up, best in towns and rural areas ([#2](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/2)) |
+| `active_sources.py city` | Can cells be matched to the sources known to be active? | Yes: 86 to 94% of matches were right. Mark known spots in Locate, but keep them in the search ([#2](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/2)) |
 | `known_speed.py` | Is that fast enough for a real run? | Yes: 3,000 places against 207,000 cells in about 7 seconds |
 | `wide_area.py` | What if a whole area goes bad on one band? | Locate shows false spots, and a simple check catches it ([#3](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/3)) |
 | `day_pattern.py` | Do cells with one source go bad on the same days? | Clear with 28 days, too little with 7 |
@@ -14,4 +15,4 @@ Where a limit had to be chosen, it was chosen on some networks and tested on oth
 | `where_to_start.py` | Can the levels tell a fault at the site from an outside source? | **No.** Saying "start at the site" was right 84% of the time in a city, but 81% of all cells were at the site anyway. "Hunt outside" was right 44% of the time |
 | `wrong_masterlist.py` | How much do swapped azimuths hurt Locate? | Little: with 10% of masts wrong it found 57% of sources instead of 61%. With 30% wrong, 43% |
 
-Run one with `python3 experiments/known_sources.py 10`. The number is how many networks to test on. `four_weeks.py` takes the area first.
+Run one with `python3 experiments/known_sources.py 10`. The number is how many networks to test on. `four_weeks.py` and `active_sources.py` take the area first.

@@ -77,7 +77,7 @@ class InterferenceToolkit:
         self.docks.add(self.panel)
         self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
         self.card = SiteCard(self)
-        self.panel.top.insertLayout(1, self.card.framed())
+        self.panel.top.insertLayout(0, self.card.framed())
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
 
         failed = []

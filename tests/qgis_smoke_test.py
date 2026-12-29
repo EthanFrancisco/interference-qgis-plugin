@@ -149,6 +149,11 @@ def main():
     Q=__import__('interference_toolkit.ui.panel',fromlist=['x']); T.panel.go('site_circles'); pump(.1); win.grab().save(OUT+'/m_slide.png'); pump(.6); flush(); ok('slide ends',not T.panel.stack.findChildren(Q.Slide))
     sc.toggle(); ok('same button hides',not T.panel.isVisible()); sc.toggle(); pump(.3); ok('and shows',T.panel.in_front())
     c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('wrong layer explained','Setup' in c.status.text(),c.status.text())
+    # a small screen: the card must not make the window grow
+    T.card.close_card(); win.resize(1280,700); pump(.5); size=(win.width(),win.height())
+    for k in T.panel.pages:
+        T.panel.go(k); T.show_site('BCF004'); pump(.4); now=(win.width(),win.height()); ok('window keeps its size on '+k,now==size and win.minimumSizeHint().height()<=700,(size,now,win.minimumSizeHint().height(),T.panel.minimumSizeHint().height())); shot(win,'small_'+k); T.card.close_card(); pump(.2)
+    win.resize(1500,950); pump(.5)
     # history, source finder and site card
     H=T.history.site('bcf004'); ok('week saved',len(H)==1 and H[0]['week']=='2026WK52' and H[0]['cells']==3 and H[0]['bad']==3 and H[0]['level']==-100.5,H)
     ok('clean site saved',T.history.site('BCF001')[0]['bad']==0 and len(T.history.site('BCF001'))==1,T.history.site('BCF001'))
@@ -159,7 +164,7 @@ def main():
     T.panel.open('source_finder'); pump(.5); shot(T.panel,'locate_empty') if not sf.page.found else None
     ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
     while sf.task is not None and time.time()-t0<30: pump(.2)
-    w.close(); pump(1); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
+    w.close(); pump(1); ok('search done',sf.task is None); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
     ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))
     P=QgsProject.instance(); ok('finder layers',all(len(P.mapLayersByName(n))==1 for n in (SL.POINTS,SL.HEAT)))
     sm=P.mapLayersByName(SL.HEAT)[0].dataProvider().sample(found[0]['place'],1); ok('heat is under the source',sm[1] and sm[0]>SC2.FAIR,sm)
@@ -172,7 +177,7 @@ def main():
     T.history.save('2026WK53',cells); ok('same week replaced',len(T.history.site('BCF004'))==2)
     dated=any(x for x in sc.planned(['BCF004']).values()); card.plan() if not dated else None; pump(.5); ok('plan from card',not card.plan_button.isEnabled() and card.values['Drive test'].text()!='Not planned',card.values['Drive test'].text())
     P.write(); P.read(OUT+'/proj.qgz'); pump(1); ok('sources after reopen',len(sf.page.found)==len(found) and sf.page.week=='2026WK52',len(sf.page.found))
-    sf.start([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2026WK53',OUT,'x',True); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
+    sf.start(lambda:([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2026WK53',True,''),OUT,'x'); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
     c=sc.panel; T.card.close_card()
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

@@ -1,8 +1,9 @@
 """The toolkit's one side panel: a switcher on top and a page for each tool."""
 from qgis.core import QgsSettings
-from qgis.PyQt.QtCore import QEasingCurve, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtCore import QEasingCurve, QSize, Qt, QTimer, QVariantAnimation
 from qgis.PyQt.QtGui import QPainter
-from qgis.PyQt.QtWidgets import QButtonGroup, QDockWidget, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import (QButtonGroup, QDockWidget, QFrame, QHBoxLayout, QPushButton, QScrollArea, QStackedWidget,
+                                 QVBoxLayout, QWidget)
 from qgis.utils import iface
 
 from . import motion
@@ -41,6 +42,21 @@ class Slide(QWidget):
         p.drawPixmap(int(w * (1 - self.t)), 0, self.new)
 
 
+class PageScroll(QScrollArea):
+    """Scrolls up and down only, and asks for very little height."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("pages")
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+
+    def minimumSizeHint(self):
+        width = self.widget().minimumSizeHint().width() if self.widget() is not None else 0
+        return QSize(width + self.verticalScrollBar().sizeHint().width(), 160)
+
+
 class ToolkitPanel(QDockWidget):
     def __init__(self, docks):
         super().__init__("Interference Toolkit", iface.mainWindow())
@@ -60,8 +76,17 @@ class ToolkitPanel(QDockWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addLayout(self.nav)
-        self.top = layout                     # the site card goes between the switcher and the page
-        layout.addWidget(self.stack, 1)
+        # The card and the page scroll when they don't fit. Without this, a tall page makes the whole QGIS
+        # window grow, even past the edge of the screen.
+        inside = QWidget()
+        inside.setObjectName("win")
+        self.top = QVBoxLayout(inside)        # the site card goes above the page
+        self.top.setContentsMargins(0, 0, 0, 0)
+        self.top.setSpacing(0)
+        self.top.addWidget(self.stack, 1)
+        self.scroll = PageScroll()
+        self.scroll.setWidget(inside)
+        layout.addWidget(self.scroll, 1)
         self.setWidget(self.body)
         self.visibilityChanged.connect(self.apply_theme)
         iface.currentThemeChanged.connect(self.theme_changed)

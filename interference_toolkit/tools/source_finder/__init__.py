@@ -32,21 +32,31 @@ class Cancelled(Exception):
 class SearchTask(QgsTask):
     """The search, away from the main thread, so QGIS stays usable. It only gets plain Python data."""
 
-    def __init__(self, cells, done):
+    def __init__(self, prepare, done):
         super().__init__("Looking for interference sources", QgsTask.CanCancel)
-        self.cells, self.done = cells, done
+        self.prepare, self.done = prepare, done
+        self.week, self.daily, self.count, self.problem = "", True, 0, ""
         self.result, self.error = None, ""
 
     def run(self):
         from . import core
 
-        def tick(n, total, band):
+        def tick(n, total):
             if self.isCanceled():
                 raise Cancelled()
-            self.setProgress(100.0 * n / max(1, total))
+            self.setProgress(10 + 90.0 * n / max(1, total))
 
         try:
-            self.result = core.find_sources(self.cells, tick)
+            cells, self.week, self.daily, self.problem = self.prepare()
+            usable = []
+            for c in cells:
+                if c["outdoor"] and c["azimuths"]:
+                    level = c["level"]
+                    if level is None:
+                        level = core.DAYS_DBM[max(0, min(7, c["days"]))]
+                    usable.append(dict(c, level=level))
+            self.count = len(usable)
+            self.result = core.find_sources(usable, tick)
             return True
         except Cancelled:
             return False
@@ -82,25 +92,20 @@ class SourceFinderTool:
         self.host.panel.toggle("source_finder")
 
     # ---------- the search ----------
-    def start(self, cells, week, folder, stamp, daily):
-        """Search the cells of a weekly run. daily = the file had levels in dBm."""
-        from . import core
+    def start(self, prepare, folder, stamp):
+        """Search a weekly run. prepare() gives (cells, week, had dBm levels, problem) and runs in the background."""
         self.cancel()
-        usable = []
-        for c in cells:
-            if c["outdoor"] and c["azimuths"]:
-                level = c["level"]
-                if level is None:
-                    level = core.DAYS_DBM[max(0, min(7, c["days"]))]
-                usable.append(dict(c, level=level))
-        self.job = (week, folder, stamp, daily, len(usable), QgsProject.instance().fileName())
-        self.page.shell.progress.start("Looking for sources, %s cells..." % format(len(usable), ","), 100)
-        self.task = SearchTask(usable, self.finish)
+        self.job = (folder, stamp, QgsProject.instance().fileName())
+        self.page.shell.progress.start("Reading the cells...", 100)
+        self.task = SearchTask(prepare, self.finish)
         self.task.progressChanged.connect(self.progress)
         QgsApplication.taskManager().addTask(self.task)
 
     def progress(self, value):
-        self.page.shell.progress.bar.setValue(int(value))
+        bar = self.page.shell.progress
+        bar.bar.setValue(int(value))
+        if self.task is not None and self.task.count:
+            bar.label.setText("Looking for sources, %s cells. You can keep working." % format(self.task.count, ","))
 
     def cancel(self, *args):
         if self.task is not None:
@@ -111,7 +116,11 @@ class SourceFinderTool:
             return                            # a newer search has taken its place
         self.task = None
         self.page.shell.progress.finish()
-        week, folder, stamp, daily, count, project = self.job
+        folder, stamp, project = self.job
+        week, daily = task.week, task.daily
+        if task.problem:
+            self.host.iface.messageBar().pushWarning(self.name, task.problem)
+        self.host.refresh_site()              # the week is saved, also when the search was cancelled
         if project != QgsProject.instance().fileName():
             self.page.refresh()               # another project was opened meanwhile
             return

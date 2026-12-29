@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.2 (2026-12-29)
+
+### Fixed
+- Opening the site card could make the QGIS window grow past the edge of the screen. The side panel now scrolls instead.
+
+### Changed
+- Source Finder is about ten times faster: a test with 206,700 invented cells went from minutes to about 20 seconds. Reading the cells and saving the week also run in the background now, so QGIS stays usable.
+- Ratings are stricter where many cells are interfered. Scattered bad cells could be rated Fair or Strong before. Some spots that were Fair are now Weak.
+- The progress bar shows the whole search instead of starting again for each band.
+
 ## 1.2.1 (2026-12-29)
 
 ### Fixed

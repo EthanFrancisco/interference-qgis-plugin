@@ -34,7 +34,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 **How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
 
-**What to expect.** On invented networks (14 to 20 for each area type and check), spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found more than half of the sources, in towns about one in ten, and in rural areas almost none. No spot does not mean no source. It has not been checked against real cases yet.
+**What to expect.** On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.
 
 The files `source_heat_*.tif` and `likely_sources_*.gpkg` go to the output folder of the run.
 

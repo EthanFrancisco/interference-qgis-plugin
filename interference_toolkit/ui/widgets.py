@@ -1,0 +1,211 @@
+"""Widgets shared by the side panels, in the Cells Interfered Wedge design."""
+import time
+
+from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtGui import QColor, QLinearGradient, QPainter
+from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QProgressBar, QPushButton,
+                                 QSizePolicy, QVBoxLayout, QWidget)
+from qgis.utils import iface
+
+from .theme import is_dark_theme, panel_style
+
+
+def row(*widgets):
+    layout = QHBoxLayout()
+    layout.setSpacing(6)
+    for w in widgets:
+        layout.addWidget(w)
+    return layout
+
+
+def compact(combo):
+    """Keeps a dropdown narrow so it can't widen the side panel, and scrolls long lists."""
+    combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(6)
+    combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    combo.setMaxVisibleItems(12)
+    combo.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    return combo
+
+
+class FlowLine(QWidget):
+    """Thin line under the header. Particles run along it while the tool works, then one sweep when it is done."""
+
+    COLORS = ("#4c9be8", "#7cb342", "#f4a261")
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(8)
+        self.dark = True
+        self.t0 = 0.0
+        self.until = None                     # None while working, else the time the last sweep ends
+        self.timer = QTimer(self)
+        self.timer.setInterval(33)
+        self.timer.timeout.connect(self.step)
+
+    def start(self):
+        self.t0, self.until = time.monotonic(), None
+        self.timer.start()
+
+    def finish(self):
+        if self.timer.isActive():
+            self.until = time.monotonic() + 0.9
+
+    def step(self):
+        if self.until is not None and time.monotonic() > self.until:
+            self.timer.stop()                 # nothing is drawn or timed while idle
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        w, y = self.width(), self.height() / 2.0
+        p.setBrush(QColor("#2c3f63" if self.dark else "#c3cfdd"))
+        p.drawRoundedRect(QRectF(0, y - 1, w, 2), 1, 1)
+        if not self.timer.isActive():
+            return
+        now = time.monotonic()
+        if self.until is not None:
+            x = (1 - (self.until - now) / 0.9) * w * 1.3
+            grad = QLinearGradient(x - w * 0.3, 0, x, 0)
+            clear = QColor("#7cb342")
+            clear.setAlpha(0)
+            grad.setColorAt(0, clear)
+            grad.setColorAt(1, QColor("#7cb342"))
+            p.setBrush(grad)
+            p.drawRoundedRect(QRectF(x - w * 0.3, y - 1.5, w * 0.3, 3), 1.5, 1.5)
+            return
+        for i in range(9):
+            x = ((now - self.t0) * 0.45 + i / 9.0) % 1.0 * w
+            c = QColor(self.COLORS[i % 3])
+            c.setAlpha(70)
+            p.setBrush(c)
+            p.drawEllipse(QPointF(x, y), 4, 4)
+            c.setAlpha(255)
+            p.setBrush(c)
+            p.drawEllipse(QPointF(x, y), 2, 2)
+
+
+class Header(QWidget):
+    """Icon, title and tagline, with a number on the right that counts up."""
+
+    def __init__(self, icon, title, tagline, unit):
+        super().__init__()
+        self.setObjectName("header")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        logo = QLabel()
+        logo.setPixmap(icon.pixmap(30, 30))
+        name = QLabel(title)
+        name.setObjectName("title")
+        tag = QLabel(tagline)
+        tag.setObjectName("tag")
+        tag.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        tag.setToolTip(tagline)
+        self.count = QLabel("0")
+        self.count.setObjectName("count")
+        self.count.setAlignment(Qt.AlignRight)
+        unit_label = QLabel(unit)
+        unit_label.setObjectName("tag")
+        unit_label.setAlignment(Qt.AlignRight)
+        left, right = QVBoxLayout(), QVBoxLayout()
+        for layout, widgets in ((left, (name, tag)), (right, (self.count, unit_label))):
+            layout.setSpacing(0)
+            for w in widgets:
+                layout.addWidget(w)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 6, 12, 6)
+        lay.setSpacing(10)
+        lay.addWidget(logo)
+        lay.addLayout(left, 1)
+        lay.addLayout(right)
+        self.value = 0
+        self.anim = QVariantAnimation(self)
+        self.anim.setDuration(500)
+        self.anim.valueChanged.connect(lambda v: self.count.setText(format(int(v), ",")))
+
+    def set_count(self, value):
+        self.anim.stop()
+        self.anim.setStartValue(int(self.value))
+        self.anim.setEndValue(int(value))
+        self.value = value
+        self.anim.start()
+
+
+class InlineProgress(QWidget):
+    """Progress bar and Cancel button shown inside the panel."""
+
+    def __init__(self, content, flow):
+        super().__init__()
+        self.content = content                # disabled while a task runs
+        self.flow = flow
+        self.canceled = False
+        self.label = QLabel()
+        self.label.setWordWrap(True)
+        self.bar = QProgressBar()
+        button = QPushButton("Cancel")
+        button.clicked.connect(self.cancel)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(9, 0, 9, 9)
+        for w in (self.label, self.bar, button):
+            layout.addWidget(w)
+        self.hide()
+
+    def start(self, text, maximum):
+        self.canceled = False
+        self.label.setText(text)
+        self.bar.setRange(0, max(1, maximum))
+        self.bar.setValue(0)
+        self.content.setEnabled(False)
+        self.show()
+        self.flow.start()
+        QApplication.processEvents()
+
+    def update_to(self, value):
+        self.bar.setValue(min(value, self.bar.maximum()))
+        QApplication.processEvents()
+
+    def cancel(self, *args):
+        self.canceled = True
+
+    def finish(self):
+        self.content.setEnabled(True)
+        self.hide()
+        self.flow.finish()
+
+
+class PanelShell(QWidget):
+    """The body of a side panel: header, the tool's own content, progress bar. Follows the QGIS theme."""
+
+    def __init__(self, dock, content, icon, title, tagline, unit):
+        super().__init__()
+        self.setObjectName("win")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.header = Header(icon, title, tagline, unit)
+        self.flow = FlowLine()
+        self.progress = InlineProgress(content, self.flow)
+        top = QVBoxLayout()
+        top.setContentsMargins(9, 9, 9, 0)
+        top.setSpacing(4)
+        top.addWidget(self.header)
+        top.addWidget(self.flow)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addLayout(top)
+        layout.addWidget(content, 1)
+        layout.addWidget(self.progress)
+        self.dark = None
+        self.apply_theme()
+        dock.visibilityChanged.connect(self.apply_theme)
+        iface.currentThemeChanged.connect(self.theme_changed)
+
+    def theme_changed(self, *args):
+        QTimer.singleShot(200, self.apply_theme)   # QGIS sets its new palette first
+
+    def apply_theme(self, *args):
+        dark = is_dark_theme()
+        if dark == self.dark:
+            return
+        self.dark = self.flow.dark = dark
+        self.setStyleSheet(panel_style(dark))

@@ -1,0 +1,143 @@
+"""Loads every tool of the toolkit and gives them one toolbar and one menu."""
+import configparser
+import importlib
+import os
+import traceback
+
+import qgis.utils
+from qgis.core import Qgis, QgsMessageLog, QgsSettings
+from qgis.PyQt.QtCore import QTimer
+from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
+
+from .docks import DockManager
+from .registry import OLD_PLUGINS, TOOLS
+
+NAME = "Interference Toolkit"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def log(text, level=Qgis.Warning):
+    QgsMessageLog.logMessage(str(text), NAME, level)
+
+
+def version():
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read(os.path.join(HERE, "metadata.txt"), encoding="utf-8")
+    return cfg.get("general", "version", fallback="?")
+
+
+class InterferenceToolkit:
+    def __init__(self, iface):
+        self.iface = iface
+        self.icon = QIcon(os.path.join(HERE, "icon.svg"))
+        self.toolbar = self.menu = self.docks = None
+        self.tools = []          # tools that loaded
+        self.shortcuts = []      # (action, default keys)
+        self.message = None
+
+    # ---------- used by the tools ----------
+    def add_action(self, action, shortcut="", toolbar=True):
+        """Put an action in the toolkit menu, and on its toolbar unless toolbar=False."""
+        self.menu.addAction(action)
+        if toolbar:
+            self.toolbar.addAction(action)
+        if shortcut:
+            self.iface.registerMainWindowAction(action, shortcut)
+            self.shortcuts.append((action, shortcut))
+        return action
+
+    # ---------- QGIS calls these ----------
+    def initGui(self):
+        self.toolbar = self.iface.addToolBar(NAME)
+        self.toolbar.setObjectName("InterferenceToolkitToolbar")
+        self.menu = QMenu(NAME, self.iface.mainWindow())
+        self.menu.setIcon(self.icon)
+        self.iface.pluginMenu().addMenu(self.menu)
+        self.docks = DockManager(self.iface)
+
+        failed = []
+        for folder in TOOLS:
+            try:
+                module = importlib.import_module("%s.tools.%s" % (__package__, folder))
+                tool = module.TOOL(self)
+                self.tools.append(tool)
+                tool.load()
+            except Exception:                 # one broken tool must not stop the others
+                failed.append(folder)
+                log("%s could not start:\n%s" % (folder, traceback.format_exc()), Qgis.Critical)
+        if failed:
+            self.iface.messageBar().pushMessage(
+                NAME, "Could not start: %s. See View > Panels > Log Messages > %s." % (", ".join(failed), NAME),
+                Qgis.Critical, 0)
+
+        self.menu.addSeparator()
+        about = QAction(self.icon, "About %s" % NAME, self.menu)
+        about.triggered.connect(self.about)
+        self.menu.addAction(about)
+
+        # the other plugins load after this one, so look for old copies a little later
+        self.check = QTimer(self.toolbar)
+        self.check.setSingleShot(True)
+        self.check.timeout.connect(self.check_old_plugins)
+        self.check.start(4000)
+
+    def unload(self):
+        self.close_message()
+        for action, _ in self.shortcuts:
+            self.iface.unregisterMainWindowAction(action)
+        self.shortcuts = []
+        for tool in reversed(self.tools):
+            try:
+                tool.unload()
+            except Exception:
+                log(traceback.format_exc())
+        self.tools = []
+        if self.docks is not None:
+            self.docks.unload()
+        if self.menu is not None:
+            self.iface.pluginMenu().removeAction(self.menu.menuAction())
+            self.menu.deleteLater()
+        if self.toolbar is not None:
+            self.iface.mainWindow().removeToolBar(self.toolbar)
+            self.toolbar.deleteLater()
+        self.toolbar = self.menu = self.docks = None
+
+    # ---------- old separate plugins ----------
+    def check_old_plugins(self):
+        """The separate plugins would add a second panel and block the shortcuts."""
+        old = [n for n in OLD_PLUGINS if n in qgis.utils.active_plugins]
+        if not old:
+            return
+        bar = self.iface.messageBar()
+        self.message = bar.createMessage(
+            NAME, "Old copies still on: " + ", ".join(OLD_PLUGINS[n] for n in old))
+        button = QPushButton("Turn them off")
+        button.clicked.connect(lambda checked=False: self.turn_off(old))
+        self.message.layout().addWidget(button)
+        bar.pushWidget(self.message, Qgis.Warning)
+
+    def close_message(self):
+        if self.message is not None:
+            try:
+                self.iface.messageBar().popWidget(self.message)
+            except RuntimeError:
+                pass                          # the user closed it already
+            self.message = None
+
+    def turn_off(self, names):
+        """Untick the old plugins. Their files stay installed."""
+        self.close_message()
+        for name in names:
+            qgis.utils.unloadPlugin(name)
+            QgsSettings().setValue("PythonPlugins/" + name, False)
+        for action, keys in self.shortcuts:   # the keys are free now
+            self.iface.unregisterMainWindowAction(action)
+            self.iface.registerMainWindowAction(action, keys)
+        self.iface.messageBar().pushSuccess(NAME, "The separate plugins are off. You can uninstall them.")
+
+    def about(self, *args):
+        QMessageBox.about(
+            self.iface.mainWindow(), NAME,
+            "<h3>%s %s</h3><p>One plugin for the interference team's QGIS tools.</p><ul>%s</ul>"
+            % (NAME, version(), "".join("<li>%s</li>" % t.name for t in self.tools)))

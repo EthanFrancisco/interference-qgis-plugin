@@ -3,6 +3,7 @@ import datetime
 
 from qgis.PyQt.QtWidgets import QAction
 
+from ...layer_cache import LAYERS
 from . import core
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -16,7 +17,8 @@ class CellsInterferedWedgeTool:
         self.window = None
 
     def load(self):
-        from .page import WedgePage
+        from .page import WedgePage, read_wedges
+        self.read_wedges = read_wedges
         from .window import make_icon
         self.page = WedgePage(self)
         self.host.panel.add_page("cells_interfered_wedge", self.page, make_icon(), "Wedges", self.name)
@@ -44,7 +46,10 @@ class CellsInterferedWedgeTool:
         sites = self.host.tool("site_circles")
         if sites is not None and layer is not None:
             sites.use_wedges(layer)
-        self.page.refresh()
+        if self.page.isVisible():
+            self.page.refresh()
+        elif layer is not None:               # it fills itself when it is opened
+            LAYERS.warm(layer, "wedges", self.read_wedges)
         history = self.host.history
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while

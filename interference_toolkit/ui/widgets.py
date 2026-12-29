@@ -220,11 +220,18 @@ class InlineProgress(QWidget):
             layout.addWidget(w)
         self.hide()
 
-    def start(self, text, maximum):
+    def start(self, text, maximum, wait=False):
+        """wait=True shows nothing until the task has run for a moment. A quick one then never makes the page flicker.
+        Such a task must call update_to(), and nothing else may handle events before that."""
         self.canceled = False
+        self.began = self.pumped = time.monotonic()
         self.label.setText(text)
         self.bar.setRange(0, max(1, maximum))
         self.bar.setValue(0)
+        if not wait:
+            self.appear()
+
+    def appear(self):
         self.content.setEnabled(False)
         self.show()
         self.flow.start()
@@ -232,12 +239,21 @@ class InlineProgress(QWidget):
 
     def update_to(self, value):
         self.bar.setValue(min(value, self.bar.maximum()))
-        QApplication.processEvents()
+        now = time.monotonic()
+        if self.isHidden():
+            if now - self.began > 0.15:
+                self.appear()
+                self.pumped = time.monotonic()
+        elif now - self.pumped > 0.04:        # 25 times a second is smooth, more only slows the work down
+            QApplication.processEvents()
+            self.pumped = time.monotonic()
 
     def cancel(self, *args):
         self.canceled = True
 
     def finish(self):
+        if self.isHidden():
+            return
         self.content.setEnabled(True)
         self.hide()
         self.flow.finish()

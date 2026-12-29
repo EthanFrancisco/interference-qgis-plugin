@@ -54,7 +54,7 @@ def cases(history):
     circles = visited()
     if not circles:
         return []
-    places = history.places()
+    places = history.all_places()
     out, found = [], []
     for c in circles:
         lat, lon = c["place"].y(), c["place"].x()

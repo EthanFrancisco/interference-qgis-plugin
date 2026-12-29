@@ -16,6 +16,7 @@ class History:
     def __init__(self, path):
         self.path = path
         self.kept = {}                        # answers that stay the same until the file changes
+        self.known = {}                       # answers of site(), for the moments that a week is being saved
 
     def keep(self, name, work):
         try:
@@ -24,7 +25,10 @@ class History:
             return []
         stamp = (info.st_mtime_ns, info.st_size)
         if self.kept.get(name, (None,))[0] != stamp:
-            self.kept[name] = (stamp, work())
+            try:
+                self.kept[name] = (stamp, work())
+            except sqlite3.OperationalError:  # a week is being saved right now, the older answer has to do
+                return self.kept.get(name, (None, []))[1]
         return self.kept[name][1]
 
     @contextlib.contextmanager
@@ -40,6 +44,15 @@ class History:
                 " PRIMARY KEY (week, cell)) WITHOUT ROWID;")
             yield db
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
+        finally:
+            db.close()
+
+    @contextlib.contextmanager
+    def _look(self):
+        """For reading on a click: raises sqlite3.OperationalError at once when a week is being saved."""
+        db = sqlite3.connect(self.path, timeout=0.02)
+        try:
+            yield db
         finally:
             db.close()
 
@@ -67,15 +80,36 @@ class History:
             db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
                            [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
 
+    def _read(self, ask):
+        """The answer of ask(db), or None when there is no file yet or a week is being saved right now.
+        A click must never wait for that: the site card is read again when the search is done."""
+        if not os.path.isfile(self.path):
+            return None
+        db = sqlite3.connect(self.path, timeout=0.02)
+        try:
+            return ask(db)
+        except sqlite3.OperationalError:
+            return None
+        finally:
+            db.close()
+
+    def places(self, names):
+        """[(lat, lon)] of these sites in their last saved week. Sites without a place are left out."""
+        rows = self._read(lambda db: [
+            db.execute("SELECT lat, lon FROM sites WHERE site = ? ORDER BY week DESC LIMIT 1", (key(n),)).fetchone()
+            for n in names]) or []
+        return [r for r in rows if r is not None and r[0] is not None]
+
     def site(self, bcf, weeks=8):
         """The last saved weeks of one site, oldest first."""
-        if not os.path.isfile(self.path):
-            return []
-        with self._open() as db:
-            rows = db.execute("SELECT week, name, cells, bad, days, level, lat, lon FROM sites WHERE site = ?"
-                              " ORDER BY week DESC LIMIT ?", (key(bcf), weeks)).fetchall()
+        rows = self._read(lambda db: db.execute(
+            "SELECT week, name, cells, bad, days, level, lat, lon FROM sites WHERE site = ?"
+            " ORDER BY week DESC LIMIT ?", (key(bcf), weeks)).fetchall())
+        if rows is None:
+            return self.known.get((key(bcf), weeks), [])
         names = ("week", "name", "cells", "bad", "days", "level", "lat", "lon")
-        return [dict(zip(names, r)) for r in reversed(rows)]
+        out = self.known[key(bcf), weeks] = [dict(zip(names, r)) for r in reversed(rows)]
+        return out
 
     @staticmethod
     def state(weeks):
@@ -96,7 +130,7 @@ class History:
         return self.keep("timeline", self._timeline)
 
     def _timeline(self):
-        with self._open() as db:
+        with self._look() as db:
             weeks = [w for w, in db.execute("SELECT DISTINCT week FROM sites ORDER BY week DESC LIMIT ?", (KEEP_WEEKS,))][::-1]
             out, last, ever = [], {}, set()   # last: site -> interfered cells the last time it was seen
             for week in weeks:
@@ -140,12 +174,12 @@ class History:
                         out[week]["cells"][cell] = (site, days, level)
         return dict(sorted(out.items()))
 
-    def places(self):
+    def all_places(self):
         """(name, lat, lon) of every site, from the newest week that has it."""
-        return self.keep("places", self._places)
+        return self.keep("places", self._all_places)
 
-    def _places(self):
-        with self._open() as db:
+    def _all_places(self):
+        with self._look() as db:
             return db.execute("SELECT name, lat, lon, MAX(week) FROM sites WHERE lat IS NOT NULL GROUP BY site").fetchall()
 
 

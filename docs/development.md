@@ -6,6 +6,7 @@
 |---|---|
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
+| `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
@@ -26,13 +27,20 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
-<<<<<<< HEAD
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
-=======
+
 GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark) and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
->>>>>>> origin/main
+
+## Keep it quick
+
+`tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
+
+- Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
+- Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
+- Never call `findChildren` on the QGIS window without `Qt.FindDirectChildrenOnly`.
+- `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 
 ## Release
 

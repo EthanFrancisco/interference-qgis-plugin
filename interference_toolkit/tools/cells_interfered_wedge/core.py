@@ -4,6 +4,7 @@ Pure Python, no QGIS imports, so it can be tested outside QGIS.
 """
 import csv
 import datetime
+import functools
 import io
 import math
 import os
@@ -120,15 +121,16 @@ def read_table(path, skip=None, wanted=None, tick=None):
     reader = csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=delim)
     headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
     total, out = len(lines) - start, []
+    names = list(dict.fromkeys(headers))
+    first = [headers.index(h) for h in names]     # when a header is there twice, the first column counts
+    unique = len(names) == len(headers)
     for n, r in enumerate(reader):
         if tick is not None and n % 1500 == 0:
             tick(n, total)
-        if not any((c or "").strip() for c in r):
+        r = [c.strip() for c in r]
+        if not any(r):
             continue
-        d = {}
-        for h, v in zip(headers, r):
-            d.setdefault(h, (v or "").strip())
-        out.append(d)
+        out.append(dict(zip(names, r if unique else [r[i] for i in first if i < len(r)])))
     t = Table(headers, out)
     t.skipped = start
     return t
@@ -156,6 +158,7 @@ def to_int(v):
     return int(f) if f is not None else None
 
 
+@functools.lru_cache(maxsize=4096)      # the lookup columns of one row mostly hold the same name
 def make_key(value):
     """Same rule as the model: drop the L/R/LC/RC tag, keep only A-Z and 0-9."""
     if value is None:

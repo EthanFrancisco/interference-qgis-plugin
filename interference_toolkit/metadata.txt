@@ -21,6 +21,10 @@ changelog=1.3.0
     - Proof of fix: did the cells recover after a visit, with a one-page PDF
     - Older weekly files can be added to the history
     - Locate no longer takes a whole area that goes bad on one band for sources
+ 1.2.6
+    - Much faster: clicking a site, opening Wedges, adding circles, searching long lists and the weekly run
+    - QGIS no longer stops for seconds while the source search runs
+    - The map stays quick with Show only matches
  1.2.5
     - Change date no longer removes the circle from the project
  1.2.4

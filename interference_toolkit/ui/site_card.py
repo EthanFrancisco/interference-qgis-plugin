@@ -39,6 +39,7 @@ class SiteCard(QWidget):
     def __init__(self, host):
         super().__init__()
         self.host = host
+        self.stale = False                    # to be read again when the card comes into view
         self.bcf = self.site_name = ""
         self.place = None                     # QgsPointXY in WGS 84
         self.setObjectName("card")
@@ -101,6 +102,8 @@ class SiteCard(QWidget):
 
     def showEvent(self, event):
         self.gap.show()
+        if self.stale:
+            self.refresh()
         super().showEvent(event)
 
     def hideEvent(self, event):
@@ -122,7 +125,7 @@ class SiteCard(QWidget):
         try:
             if sites is None or layer is None or not sites.is_site(layer) or layer.selectedFeatureCount() != 1:
                 return
-            self.show_site(*sites.names_of(layer.selectedFeatures()[0]))
+            sites.show_card_by_id(layer, layer.selectedFeatureIds()[0])
         except (AttributeError, RuntimeError):
             pass                              # not a vector layer, or it is being removed
 
@@ -133,6 +136,10 @@ class SiteCard(QWidget):
     # ---------- what is known ----------
     def refresh(self):
         if not self.bcf:
+            return
+        # nobody sees the card while the panel is closed or behind another one
+        self.stale = not (self.isVisible() if not self.isHidden() else self.parentWidget().isVisible())
+        if self.stale:
             return
         weeks = self.host.history.site(self.bcf)
         sites = self.host.tool("site_circles")

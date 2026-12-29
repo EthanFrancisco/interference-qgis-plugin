@@ -1,10 +1,11 @@
 """The Wedges page of the side panel: the sites of the newest wedge layer, worst first, ready to be planned."""
-from qgis.core import QgsProject, QgsVectorLayer
+from qgis.core import QgsFeatureRequest, QgsProject, QgsVectorLayer
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QTreeWidget,
                                  QTreeWidgetItem, QVBoxLayout, QWidget)
 from qgis.utils import iface
 
+from ...layer_cache import LAYERS
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
 from . import core, layers
@@ -22,14 +23,21 @@ def newest_wedges():
     return max(found, key=lambda lyr: str(lyr.customProperty(layers.STAMP, "")), default=None)
 
 
-class SiteItem(QTreeWidgetItem):
-    """Sorts the number columns as numbers."""
-
-    def __lt__(self, other):
-        c = self.treeWidget().sortColumn()
-        if c in (1, 2):
-            return int(self.text(c)) < int(other.text(c))
-        return self.text(c).lower() < other.text(c).lower()
+def read_wedges(layer):
+    """({BCF name: its wedges}, {beam type: number of wedges})"""
+    columns = ("bcf_name", "weekly_cell", "days", "longitude", "latitude", "azimuth", "beam_width", "beam_type")
+    keys = ("bcf", "cell", "days", "lon", "lat", "azimuth", "beam_width")
+    at = [layer.fields().indexOf(n) for n in columns]
+    request = QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry).setSubsetOfAttributes(at)
+    recs, beams = {}, {}
+    for n, f in enumerate(layer.getFeatures(request)):
+        if n % 200 == 199:
+            yield
+        row = f.attributes()
+        rec = {k: row[i] for k, i in zip(keys, at)}
+        recs.setdefault(str(rec["bcf"] or "(no BCF name)"), []).append(rec)
+        beams[row[at[-1]]] = beams.get(row[at[-1]], 0) + 1
+    return recs, beams
 
 
 class WedgePage(QWidget):
@@ -37,6 +45,8 @@ class WedgePage(QWidget):
         super().__init__()
         self.tool, self.host = tool, tool.host
         self.recs = {}                        # BCF name -> its wedges
+        self.items = {}                       # BCF name -> its line in the list
+        self.dates = {}                       # BCF name -> planned date
         box = QWidget()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
@@ -84,40 +94,48 @@ class WedgePage(QWidget):
         self.refresh()
 
     def refresh(self):
-        chosen = {i.text(0) for i in self.tree.selectedItems()}
         layer = newest_wedges()
-        self.recs = {}
-        beams = {}
-        if layer is not None:
-            for f in layer.getFeatures():
-                rec = {k: f[n] for k, n in (("bcf", "bcf_name"), ("cell", "weekly_cell"), ("days", "days"),
-                                            ("lon", "longitude"), ("lat", "latitude"), ("azimuth", "azimuth"),
-                                            ("beam_width", "beam_width"))}
-                self.recs.setdefault(str(rec["bcf"] or "(no BCF name)"), []).append(rec)
-                beams[f["beam_type"]] = beams.get(f["beam_type"], 0) + 1
-        self.shell.header.set_count(sum(beams.values()))
-        self.bar.set_parts([(name, beams.get(name, 0), color) for name, color in BEAMS])
+        recs, beams = LAYERS.get(layer, "wedges", read_wedges) if layer is not None else ({}, {})
+        if recs is not self.recs or not recs:     # else the list is still right
+            self.recs = recs
+            self.fill(beams)
         sites = self.host.tool("site_circles")
         dates = sites.planned(self.recs) if sites is not None and self.recs else {}
+        if dates != self.dates:
+            self.tree.setSortingEnabled(False)
+            for name in set(dates) | set(self.dates):
+                if dates.get(name) != self.dates.get(name):
+                    self.items[name].setText(3, dates.get(name, ""))
+            self.tree.setSortingEnabled(True)
+            self.tree.resizeColumnToContents(3)
+            self.dates = dates
+        if layer is None:
+            self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
+        else:
+            self.status.setText("%d sites interfered, %d planned." % (len(self.items), len(dates)))
+
+    def fill(self, beams):
+        chosen = {i.text(0) for i in self.tree.selectedItems()}
+        self.shell.header.set_count(sum(beams.values()))
+        self.bar.set_parts([(name, beams.get(name, 0), color) for name, color in BEAMS])
         self.tree.setSortingEnabled(False)    # no sorting work while filling
         self.tree.clear()
+        self.items, self.dates = {}, {}
         items = []
         for name, recs in self.recs.items():
-            item = SiteItem([name, str(len({str(r["cell"]) for r in recs})),
-                             str(max(int(r["days"] or 0) for r in recs)), dates.get(name, "")])
+            item = self.items[name] = QTreeWidgetItem([name, "", "", ""])
+            item.setData(1, Qt.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
+            item.setData(2, Qt.DisplayRole, max(int(r["days"] or 0) for r in recs))
             item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
             item.setTextAlignment(2, Qt.AlignRight | Qt.AlignVCenter)
             items.append(item)
         self.tree.addTopLevelItems(items)
-        for item in items:
-            item.setSelected(item.text(0) in chosen)
+        for name in chosen:
+            if name in self.items:
+                self.items[name].setSelected(True)
         self.tree.setSortingEnabled(True)
         for c in range(4):
             self.tree.resizeColumnToContents(c)
-        if layer is None:
-            self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
-        else:
-            self.status.setText("%d sites interfered, %d planned." % (len(items), len(dates)))
         self.filter()
 
     def filter(self, *args):

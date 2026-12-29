@@ -1,0 +1,54 @@
+# When main holds a version that has no release yet: test it, build the ZIP and publish the release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [interference_toolkit/**, .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      new: ${{ steps.v.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          version=$(sed -n 's/^version=//p' interference_toolkit/metadata.txt | tr -d '\r')
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<<"$tags"; then new=false; else new=true; fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "new=$new" >>"$GITHUB_OUTPUT"
+          echo "Version $version, not released yet: $new" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  tests:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    uses: ./.github/workflows/tests.yml
+
+  publish:
+    needs: [version, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py >/tmp/notes.md
+          gh release create "v$VERSION" "$(python3 scripts/build_zip.py)" --target "$GITHUB_SHA" \
+            --title "Interference Toolkit $VERSION" --notes-file /tmp/notes.md

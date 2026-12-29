@@ -26,8 +26,11 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
+GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark) and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
+
 ## Release
 
 1. Change `version` and `changelog` in `metadata.txt`, and `CHANGELOG.md`.
 2. Run the tests in light and dark.
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
+4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.

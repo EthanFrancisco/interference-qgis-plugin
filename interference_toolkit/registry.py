@@ -19,6 +19,7 @@ TOOLS = [
     "site_circles",
     "search_group",
     "cells_interfered_wedge",
+    "source_finder",
 ]
 
 # separate plugins that this toolkit replaces (folder names)

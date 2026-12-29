@@ -24,6 +24,24 @@ After a wedge run, the new wedges become the interference layer by themselves. T
 
 Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The daily limits and the High and Medium levels are first guesses.
 
+## Source Finder (Ctrl+Alt+L)
+
+It starts by itself after a wedge run (**Choose files and run** on the empty page opens it), and the result is on the **Locate** page.
+
+1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.
+2. Click a spot to zoom to it. The sites it explains pulse on the map.
+3. Click **Plan this source** to add a circle there, on the date set in Site Circles.
+
+**How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
+
+**What to expect.** On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.
+
+The file `likely_sources_*.gpkg` goes to the output folder of the run.
+
+## Site card
+
+Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
+
 ## Search Group (Ctrl+Alt+F)
 
 1. Choose a layer group and, if you like, one field.
@@ -39,4 +57,4 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.
 
-To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.
+All wedges have one red. To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.

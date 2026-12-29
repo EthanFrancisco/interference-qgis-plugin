@@ -101,6 +101,9 @@ def arrow_style():
 PANEL_DARK = """
 QWidget#win { background: #070d1a; color: #e8eef9; }
 QWidget#header { background: #0e1930; border: 1px solid #2c3f63; border-radius: 8px; }
+QScrollArea#pages { background: transparent; border: none; }
+QWidget#card { background: #0e1930; border: 1px solid #558b2f; border-radius: 8px; }
+QPushButton#close { padding: 0; border: none; background: transparent; color: #8da2c0; font-size: 16px; }
 QLabel { color: #e8eef9; background: transparent; }
 QLabel#title { font-size: 16px; font-weight: bold; }
 QLabel#tag { color: #8da2c0; }

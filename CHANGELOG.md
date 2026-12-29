@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.2.4 (2026-12-29)
+
+### Fixed
+- The heat map loaded but the Locate table stayed empty. A source with a long list of cells went over a limit of 255 characters, and QGIS then refused every source. Versions 1.2.0 to 1.2.3 had this.
+- If sources ever can't be saved, Locate now says so instead of showing an empty list.
+- The wedge, export and Site Circles layers had the same limit and no longer do.
+
+### Changed
+- All interfered wedges are one red, on the map and in the block diagram, whatever their beam width. The beam type is still in the attribute table and in the counts.
+- The plugin no longer picks up `wedge_style.qml` from the old model's folder in Downloads, because that would bring the colours back.
+- Strong sources are purple on the map, so they stand out from the red wedges.
+
+### Removed
+- The heat map. Its squares covered a lot of ground and looked more exact than they were. Locate keeps the rated list and the points on the map. An old heat map layer goes away at the next run.
+
+## 1.2.3 (2026-12-29)
+
+### Fixed
+- Saving the project under a name while Locate was still searching threw the result away, and the page looked as if nothing had run.
+- When there were only weak guesses, the list was empty until a box was ticked. They are now shown at once, marked as hints.
+- Other dBm columns with dates could be taken for the daily UL interference. The columns are now checked against the number of days, and headers such as 20261221 or without a date also work.
+
+### Changed
+- The Locate page says how many cells it read, how many are interfered, and why a list is empty. This is kept in the project.
+
+## 1.2.2 (2026-12-29)
+
+### Fixed
+- Opening the site card could make the QGIS window grow past the edge of the screen. The side panel now scrolls instead.
+
+### Changed
+- Source Finder is about ten times faster: a test with 206,700 invented cells went from minutes to about 20 seconds. Reading the cells and saving the week also run in the background now, so QGIS stays usable.
+- Ratings are stricter where many cells are interfered. Scattered bad cells could be rated Fair or Strong before. Some spots that were Fair are now Weak.
+- The progress bar shows the whole search instead of starting again for each band.
+
+## 1.2.1 (2026-12-29)
+
+### Fixed
+- Updating without restarting QGIS mixed old and new code, which gave the error *'SiteCirclesTool' object has no attribute 'site_info'* and kept Source Finder from starting.
+
+### Added
+- The empty Locate page has a button, *Choose files and run*, that opens the wedge block diagram.
+
+## 1.2.0 (2026-12-29)
+
+### Added
+- **Source Finder** (Ctrl+Alt+L, the *Locate* page). After every wedge run it works out where the interference probably comes from. It draws a heat map and a list of spots rated Strong, Fair or Weak. *Plan this source* adds a drive-test circle there.
+- **Site card.** Click a site in any list or select it on the map, and a card above the page shows its interfered cells, saved weeks, likely source, known sources nearby and drive test.
+- **Saved weeks.** Every wedge run is kept in a small history file in the QGIS profile. The site card shows the last 8 weeks. Comparing weeks on the map comes next.
+- The daily UL interference levels (dBm) are read from the weekly file. The columns are found by their dates and values, so their position does not matter.
+
 ## 1.1.0 (2026-12-29)
 
 ### Added

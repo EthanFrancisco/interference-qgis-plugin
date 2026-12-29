@@ -3,9 +3,9 @@ import os
 from urllib.parse import quote
 
 from qgis.core import (
-    QgsCategorizedSymbolRenderer, QgsCoordinateReferenceSystem,
+    QgsSingleSymbolRenderer, QgsCoordinateReferenceSystem,
     QgsCoordinateTransform, QgsFeature, QgsFillSymbol, QgsGeometry,
-    QgsPointXY, QgsProject, QgsRendererCategory, QgsVectorFileWriter, QgsVectorLayer,
+    QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer,
 )
 
 from . import core
@@ -15,19 +15,16 @@ STAMP = TAG + "_run"
 WEDGE_LAYER = "Interfered Cells (Outdoor)"
 TABLE_LAYER = "Interfered Cells"
 # same field names as the model's "Clean fields" step, so wedge_style.qml keeps working
-WEDGE_URI = ("Polygon?crs=EPSG:4326&field=bcf_name:string&field=transceiver_name:string"
-             "&field=cell_name:string&field=valid_cell_name:string&field=u2000_cell_name_w/o_4rfs:string"
-             "&field=band:string&field=coverage_type:string&field=days:integer"
+# string(0): no length limit. With plain "string" one text over 255 characters makes QGIS refuse all rows
+WEDGE_URI = ("Polygon?crs=EPSG:4326&field=bcf_name:string(0)&field=transceiver_name:string(0)"
+             "&field=cell_name:string(0)&field=valid_cell_name:string(0)&field=u2000_cell_name_w/o_4rfs:string(0)"
+             "&field=band:string(0)&field=coverage_type:string(0)&field=days:integer"
              "&field=azimuth:double&field=latitude:double&field=longitude:double"
-             "&field=beam_width:double&field=beam_type:string&field=weekly_cell:string"
+             "&field=beam_width:double&field=beam_type:string(0)&field=weekly_cell:string(0)"
              "&field=matched_by:integer")
 TABLE_TYPES = ["string"] * 6 + ["integer"] + ["string"] * 2 + ["double"] * 3   # = core.ATTR_HEADERS
 
-BEAM_COLORS = {
-    core.BEAM_STD: ("76,155,232,70", "31,95,168,220"),
-    core.BEAM_TWIN: ("244,162,97,80", "190,100,30,230"),
-    core.BEAM_QUAD: ("231,76,111,90", "160,30,60,240"),
-}
+WEDGE_FILL, WEDGE_LINE = "229,57,53,90", "183,28,28,235"      # one red for every beam width
 
 
 def _ok_code():
@@ -63,7 +60,7 @@ def make_layers(res, settings, cb):
     wl.dataProvider().addFeatures(feats)
     wl.updateExtents()
 
-    uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t)
+    uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
                              for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES))
     tl = QgsVectorLayer(uri, TABLE_LAYER, "memory")
     tfeats = []
@@ -116,22 +113,15 @@ def save_outputs(res, wl, tl, out_dir, stamp, cb):
 
 
 def style_wedges(layer):
-    cats = []
-    for key in (core.BEAM_STD, core.BEAM_TWIN, core.BEAM_QUAD):
-        fill, line = BEAM_COLORS[key]
-        sym = QgsFillSymbol.createSimple({"color": fill, "outline_color": line, "outline_width": "0.26"})
-        cats.append(QgsRendererCategory(key, sym, key))
-    layer.setRenderer(QgsCategorizedSymbolRenderer("beam_type", cats))
+    layer.setRenderer(QgsSingleSymbolRenderer(QgsFillSymbol.createSimple(
+        {"color": WEDGE_FILL, "outline_color": WEDGE_LINE, "outline_width": "0.26"})))
     layer.triggerRepaint()
 
 
 def find_style():
-    """The model's own wedge_style.qml if it can be found, otherwise None."""
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wedge_style.qml")
-    for path in (core.STYLE_QML, here):
-        if path and os.path.isfile(path):
-            return path
-    return None
+    """A wedge_style.qml that someone put next to this file, otherwise None."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wedge_style.qml")
+    return path if os.path.isfile(path) else None
 
 
 def add_to_map(out, settings, stamp):

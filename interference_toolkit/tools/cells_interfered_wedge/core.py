@@ -3,6 +3,7 @@
 Pure Python, no QGIS imports, so it can be tested outside QGIS.
 """
 import csv
+import datetime
 import io
 import math
 import os
@@ -32,8 +33,6 @@ DEFAULT_SETTINGS = {"min_days": 4}          # the model's only parameter besides
 RADIUS_DEG = 0.00065                        # wedge_buffer(..., 0.00065, 0) in EPSG:4326 (about 72 m)
 OUTDOOR = "outdoor"                         # lower(trim("Coverage Type")) = 'outdoor'
 WIDTH_STD, WIDTH_TWIN, WIDTH_QUAD = 60.0, 35.0, 20.0     # Beam width step of the model
-# the model's Set layer style step; the plugin also looks for wedge_style.qml next to its own files
-STYLE_QML = os.path.join(os.path.expanduser("~"), "Downloads", "QGIS", "RFI Interference Model", "wedge_style.qml")
 
 ATTR_HEADERS = [
     "BCF Name", "Town", "Territory", "Cell Name", "Cell name w/out 4RFS",
@@ -413,3 +412,121 @@ def write_csv(path, headers, rows):
         w.writerow(headers)
         for r in rows:
             w.writerow(r)
+
+
+# ---- the daily levels of the weekly file, for the source finder and the history ----
+
+DATE_RE = re.compile(r"(?<!\d)20\d{6}(?!\d)|\d{1,4}[-/. ]\w{1,9}(?:[-/. ,]+\d{1,4})?|[A-Za-z]{3,9}[-/. ]\d{1,2}(?:[-/. ,]+\d{2,4})?")
+DATE_FORMATS = ("%Y%m%d", "%Y-%m-%d", "%m-%d-%Y", "%d-%m-%Y", "%m-%d-%y", "%d-%m-%y", "%d-%b-%Y", "%d-%b-%y", "%d-%B-%Y",
+                "%b-%d-%Y", "%b-%d-%y", "%B-%d-%Y", "%m-%d", "%d-%m", "%d-%b", "%b-%d", "%d-%B", "%B-%d")
+
+
+def level_columns(table, days_col=None):
+    """Headers of the daily UL interference columns, oldest first as in the file, or [] when there are none.
+
+    Found by what is in them, not by position: a date in the header and levels in dBm below it. The Health
+    Index columns also have dates, but no dBm values. When both use the same date as header, the first is kept.
+    With days_col the columns are also checked against the number of days: a file can hold other dBm values
+    with dates. If they don't fit, any seven columns in a row that do fit are used.
+    """
+    sample = table.rows[::max(1, len(table.rows) // 1000)]
+    likely = []
+    for h in dict.fromkeys(table.headers):
+        seen = [v for v in (to_float(r.get(h)) for r in sample) if v is not None]
+        if seen and sum(1 for v in seen if -140 <= v <= -40) >= 0.8 * len(seen):
+            likely.append(h)
+    dated = [h for h in likely if DATE_RE.search(h)]
+    checks = [r for r in table.rows if (to_int(r.get(days_col)) or 0) > 0] if days_col else []
+    checks = checks[::max(1, len(checks) // 1000)]
+    if len(checks) < 5:
+        return dated                          # too few interfered cells to check with
+
+    def fit(columns, slack):
+        good = total = 0
+        for r in checks:
+            values = [v for v in (to_float(r.get(h)) for h in columns) if v is not None]
+            if values:
+                total += 1
+                good += abs(sum(1 for v in values if v > -105) - to_int(r.get(days_col))) <= slack
+        return good / total if total else 0.0
+
+    if dated and fit(dated, 1) >= 0.7:
+        return dated
+    best = max((likely[n:n + 7] for n in range(len(likely) - 6)), key=lambda w: fit(w, 0), default=[])
+    return best if best and fit(best, 0) >= 0.8 else []
+
+
+def header_dates(headers, today=None):
+    """The dates in these headers, or [] when they can't be read for sure."""
+    today = today or datetime.date.today()
+    texts = []
+    for h in headers:
+        m = DATE_RE.search(h)
+        if not m:
+            return []
+        texts.append(re.sub(r"[-/. ,]+", "-", m.group(0).strip()))
+    for fmt in DATE_FORMATS:
+        try:
+            if "%Y" in fmt or "%y" in fmt:
+                days = [datetime.datetime.strptime(t, fmt).date() for t in texts]
+            else:                             # no year in the file: the newest one that is not in the future
+                days = []
+                for t in texts:
+                    for year in (today.year + 1, today.year, today.year - 1):
+                        d = datetime.datetime.strptime("%s-%d" % (t, year), fmt + "-%Y").date()
+                        if d <= today + datetime.timedelta(days=1):
+                            break
+                    days.append(d)
+        except ValueError:
+            continue
+        # day and month could be swapped, so the days must also follow each other
+        if len(days) == 1 or (max(days) - min(days)).days == len(set(days)) - 1 == len(days) - 1:
+            return days
+    return []
+
+
+def week_name(day):
+    year, week, _ = day.isocalendar()
+    return "%dWK%02d" % (year, week)
+
+
+def cell_levels(weekly, master, cols=None):
+    """Every cell of the weekly file, clean ones too, with its level and place.
+
+    Returns (cells, info). Cells without a masterlist match or coordinates have lat None.
+    level is the middle of the daily levels, or None when the file has only the number of days.
+    """
+    cols = cols or DEFAULT_COLS
+    w_cell, w_days, w_bcf = (weekly.col(cols[k]) for k in ("w_cell", "w_days", "w_bcf"))
+    m_az, m_cov, m_lat, m_lon, m_band, m_bcf = (
+        master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf"))
+    keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
+    index = [{} for _ in keys]
+    for m in master.rows:
+        for ix, h in zip(index, keys):
+            k = make_key(m.get(h))
+            if k:
+                ix.setdefault(k, []).append(m)
+    levels = level_columns(weekly, w_days)
+    cells = []
+    for r in weekly.rows:
+        k = make_key(r.get(w_cell))
+        days = to_int(r.get(w_days))
+        if k is None or days is None:
+            continue
+        found = next((ix[k] for ix in index if k in ix), [])
+        beams = []
+        for m in found:
+            az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
+            if None not in (az, lat, lon) and abs(lat) <= 90 and abs(lon) <= 180 and (lat or lon):
+                beams.append((az, lat, lon, (m.get(m_cov) or "").strip().lower() == OUTDOOR, m))
+        day = sorted(v for v in (to_float(r.get(h)) for h in levels) if v is not None and -140 <= v <= -40)
+        first = beams[0] if beams else (None, None, None, False, found[0] if found else {})
+        cells.append({
+            "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
+            "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
+            "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
+            "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
+        })
+    dates = header_dates(levels)
+    return cells, {"levels": levels, "dates": dates, "week": week_name(max(dates)) if dates else ""}

@@ -212,7 +212,7 @@ class InlineProgress(QWidget):
         self.label = QLabel()
         self.label.setWordWrap(True)
         self.bar = QProgressBar()
-        button = QPushButton("Cancel")
+        self.button = button = QPushButton("Cancel")
         button.clicked.connect(self.cancel)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(9, 0, 9, 9)

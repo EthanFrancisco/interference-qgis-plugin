@@ -1,0 +1,113 @@
+"""Runs inside QGIS (see run.sh): installs the ZIP, uses every tool on made-up data, reloads and unloads."""
+import os,sys,traceback,csv,random,time
+from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings
+from qgis.PyQt.QtWidgets import *
+from qgis.PyQt.QtGui import QPalette,QColor
+from qgis.core import *
+from qgis.utils import iface
+import qgis.utils
+OUT=os.environ['T_OUT']; DARK=os.environ.get('T_DARK')=='1'; OLD=os.environ.get('T_OLD')
+log=open(OUT+'/log.txt','w')
+def L(*a): print(*a,file=log,flush=True)
+def ok(n,c,extra=''): L('PASS' if c else 'FAIL',n,extra)
+def pump(s=0.5):
+    t=time.time()
+    while time.time()-t<s: QApplication.processEvents(); time.sleep(.01)
+def flush():
+    from qgis.PyQt.QtCore import QCoreApplication,QEvent
+    QCoreApplication.sendPostedEvents(None,QEvent.DeferredDelete); pump(.3)
+def shot(w,n): pump(.4); w.grab().save(OUT+'/'+n+'.png')
+random.seed(1)
+def data():
+    p=QgsProject.instance(); p.setCrs(QgsCoordinateReferenceSystem('EPSG:4326'))
+    g=p.layerTreeRoot().addGroup('Sites'); g2=p.layerTreeRoot().addGroup('Sources')
+    s=QgsVectorLayer('Point?crs=EPSG:4326&field=id:integer&field=a:string&field=b:string&field=SITE NAME:string&field=BCF Name:string&field=Site Type:string','sites','memory')
+    fs=[]
+    for i in range(30):
+        f=QgsFeature(s.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120.5+(i%6)*.02,16+(i//6)*.02))); f.setAttributes([i,'','','SITE%03d'%i,'BCF%03d'%i,'Macro']); fs.append(f)
+    s.dataProvider().addFeatures(fs); s.updateExtents()
+    r=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string&field=Activity:string&field=Status:string&field=Affected Site:string','sources','memory')
+    fs=[]
+    for i in range(400):
+        f=QgsFeature(r.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120.49+random.random()*.12,15.99+random.random()*.1))); f.setAttributes(['S%d'%i,'Booster %d'%i,'Addr','Scan' if i%2 else 'Visit','Open' if i%3 else 'Closed','SITE%03d'%(i%30)]); fs.append(f)
+    r.dataProvider().addFeatures(fs); r.updateExtents()
+    for l,gg in((s,g),(r,g2)): p.addMapLayer(l,False); gg.addLayer(l)
+    p.write(OUT+'/proj.qgz'); return s,r
+def csvs():
+    with open(OUT+'/weekly.csv','w',newline='') as f:
+        w=csv.writer(f); w.writerow(['Weekly report']); w.writerow(['BCF Name','Town','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks'])
+        for i in range(30):
+            for k in range(3): w.writerow(['BCF%03d'%i,'T','X','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),(i+k)%8,'r'])
+        w.writerow(['ZZ','T','X','NOPE-1',7,''])
+    with open(OUT+'/master.csv','w',newline='') as f:
+        w=csv.writer(f); w.writerow(['Transceiver Name','Cell Name','Valid Cell Name','U2000 Cell Name w/o 4RFS','LTE Band','Azimuth','Coverage Type','Latitude','Longitude'])
+        for i in range(30):
+            for k in range(3):
+                n='CELL%03d-%s%d'%(i,'L' if i%2 else '',k+1); w.writerow([n,n,n,n,'L1800',k*120,'Outdoor' if i%5 else 'Indoor',16+(i//6)*.02,120.5+(i%6)*.02])
+def main():
+    win=iface.mainWindow(); win.resize(1500,950)
+    if DARK:
+        QgsApplication.setUITheme('Night Mapping'); iface.currentThemeChanged.emit('Night Mapping'); pump(1)
+    from pyplugin_installer import installer; import pyplugin_installer
+    if OLD:
+        for z in OLD.split(','): pyplugin_installer.instance().installFromZipFile(z)
+        L('old active',qgis.utils.active_plugins)
+    pyplugin_installer.instance().installFromZipFile(os.environ['T_ZIP'])
+    for d in QApplication.topLevelWidgets():
+        if isinstance(d,QMessageBox): L('BOX',d.text())
+    ok('installed and active','interference_toolkit' in qgis.utils.active_plugins)
+    T=qgis.utils.plugins['interference_toolkit']; pump(5)
+    ok('3 tools',[t.name for t in T.tools]==['Site Circles','Search Group','Cells Interfered Wedge'])
+    ok('toolbar',len(T.toolbar.actions())==3); ok('menu',T.menu.menuAction() in iface.pluginMenu().actions())
+    if OLD:
+        ok('old warning',T.message is not None,T.message.text() if T.message else '')
+        shot(win,'old'); T.turn_off([n for n in ('search_group','site_circles','cells_interfered_wedge') if n in qgis.utils.active_plugins]); pump(1)
+        ok('old off',qgis.utils.active_plugins==['interference_toolkit'] or not {'search_group','site_circles','cells_interfered_wedge'}&set(qgis.utils.active_plugins),qgis.utils.active_plugins)
+    ok('shortcuts',[a.shortcut().toString() for a,_ in T.shortcuts]==['Ctrl+Alt+D','Ctrl+Alt+F','Ctrl+Alt+W'],[a.shortcut().toString() for a,_ in T.shortcuts])
+    s,r=data(); csvs(); iface.mapCanvas().setExtent(s.extent()); pump(1)
+    sc,sg,cw=T.tools
+    # search
+    sg.toggle(); d=sg.dock; d.group_box.setCurrentIndex(d.group_box.findText('Sources')); d.refresh_fields()
+    d.text_box.setPlainText('booster 1, nothere'); d.exact.setChecked(True); d.exact.setChecked(False); d.visible_only.setChecked(True); d.search(); pump(1.5)
+    n=len(d.matches); ok('search',n==111,n); ok('search header',d.shell.header.count.text()==str(n)); ok('not found msg','nothere' in d.status.text())
+    ok('selection',r.selectedFeatureCount()==n)
+    d.only_button.setChecked(True); ok('filter',r.renderer().type()=='RuleRenderer'); shot(win,'search_win'); shot(d,'search'); d.only_button.setChecked(False); ok('filter off',r.renderer().type()=='singleSymbol')
+    d.zoom_all(); d.save_layers(); ok('saved layer',any('(matches)' in l.name() for l in QgsProject.instance().mapLayers().values()))
+    p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p).readlines())==n+1); 
+    d.clear_all(); pump(.7); ok('clear',d.shell.header.count.text()=='0')
+    # circles
+    QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
+    sc.toggle(); pump(1); c=sc.panel
+    ok('tabbed',d in win.tabifiedDockWidgets(c)); ok('front',not c.visibleRegion().isEmpty())
+    c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
+    feats=list(s.getFeatures())
+    for i in (0,1,7,14): c.do_add(s,feats[i])
+    from interference_toolkit.tools.site_circles import site_circles as M
+    ok('circles',len(M.circle_layers())==4)
+    c.do_select(s,feats[7]); pump(.8); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
+    # wedge
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); w.build(); pump(4)
+    L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
+    exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
+    # wedge -> circles
+    c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; ok('wedge layers offered',{'Interfered Cells (Outdoor)','Interfered Cells'}<=set(names),names)
+    c.int_combo.setCurrentIndex(c.int_combo.findData('l:'+wl.id())); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
+    c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); shot(c,'schedule')
+    p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.getsize(p)>1000,c.status.text())
+    c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
+    c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
+    QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()=='Interfered Cells (Outdoor)',c.int_combo.currentText())
+    # reload twice
+    flush(); before=len(win.findChildren(QDockWidget))
+    for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()
+    ok('reload',len(win.findChildren(QDockWidget))==before and 'interference_toolkit' in qgis.utils.active_plugins,(before,len(win.findChildren(QDockWidget))))
+    qgis.utils.unloadPlugin('interference_toolkit'); pump(1); flush()
+    ok('unload',not win.findChildren(QDockWidget,'SearchGroupDock') and not win.findChildren(QDockWidget,'SiteCirclesPanel') and not win.findChildren(QToolBar,'InterferenceToolkitToolbar'))
+def go():
+    try: main()
+    except Exception: L('FAIL exception\n'+traceback.format_exc())
+    L('END'); log.flush(); os._exit(0)
+def hook(t,v,tb,messagebar=False): L('FAIL uncaught',''.join(traceback.format_exception(t,v,tb)))
+sys.excepthook=hook
+qgis.utils.showException=lambda t,v,tb,*a,**k:hook(t,v,tb)
+QTimer.singleShot(3000,go)

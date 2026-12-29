@@ -120,6 +120,8 @@ class LocatePage(QWidget):
             return done + "No outdoor cell is interfered for 4 days or more."
         if facts.get("masts", 0) < 2:
             return done + "Only one mast is interfered, and it takes two or more to point to a place."
+        if facts.get("raised"):
+            return done.strip()               # the warning below says why
         return done + ("You did nothing wrong: the interfered cells don't point to a common place. "
                        "They may each have a cause of their own, such as a fault at the site.")
 

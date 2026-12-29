@@ -7,6 +7,8 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import QAction, QFileDialog
 
+from ...layer_cache import heavy_end, heavy_start
+
 SHORTCUT = "Ctrl+Alt+K"
 
 
@@ -26,6 +28,7 @@ def make_icon():
 
 class Cancelled(Exception):
     pass
+
 
 
 class ImportTask(QgsTask):
@@ -74,6 +77,7 @@ class ImportTask(QgsTask):
             return False
 
     def finished(self, ok):
+        heavy_end()
         self.done(self)
 
 
@@ -124,6 +128,7 @@ class WeekMemoryTool:
         self.page.shell.progress.start("Adding %d weekly file(s). You can keep working." % len(files), 100)
         self.task = ImportTask(files, master, self.host.history, self.import_done)
         self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
+        heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)
 
     def cancel(self, *args):

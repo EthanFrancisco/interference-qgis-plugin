@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (2026-12-29)
+## 1.3.0 (2026-12-30)
 
 ### Added
 - **Week Memory** (Ctrl+Alt+K, the *Weeks* page). Every interfered site is New, Still or Came back, and sites that recovered are Cleared. A slider goes through the saved weeks and *Play* runs them on the map.

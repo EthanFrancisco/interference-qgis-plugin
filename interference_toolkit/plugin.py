@@ -65,6 +65,14 @@ class InterferenceToolkit:
         if self.card is not None:
             self.card.refresh()
 
+    def week_saved(self):
+        """A weekly run was added to the history."""
+        self.refresh_site()
+        for folder in ("week_memory", "week_plan"):
+            tool = self.tool(folder)
+            if tool is not None:
+                tool.week_saved()
+
     # ---------- QGIS calls these ----------
     def initGui(self):
         self.toolbar = self.iface.addToolBar(NAME)

@@ -164,6 +164,11 @@ QScrollBar::handle:vertical { background: #2c3f63; border-radius: 5px; min-heigh
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QScrollBar:horizontal { background: #0a1426; height: 10px; }
 QScrollBar::handle:horizontal { background: #2c3f63; border-radius: 5px; min-width: 24px; }
+QSlider { background: transparent; min-height: 24px; }
+QSlider::groove:horizontal { height: 5px; border-radius: 2px; background: #2c3f63; }
+QSlider::sub-page:horizontal { height: 5px; border-radius: 2px; background: #558b2f; }
+QSlider::handle:horizontal { width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; background: #7cb342; }
+QSlider::handle:horizontal:hover { background: #aed581; }
 """
 
 

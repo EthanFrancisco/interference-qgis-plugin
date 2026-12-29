@@ -152,7 +152,7 @@ class SiteCard(QWidget):
             self.state.setText("")
             self.values["Interfered"].setText("No saved week yet. Run the wedges first.")
         else:
-            self.state.setText("%s, %s" % ("Interfered" if last["bad"] else "Clean", last["week"]))
+            self.state.setText("%s, %s" % (self.host.history.state(weeks), last["week"]))
             text = "%d of %d cells, worst %d days" % (last["bad"], last["cells"], last["days"])
             if last["level"] is not None:
                 text += ", %.0f dBm" % last["level"]

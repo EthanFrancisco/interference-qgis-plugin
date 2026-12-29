@@ -7,6 +7,8 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 | **Site Circles** | Draws circles around sites, selects the sources inside them and plans the weekly drive tests | Ctrl+Alt+D |
 | **Search Group** | Searches inside one layer group, for one term or a list | Ctrl+Alt+F |
 | **Cells Interfered Wedge** | Builds interference wedges from the weekly assessment and masterlist CSVs, with an animated block diagram | Ctrl+Alt+W |
+| **Week Memory** | Shows what is new, still interfered, cleared or back since last week, and whether a visit helped | Ctrl+Alt+K |
+| **Plan My Week** | Fills a week with the best circles on a board, drag to adjust | Ctrl+Alt+B |
 | **Source Finder** | Shows where the interference probably comes from, as a rated list and points on the map | Ctrl+Alt+L |
 
 ![Cells Interfered Wedge](docs/images/cells_interfered_wedge.png)

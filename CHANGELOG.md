@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 (2026-12-29)
+
+### Added
+- **Week Memory** (Ctrl+Alt+K, the *Weeks* page). Every interfered site is New, Still or Came back, and sites that recovered are Cleared. A slider goes through the saved weeks and *Play* runs them on the map.
+- **Add older weeks.** Reads several older weekly files at once in the background, so there is something to compare with.
+- **Plan my week** (Ctrl+Alt+B, or the button on the *Sites* page). A board under the map with a column for each day. *Fill the week* spreads the likely sources and the worst sites over the working days, close together and within the daily limits. Drag cards to adjust, then save the plan. Circles that are already in the schedule can be dragged to another day too.
+- **Proof of fix**, on the *Weeks* page. For each visited circle it compares the last week before the visit with the newest week after it, and saves one page as PDF with the map, the weeks and the cells.
+
+### Changed
+- The site card says New, Still, Came back or Cleared.
+- Site Circles chooses the layer *Appsheet* for the sources by itself when none was chosen.
+
+### Fixed
+- With no Sources layer chosen, the points of Locate were counted as known sources.
+
 ## 1.2.5 (2026-12-29)
 
 ### Fixed

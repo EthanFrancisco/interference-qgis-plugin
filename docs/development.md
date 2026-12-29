@@ -26,6 +26,10 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
+`history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
+
+To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
+
 ## Release
 
 1. Change `version` and `changelog` in `metadata.txt`, and `CHANGELOG.md`.

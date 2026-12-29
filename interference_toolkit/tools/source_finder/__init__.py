@@ -131,7 +131,7 @@ class SourceFinderTool:
         folder, stamp, project = self.job
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
-        self.host.refresh_site()              # the week is saved, also when the search was cancelled
+        self.host.week_saved()                # also when the search was cancelled
         if project != self.project:
             self.page.refresh()
             self.page.status.setText("Another project was opened during the search, so the result was not added. "

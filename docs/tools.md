@@ -22,6 +22,8 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 
 After a wedge run, the new wedges become the interference layer by themselves. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
+The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
+
 Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The daily limits and the High and Medium levels are first guesses.
 
 ## Source Finder (Ctrl+Alt+L)
@@ -41,6 +43,33 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 ## Site card
 
 Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
+
+## Week Memory (Ctrl+Alt+K)
+
+Every wedge run is saved by itself. The **Weeks** page compares each site with the last earlier week that has it.
+
+| State | Meaning |
+|---|---|
+| New | Interfered now, not before |
+| Still | Interfered now and the time before |
+| Came back | Interfered again after a clean week |
+| Cleared | Was interfered, now clean |
+| First week | Interfered, but no earlier week has this site |
+
+- Move the slider, or press **Play**, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick **Show on map** to remove it.
+- **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
+- The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.
+
+**Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
+
+## Plan My Week (Ctrl+Alt+B)
+
+1. Open the board with **Plan my week** on the Sites page. **To plan** holds the likely sources (Strong and Fair) and the worst sites of the newest saved week that no circle covers.
+2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles.
+3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit.
+4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
+
+A solid card is a circle in the schedule. Dragging it changes its date at once. A site that already has a circle, also a visited one, is not suggested again. Distances are straight lines times 1.3, not real roads.
 
 ## Search Group (Ctrl+Alt+F)
 

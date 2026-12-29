@@ -149,13 +149,21 @@ class LocatePage(QWidget):
         if sites:
             motion.play(motion.Pulses(motion.to_map(sites, motion.WGS), motion.ORANGE), 0.5)
 
+    def sources(self):
+        """The sources of the last run, for the other tools."""
+        return self.found
+
+    @staticmethod
+    def spot_name(s):
+        """The name of the circle for a source."""
+        return "Source near %s (%.4f, %.4f)" % (s["sites"][0] if s["sites"] else "?", s["place"].y(), s["place"].x())
+
     def plan(self, *args):
         s = self.chosen()
         tool = self.host.tool("site_circles")
         if s is not None and tool is not None:
             # the place is part of the name, so the circle of another week is never replaced by accident
-            tool.plan_spot("Source near %s (%.4f, %.4f)" % (s["sites"][0] if s["sites"] else "?", s["place"].y(), s["place"].x()),
-                           s["place"])
+            tool.plan_spot(self.spot_name(s), s["place"])
 
     def find(self, *args):
         s = self.chosen()

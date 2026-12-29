@@ -8,11 +8,13 @@
 | Room to add more tools later | Done in 1.0.0 |
 | Bring in Cells Interfered Wedge, Search Group and Site Circles | Done in 1.0.0 |
 | Use the Cells Interfered Wedge design in the other two tools | Done in 1.0.0 |
+| Animations in Site Circles and Search Group | Done in 1.1.0 |
+| Make the tools seamless with each other | Done in 1.1.0: one side panel, and tools hand work to each other |
+| Count 4 days or more as interfered in every tool | Done in 1.1.0 |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide
 
-- **How many days count as interfered?** Cells Interfered Wedge keeps cells with 4 days or more. The Site Circles priority counts 5 or more, so 4-day cells get a wedge but do not raise the priority of a site.
 - **Daily limits and priority levels.** Site Circles uses 5 sites, 40 sources and 120 km a day, High from 10 cells and Medium from 3. These were first guesses.
 
 ## To check
@@ -28,7 +30,7 @@ These came up while Site Circles was being planned.
 - Show sources that no circle covers yet
 - Suggest a day's sites from priority and daily limits
 - Source checklist for each circle: found, not found, cleared
-- Add many circles at once from a list of site names
+- Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)
 - Show how each circle's interfered cells changed since last week
 - Back up the visit log beside the project
 - Undo the last change

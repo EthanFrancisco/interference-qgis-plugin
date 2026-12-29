@@ -10,7 +10,11 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 ![Cells Interfered Wedge](docs/images/cells_interfered_wedge.png)
 
-![Search Group and Site Circles, light and dark](docs/images/side_panels.png)
+All tools share one side panel and pass work to each other. For example, pick the worst sites from a wedge run and plan them as drive-test circles in one click.
+
+![The side panel, light and dark](docs/images/side_panels.png)
+
+![Play route on the map](docs/images/play_route.png)
 
 The screenshots use made-up data.
 
@@ -23,7 +27,7 @@ Needs QGIS 3.22 or later (3.x). QGIS 4 is not supported yet.
 3. In QGIS, open **Plugins > Manage and Install Plugins > Install from ZIP**, choose the ZIP and click **Install Plugin**.
 4. If the separate plugins are still on, click **Turn them off** in the message that appears.
 
-The tools are on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
+The tools are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
 
 ## Documentation
 

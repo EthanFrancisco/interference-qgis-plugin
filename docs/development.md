@@ -6,15 +6,17 @@
 |---|---|
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
-| `interference_toolkit/docks.py` | Placement of the side panels |
-| `interference_toolkit/ui/` | Shared design: colours, header, progress |
+| `interference_toolkit/docks.py` | Placement of the side panel |
+| `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
 
 ## Add a tool
 
 1. Make `interference_toolkit/tools/<your_tool>/__init__.py` with a class that has `name`, `load()` and `unload()`, and set `TOOL` to it.
 2. Add the folder name to `TOOLS` in `registry.py`.
-3. For a side panel, use `ui.widgets.PanelShell` and `host.docks.add(panel)`, so it gets the shared design and tab placement.
+3. For a page in the side panel, build it with `ui.widgets.PanelShell` and call `host.panel.add_page(...)`.
+4. To work with another tool, use `host.tool("<folder>")` and check for `None`.
+5. For a map animation, use `ui.motion.play(...)`. Keep coordinates in effects, never layers or features.
 
 A tool that fails to start is reported in QGIS and does not stop the others.
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (2026-12-29)
+
+### Added
+- **One side panel.** Sites, Search and Wedges are pages of one panel, with a switcher on top. It remembers the last page.
+- **Wedges page.** Lists the sites of the newest wedge layer, worst first, and shows which are already planned.
+- **Tools hand work to each other:**
+  - Wedges: *Plan selected sites* adds a circle for each site, and *Find in Search* searches for them.
+  - Search Group: right-click a site to add its circle or select inside it.
+  - Site Circles: right-click a site, a source or a circle to find it in Search Group.
+  - A finished wedge run becomes the interference layer of Site Circles, unless another layer was picked by hand.
+- **Map animations.** New circles grow, a radar sweep finds the sources, search matches pulse, a target closes in on the clicked result, and *Play route* runs through a day in visiting order.
+- **Panel animations.** Bars for visit progress, matches per layer and beam types, and a slide between pages.
+- **Interference Toolkit > Animations** turns them off. The wedge window keeps its own Speed setting.
+
+### Changed
+- Site Circles counts **4 days or more** as interfered (it was 5), the same as Cells Interfered Wedge. Some sites may get a higher priority than before.
+- Names of wedge output files now include seconds, so two runs in the same minute no longer share a file.
+
 ## 1.0.0 (2026-12-29)
 
 First release. Combines three separate plugins: Site Circles 1.0.0, Search Group 1.0.0 and Cells Interfered Wedge 1.1.

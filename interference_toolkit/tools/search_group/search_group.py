@@ -1,0 +1,602 @@
+import csv
+import json
+import os
+import re
+from datetime import datetime
+
+from qgis.PyQt.QtCore import Qt, QSettings, QUrl
+from qgis.PyQt.QtGui import QDesktopServices, QIcon, QKeySequence
+from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QDockWidget,
+                                 QFileDialog, QInputDialog, QLabel, QMenu, QPlainTextEdit, QPushButton,
+                                 QShortcut, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
+                                 QWidget)
+from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform,
+                       QgsFeatureRequest, QgsProject, QgsReadWriteContext, QgsRectangle,
+                       QgsRuleBasedRenderer, QgsVectorLayer, NULL)
+from qgis.gui import QgsCollapsibleGroupBox
+from qgis.PyQt.QtWidgets import QFormLayout
+from qgis.utils import iface
+
+from ...ui.widgets import PanelShell, compact, row
+
+SETTING = "search_group/last_group"
+MAX_ROWS = 1000
+HISTORY = "search_group/history"
+MAX_HISTORY = 10
+SHORTCUT = "Ctrl+Alt+F"
+ICON_PATH = os.path.join(os.path.dirname(__file__), "search_group.svg")
+
+
+def with_progress(task):
+    """Always re-enable the panel, even if the task fails or returns early."""
+    def wrapper(self, *args):
+        try:
+            return task(self)
+        finally:
+            self.progress.finish()
+    return wrapper
+
+
+class SearchGroupDock(QDockWidget):
+    def __init__(self):
+        super().__init__("Search Group", iface.mainWindow())
+        self.setObjectName("SearchGroupDock")
+        self.groups = {}
+        self.matches = []  # (layer_id, feature_id, field, value)
+        self.original_styles = {}  # layer_id -> renderer before filtering
+
+        self.group_box = QComboBox()
+        self.field_box = QComboBox()
+        self.text_box = QPlainTextEdit()
+        self.text_box.setPlaceholderText(
+            "One or more terms, separated by commas or new lines.\nCtrl+Enter to search.")
+        self.text_box.setMaximumHeight(90)
+        self.history_box = QComboBox()
+        load_button = QPushButton("Load terms from file")
+        self.only_button = QPushButton("Show only matches")
+        self.only_button.setCheckable(True)
+        save_button = QPushButton("Save matches as new layer")
+        self.exact = QCheckBox("Exact match")
+        self.visible_only = QCheckBox("Visible layers only")
+        search_button = QPushButton("Search")
+        zoom_button = QPushButton("Zoom to all matches")
+        export_button = QPushButton("Export to CSV")
+        clear_button = QPushButton("Clear")
+        more = QgsCollapsibleGroupBox("More actions")
+        more_layout = QVBoxLayout(more)
+        for w in (load_button, save_button, export_button):
+            more_layout.addWidget(w)
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        self.results = QTreeWidget()
+        self.results.setHeaderLabels(["Layer", "Match"])
+        self.results.setContextMenuPolicy(Qt.CustomContextMenu)
+
+        box = QWidget()
+        layout = QVBoxLayout(box)
+        layout.setSpacing(8)
+
+        for combo in (self.group_box, self.field_box, self.history_box):
+            compact(combo)
+
+        form = QFormLayout()
+        form.addRow("Group", self.group_box)
+        form.addRow("Field", self.field_box)
+        layout.addLayout(form)
+
+        layout.addWidget(self.history_box)
+        layout.addWidget(self.text_box)
+        layout.addLayout(row(self.exact, self.visible_only))
+
+        search_button.setObjectName("primary")
+        layout.addLayout(row(search_button, clear_button))
+        layout.addWidget(self.status)
+        layout.addWidget(self.results, 1)
+        layout.addLayout(row(zoom_button, self.only_button))
+        layout.addWidget(more)
+
+        self.results.setAlternatingRowColors(True)
+        self.results.setRootIsDecorated(False)
+        self.results.setColumnWidth(0, 130)
+        self.results.setMinimumHeight(150)
+        self.shell = PanelShell(self, box, QIcon(ICON_PATH), "Search Group",
+                                "find features inside one layer group", "matches")
+        self.progress = self.shell.progress
+        self.setWidget(self.shell)
+        more.setCollapsed(True)
+
+        search_button.clicked.connect(self.search)
+        load_button.clicked.connect(self.load_terms)
+        save_button.clicked.connect(self.save_layers)
+        self.only_button.toggled.connect(self.toggle_only)
+        self.history_box.activated.connect(self.use_history)
+        clear_button.clicked.connect(self.clear_all)
+        QgsProject.instance().cleared.connect(self.reset)
+        QgsProject.instance().cleared.connect(self.progress.cancel)
+        QgsProject.instance().layersWillBeRemoved.connect(self.progress.cancel)
+        QgsProject.instance().writeMapLayer.connect(self.keep_original_style)
+        zoom_button.clicked.connect(self.zoom_all)
+        export_button.clicked.connect(self.export_csv)
+        for keys in ("Ctrl+Return", "Ctrl+Enter"):
+            shortcut = QShortcut(QKeySequence(keys), self.text_box)
+            shortcut.setContext(Qt.WidgetShortcut)
+            shortcut.activated.connect(self.search)
+        self.group_box.activated.connect(self.group_chosen)
+        self.results.itemClicked.connect(self.go_to)
+        self.results.customContextMenuRequested.connect(self.show_menu)
+
+        root = QgsProject.instance().layerTreeRoot()
+        for signal in (root.addedChildren, root.removedChildren, root.nameChanged):
+            signal.connect(self.refresh_groups)
+        self.refresh_groups()
+        self.refresh_history()
+
+    # ---------- groups and fields ----------
+    def refresh_groups(self, *args):
+        self.groups = {}
+        root = QgsProject.instance().layerTreeRoot()
+
+        def walk(parent, prefix):
+            for node in parent.children():
+                if root.isGroup(node):
+                    path = prefix + node.name()
+                    label, n = path, 2
+                    while label in self.groups:
+                        label, n = f"{path} ({n})", n + 1
+                    self.groups[label] = node
+                    walk(node, path + " / ")
+
+        walk(root, "")
+        self.group_box.clear()
+        self.group_box.addItems(list(self.groups))
+        index = self.group_box.findText(QSettings().value(SETTING, ""))
+        if index >= 0:
+            self.group_box.setCurrentIndex(index)
+        self.refresh_fields()
+
+    def group_chosen(self, *args):
+        QSettings().setValue(SETTING, self.group_box.currentText())
+        self.refresh_fields()
+
+    def layers(self):
+        group = self.groups.get(self.group_box.currentText())
+        if group is None:
+            return []
+        return [n for n in group.findLayers() if isinstance(n.layer(), QgsVectorLayer)]
+
+    def refresh_fields(self):
+        current = self.field_box.currentText()
+        names = sorted({f.name() for n in self.layers() for f in n.layer().fields()})
+        self.field_box.clear()
+        self.field_box.addItems(["All fields"] + names)
+        self.field_box.setCurrentIndex(max(0, self.field_box.findText(current)))
+
+    # ---------- search ----------
+    @with_progress
+    def search(self):
+        self.restore_styles()
+        self.results.clear()
+        self.matches = []
+        self.shell.header.set_count(0)
+        terms = {}  # lowercase -> as typed
+        for part in re.split(r"[,;\n\t]+", self.text_box.toPlainText()):
+            if part.strip():
+                terms[part.strip().lower()] = part.strip()
+        if not terms or not self.groups:
+            self.status.setText("Enter a search term and pick a group.")
+            return
+
+        self.add_history(self.text_box.toPlainText().strip())
+        QSettings().setValue(SETTING, self.group_box.currentText())
+        field = self.field_box.currentText() if self.field_box.currentIndex() > 0 else None
+        exact = self.exact.isChecked()
+        found = set()
+
+        nodes = self.layers()
+        for node in nodes:
+            node.layer().removeSelection()
+        if self.visible_only.isChecked():
+            nodes = [n for n in nodes if n.isVisible()]
+        total = sum(max(0, n.layer().featureCount()) for n in nodes)
+        progress = self.progress
+        progress.start("Searching...", total)
+        done = 0
+
+        for node in nodes:
+            layer = node.layer()
+            names = [f.name() for f in layer.fields()]
+            if field and field not in names:
+                continue
+
+            request = QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry)
+            if field:
+                request.setSubsetOfAttributes([field], layer.fields())
+
+            ids = []
+            progress.label.setText(f"Searching {layer.name()}...")
+            for feature in layer.getFeatures(request):
+                done += 1
+                if done % 200 == 0:
+                    progress.update_to(done)
+                    if progress.canceled:
+                        break
+                first = None
+                for name in ([field] if field else names):
+                    value = feature[name]
+                    if value == NULL:
+                        continue
+                    text = str(value).strip().lower()
+                    hits = [t for t in terms if (t == text if exact else t in text)]
+                    if hits:
+                        found.update(hits)
+                        first = first or (name, str(value))
+                if first:
+                    ids.append(feature.id())
+                    self.matches.append((layer.id(), feature.id()) + first)
+                    if len(self.matches) <= MAX_ROWS:
+                        item = QTreeWidgetItem([layer.name(), f"{first[0]}: {first[1]}"])
+                        item.setData(0, Qt.UserRole, len(self.matches) - 1)
+                        self.results.addTopLevelItem(item)
+            if progress.canceled:
+                break
+            layer.selectByIds(ids)
+
+        if progress.canceled:
+            for node in self.layers():
+                node.layer().removeSelection()
+            self.matches = []
+            self.results.clear()
+            self.only_button.setChecked(False)
+            self.status.setText("Search canceled.")
+            return
+
+        self.shell.header.set_count(len(self.matches))
+        message = f"{len(self.matches)} match(es)"
+        if len(self.matches) > MAX_ROWS:
+            message += f" (list shows first {MAX_ROWS})"
+        missing = [shown for low, shown in terms.items() if low not in found]
+        if missing:
+            message += "\nNot found: " + ", ".join(missing)
+        self.status.setText(message)
+        if self.only_button.isChecked():
+            self.apply_filter()
+
+    # ---------- history ----------
+    def history(self):
+        return json.loads(QSettings().value(HISTORY, "[]"))
+
+    def add_history(self, text):
+        items = [text] + [t for t in self.history() if t != text]
+        QSettings().setValue(HISTORY, json.dumps(items[:MAX_HISTORY]))
+        self.refresh_history()
+
+    def refresh_history(self):
+        self.history_box.clear()
+        self.history_box.addItem("Recent searches...")
+        for text in self.history():
+            label = ", ".join(text.split("\n"))
+            self.history_box.addItem(label[:60], text)
+
+    def use_history(self, index):
+        if index > 0:
+            self.text_box.setPlainText(self.history_box.itemData(index))
+
+    # ---------- load terms ----------
+    def load_terms(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Load search terms", "", "CSV or text (*.csv *.txt)")
+        if not path:
+            return
+        try:
+            try:
+                with open(path, newline="", encoding="utf-8-sig") as f:
+                    content = f.read()
+            except UnicodeDecodeError:
+                with open(path, newline="", encoding="cp1252") as f:
+                    content = f.read()
+        except OSError as error:
+            self.status.setText(f"Could not open file: {error}")
+            return
+
+        if path.lower().endswith(".csv"):
+            rows = list(csv.reader(content.splitlines()))
+            if not rows:
+                self.status.setText("The file is empty.")
+                return
+            headers = [f"{i + 1}: {name}" for i, name in enumerate(rows[0])]
+            choice, ok = QInputDialog.getItem(
+                self, "Load terms", "Column (first row is the header):", headers, 0, False)
+            if not ok:
+                return
+            column = headers.index(choice)
+            values = [r[column] for r in rows[1:] if len(r) > column]
+        else:
+            values = content.splitlines()
+
+        values = list(dict.fromkeys(v.strip() for v in values if v.strip()))
+        self.text_box.setPlainText("\n".join(values))
+        self.status.setText(f"Loaded {len(values)} term(s).")
+
+    # ---------- show only matches ----------
+    def toggle_only(self, checked):
+        if checked:
+            self.apply_filter()
+        else:
+            self.restore_styles()
+
+    def apply_filter(self):
+        self.restore_styles()
+        if not self.matches:
+            self.status.setText("Run a search with results first.")
+            self.only_button.setChecked(False)
+            return
+        ids_by_layer = {}
+        for layer_id, fid, *_ in self.matches:
+            ids_by_layer.setdefault(layer_id, []).append(str(fid))
+
+        skipped = []
+        for node in self.layers():
+            layer = node.layer()
+            if not layer.isSpatial() or layer.renderer() is None:
+                continue
+            converted = QgsRuleBasedRenderer.convertFromRenderer(layer.renderer())
+            if converted is None:
+                skipped.append(layer.name())
+                continue
+            ids = ids_by_layer.get(layer.id())
+            expression = f"$id IN ({','.join(ids)})" if ids else "FALSE"
+            root = QgsRuleBasedRenderer.Rule(None)
+            parent = QgsRuleBasedRenderer.Rule(None)
+            parent.setFilterExpression(expression)
+            for child in converted.rootRule().children():
+                parent.appendChild(child.clone())
+            root.appendChild(parent)
+            self.original_styles[layer.id()] = layer.renderer().clone()
+            layer.setRenderer(QgsRuleBasedRenderer(root))
+            layer.triggerRepaint()
+        if skipped:
+            self.status.setText("Could not filter: " + ", ".join(skipped))
+
+    def restore_styles(self):
+        for layer_id, renderer in self.original_styles.items():
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if layer is not None:
+                layer.setRenderer(renderer)
+                layer.triggerRepaint()
+        self.original_styles = {}
+
+    def reset(self):
+        self.original_styles = {}
+        self.matches = []
+        self.shell.header.set_count(0)
+        self.results.clear()
+        self.status.clear()
+        self.only_button.setChecked(False)
+
+    # ---------- save as layers ----------
+    def save_layers(self):
+        ids_by_layer = {}
+        for layer_id, fid, *_ in self.matches:
+            ids_by_layer.setdefault(layer_id, []).append(fid)
+        copies = []
+        for layer_id, ids in ids_by_layer.items():
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if layer is None:
+                continue
+            copy = layer.materialize(QgsFeatureRequest().setFilterFids(ids))
+            copy.setName(f"{layer.name()} (matches)")
+            style = self.original_styles.get(layer_id) or layer.renderer()
+            if style is not None:
+                copy.setRenderer(style.clone())
+            copies.append(copy)
+        if not copies:
+            self.status.setText("Nothing to save. Run a search first.")
+            return
+
+        name = f"Search results {datetime.now():%H:%M:%S}"
+        group = QgsProject.instance().layerTreeRoot().insertGroup(0, name)
+        for copy in copies:
+            QgsProject.instance().addMapLayer(copy, False)
+            group.addLayer(copy)
+        self.status.setText(f"Added {len(copies)} temporary layer(s) in '{name}'.")
+
+    # ---------- clear and saving ----------
+    def clear_all(self):
+        self.restore_styles()
+        for node in self.layers():
+            node.layer().removeSelection()
+        for layer_id in {m[0] for m in self.matches}:
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if layer is not None:
+                layer.removeSelection()
+        self.reset()
+        self.text_box.clear()
+        self.history_box.setCurrentIndex(0)
+        self.text_box.setFocus()
+
+    def keep_original_style(self, layer, element, document):
+        """While saving, write the unfiltered style into the project file."""
+        renderer = self.original_styles.get(layer.id())
+        if renderer is None:
+            return
+        filtered = element.firstChildElement("renderer-v2")
+        if not filtered.isNull():
+            element.replaceChild(renderer.save(document, QgsReadWriteContext()), filtered)
+
+    # ---------- helpers ----------
+    def lookup(self, index):
+        layer_id, fid = self.matches[index][:2]
+        layer = QgsProject.instance().mapLayer(layer_id)
+        if layer is None:
+            return None, None
+        feature = layer.getFeature(fid)
+        return layer, feature if feature.isValid() else None
+
+    def lat_lon(self, layer, feature):
+        if not layer.isSpatial() or not feature.hasGeometry():
+            return None
+        transform = QgsCoordinateTransform(
+            layer.crs(), QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance())
+        geometry = feature.geometry().pointOnSurface()
+        geometry.transform(transform)
+        point = geometry.asPoint()
+        return round(point.y(), 6), round(point.x(), 6)
+
+    # ---------- map actions ----------
+    def go_to(self, item, column=0):
+        layer, feature = self.lookup(item.data(0, Qt.UserRole))
+        if feature is not None and layer.isSpatial():
+            iface.mapCanvas().zoomToFeatureIds(layer, [feature.id()])
+            iface.mapCanvas().flashFeatureIds(layer, [feature.id()])
+
+    def zoom_all(self):
+        canvas = iface.mapCanvas()
+        ids_by_layer = {}
+        for layer_id, fid, *_ in self.matches:
+            ids_by_layer.setdefault(layer_id, []).append(fid)
+
+        boxes = []
+        for layer_id, ids in ids_by_layer.items():
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if layer is None or not layer.isSpatial():
+                continue
+            transform = QgsCoordinateTransform(
+                layer.crs(), canvas.mapSettings().destinationCrs(), QgsProject.instance())
+            for feature in layer.getFeatures(QgsFeatureRequest().setFilterFids(ids)):
+                if feature.hasGeometry():
+                    boxes.append(transform.transformBoundingBox(
+                        feature.geometry().boundingBox()))
+        if not boxes:
+            self.status.setText("No mappable matches to zoom to.")
+            return
+
+        extent = QgsRectangle(min(b.xMinimum() for b in boxes),
+                              min(b.yMinimum() for b in boxes),
+                              max(b.xMaximum() for b in boxes),
+                              max(b.yMaximum() for b in boxes))
+        if extent.width() == 0 and extent.height() == 0:
+            canvas.setCenter(extent.center())
+            canvas.zoomScale(5000)
+        else:
+            extent.scale(1.2)
+            canvas.setExtent(extent)
+        canvas.refresh()
+
+    # ---------- export ----------
+    @with_progress
+    def export_csv(self):
+        if not self.matches:
+            self.status.setText("Nothing to export. Run a search first.")
+            return
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export results", "search_results.csv", "CSV (*.csv)")
+        if not path:
+            return
+
+        rows, attribute_names = [], []
+        progress = self.progress
+        progress.start("Exporting...", len(self.matches))
+        for index, (_, _, field, value) in enumerate(self.matches):
+            if index % 50 == 0:
+                progress.update_to(index)
+                if progress.canceled:
+                    self.status.setText("Export canceled. No file was written.")
+                    return
+            layer, feature = self.lookup(index)
+            if feature is None:
+                continue
+            position = self.lat_lon(layer, feature) or ("", "")
+            attributes = {}
+            for f in layer.fields():
+                v = feature[f.name()]
+                attributes[f.name()] = "" if v == NULL else v
+                if f.name() not in attribute_names:
+                    attribute_names.append(f.name())
+            rows.append(([layer.name(), field, value, *position], attributes))
+
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as out:
+                writer = csv.writer(out)
+                writer.writerow(["layer", "matched_field", "matched_value",
+                                 "latitude", "longitude"] + attribute_names)
+                for base, attributes in rows:
+                    writer.writerow(base + [attributes.get(n, "") for n in attribute_names])
+            self.status.setText(f"Exported {len(rows)} row(s) to {path}")
+        except OSError as error:
+            self.status.setText(f"Could not save (is the file open in Excel?): {error}")
+
+    # ---------- right-click menu ----------
+    def show_menu(self, pos):
+        item = self.results.itemAt(pos)
+        if item is None:
+            return
+        index = item.data(0, Qt.UserRole)
+        layer, feature = self.lookup(index)
+        if feature is None:
+            return
+        position = self.lat_lon(layer, feature)
+
+        menu = QMenu(self)
+        zoom = menu.addAction("Zoom to feature")
+        copy_value = menu.addAction("Copy value")
+        copy_position = menu.addAction("Copy coordinates")
+        form = menu.addAction("Open attribute form")
+        maps = menu.addAction("Open in Google Maps")
+        copy_position.setEnabled(position is not None)
+        maps.setEnabled(position is not None)
+
+        chosen = menu.exec_(self.results.viewport().mapToGlobal(pos))
+        if chosen == zoom:
+            self.go_to(item)
+        elif chosen == copy_value:
+            QApplication.clipboard().setText(self.matches[index][3])
+        elif chosen == copy_position:
+            QApplication.clipboard().setText(f"{position[0]}, {position[1]}")
+        elif chosen == form:
+            iface.openFeatureForm(layer, feature)
+        elif chosen == maps:
+            QDesktopServices.openUrl(QUrl(
+                "https://www.google.com/maps/search/?api=1"
+                f"&query={position[0]},{position[1]}"))
+
+
+class SearchGroupTool:
+    name = "Search Group"
+
+    def __init__(self, host):
+        self.host = host
+        self.dock = None
+
+    def load(self):
+        self.dock = SearchGroupDock()
+        self.host.docks.add(self.dock)
+        self.action = QAction(QIcon(ICON_PATH), self.name, iface.mainWindow())
+        self.action.setToolTip("Show or hide the Search Group panel")
+        self.action.triggered.connect(self.toggle)
+        self.host.add_action(self.action, SHORTCUT)
+
+    def toggle(self, *args):
+        if self.host.docks.toggle(self.dock):
+            self.dock.refresh_groups()
+            self.dock.text_box.setFocus()
+
+    def unload(self):
+        dock, self.dock = self.dock, None
+        dock.progress.cancel()
+        dock.restore_styles()     # never leave the map filtered
+        project = QgsProject.instance()
+        root = project.layerTreeRoot()
+        for signal, slot in (
+                (root.addedChildren, dock.refresh_groups),
+                (root.removedChildren, dock.refresh_groups),
+                (root.nameChanged, dock.refresh_groups),
+                (project.cleared, dock.reset),
+                (project.cleared, dock.progress.cancel),
+                (project.layersWillBeRemoved, dock.progress.cancel),
+                (project.writeMapLayer, dock.keep_original_style)):
+            try:
+                signal.disconnect(slot)
+            except TypeError:
+                pass  # already disconnected
+        self.action.deleteLater()
+        self.host.docks.remove(dock)

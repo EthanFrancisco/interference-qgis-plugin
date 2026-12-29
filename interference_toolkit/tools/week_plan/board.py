@@ -1,10 +1,10 @@
 """The plan board: a list "To plan" and seven days. Cards are circles; dashed cards are suggestions, not saved yet."""
 from qgis.core import QgsGeometry, QgsPointXY, QgsProject
-from qgis.PyQt.QtCore import QDate, QEvent, QLocale, QRectF, QSize, Qt, QTimer
+from qgis.PyQt.QtCore import QDate, QEvent, QEventLoop, QLocale, QRectF, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
-from qgis.PyQt.QtWidgets import (QAbstractItemView, QDockWidget, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-                                 QMenu, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate, QVBoxLayout,
-                                 QWidget)
+from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QFrame, QHBoxLayout, QLabel, QListWidget,
+                                 QListWidgetItem, QMenu, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
+                                 QVBoxLayout, QWidget)
 
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
@@ -290,6 +290,9 @@ class Board(QDockWidget):
         if self.monday is None:
             self.this_week()
             return
+        if self.stale and not self.host.when_ready("timeline", self.refresh):
+            self.tell("Reading the saved weeks...")
+            return
         panel = self.host.tool("site_circles").panel
         if self.stale:
             self.context = panel.make_context()
@@ -497,12 +500,14 @@ class Board(QDockWidget):
         panel = self.host.tool("site_circles").panel
         saved, self.busy = 0, True
         try:
-            for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
-                c = self.cards.get(i)
-                if c is None or not panel.make_circle(c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd")):
-                    break                     # make_circle has said why
-                self.drafts.pop(i)
-                saved += 1
+            with sc.QuietMap():
+                for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
+                    c = self.cards.get(i)
+                    if c is None or not panel.make_circle(c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd")):
+                        break                 # make_circle has said why
+                    self.drafts.pop(i, None)
+                    saved += 1
+                    QApplication.processEvents(QEventLoop.ExcludeUserInputEvents)    # they appear one by one
         finally:
             self.busy = False
         panel.sched_dirty = True

@@ -28,6 +28,38 @@ def finish(steps):
             return end.value
 
 
+class Slices:
+    """Runs a builder in small pieces between clicks. What takes less than a moment is done at once."""
+
+    def __init__(self, parent):
+        self.steps = self.done = None
+        self.timer = QTimer(parent)
+        self.timer.timeout.connect(self.turn)
+
+    def start(self, steps, done=None):
+        """done(value) gets what the builder returns. New work takes the place of work that is not ready yet."""
+        self.steps, self.done = steps, done
+        self.timer.start(0)
+        self.turn(0.02)
+
+    def stop(self):
+        self.timer.stop()
+        self.steps = self.done = None
+
+    def turn(self, seconds=0.01):
+        steps, done, end = self.steps, self.done, time.monotonic() + seconds
+        try:
+            while steps is not None and time.monotonic() < end:
+                next(steps)
+        except StopIteration as last:
+            self.stop()
+            if done is not None:
+                done(last.value)
+        except Exception:
+            self.stop()
+            raise
+
+
 class Entry:
     def __init__(self, layer):
         self.version = 0
@@ -156,6 +188,14 @@ LAYERS = LayerCache()
 
 _busy = 0
 _interval = sys.getswitchinterval()
+
+
+def let_go(rows):
+    """Empty a long list from a background task, a few thousand rows at a time. Dropping 200,000 rows in one go holds
+    up the window for a quarter of a second."""
+    while rows:
+        del rows[-2000:]
+        time.sleep(0)
 
 
 def heavy_start():

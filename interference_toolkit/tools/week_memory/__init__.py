@@ -7,7 +7,7 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import QAction, QFileDialog
 
-from ...layer_cache import heavy_end, heavy_start
+from ...layer_cache import heavy_end, heavy_start, let_go
 
 SHORTCUT = "Ctrl+Alt+K"
 
@@ -60,6 +60,7 @@ class ImportTask(QgsTask):
                 except Exception as e:        # one wrong file must not stop the others
                     self.skipped.append("%s (%s)" % (name, e))
                     continue
+                let_go(weekly.rows)
                 tick()
                 if not cells:
                     self.skipped.append(name + " (no cells found)")
@@ -68,6 +69,8 @@ class ImportTask(QgsTask):
                 else:
                     self.history.save(info["week"], cells)
                     self.saved.append(info["week"])
+                let_go(cells)
+            let_go(master.rows)
             return True
         except Cancelled:
             return False
@@ -153,6 +156,8 @@ class WeekMemoryTool:
         self.cancel()
         self.task = None
         self.page.timer.stop()
+        self.page.points.stop()
+        self.page.proof.stop()
         for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):
             try:
                 signal.disconnect(self.page.project_changed)

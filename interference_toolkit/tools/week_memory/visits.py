@@ -1,10 +1,13 @@
 """Visited circles and what the weekly files say about them before and after the visit."""
 import math
+import sqlite3
+from bisect import bisect_left, bisect_right
 
 from qgis.core import QgsDistanceArea, QgsGeometry, QgsPointXY
 from qgis.PyQt.QtCore import QDate
 
 from ...history import key, proof
+from ...layer_cache import finish
 
 COLORS = {"Cleared": "#43a047", "Better": "#c0ca33", "Not yet": "#e53935", "Waiting": "#fb8c00", "Was clean": "#90a4ae",
           "Not in the file": "#b0bec5", "No week before": "#b0bec5"}
@@ -40,36 +43,46 @@ def visited():
     return sorted(out, key=lambda c: c["day"].toJulianDay(), reverse=True)
 
 
-def part(weeks, sites):
-    """What weeks_of() gives, for some of its sites only."""
-    out = {}
-    for week, v in weeks.items():
-        seen = v["sites"] & sites
-        if seen:
-            out[week] = {"sites": seen, "cells": {c: r for c, r in v["cells"].items() if r[0] in sites}}
-    return out
+def steps(history):
+    """The builder of cases(). It gives None when a week is being saved right now."""
+    try:
+        return (yield from _cases(history))
+    except sqlite3.OperationalError:
+        return None
 
 
 def cases(history):
+    """Each visited circle with its result."""
+    return finish(steps(history)) or []
+
+
+def _cases(history):
     circles = visited()
     if not circles:
         return []
-    places = history.all_places()
+    yield
+    yield from history.work("all_places")
+    places = history.all_places()             # from south to north
+    lats = [p[1] for p in places]
     out, found = [], []
     for c in circles:
         lat, lon = c["place"].y(), c["place"].x()
         cos, reach = math.cos(math.radians(lat)), c["dlat"] * DEG_M * 1.002
-        near = [(n, a, o, w) for n, a, o, w in places if abs(a - lat) * DEG_M <= reach
-                  and math.hypot((a - lat) * DEG_M, (o - lon) * DEG_M * cos) <= reach]
+        band = places[bisect_left(lats, lat - reach / DEG_M):bisect_right(lats, lat + reach / DEG_M)]
+        near = sorted((p for p in band if math.hypot((p[1] - lat) * DEG_M, (p[2] - lon) * DEG_M * cos) <= reach),
+                      key=lambda p: key(p[0]))
         found.append((c, near))
-    weeks = history.weeks_of({p[0] for _, near in found for p in near})      # once for all circles
+    names = sorted({p[0] for _, near in found for p in near})
+    for n in range(0, len(names), 60):        # reads the sites of all circles, and weeks_of() keeps them
+        yield
+        history.weeks_of(names[n:n + 60])
     for c, near in found:
+        yield
         inside = [p[0] for p in near]
-        within = {key(n) for n in inside}
         week, year = c["day"].weekNumber()
         case = dict(c, sites=inside, week="%dWK%02d" % (year, week))
-        case.update(proof(part(weeks, within), case["week"]))
-        case["spots"] = [(QgsPointXY(o, a), key(n)) for n, a, o, _ in near]
+        case.update(proof(history.weeks_of(inside), case["week"]))
+        case["spots"] = [(QgsPointXY(o, a), key(n)) for n, a, o in near]
         out.append(case)
     return out
 

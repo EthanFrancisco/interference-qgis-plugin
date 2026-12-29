@@ -43,12 +43,15 @@ One code base runs on both. In new code:
 
 ## Keep it quick
 
-`tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
+`tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map`, `T_PART=weeks` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
 
 - Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
 - Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
 - Never call `findChildren` on the QGIS window without `Qt.FindDirectChildrenOnly`.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
+- Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
+- Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
+- Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
 
 ## Release
 

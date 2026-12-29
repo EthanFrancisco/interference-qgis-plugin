@@ -3,10 +3,12 @@ import itertools
 import math
 import os
 import re
+import time
 import traceback
 from urllib.parse import quote, unquote
 
-from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QTimer, QVariant
+from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QEventLoop
+from qgis.PyQt.QtCore import QTimer, QVariant
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
@@ -492,14 +494,41 @@ def circle_layers():
     return layers
 
 
-def circle_info(lyr):
-    site = str(lyr.customProperty('circle_site'))
+READ = {}         # layer id -> (when, date, shape), what was read of a circle
+READ_AGE = 10     # seconds, as someone else can have the same project open
+CIRCLE_SIGNALS = ('attributeValueChanged', 'featureAdded', 'featureDeleted',
+                  'geometryChanged', 'dataChanged', 'dataSourceChanged',
+                  'subsetStringChanged', 'afterRollBack',
+                  'afterCommitChanges')
+
+
+def forget_circle(key):
+    if key in READ:
+        READ[key] = None
+
+
+def read_circle(lyr):
+    """(date, shape) of a circle layer. Every circle is a table in one file,
+    so reading all of them again for each click takes a while."""
+    key = lyr.id()
+    known = READ.get(key)
+    if known is not None and time.monotonic() - known[0] < READ_AGE:
+        return known[1:]
+    feats = list(lyr.getFeatures())
     date_text = ''
-    for f in lyr.getFeatures():
-        if 'date' in f.fields().names():
-            date_text = fmt(f['date'])
-        break
-    return site, date_text
+    if feats and 'date' in feats[0].fields().names():
+        date_text = fmt(feats[0]['date'])
+    shape = QgsGeometry.unaryUnion([f.geometry() for f in feats])
+    if feats:
+        if key not in READ:
+            for name in CIRCLE_SIGNALS:
+                getattr(lyr, name).connect(lambda *a: forget_circle(key))
+        READ[key] = (time.monotonic(), date_text, shape)
+    return date_text, shape
+
+
+def circle_info(lyr):
+    return str(lyr.customProperty('circle_site')), read_circle(lyr)[0]
 
 
 def circle_ring(center, radius):
@@ -511,8 +540,40 @@ def circle_ring(center, radius):
 
 
 def circle_shape(lyr):
-    geoms = [f.geometry() for f in lyr.getFeatures()]
-    return QgsGeometry.unaryUnion(geoms)
+    return QgsGeometry(read_circle(lyr)[1])
+
+
+class QuietMap:
+    """Use it around writing to the circles file: with QuietMap(): ...
+
+    QGIS draws the map in the background and reads the circles for that. When
+    a circle is saved at that moment, one of the two can see half a file:
+    "database disk image is malformed". So wait for the drawing to end, and
+    let the map draw again after the last circle."""
+    depth = 0
+    was_frozen = False
+
+    def __enter__(self):
+        canvas = iface.mapCanvas()
+        if not QuietMap.depth:
+            for limit in (0.4, 0.3):
+                end = time.monotonic() + limit
+                while canvas.isDrawing() and time.monotonic() < end:
+                    QApplication.processEvents(
+                        QEventLoop.ExcludeUserInputEvents, 10)
+                if canvas.isDrawing():      # a slow map, for example tiles
+                    canvas.stopRendering()
+                    time.sleep(0.05)
+            QuietMap.was_frozen = canvas.isFrozen()
+            canvas.freeze(True)
+        QuietMap.depth += 1
+
+    def __exit__(self, *args):
+        QuietMap.depth -= 1
+        if not QuietMap.depth and not QuietMap.was_frozen:
+            canvas = iface.mapCanvas()
+            canvas.freeze(False)
+            canvas.refresh()
 
 
 def week_of(date_text):
@@ -1758,6 +1819,10 @@ class SiteCirclesPanel(QWidget):
 
     def make_circle(self, name, center, date, radius=None):
         """Save a circle and put it in the schedule, without questions."""
+        with QuietMap():
+            return self.write_circle(name, center, date, radius)
+
+    def write_circle(self, name, center, date, radius):
         project = QgsProject.instance()
         text = date.toString(DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius.value())
@@ -2276,15 +2341,17 @@ class SiteCirclesPanel(QWidget):
     def move_circles(self, layers, date):
         """Give circles another day, without questions."""
         text = date.toString(DATE_FORMAT)
-        for lyr in layers:
-            idx = lyr.fields().indexOf('date')
-            if idx >= 0:
-                changes = {}
-                for f in lyr.getFeatures():
-                    changes[f.id()] = {idx: text}
-                lyr.dataProvider().changeAttributeValues(changes)
-            file_circle(lyr, date)
-        cleanup_groups()
+        with QuietMap():
+            for lyr in layers:
+                idx = lyr.fields().indexOf('date')
+                if idx >= 0:
+                    changes = {}
+                    for f in lyr.getFeatures():
+                        changes[f.id()] = {idx: text}
+                    lyr.dataProvider().changeAttributeValues(changes)
+                    forget_circle(lyr.id())
+                file_circle(lyr, date)
+            cleanup_groups()
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
         self.sched_dirty = True
@@ -2689,9 +2756,10 @@ class SiteCirclesTool:
         before = len(circle_layers())
         panel.many = True       # one refresh at the end
         try:
-            for name in bcf_names:
-                if name in found and name not in already:
-                    panel.do_add(*found[name])
+            with QuietMap():
+                for name in bcf_names:
+                    if name in found and name not in already:
+                        panel.do_add(*found[name])
         finally:
             panel.many = False
         if panel.sched_dirty and panel.tabs.currentIndex() == 2:
@@ -2727,6 +2795,7 @@ class SiteCirclesTool:
             except (TypeError, RuntimeError):
                 pass
         self.connections = []
+        READ.clear()
         if 'timer' in SC:
             SC['timer'].stop()
         canvas = iface.mapCanvas()

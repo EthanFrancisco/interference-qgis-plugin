@@ -10,14 +10,15 @@ from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QD
                                  QFileDialog, QInputDialog, QLabel, QMenu, QPlainTextEdit, QPushButton,
                                  QShortcut, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
-from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform,
+from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCsException,
                        QgsFeatureRequest, QgsProject, QgsReadWriteContext, QgsRectangle,
                        QgsRuleBasedRenderer, QgsVectorLayer, NULL)
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.PyQt.QtWidgets import QFormLayout
 from qgis.utils import iface
 
-from ...ui.widgets import PanelShell, compact, row
+from ...ui import motion
+from ...ui.widgets import PanelShell, StackBar, compact, row
 
 SETTING = "search_group/last_group"
 MAX_ROWS = 1000
@@ -91,6 +92,8 @@ class SearchGroupDock(QDockWidget):
         search_button.setObjectName("primary")
         layout.addLayout(row(search_button, clear_button))
         layout.addWidget(self.status)
+        self.bar = StackBar()  # matches per layer
+        layout.addWidget(self.bar)
         layout.addWidget(self.results, 1)
         layout.addLayout(row(zoom_button, self.only_button))
         layout.addWidget(more)
@@ -178,6 +181,7 @@ class SearchGroupDock(QDockWidget):
         self.results.clear()
         self.matches = []
         self.shell.header.set_count(0)
+        self.bar.set_parts([])
         terms = {}  # lowercase -> as typed
         for part in re.split(r"[,;\n\t]+", self.text_box.toPlainText()):
             if part.strip():
@@ -251,6 +255,7 @@ class SearchGroupDock(QDockWidget):
             return
 
         self.shell.header.set_count(len(self.matches))
+        self.show_spread()
         message = f"{len(self.matches)} match(es)"
         if len(self.matches) > MAX_ROWS:
             message += f" (list shows first {MAX_ROWS})"
@@ -260,6 +265,42 @@ class SearchGroupDock(QDockWidget):
         self.status.setText(message)
         if self.only_button.isChecked():
             self.apply_filter()
+
+    def show_spread(self):
+        """Bar with the matches per layer, and a pulse on each match in view."""
+        counts = {}
+        for layer_id, *_ in self.matches:
+            counts[layer_id] = counts.get(layer_id, 0) + 1
+        ranked = sorted(counts.items(), key=lambda c: -c[1])
+        parts = [(QgsProject.instance().mapLayer(layer_id).name(), n, StackBar.COLORS[i])
+                 for i, (layer_id, n) in enumerate(ranked[:5])]
+        if len(ranked) > 5:
+            parts.append(("Other layers", sum(n for _, n in ranked[5:]), StackBar.COLORS[5]))
+        self.bar.set_parts(parts)
+        if not self.matches or not motion.enabled():
+            return
+
+        canvas = iface.mapCanvas()
+        points = []
+        for layer_id in counts:
+            layer = QgsProject.instance().mapLayer(layer_id)
+            if not layer.isSpatial() or len(points) >= motion.MAX_PULSES:
+                continue
+            view = QgsCoordinateTransform(
+                canvas.mapSettings().destinationCrs(), layer.crs(), QgsProject.instance())
+            try:
+                area = view.transformBoundingBox(canvas.extent())
+                found = []
+                for feature in layer.getSelectedFeatures(QgsFeatureRequest(area)):
+                    if feature.hasGeometry():
+                        found.append(feature.geometry().pointOnSurface().asPoint())
+                    if len(points) + len(found) >= motion.MAX_PULSES:
+                        break
+                points += motion.to_map(found, layer.crs())
+            except QgsCsException:
+                continue  # the view is outside what this layer's CRS can show
+        points.sort(key=lambda q: q.x())  # the pulses run across the map from the left
+        motion.play(motion.Pulses(points))
 
     # ---------- history ----------
     def history(self):
@@ -369,6 +410,7 @@ class SearchGroupDock(QDockWidget):
         self.original_styles = {}
         self.matches = []
         self.shell.header.set_count(0)
+        self.bar.set_parts([])
         self.results.clear()
         self.status.clear()
         self.only_button.setChecked(False)
@@ -447,7 +489,11 @@ class SearchGroupDock(QDockWidget):
         layer, feature = self.lookup(item.data(0, Qt.UserRole))
         if feature is not None and layer.isSpatial():
             iface.mapCanvas().zoomToFeatureIds(layer, [feature.id()])
-            iface.mapCanvas().flashFeatureIds(layer, [feature.id()])
+            if motion.enabled() and feature.hasGeometry():
+                spot = feature.geometry().pointOnSurface().asPoint()
+                motion.play(motion.LockOn(motion.to_map([spot], layer.crs())[0]), 0.15)
+            else:
+                iface.mapCanvas().flashFeatureIds(layer, [feature.id()])
 
     def zoom_all(self):
         canvas = iface.mapCanvas()

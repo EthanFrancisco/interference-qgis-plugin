@@ -1,12 +1,13 @@
 """Widgets shared by the side panels, in the Cells Interfered Wedge design."""
 import time
 
-from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer, QVariantAnimation
-from qgis.PyQt.QtGui import QColor, QLinearGradient, QPainter
+from qgis.PyQt.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                  QSizePolicy, QVBoxLayout, QWidget)
 from qgis.utils import iface
 
+from . import motion
 from .theme import is_dark_theme, panel_style
 
 
@@ -44,6 +45,8 @@ class FlowLine(QWidget):
         self.timer.timeout.connect(self.step)
 
     def start(self):
+        if not motion.enabled():
+            return
         self.t0, self.until = time.monotonic(), None
         self.timer.start()
 
@@ -126,10 +129,78 @@ class Header(QWidget):
 
     def set_count(self, value):
         self.anim.stop()
+        if not motion.enabled():
+            self.value = value
+            self.count.setText(format(int(value), ","))
+            return
         self.anim.setStartValue(int(self.value))
         self.anim.setEndValue(int(value))
         self.value = value
         self.anim.start()
+
+
+class StackBar(QWidget):
+    """One bar split into coloured parts that glide to their new sizes. Hidden while it is empty."""
+
+    COLORS = ("#4c9be8", "#7cb342", "#f4a261", "#e74c6f", "#9575cd", "#78909c")
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedHeight(20)
+        self.parts = []                       # (label, value, colour)
+        self.old, self.new, self.now = [], [], []
+        self.anim = QVariantAnimation(self)
+        self.anim.setDuration(700)
+        self.anim.setEasingCurve(QEasingCurve.OutCubic)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.valueChanged.connect(self.move_to)
+        self.hide()
+
+    def set_parts(self, parts):
+        """parts = [(label, value, colour)]. Parts keep their place, so give them in the same order."""
+        total = float(sum(v for _, v, _ in parts))
+        self.anim.stop()
+        if not total:
+            self.parts, self.now = [], []
+            self.hide()
+            return
+        self.parts = parts
+        self.old = (self.now + [0.0] * len(parts))[:len(parts)]
+        self.new = [v / total for _, v, _ in parts]
+        self.setToolTip("\n".join("%s: %s" % (label, format(v, ",")) for label, v, _ in parts))
+        self.show()
+        if motion.enabled():
+            self.anim.start()
+        else:
+            self.move_to(1.0)
+
+    def move_to(self, t):
+        self.now = [a + (b - a) * t for a, b in zip(self.old, self.new)]
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        shape = QPainterPath()
+        shape.addRoundedRect(QRectF(self.rect()), 7, 7)
+        p.setClipPath(shape)
+        p.fillRect(self.rect(), QColor(120, 140, 170, 50))
+        font = p.font()
+        font.setBold(True)
+        font.setPixelSize(11)
+        p.setFont(font)
+        x = 0.0
+        for (label, value, color), share in zip(self.parts, self.now):
+            w = share * self.width()
+            box = QRectF(x, 0, w, self.height())
+            p.fillRect(box, QColor(color))
+            x += w
+            for text in ("%s %s" % (label, format(value, ",")), format(value, ",")):
+                if value and p.fontMetrics().horizontalAdvance(text) + 10 <= w:
+                    p.setPen(QColor("#10202c"))
+                    p.drawText(box, Qt.AlignCenter, text)
+                    break
 
 
 class InlineProgress(QWidget):

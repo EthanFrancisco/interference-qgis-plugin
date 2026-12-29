@@ -66,25 +66,34 @@ def main():
     ok('shortcuts',[a.shortcut().toString() for a,_ in T.shortcuts]==['Ctrl+Alt+D','Ctrl+Alt+F','Ctrl+Alt+W'],[a.shortcut().toString() for a,_ in T.shortcuts])
     s,r=data(); csvs(); iface.mapCanvas().setExtent(s.extent()); pump(1)
     sc,sg,cw=T.tools
+    from interference_toolkit.ui import motion as Mo
+    cost=[]; real=Mo.MapMotion.paint
+    def timed(self,*a):
+        t=time.perf_counter(); real(self,*a); cost.append(time.perf_counter()-t)
+    Mo.MapMotion.paint=timed
+    playing=lambda:[type(e).__name__ for _,e in Mo._item.effects] if Mo._item else []
     # search
     sg.toggle(); d=sg.dock; d.group_box.setCurrentIndex(d.group_box.findText('Sources')); d.refresh_fields()
-    d.text_box.setPlainText('booster 1, nothere'); d.exact.setChecked(True); d.exact.setChecked(False); d.visible_only.setChecked(True); d.search(); pump(1.5)
+    d.text_box.setPlainText('booster 1, nothere'); d.exact.setChecked(True); d.exact.setChecked(False); d.visible_only.setChecked(True); d.search(); ok('pulses',playing()==['Pulses'],playing()); pump(.45); win.grab().save(OUT+'/m_pulses.png'); pump(1.5); ok('idle after pulses',not Mo._item.timer.isActive()); ok('layer bar',d.bar.isVisible() and [p[1] for p in d.bar.parts]==[len(d.matches)])
     n=len(d.matches); ok('search',n==111,n); ok('search header',d.shell.header.count.text()==str(n)); ok('not found msg','nothere' in d.status.text())
     ok('selection',r.selectedFeatureCount()==n)
     d.only_button.setChecked(True); ok('filter',r.renderer().type()=='RuleRenderer'); shot(win,'search_win'); shot(d,'search'); d.only_button.setChecked(False); ok('filter off',r.renderer().type()=='singleSymbol')
+    d.go_to(d.results.topLevelItem(5)); ok('lock on',playing()==['LockOn'],playing()); pump(.5); win.grab().save(OUT+'/m_lock.png'); pump(1.5)
     d.zoom_all(); d.save_layers(); ok('saved layer',any('(matches)' in l.name() for l in QgsProject.instance().mapLayers().values()))
     p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p).readlines())==n+1); 
-    d.clear_all(); pump(.7); ok('clear',d.shell.header.count.text()=='0')
+    d.clear_all(); pump(.7); ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
     # circles
     QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
     sc.toggle(); pump(1); c=sc.panel
     ok('tabbed',d in win.tabifiedDockWidgets(c)); ok('front',not c.visibleRegion().isEmpty())
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
     feats=list(s.getFeatures())
+    iface.mapCanvas().setExtent(s.extent()); pump(1)
     for i in (0,1,7,14): c.do_add(s,feats[i])
+    pump(.3); ok('grow','GrowCircle' in playing(),playing()); win.grab().save(OUT+'/m_grow.png'); pump(1.5)
     from interference_toolkit.tools.site_circles import site_circles as M
     ok('circles',len(M.circle_layers())==4)
-    c.do_select(s,feats[7]); pump(.8); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
+    c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
     cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); w.build(); pump(4)
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
@@ -92,7 +101,11 @@ def main():
     # wedge -> circles
     c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; ok('wedge layers offered',{'Interfered Cells (Outdoor)','Interfered Cells'}<=set(names),names)
     c.int_combo.setCurrentIndex(c.int_combo.findData('l:'+wl.id())); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
-    c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); shot(c,'schedule')
+    c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); pump(1); shot(c,'schedule')
+    ok('4 days counts',M.INT_MIN_DAYS==4); ok('visit bar',[p[1] for p in c.visit_bar.parts]==[0,4,0],c.visit_bar.parts)
+    c.tree.topLevelItem(0).setSelected(True); c.play_route(); ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(3); ok('idle after route',not Mo._item.timer.isActive())
+    cost.sort(); L('paint ms: median %.1f, worst %.1f, frames %d'%(cost[len(cost)//2]*1e3,cost[-1]*1e3,len(cost))); ok('paint is light',cost[len(cost)//2]<.012)
+    sw=[a for a in T.menu.actions() if a.text()=='Animations'][0]; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
     p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.getsize(p)>1000,c.status.text())
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
@@ -102,6 +115,7 @@ def main():
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()
     ok('reload',len(win.findChildren(QDockWidget))==before and 'interference_toolkit' in qgis.utils.active_plugins,(before,len(win.findChildren(QDockWidget))))
     qgis.utils.unloadPlugin('interference_toolkit'); pump(1); flush()
+    ok('overlay removed',Mo._item is None)
     ok('unload',not win.findChildren(QDockWidget,'SearchGroupDock') and not win.findChildren(QDockWidget,'SiteCirclesPanel') and not win.findChildren(QToolBar,'InterferenceToolkitToolbar'))
 def go():
     try: main()

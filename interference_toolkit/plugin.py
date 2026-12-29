@@ -12,6 +12,7 @@ from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
 from .registry import OLD_PLUGINS, TOOLS
+from .ui import motion
 
 NAME = "Interference Toolkit"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,6 +73,12 @@ class InterferenceToolkit:
                 Qgis.Critical, 0)
 
         self.menu.addSeparator()
+        moves = QAction("Animations", self.menu)
+        moves.setToolTip("Animations of Site Circles and Search Group")
+        moves.setCheckable(True)
+        moves.setChecked(motion.enabled())
+        moves.toggled.connect(motion.set_enabled)
+        self.menu.addAction(moves)
         about = QAction(self.icon, "About %s" % NAME, self.menu)
         about.triggered.connect(self.about)
         self.menu.addAction(about)
@@ -93,6 +100,7 @@ class InterferenceToolkit:
             except Exception:
                 log(traceback.format_exc())
         self.tools = []
+        motion.unload()
         if self.docks is not None:
             self.docks.unload()
         if self.menu is not None:

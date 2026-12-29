@@ -23,7 +23,8 @@ from qgis.gui import QgsMapToolIdentify, QgsDockWidget
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
-from ...ui.widgets import PanelShell, compact, row
+from ...ui import motion
+from ...ui.widgets import PanelShell, StackBar, compact, row
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -87,7 +88,7 @@ INT_BCF_NAMES = ['BCF Name', 'BCF', 'BCF_Name']
 INT_DAYS_NAMES = ['Days >-105', 'Days > -105', 'Days Interfered',
                   'Days Above -105',
                   'Days']          # the wedge layer of Cells Interfered Wedge
-INT_MIN_DAYS = 5                 # interfered = more than 4 days > -105 dBm
+INT_MIN_DAYS = 4                 # interfered = 4 days or more > -105 dBm
 HIGH_CELLS = 10                  # interfered cells for a High priority
 MED_CELLS = 3                    # interfered cells for a Medium priority
 
@@ -1083,6 +1084,9 @@ class SiteCirclesPanel(QgsDockWidget):
         self.act_note = self.make_action('Add note...', self.edit_note)
         self.act_date = self.make_action('Change date...', self.change_date)
         self.act_delete = self.make_action('Delete...', self.delete_circles)
+        self.act_route = self.make_action('Play route', self.play_route)
+        self.act_route.setToolTip('Show the visiting order of the selected '
+                                  'day on the map')
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
 
@@ -1111,8 +1115,11 @@ class SiteCirclesPanel(QgsDockWidget):
         edit_btn.setPopupMode(QToolButton.InstantPopup)
         bar.addWidget(edit_btn)
 
+        bar.addAction(self.act_route)
         bar.addAction(self.act_list)
         cl.addWidget(bar)
+        self.visit_bar = StackBar()     # planned, ongoing, visited
+        cl.addWidget(self.visit_bar)
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(SCHED_HEADS)
@@ -1184,6 +1191,7 @@ class SiteCirclesPanel(QgsDockWidget):
         menu.addAction(self.act_date)
         menu.addAction(self.act_delete)
         menu.addSeparator()
+        menu.addAction(self.act_route)
         menu.addAction(self.act_list)
         point = self.tree.viewport().mapToGlobal(pos)
         run = getattr(menu, 'exec_', None) or menu.exec
@@ -1535,6 +1543,9 @@ class SiteCirclesPanel(QgsDockWidget):
             note = '. Overlaps ' + str(quiet) + ' other circle(s), '
             note += 'no sources in the overlap'
         self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+        spots = motion.to_map([center] + ring, WGS)
+        motion.play(motion.GrowCircle(spots[0], spots[1:],
+                                      current_circle_color()))
 
     # ---- selecting inside a circle ----
 
@@ -1585,6 +1596,15 @@ class SiteCirclesPanel(QgsDockWidget):
         self.status.setText(
             name + ': ' + str(len(site_rows)) + ' sites, '
             + str(len(src_rows)) + ' sources inside the circle')
+        if motion.enabled():
+            ring = [QgsPointXY(v) for v in shape.vertices()]
+            spots = motion.to_map([shape.centroid().asPoint()] + ring,
+                                  circle.crs())
+            pts = [wgs_point(lyr, f)
+                   for lyr, f, _ in src_rows[:motion.MAX_PULSES]]
+            motion.play(motion.Radar(spots[0], spots[1:],
+                                     motion.to_map(pts, WGS),
+                                     current_circle_color()))
 
     # ---- sites table ----
 
@@ -1773,6 +1793,12 @@ class SiteCirclesPanel(QgsDockWidget):
             for dt in weeks[wk]:
                 self.expanded.add('d|' + dt)
             self.expanded_init = True
+
+        # the bar follows the week filter, not the visit filter
+        states = [r['visit'] for wk in weeks if not wsel or wk == wsel
+                  for dt in weeks[wk] for r in plans[dt]['ordered']]
+        self.visit_bar.set_parts([(s, states.count(s), VISIT_COLORS[s])
+                                  for s in VISIT_STATES])
 
         total_circles = 0
         self.rendering = True
@@ -2012,6 +2038,32 @@ class SiteCirclesPanel(QgsDockWidget):
         self.refresh_schedule()
         self.status.setText(str(len(layers)) + ' circle(s) marked '
                             + status + '. Save the project to keep it.')
+        spots = []
+        for lyr in layers:
+            spots += motion.to_map([circle_shape(lyr).centroid().asPoint()],
+                                   lyr.crs())
+        motion.play(motion.Pulses(spots, VISIT_COLORS[status], 0.3))
+
+    def play_route(self):
+        """Zoom to one day and run through its circles in visiting order."""
+        days = self.selected_days()
+        if not days:
+            self.status.setText('Select a day or one of its circles in the '
+                                'Schedule tab first.')
+            return
+        if self.sched_dirty:
+            self.refresh_schedule()
+        day = sorted(days, key=day_key)[0]
+        plan = (self.sched_data or {'plans': {}})['plans'].get(day)
+        if plan is None:
+            return
+        stops = plan['ordered']
+        zoom_to_layers([r['layer'] for r in stops])
+        motion.stop()
+        motion.play(motion.Route(motion.to_map(
+            [r['center'] for r in stops], WGS)), 0.4, always=True)
+        self.status.setText(
+            day + ': ' + ' > '.join(r['site'] for r in stops))
 
     def edit_note(self):
         layers = self.selected_circles()

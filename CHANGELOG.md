@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5 (2026-12-29)
+
+### Fixed
+- **Change date** on the Schedule tab removed the circle from the project, with its visit state and note. QGIS deletes a layer that leaves the layer tree, and the circle left it for a moment while it moved to the other day.
+
 ## 1.2.4 (2026-12-29)
 
 ### Fixed

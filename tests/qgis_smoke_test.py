@@ -116,6 +116,10 @@ def main():
     pump(.3); ok('grow','GrowCircle' in playing(),playing()); win.grab().save(OUT+'/m_grow.png'); pump(1.5)
     from interference_toolkit.tools.site_circles import site_circles as M
     ok('circles',len(M.circle_layers())==4)
+    q=M.circle_layers()[0]; q.setCustomProperty('visit_note','keep me'); was=M.circle_info(q)[1]; name=q.id(); keep=QInputDialog.getText; c.selected_circles=lambda:[q]
+    for text in ('01-15-2027',was):
+        QInputDialog.getText=staticmethod(lambda *x,**k:(text,True)); c.change_date(); pump(1); q=QgsProject.instance().mapLayer(name); ok('change date keeps the circle',q is not None and M.circle_info(q)[1]==text and q.customProperty('visit_note')=='keep me' and len(M.circle_layers())==4)
+    QInputDialog.getText=keep; del c.selected_circles
     c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
     cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); w.build(); pump(4)

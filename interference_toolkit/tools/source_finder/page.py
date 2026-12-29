@@ -22,7 +22,7 @@ class LocatePage(QWidget):
         lay.addWidget(self.status)
         self.warning = QLabel()
         self.warning.setWordWrap(True)
-        self.warning.setTextFormat(Qt.PlainText)
+        self.warning.setTextFormat(Qt.TextFormat.PlainText)
         lay.addWidget(self.warning)
         self.read = QLabel()
         self.read.setObjectName("hint")
@@ -38,9 +38,9 @@ class LocatePage(QWidget):
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
-        self.tree.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tree.setMinimumHeight(150)
-        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.menu)
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
@@ -92,11 +92,11 @@ class LocatePage(QWidget):
                 continue
             item = QTreeWidgetItem([str(s["rank"]), s["rating"], str(s["cells"]), str(len(s["sites"])),
                                     s["sites"][0] if s["sites"] else "", s["bands"]])
-            item.setData(0, Qt.UserRole, s["rank"])
+            item.setData(0, Qt.ItemDataRole.UserRole, s["rank"])
             item.setToolTip(4, ", ".join(s["sites"]))
-            item.setData(1, Qt.DecorationRole, QColor(layers.COLORS[s["rating"]]))
+            item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(layers.COLORS[s["rating"]]))
             for c in (2, 3):
-                item.setTextAlignment(c, Qt.AlignRight | Qt.AlignVCenter)
+                item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.tree.addTopLevelItem(item)
         for c in range(6):
             self.tree.resizeColumnToContents(c)
@@ -153,7 +153,7 @@ class LocatePage(QWidget):
         if item is None:
             self.status.setText("Select a source in the list first.")
             return None
-        return next((s for s in self.found if s["rank"] == item.data(0, Qt.UserRole)), None)
+        return next((s for s in self.found if s["rank"] == item.data(0, Qt.ItemDataRole.UserRole)), None)
 
     def zoom(self, *args):
         s = self.chosen()
@@ -196,4 +196,4 @@ class LocatePage(QWidget):
         menu.addAction("Zoom to source", self.zoom)
         menu.addAction("Plan this source", self.plan)
         menu.addAction("Find its sites", self.find)
-        menu.exec_(self.tree.viewport().mapToGlobal(pos))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))

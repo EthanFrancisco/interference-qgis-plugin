@@ -31,7 +31,15 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark) and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
+GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
+
+## QGIS 3 and 4
+
+One code base runs on both. In new code:
+
+- Write Qt names in full: `Qt.AlignmentFlag.AlignRight`, not `Qt.AlignRight`. `scripts/scope_enums.py FOLDER` fixes this, run with the Python of a QGIS 4 install.
+- Use `exec()`, not `exec_()`, and `flags()` from `ui/theme.py` where Qt wants flags as a number.
+- Use `event.position()` for the wheel and `event.pos()` for the mouse. `event.x()` is gone.
 
 ## Keep it quick
 

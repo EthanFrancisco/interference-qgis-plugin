@@ -22,7 +22,7 @@ class Slide(QWidget):
         self.setGeometry(parent.rect())
         self.anim = QVariantAnimation(self)
         self.anim.setDuration(240)
-        self.anim.setEasingCurve(QEasingCurve.OutCubic)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.anim.setStartValue(0.0)
         self.anim.setEndValue(1.0)
         self.anim.valueChanged.connect(self.move_to)
@@ -49,8 +49,8 @@ class PageScroll(QScrollArea):
         super().__init__()
         self.setObjectName("pages")
         self.setWidgetResizable(True)
-        self.setFrameShape(QFrame.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
     def minimumSizeHint(self):
         width = self.widget().minimumSizeHint().width() if self.widget() is not None else 0
@@ -66,7 +66,7 @@ class ToolkitPanel(QDockWidget):
         self.dark = None
         self.body = QWidget()
         self.body.setObjectName("win")
-        self.body.setAttribute(Qt.WA_StyledBackground, True)
+        self.body.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.nav = QHBoxLayout()
         self.nav.setContentsMargins(9, 9, 9, 0)
         self.nav.setSpacing(5)

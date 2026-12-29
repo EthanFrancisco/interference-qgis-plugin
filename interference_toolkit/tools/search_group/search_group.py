@@ -71,7 +71,7 @@ class SearchGroupPage(QWidget):
         self.status.setWordWrap(True)
         self.results = QTreeWidget()
         self.results.setHeaderLabels(["Layer", "Match"])
-        self.results.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.results.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         box = QWidget()
         layout = QVBoxLayout(box)
@@ -124,7 +124,7 @@ class SearchGroupPage(QWidget):
         export_button.clicked.connect(self.export_csv)
         for keys in ("Ctrl+Return", "Ctrl+Enter"):
             shortcut = QShortcut(QKeySequence(keys), self.text_box)
-            shortcut.setContext(Qt.WidgetShortcut)
+            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
             shortcut.activated.connect(self.search)
         self.group_box.activated.connect(self.group_chosen)
         self.results.itemClicked.connect(self.go_to)
@@ -263,7 +263,7 @@ class SearchGroupPage(QWidget):
                     self.matches.append((layer.id(), feature.id()) + first)
                     if len(self.matches) <= MAX_ROWS:
                         item = QTreeWidgetItem([layer.name(), f"{first[0]}: {first[1]}"])
-                        item.setData(0, Qt.UserRole, len(self.matches) - 1)
+                        item.setData(0, Qt.ItemDataRole.UserRole, len(self.matches) - 1)
                         self.results.addTopLevelItem(item)
             if progress.canceled:
                 break
@@ -513,7 +513,7 @@ class SearchGroupPage(QWidget):
 
     # ---------- map actions ----------
     def go_to(self, item, column=0):
-        layer, feature = self.lookup(item.data(0, Qt.UserRole))
+        layer, feature = self.lookup(item.data(0, Qt.ItemDataRole.UserRole))
         if feature is not None and layer.isSpatial():
             iface.mapCanvas().zoomToFeatureIds(layer, [feature.id()])
             if motion.enabled() and feature.hasGeometry():
@@ -606,7 +606,7 @@ class SearchGroupPage(QWidget):
         item = self.results.itemAt(pos)
         if item is None:
             return
-        index = item.data(0, Qt.UserRole)
+        index = item.data(0, Qt.ItemDataRole.UserRole)
         layer, feature = self.lookup(index)
         if feature is None:
             return
@@ -628,7 +628,7 @@ class SearchGroupPage(QWidget):
             inside = menu.addAction("Select inside its circle")
             inside.setEnabled(sites.has_circle(feature))
 
-        chosen = menu.exec_(self.results.viewport().mapToGlobal(pos))
+        chosen = menu.exec(self.results.viewport().mapToGlobal(pos))
         if chosen is None:
             return
         if chosen == circle:

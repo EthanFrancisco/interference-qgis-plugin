@@ -70,11 +70,11 @@ class WedgePage(QWidget):
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
-        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setMinimumHeight(150)
         self.tree.setSortingEnabled(True)
-        self.tree.sortByColumn(1, Qt.DescendingOrder)
-        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.sortByColumn(1, Qt.SortOrder.DescendingOrder)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.menu)
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
@@ -124,10 +124,10 @@ class WedgePage(QWidget):
         items = []
         for name, recs in self.recs.items():
             item = self.items[name] = QTreeWidgetItem([name, "", "", ""])
-            item.setData(1, Qt.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
-            item.setData(2, Qt.DisplayRole, max(int(r["days"] or 0) for r in recs))
-            item.setTextAlignment(1, Qt.AlignRight | Qt.AlignVCenter)
-            item.setTextAlignment(2, Qt.AlignRight | Qt.AlignVCenter)
+            item.setData(1, Qt.ItemDataRole.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
+            item.setData(2, Qt.ItemDataRole.DisplayRole, max(int(r["days"] or 0) for r in recs))
+            item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            item.setTextAlignment(2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             items.append(item)
         self.tree.addTopLevelItems(items)
         for name in chosen:
@@ -180,4 +180,4 @@ class WedgePage(QWidget):
         menu.addAction("Zoom to site", lambda: self.zoom(self.tree.itemAt(pos)))
         menu.addAction("Plan selected sites", self.plan)
         menu.addAction("Find in Search Group", self.find)
-        menu.exec_(self.tree.viewport().mapToGlobal(pos))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))

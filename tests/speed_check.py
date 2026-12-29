@@ -162,7 +162,7 @@ def act(name, job, after=0.5):
 def main():
     win = iface.mainWindow()
     win.resize(1500, 950)
-    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes)
     QMessageBox.warning = staticmethod(lambda *a, **k: say("WARN", a[1:]))
     if not os.path.isfile(DATA + "/sources.gpkg"):
         say("making the data...")
@@ -269,7 +269,7 @@ def main():
     def move():
         for n in range(30):
             pos = QPointF(ox + s * (inner.left() + 40 + n * 5), oy + s * (inner.top() + 60 + n * 5))
-            st.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, pos, Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            st.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, pos, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
             QApplication.processEvents()
     act("Move the mouse over the small map (30 moves)", move)
     pump(3)

@@ -19,11 +19,11 @@ def row(*widgets):
 
 def compact(combo):
     """Keeps a dropdown narrow so it can't widen the side panel, and scrolls long lists."""
-    combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
     combo.setMinimumContentsLength(6)
-    combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    combo.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
     combo.setMaxVisibleItems(12)
-    combo.view().setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+    combo.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     return combo
 
 
@@ -59,8 +59,8 @@ class FlowLine(QWidget):
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(Qt.NoPen)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
         w, y = self.width(), self.height() / 2.0
         p.setBrush(QColor("#2c3f63" if self.dark else "#c3cfdd"))
         p.drawRoundedRect(QRectF(0, y - 1, w, 2), 1, 1)
@@ -94,21 +94,21 @@ class Header(QWidget):
     def __init__(self, icon, title, tagline, unit):
         super().__init__()
         self.setObjectName("header")
-        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         logo = QLabel()
         logo.setPixmap(icon.pixmap(30, 30))
         name = QLabel(title)
         name.setObjectName("title")
         tag = QLabel(tagline)
         tag.setObjectName("tag")
-        tag.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        tag.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         tag.setToolTip(tagline)
         self.count = QLabel("0")
         self.count.setObjectName("count")
-        self.count.setAlignment(Qt.AlignRight)
+        self.count.setAlignment(Qt.AlignmentFlag.AlignRight)
         unit_label = QLabel(unit)
         unit_label.setObjectName("tag")
-        unit_label.setAlignment(Qt.AlignRight)
+        unit_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         left, right = QVBoxLayout(), QVBoxLayout()
         for layout, widgets in ((left, (name, tag)), (right, (self.count, unit_label))):
             layout.setSpacing(0)
@@ -149,7 +149,7 @@ class StackBar(QWidget):
         self.old, self.new, self.now = [], [], []
         self.anim = QVariantAnimation(self)
         self.anim.setDuration(700)
-        self.anim.setEasingCurve(QEasingCurve.OutCubic)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.anim.setStartValue(0.0)
         self.anim.setEndValue(1.0)
         self.anim.valueChanged.connect(self.move_to)
@@ -179,7 +179,7 @@ class StackBar(QWidget):
 
     def paintEvent(self, event):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         shape = QPainterPath()
         shape.addRoundedRect(QRectF(self.rect()), 7, 7)
         p.setClipPath(shape)
@@ -197,7 +197,7 @@ class StackBar(QWidget):
             for text in ("%s %s" % (label, format(value, ",")), format(value, ",")):
                 if value and p.fontMetrics().horizontalAdvance(text) + 10 <= w:
                     p.setPen(QColor("#10202c"))
-                    p.drawText(box, Qt.AlignCenter, text)
+                    p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
                     break
 
 
@@ -265,7 +265,7 @@ class PanelShell(QWidget):
     def __init__(self, content, icon, title, tagline, unit):
         super().__init__()
         self.setObjectName("win")
-        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.header = Header(icon, title, tagline, unit)
         self.flow = FlowLine()
         self.progress = InlineProgress(content, self.flow)

@@ -15,10 +15,10 @@ SHORTCUT = "Ctrl+Alt+K"
 def make_icon():
     """Four weeks as bars, going down to a green one."""
     pm = QPixmap(64, 64)
-    pm.fill(Qt.transparent)
+    pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(Qt.NoPen)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
     for i, (height, color) in enumerate(((52, "#e53935"), (42, "#e53935"), (28, "#fb8c00"), (14, "#43a047"))):
         p.setBrush(QColor(color))
         p.drawRoundedRect(QRectF(5 + i * 14, 58 - height, 11, height), 3, 3)

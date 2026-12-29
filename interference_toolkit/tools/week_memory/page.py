@@ -23,7 +23,7 @@ class Item(QTreeWidgetItem):
 
     def __lt__(self, other):
         c = self.treeWidget().sortColumn()
-        a, b = self.data(c, Qt.UserRole), other.data(c, Qt.UserRole)
+        a, b = self.data(c, Qt.ItemDataRole.UserRole), other.data(c, Qt.ItemDataRole.UserRole)
         return a < b if a is not None and b is not None else self.text(c).lower() < other.text(c).lower()
 
 
@@ -34,7 +34,7 @@ def make_tree(heads, minimum):
     tree.setAlternatingRowColors(True)
     tree.setUniformRowHeights(True)
     tree.setMinimumHeight(minimum)
-    tree.setContextMenuPolicy(Qt.CustomContextMenu)
+    tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     return tree
 
 
@@ -83,9 +83,9 @@ class WeeksPage(QWidget):
         self.play.setCheckable(True)
         self.play.setToolTip("Run through the saved weeks on the map")
         self.play.toggled.connect(self.play_toggled)
-        self.slider = QSlider(Qt.Horizontal)
+        self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setPageStep(1)
-        self.slider.setTickPosition(QSlider.TicksBelow)
+        self.slider.setTickPosition(QSlider.TickPosition.TicksBelow)
         self.slider.setTickInterval(1)
         self.slider.valueChanged.connect(self.slid)
         head = QHBoxLayout()
@@ -113,9 +113,9 @@ class WeeksPage(QWidget):
         self.search.textChanged.connect(self.fill)
         lay.addLayout(row(self.state, self.search))
         self.tree = make_tree(["Site", "State", "Cells", "Was", "Days"], 140)
-        self.tree.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setSortingEnabled(True)
-        self.tree.sortByColumn(2, Qt.DescendingOrder)
+        self.tree.sortByColumn(2, Qt.SortOrder.DescendingOrder)
         self.tree.customContextMenuRequested.connect(self.menu)
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
@@ -246,10 +246,10 @@ class WeeksPage(QWidget):
             before = "-" if r["before"] is None else str(r["before"])
             item = Item([r["name"], r["state"], str(r["bad"]), before, str(r["days"])])
             for c, v in ((2, r["bad"]), (3, -1 if r["before"] is None else r["before"]), (4, r["days"])):
-                item.setData(c, Qt.UserRole, v)
-                item.setTextAlignment(c, Qt.AlignRight | Qt.AlignVCenter)
-            item.setData(0, Qt.UserRole + 1, (r["lon"], r["lat"]))
-            item.setData(1, Qt.DecorationRole, QColor(weeks_layer.COLORS[r["state"]]))
+                item.setData(c, Qt.ItemDataRole.UserRole, v)
+                item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            item.setData(0, Qt.ItemDataRole.UserRole + 1, (r["lon"], r["lat"]))
+            item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(weeks_layer.COLORS[r["state"]]))
             items.append(item)
         self.tree.addTopLevelItems(items)
         self.tree.setSortingEnabled(True)
@@ -304,7 +304,7 @@ class WeeksPage(QWidget):
 
     # ---------- the list ----------
     def zoom(self, item, column=0):
-        lon, lat = item.data(0, Qt.UserRole + 1)
+        lon, lat = item.data(0, Qt.ItemDataRole.UserRole + 1)
         if lat is not None:
             place = QgsPointXY(lon, lat)
             motion.zoom_to([place], 0.012)
@@ -336,7 +336,7 @@ class WeeksPage(QWidget):
         menu.addAction("Zoom to site", lambda: self.zoom(item))
         menu.addAction("Plan selected sites", self.plan)
         menu.addAction("Find in Search Group", self.find)
-        menu.exec_(self.tree.viewport().mapToGlobal(pos))
+        menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     # ---------- proof of fix ----------
     def tab_changed(self, index):
@@ -352,8 +352,8 @@ class WeeksPage(QWidget):
             done = "%d of %d" % (c["cleared"], c["bad"]) if c["after"] and c["bad"] else str(c["bad"])
             item = QTreeWidgetItem([c["name"], c["verdict"], done, c["date"]])
             item.setToolTip(0, c["name"])
-            item.setData(0, Qt.UserRole, n)
-            item.setData(1, Qt.DecorationRole, QColor(visits.COLORS[c["verdict"]]))
+            item.setData(0, Qt.ItemDataRole.UserRole, n)
+            item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(visits.COLORS[c["verdict"]]))
             self.proof_tree.addTopLevelItem(item)
             if chosen is not None and c["name"] == chosen["name"]:
                 self.proof_tree.setCurrentItem(item)
@@ -379,7 +379,7 @@ class WeeksPage(QWidget):
         item = self.proof_tree.currentItem()
         if item is None:
             return None
-        n = item.data(0, Qt.UserRole)
+        n = item.data(0, Qt.ItemDataRole.UserRole)
         return self.cases[n] if n < len(self.cases) else None
 
     def show_case(self, *args):
@@ -392,7 +392,7 @@ class WeeksPage(QWidget):
             item = QTreeWidgetItem([r["cell"], "%d days" % r["days"], visits.after_text(r, c)])
             item.setToolTip(0, r["cell"])
             if c["after"]:
-                item.setData(2, Qt.DecorationRole, QColor(visits.cell_color(r)))
+                item.setData(2, Qt.ItemDataRole.DecorationRole, QColor(visits.cell_color(r)))
             self.case_cells.addTopLevelItem(item)
         self.case_cells.resizeColumnToContents(1)
         self.case_cells.setColumnWidth(0, 170)

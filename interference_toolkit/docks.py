@@ -26,7 +26,7 @@ class DockManager(QObject):
     # ---------- used by the tools ----------
     def add(self, panel):
         """Add a panel, hidden. QGIS shows it again by itself if it was open last time."""
-        self.iface.addDockWidget(Qt.RightDockWidgetArea, panel)
+        self.iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, panel)
         panel.hide()
         self.panels.append(panel)
         self.watch()
@@ -42,11 +42,11 @@ class DockManager(QObject):
     def docks(self):
         """Every dock of the main window. Without FindDirectChildrenOnly Qt looks through all of QGIS, thousands of
         widgets, and while a background task runs that stops QGIS for seconds."""
-        return self.main.findChildren(QDockWidget, "", Qt.FindDirectChildrenOnly)
+        return self.main.findChildren(QDockWidget, "", Qt.FindChildOption.FindDirectChildrenOnly)
 
     def on_right(self, dock):
         return (not dock.isFloating()
-                and self.main.dockWidgetArea(dock) == Qt.RightDockWidgetArea)
+                and self.main.dockWidgetArea(dock) == Qt.DockWidgetArea.RightDockWidgetArea)
 
     def place(self, panel):
         if PANEL_MODE == 'float':

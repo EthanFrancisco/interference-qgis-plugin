@@ -7,11 +7,11 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QDockWidget, QFrame, QHBoxLa
                                  QWidget)
 
 from ...ui import motion
-from ...ui.theme import is_dark_theme, panel_style
+from ...ui.theme import flags, is_dark_theme, panel_style
 from ..site_circles import site_circles as sc
 from . import planner
 
-KEY = Qt.UserRole
+KEY = Qt.ItemDataRole.UserRole
 POOL = 60                 # interfered sites that are looked at for suggestions
 SHOWN = 25                # and how many of the best end up in the list
 RATING = {"Strong": 1.5, "Fair": 1.2}
@@ -34,16 +34,16 @@ class CardDelegate(QStyledItemDelegate):
             return
         dark = self.board.dark
         box = QRectF(option.rect).adjusted(2, 2, -2, -2)
-        chosen = option.state & QStyle.State_Selected
+        chosen = option.state & QStyle.StateFlag.State_Selected
         p.save()
-        p.setRenderHint(QPainter.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         pen = QPen(QColor("#7cb342" if chosen else "#2c3f63" if dark else "#c3cfdd"), 2 if chosen else 1)
         if card["draft"]:
-            pen.setStyle(Qt.DashLine)
+            pen.setStyle(Qt.PenStyle.DashLine)
         p.setPen(pen)
         p.setBrush(QColor(("#17264a" if dark else "#eef4e6") if chosen else "#121f3a" if dark else "#ffffff"))
         p.drawRoundedRect(box, 6, 6)
-        p.setPen(Qt.NoPen)
+        p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(QColor(card["color"]))
         p.drawRoundedRect(QRectF(box.x() + 4, box.y() + 5, 4, box.height() - 10), 2, 2)
         font = QFont(option.font)
@@ -51,14 +51,14 @@ class CardDelegate(QStyledItemDelegate):
         p.setFont(font)
         words = box.adjusted(14, 3, -6, -3)
         p.setPen(QColor("#e8eef9" if dark else "#1b2733"))
-        p.drawText(QRectF(words.x(), words.y(), words.width(), words.height() / 2), int(Qt.AlignLeft | Qt.AlignVCenter),
-                   p.fontMetrics().elidedText(card["title"], Qt.ElideRight, int(words.width())))
+        p.drawText(QRectF(words.x(), words.y(), words.width(), words.height() / 2), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(card["title"], Qt.TextElideMode.ElideRight, int(words.width())))
         font.setBold(False)
         p.setFont(font)
         p.setPen(QColor("#8da2c0" if dark else "#5d6f86"))
         p.drawText(QRectF(words.x(), words.y() + words.height() / 2, words.width(), words.height() / 2),
-                   int(Qt.AlignLeft | Qt.AlignVCenter),
-                   p.fontMetrics().elidedText(card["text"], Qt.ElideRight, int(words.width())))
+                   flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
+                   p.fontMetrics().elidedText(card["text"], Qt.TextElideMode.ElideRight, int(words.width())))
         p.restore()
 
 
@@ -69,17 +69,17 @@ class Cards(QListWidget):
         super().__init__()
         self.board, self.day = board, day     # day = yyyy-MM-dd, "" for the list "To plan"
         self.setItemDelegate(board.delegate)
-        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setDragEnabled(True)
         self.setAcceptDrops(True)
         self.setDropIndicatorShown(False)
-        self.setDragDropMode(QAbstractItemView.DragDrop)
-        self.setDefaultDropAction(Qt.MoveAction)
-        self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumHeight(56)
-        self.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(self.menu)
         self.itemClicked.connect(lambda item: board.zoom(item.data(KEY)))
 
@@ -110,7 +110,7 @@ class Cards(QListWidget):
             event.ignore()
             return
         ids = source.chosen()
-        event.setDropAction(Qt.CopyAction)    # the board rebuilds the lists, so Qt must not remove anything itself
+        event.setDropAction(Qt.DropAction.CopyAction)    # the board rebuilds the lists, so Qt must not remove anything itself
         event.accept()
         QTimer.singleShot(0, lambda: self.board.move(ids, self.day))    # after the drag has ended
 
@@ -126,7 +126,7 @@ class Cards(QListWidget):
                 days.addAction(self.board.day_title(column.day), lambda d=column.day: self.board.move(ids, d))
         if self.day and any(self.board.cards[i]["draft"] for i in ids if i in self.board.cards):
             menu.addAction("Back to the list", lambda: self.board.move(ids, ""))
-        menu.exec_(self.viewport().mapToGlobal(pos))
+        menu.exec(self.viewport().mapToGlobal(pos))
 
 
 class Board(QDockWidget):
@@ -143,7 +143,7 @@ class Board(QDockWidget):
         self.delegate = CardDelegate(self)
         body = QWidget()
         body.setObjectName("win")
-        body.setAttribute(Qt.WA_StyledBackground, True)
+        body.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         lay = QVBoxLayout(body)
         lay.setContentsMargins(9, 7, 9, 7)
         lay.setSpacing(6)
@@ -170,7 +170,7 @@ class Board(QDockWidget):
         for b in (self.fill_button, self.save_button, self.clear_button):
             bar.addWidget(b)
         self.status = QLabel()
-        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.status.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         bar.addWidget(self.status, 1)
         lay.addLayout(bar)
         inside = QWidget()
@@ -200,7 +200,7 @@ class Board(QDockWidget):
         scroll = QScrollArea()
         scroll.setObjectName("pages")
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(inside)
         scroll.setMinimumSize(200, 110)       # small, so the board never makes the QGIS window grow
         lay.addWidget(scroll, 1)
@@ -235,7 +235,7 @@ class Board(QDockWidget):
             self.later.start(0)
 
     def event(self, event):
-        if event.type() == QEvent.WindowActivate and self.isVisible():
+        if event.type() == QEvent.Type.WindowActivate and self.isVisible():
             self.later.start(150)             # circles may have changed elsewhere while it floats
         return super().event(event)
 
@@ -279,7 +279,7 @@ class Board(QDockWidget):
 
     @staticmethod
     def day_title(day):
-        return QLocale(QLocale.English).toString(QDate.fromString(day, "yyyy-MM-dd"), "ddd d MMM")
+        return QLocale(QLocale.Language.English).toString(QDate.fromString(day, "yyyy-MM-dd"), "ddd d MMM")
 
     # ---------- reading ----------
     def refresh(self):

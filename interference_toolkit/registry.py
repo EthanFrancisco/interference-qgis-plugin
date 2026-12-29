@@ -5,13 +5,14 @@ To add a tool:
   2. In that __init__.py write a class with
          name = "My Tool"
          def __init__(self, host): ...
-         def load(self): ...      # build the panel or window, call self.host.add_action(...)
+         def load(self): ...      # build the page or window, call self.host.add_action(...)
          def unload(self): ...    # close and delete what load() made
      and point TOOL at it:  TOOL = MyTool
   3. Add the folder name to TOOLS below. The order here is the order on the toolbar.
 
 The toolbar, the menu, the shortcut and the clean-up of the buttons are done by the toolkit.
-Use ui.widgets.PanelShell for a side panel, so it gets the shared design.
+For a page in the side panel, build it with ui.widgets.PanelShell and call
+self.host.panel.add_page(...). To work with another tool, use self.host.tool("<folder>").
 """
 
 TOOLS = [

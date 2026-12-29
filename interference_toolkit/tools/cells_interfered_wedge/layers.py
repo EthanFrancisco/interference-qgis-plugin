@@ -11,6 +11,7 @@ from qgis.core import (
 from . import core
 
 TAG = "cells_interfered_wedge"
+STAMP = TAG + "_run"
 WEDGE_LAYER = "Interfered Cells (Outdoor)"
 TABLE_LAYER = "Interfered Cells"
 # same field names as the model's "Clean fields" step, so wedge_style.qml keeps working
@@ -148,6 +149,7 @@ def add_to_map(out, settings, stamp):
     root = proj.layerTreeRoot()
     for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
         lyr.setCustomProperty(TAG, "1")
+        lyr.setCustomProperty(STAMP, stamp)
         proj.addMapLayer(lyr, False)
         root.insertLayer(0, lyr)
     return wl

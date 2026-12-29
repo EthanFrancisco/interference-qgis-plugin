@@ -1,11 +1,11 @@
-"""Keeps the toolkit's side panels in one tab group with the other right-hand panels."""
+"""Keeps the toolkit's side panel in one tab group with the other right-hand panels."""
 from qgis.PyQt.QtCore import QObject, Qt, QTimer
 from qgis.PyQt.QtWidgets import QDockWidget
 
-# Where the side panels go:
+# Where the side panel goes:
 #   'tab'   = share one tab group with the other right-hand panels
-#   'float' = free windows you can drag next to the map
-#   'dock'  = plain docks, QGIS decides (can stack with other panels)
+#   'float' = a free window you can drag next to the map
+#   'dock'  = a plain dock, QGIS decides (can stack with other panels)
 PANEL_MODE = 'tab'
 
 
@@ -35,17 +35,6 @@ class DockManager(QObject):
         self.forget(panel)
         self.iface.removeDockWidget(panel)
         panel.deleteLater()
-
-    def toggle(self, panel):
-        """Show, bring to the front or hide. Returns True when the panel is now in front."""
-        # a panel hidden behind another tab has no visible region
-        if panel.isVisible() and not panel.visibleRegion().isEmpty():
-            panel.hide()
-            return False
-        panel.show()
-        self.place(panel)
-        panel.raise_()
-        return True
 
     # ---------- placement ----------
     def on_right(self, dock):

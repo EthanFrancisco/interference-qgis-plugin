@@ -6,7 +6,7 @@ from datetime import datetime
 
 from qgis.PyQt.QtCore import Qt, QSettings, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon, QKeySequence
-from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox, QDockWidget,
+from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox,
                                  QFileDialog, QInputDialog, QLabel, QMenu, QPlainTextEdit, QPushButton,
                                  QShortcut, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
@@ -38,10 +38,10 @@ def with_progress(task):
     return wrapper
 
 
-class SearchGroupDock(QDockWidget):
-    def __init__(self):
-        super().__init__("Search Group", iface.mainWindow())
-        self.setObjectName("SearchGroupDock")
+class SearchGroupPage(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
         self.groups = {}
         self.matches = []  # (layer_id, feature_id, field, value)
         self.original_styles = {}  # layer_id -> renderer before filtering
@@ -102,10 +102,12 @@ class SearchGroupDock(QDockWidget):
         self.results.setRootIsDecorated(False)
         self.results.setColumnWidth(0, 130)
         self.results.setMinimumHeight(150)
-        self.shell = PanelShell(self, box, QIcon(ICON_PATH), "Search Group",
-                                "find features inside one layer group", "matches")
+        self.shell = PanelShell(box, QIcon(ICON_PATH), "Search Group",
+                                "search one layer group", "matches")
         self.progress = self.shell.progress
-        self.setWidget(self.shell)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.shell)
         more.setCollapsed(True)
 
         search_button.clicked.connect(self.search)
@@ -325,7 +327,7 @@ class SearchGroupDock(QDockWidget):
     # ---------- load terms ----------
     def load_terms(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Load search terms", "", "CSV or text (*.csv *.txt)")
+            iface.mainWindow(), "Load search terms", "", "CSV or text (*.csv *.txt)")
         if not path:
             return
         try:
@@ -346,7 +348,7 @@ class SearchGroupDock(QDockWidget):
                 return
             headers = [f"{i + 1}: {name}" for i, name in enumerate(rows[0])]
             choice, ok = QInputDialog.getItem(
-                self, "Load terms", "Column (first row is the header):", headers, 0, False)
+                iface.mainWindow(), "Load terms", "Column (first row is the header):", headers, 0, False)
             if not ok:
                 return
             column = headers.index(choice)
@@ -535,7 +537,7 @@ class SearchGroupDock(QDockWidget):
             self.status.setText("Nothing to export. Run a search first.")
             return
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export results", "search_results.csv", "CSV (*.csv)")
+            iface.mainWindow(), "Export results", "search_results.csv", "CSV (*.csv)")
         if not path:
             return
 
@@ -590,9 +592,22 @@ class SearchGroupDock(QDockWidget):
         maps = menu.addAction("Open in Google Maps")
         copy_position.setEnabled(position is not None)
         maps.setEnabled(position is not None)
+        circle = inside = None
+        sites = self.host.tool("site_circles")
+        if sites is not None and sites.is_site(layer):
+            menu.addSeparator()
+            circle = menu.addAction("Add circle for this site")
+            inside = menu.addAction("Select inside its circle")
+            inside.setEnabled(sites.has_circle(feature))
 
         chosen = menu.exec_(self.results.viewport().mapToGlobal(pos))
-        if chosen == zoom:
+        if chosen is None:
+            return
+        if chosen == circle:
+            sites.add_circle(layer, feature)
+        elif chosen == inside:
+            sites.select_inside(layer, feature)
+        elif chosen == zoom:
             self.go_to(item)
         elif chosen == copy_value:
             QApplication.clipboard().setText(self.matches[index][3])
@@ -611,38 +626,53 @@ class SearchGroupTool:
 
     def __init__(self, host):
         self.host = host
-        self.dock = None
 
     def load(self):
-        self.dock = SearchGroupDock()
-        self.host.docks.add(self.dock)
+        self.page = SearchGroupPage(self.host)
+        self.host.panel.add_page("search_group", self.page, QIcon(ICON_PATH), "Search", self.name)
         self.action = QAction(QIcon(ICON_PATH), self.name, iface.mainWindow())
-        self.action.setToolTip("Show or hide the Search Group panel")
+        self.action.setToolTip("Show or hide Search Group")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
 
     def toggle(self, *args):
-        if self.host.docks.toggle(self.dock):
-            self.dock.refresh_groups()
-            self.dock.text_box.setFocus()
+        if self.host.panel.toggle("search_group"):
+            self.page.refresh_groups()
+            self.page.text_box.setFocus()
+
+    def find(self, terms, layer=None):
+        """Search for these terms, in the smallest group that holds the layer. Used by the other tools."""
+        page = self.page
+        page.refresh_groups()
+        sizes = {}
+        for label, group in page.groups.items():
+            ids = [n.layerId() for n in group.findLayers()]
+            if layer is not None and layer.id() in ids:
+                sizes[label] = len(ids)
+        if sizes:
+            page.group_box.setCurrentIndex(page.group_box.findText(min(sizes, key=sizes.get)))
+            page.refresh_fields()
+        page.field_box.setCurrentIndex(0)
+        page.text_box.setPlainText("\n".join(terms))
+        self.host.panel.open("search_group")
+        page.search()
 
     def unload(self):
-        dock, self.dock = self.dock, None
-        dock.progress.cancel()
-        dock.restore_styles()     # never leave the map filtered
+        page = self.page
+        page.progress.cancel()
+        page.restore_styles()     # never leave the map filtered
         project = QgsProject.instance()
         root = project.layerTreeRoot()
         for signal, slot in (
-                (root.addedChildren, dock.refresh_groups),
-                (root.removedChildren, dock.refresh_groups),
-                (root.nameChanged, dock.refresh_groups),
-                (project.cleared, dock.reset),
-                (project.cleared, dock.progress.cancel),
-                (project.layersWillBeRemoved, dock.progress.cancel),
-                (project.writeMapLayer, dock.keep_original_style)):
+                (root.addedChildren, page.refresh_groups),
+                (root.removedChildren, page.refresh_groups),
+                (root.nameChanged, page.refresh_groups),
+                (project.cleared, page.reset),
+                (project.cleared, page.progress.cancel),
+                (project.layersWillBeRemoved, page.progress.cancel),
+                (project.writeMapLayer, page.keep_original_style)):
             try:
                 signal.disconnect(slot)
             except TypeError:
                 pass  # already disconnected
         self.action.deleteLater()
-        self.host.docks.remove(dock)

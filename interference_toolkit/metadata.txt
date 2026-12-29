@@ -16,6 +16,9 @@ experimental=False
 deprecated=False
 hasProcessingProvider=no
 changelog=1.1.0
+    - One side panel with a page for each tool, instead of separate panels
+    - Tools hand work to each other: plan sites from the wedges, add circles from a search result, search from a circle
+    - A finished wedge run becomes the interference layer of Site Circles by itself
     - Site Circles: circles grow on the map, a radar sweep finds the sources, Play route shows a day in visiting order, visit progress bar
     - Search Group: matches pulse on the map, a target closes in on the clicked result, bar of matches per layer
     - Animations can be turned off in the Interference Toolkit menu

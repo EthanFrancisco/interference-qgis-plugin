@@ -5,10 +5,8 @@ from qgis.PyQt.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariant
 from qgis.PyQt.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QProgressBar, QPushButton,
                                  QSizePolicy, QVBoxLayout, QWidget)
-from qgis.utils import iface
 
 from . import motion
-from .theme import is_dark_theme, panel_style
 
 
 def row(*widgets):
@@ -246,9 +244,9 @@ class InlineProgress(QWidget):
 
 
 class PanelShell(QWidget):
-    """The body of a side panel: header, the tool's own content, progress bar. Follows the QGIS theme."""
+    """A page of the side panel: header, the tool's own content, progress bar."""
 
-    def __init__(self, dock, content, icon, title, tagline, unit):
+    def __init__(self, content, icon, title, tagline, unit):
         super().__init__()
         self.setObjectName("win")
         self.setAttribute(Qt.WA_StyledBackground, True)
@@ -266,17 +264,3 @@ class PanelShell(QWidget):
         layout.addLayout(top)
         layout.addWidget(content, 1)
         layout.addWidget(self.progress)
-        self.dark = None
-        self.apply_theme()
-        dock.visibilityChanged.connect(self.apply_theme)
-        iface.currentThemeChanged.connect(self.theme_changed)
-
-    def theme_changed(self, *args):
-        QTimer.singleShot(200, self.apply_theme)   # QGIS sets its new palette first
-
-    def apply_theme(self, *args):
-        dark = is_dark_theme()
-        if dark == self.dark:
-            return
-        self.dark = self.flow.dark = dark
-        self.setStyleSheet(panel_style(dark))

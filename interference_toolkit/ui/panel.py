@@ -1,0 +1,133 @@
+"""The toolkit's one side panel: a switcher on top and a page for each tool."""
+from qgis.core import QgsSettings
+from qgis.PyQt.QtCore import QEasingCurve, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtGui import QPainter
+from qgis.PyQt.QtWidgets import QButtonGroup, QDockWidget, QHBoxLayout, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from qgis.utils import iface
+
+from . import motion
+from .theme import is_dark_theme, panel_style
+from .widgets import FlowLine
+
+LAST_PAGE = "InterferenceToolkit/page"
+
+
+class Slide(QWidget):
+    """Pictures of the old and the new page, moving sideways over the real one."""
+
+    def __init__(self, parent, old, new, forward):
+        super().__init__(parent)
+        self.old, self.new, self.side, self.t = old, new, 1 if forward else -1, 0.0
+        self.setGeometry(parent.rect())
+        self.anim = QVariantAnimation(self)
+        self.anim.setDuration(240)
+        self.anim.setEasingCurve(QEasingCurve.OutCubic)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.valueChanged.connect(self.move_to)
+        self.anim.finished.connect(self.deleteLater)
+        self.show()
+        self.raise_()
+        self.anim.start()
+
+    def move_to(self, t):
+        self.t = t
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        w = self.width() * self.side
+        p.drawPixmap(int(-w * self.t), 0, self.old)
+        p.drawPixmap(int(w * (1 - self.t)), 0, self.new)
+
+
+class ToolkitPanel(QDockWidget):
+    def __init__(self, docks):
+        super().__init__("Interference Toolkit", iface.mainWindow())
+        self.setObjectName("InterferenceToolkitPanel")
+        self.docks = docks
+        self.pages = {}                       # key -> (page, button)
+        self.dark = None
+        self.body = QWidget()
+        self.body.setObjectName("win")
+        self.body.setAttribute(Qt.WA_StyledBackground, True)
+        self.nav = QHBoxLayout()
+        self.nav.setContentsMargins(9, 9, 9, 0)
+        self.nav.setSpacing(5)
+        self.buttons = QButtonGroup(self)
+        self.stack = QStackedWidget()
+        layout = QVBoxLayout(self.body)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addLayout(self.nav)
+        layout.addWidget(self.stack, 1)
+        self.setWidget(self.body)
+        self.visibilityChanged.connect(self.apply_theme)
+        iface.currentThemeChanged.connect(self.theme_changed)
+
+    # ---------- pages ----------
+    def add_page(self, key, page, icon, label, tip):
+        button = QPushButton(icon, label)
+        button.setObjectName("nav")
+        button.setCheckable(True)
+        button.setToolTip(tip)
+        button.clicked.connect(lambda checked=False: self.go(key))
+        self.buttons.addButton(button)
+        self.nav.addWidget(button, 1)
+        self.stack.addWidget(page)
+        self.pages[key] = (page, button)
+        if len(self.pages) == 1 or key == QgsSettings().value(LAST_PAGE, ""):
+            self.go(key)
+        self.dark = None                      # the new page needs the colours too
+        self.apply_theme()
+
+    def current(self):
+        for key, (page, _) in self.pages.items():
+            if page is self.stack.currentWidget():
+                return key
+        return None
+
+    def in_front(self):
+        return self.isVisible() and not self.visibleRegion().isEmpty()   # no region = behind another tab
+
+    def go(self, key):
+        page, button = self.pages[key]
+        button.setChecked(True)
+        if self.stack.currentWidget() is page:
+            return
+        moving = motion.enabled() and self.in_front()
+        before = self.stack.currentIndex()
+        old = self.stack.grab() if moving else None
+        self.stack.setCurrentWidget(page)
+        QgsSettings().setValue(LAST_PAGE, key)
+        if moving:
+            Slide(self.stack, old, self.stack.grab(), self.stack.currentIndex() > before)
+
+    def open(self, key):
+        """Show the panel with this page in front."""
+        self.go(key)
+        if not self.in_front():
+            self.show()
+            self.docks.place(self)
+            self.raise_()
+
+    def toggle(self, key):
+        """For the toolbar and shortcuts. Returns True when the page is now in front."""
+        if self.in_front() and self.current() == key:
+            self.hide()
+            return False
+        self.open(key)
+        return True
+
+    # ---------- theme ----------
+    def theme_changed(self, *args):
+        QTimer.singleShot(200, self.apply_theme)   # QGIS sets its new palette first
+
+    def apply_theme(self, *args):
+        dark = is_dark_theme()
+        if dark == self.dark:
+            return
+        self.dark = dark
+        self.body.setStyleSheet(panel_style(dark))
+        for line in self.body.findChildren(FlowLine):
+            line.dark = dark

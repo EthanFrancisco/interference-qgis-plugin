@@ -112,6 +112,9 @@ QPushButton:disabled { color: #5a6d8c; border-color: #1d2b47; }
 QPushButton#primary { background: #558b2f; border-color: #7cb342; color: white; font-weight: bold; }
 QPushButton#primary:hover { background: #689f38; }
 QPushButton#primary:checked { background: #33691e; border-color: #7cb342; color: white; }
+QPushButton#nav { padding: 6px 4px; background: #0e1930; color: #8da2c0; }
+QPushButton#nav:hover { border-color: #7cb342; }
+QPushButton#nav:checked { background: #1b3a12; color: #d7f5b0; border-color: #558b2f; font-weight: bold; }
 QToolBar { border: none; spacing: 4px; background: transparent; }
 QToolBar QToolButton { padding: 5px 9px; border: 1px solid #2c3f63; border-radius: 8px; background: #121f3a; color: #e8eef9; }
 QToolBar QToolButton:hover { border-color: #7cb342; background: #17264a; }

@@ -19,7 +19,7 @@ from qgis.PyQt.QtWidgets import QTabWidget, QTableWidget, QTableWidgetItem
 from qgis.PyQt.QtWidgets import QTreeWidget, QTreeWidgetItem
 from qgis.PyQt.QtWidgets import QVBoxLayout, QWidget
 from qgis.core import *
-from qgis.gui import QgsMapToolIdentify, QgsDockWidget
+from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
@@ -936,10 +936,10 @@ class Cancelled(Exception):
     """Raised inside a long task when the Cancel button was pressed."""
 
 
-class SiteCirclesPanel(QgsDockWidget):
-    def __init__(self):
-        super().__init__('Site Circles', iface.mainWindow())
-        self.setObjectName('SiteCirclesPanel')
+class SiteCirclesPanel(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
         self.setMinimumWidth(300)
         self.site_rows = []
         self.src_rows = []
@@ -1025,6 +1025,11 @@ class SiteCirclesPanel(QgsDockWidget):
 
         self.site_table = make_table(site_headers, self.pan_to_row)
         self.src_table = make_table(src_headers, self.pan_to_row)
+        for table, header in ((self.site_table, SITE_COLS[0][0]),
+                              (self.src_table, 'Source Name')):
+            table.setContextMenuPolicy(Qt.CustomContextMenu)
+            table.customContextMenuRequested.connect(
+                lambda pos, t=table, h=header: self.table_menu(t, h, pos))
 
         # Sources tab = one slim filter row + table
         src_page = QWidget()
@@ -1159,11 +1164,13 @@ class SiteCirclesPanel(QgsDockWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(self, box, make_icon(False), 'Site Circles',
-                                'plan drive tests around your sites',
+        self.shell = PanelShell(box, make_icon(False), 'Site Circles',
+                                'plan your drive tests',
                                 'sources')
         self.progress = self.shell.progress
-        self.setWidget(self.shell)
+        page_layout = QVBoxLayout(self)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.addWidget(self.shell)
         self.setup_box.setCollapsed(True)
         more.setCollapsed(True)
         QgsProject.instance().cleared.connect(self.progress.cancel)
@@ -1174,6 +1181,34 @@ class SiteCirclesPanel(QgsDockWidget):
         self.combo.currentIndexChanged.connect(self.save_choices)
         self.src_combo.currentIndexChanged.connect(self.save_choices)
         self.int_combo.currentIndexChanged.connect(self.save_choices)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.sched_dirty and self.tabs.currentIndex() == 2:
+            QTimer.singleShot(0, self.refresh_schedule)
+
+    # ---- handing work to Search Group ----
+
+    def find_in_search(self, text, layer=None):
+        search = self.host.tool('search_group')
+        if search is not None and text:
+            search.find([text], layer)
+
+    def table_menu(self, table, header, pos):
+        item = table.itemAt(pos)
+        if item is None:
+            return
+        heads = [table.horizontalHeaderItem(c).text()
+                 for c in range(table.columnCount())]
+        cell = table.item(item.row(), heads.index(header))
+        data = table.item(item.row(), 0).data(Qt.UserRole) or ''
+        layer = QgsProject.instance().mapLayer(data.split('|')[0])
+        text = cell.text() if cell is not None else ''
+        menu = QMenu(self)
+        find = menu.addAction('Find "' + text + '" in Search Group')
+        find.setEnabled(bool(text))
+        if menu.exec_(table.viewport().mapToGlobal(pos)) == find:
+            self.find_in_search(text, layer)
 
     # ---- small ui helpers ----
 
@@ -1193,6 +1228,12 @@ class SiteCirclesPanel(QgsDockWidget):
         menu.addSeparator()
         menu.addAction(self.act_route)
         menu.addAction(self.act_list)
+        circles = self.selected_circles()
+        if len(circles) == 1:
+            site = circle_info(circles[0])[0]
+            menu.addAction('Find "' + site + '" in Search Group',
+                           lambda: self.find_in_search(
+                               site, (get_click_layers() or [None])[0]))
         point = self.tree.viewport().mapToGlobal(pos)
         run = getattr(menu, 'exec_', None) or menu.exec
         run(point)
@@ -2242,12 +2283,13 @@ class SiteCirclesTool:
         self.connections.append((signal, slot))
 
     def load(self):
-        panel = SiteCirclesPanel()
+        panel = SiteCirclesPanel(self.host)
         self.panel = panel
         SC['panel'] = panel
-        self.host.docks.add(panel)
+        self.host.panel.add_page('site_circles', panel, make_icon(False),
+                                 'Sites', self.name)
         self.action = QAction(make_icon(False), self.name, iface.mainWindow())
-        self.action.setToolTip('Show or hide the Site Circles panel')
+        self.action.setToolTip('Show or hide Site Circles')
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)
 
@@ -2262,7 +2304,92 @@ class SiteCirclesTool:
         queue_color_update()
 
     def toggle(self, *args):
-        self.host.docks.toggle(self.panel)
+        self.host.panel.toggle('site_circles')
+
+    # ---- used by the other tools ----
+
+    def site_layer(self):
+        """The first layer chosen under Setup > Sites, or None."""
+        return (get_click_layers() or [None])[0]
+
+    def is_site(self, layer):
+        return layer in get_click_layers()
+
+    def has_circle(self, feat):
+        name = name_of(feat)
+        return any(circle_info(c)[0] == name for c in circle_layers())
+
+    def add_circle(self, layer, feat):
+        self.host.panel.open('site_circles')
+        self.panel.do_add(layer, feat)
+
+    def select_inside(self, layer, feat):
+        self.host.panel.open('site_circles')
+        self.panel.do_select(layer, feat)
+
+    def find_sites(self, bcf_names):
+        """BCF name -> (layer, feature) for the names in the Sites layers."""
+        wanted = {norm(n): n for n in bcf_names}
+        header, pos = SITE_COLS[0]
+        found = {}
+        for lyr in get_click_layers():
+            for f in lyr.getFeatures():
+                name = wanted.get(norm(get_col(f, header, pos)))
+                if name is not None and name not in found and f.hasGeometry():
+                    found[name] = (lyr, f)
+        return found
+
+    def planned(self, bcf_names):
+        """BCF name -> date, for the sites that have a circle."""
+        dates = dict(circle_info(c) for c in circle_layers())
+        if not dates:
+            return {}
+        return {n: dates[name_of(f)]
+                for n, (lyr, f) in self.find_sites(bcf_names).items()
+                if name_of(f) in dates}
+
+    def plan(self, bcf_names):
+        """Add a circle for each site that has none, on the date in the panel."""
+        panel = self.panel
+        self.host.panel.open('site_circles')
+        if not QgsProject.instance().homePath():
+            QMessageBox.warning(None, 'Site circle',
+                                'Save your QGIS project first.')
+            return
+        found = self.find_sites(bcf_names)
+        if not found:
+            panel.setup_box.setCollapsed(False)
+            panel.status.setText('None of these sites are in the Sites layer. '
+                                 'Choose the right one in Setup.')
+            return
+        already = [n for n in found if self.has_circle(found[n][1])]
+        before = len(circle_layers())
+        for name in bcf_names:
+            if name in found and name not in already:
+                panel.do_add(*found[name])
+        parts = [str(len(circle_layers()) - before) + ' circle(s) added for '
+                 + panel.date_edit.date().toString(DATE_FORMAT)]
+        if already:
+            parts.append(str(len(already)) + ' already planned')
+        missing = [n for n in bcf_names if n not in found]
+        if missing:
+            parts.append('not in the Sites layer: ' + ', '.join(missing[:8])
+                         + (' ...' if len(missing) > 8 else ''))
+        panel.tabs.setCurrentIndex(2)
+        panel.status.setText('. '.join(parts))
+
+    def use_wedges(self, layer):
+        """New wedges replace older wedges as the interference layer.
+        A layer that was picked by hand is left alone."""
+        old = get_interference_layer()
+        if old is not None and not old.customProperty('cells_interfered_wedge'):
+            return
+        combo = self.panel.int_combo
+        self.panel.fill_int_combo()
+        idx = combo.findData('l:' + layer.id())
+        if idx >= 0:
+            combo.setCurrentIndex(idx)
+            self.panel.sched_dirty = True
 
     def unload(self):
         for signal, slot in self.connections:
@@ -2279,6 +2406,5 @@ class SiteCirclesTool:
                 canvas.unsetMapTool(tool)
         self.panel.progress.cancel()
         self.action.deleteLater()
-        self.host.docks.remove(self.panel)
         self.panel = None
         SC.clear()

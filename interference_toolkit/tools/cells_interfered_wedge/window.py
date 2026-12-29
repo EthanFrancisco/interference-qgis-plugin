@@ -273,6 +273,7 @@ class WedgeWindow(QWidget):
         self.res, self.out, self.wedge_layer = None, {}, None
         self.step_log, self._cur, self._t_step, self._last_pump = [], None, 0.0, 0.0
         self.busy, self.cancel_flag = False, False
+        self.on_done = self.on_panel = lambda *args: None      # set by the toolkit
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 10, 14, 12)
@@ -331,6 +332,8 @@ class WedgeWindow(QWidget):
         more.setText("More \u25BE")
         more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(more)
+        menu.addAction("Plan sites in the side panel", lambda: self.on_panel())
+        menu.addSeparator()
         menu.addAction("Export open table...", self.export_table)
         menu.addAction("Zoom to wedges", lambda: layers.zoom_to(iface, self.wedge_layer))
         menu.addAction("Copy open table", self.copy_table)
@@ -566,7 +569,7 @@ class WedgeWindow(QWidget):
         for k, v in (("weekly", weekly_path), ("master", master_path), ("outdir", out_dir),
                      ("min_days", settings["min_days"]), ("pace", self.pace.currentData())):
             self.qs.setValue(SETTINGS_SCOPE + k, v)
-        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         self.step_log = []
         self._open_results(False)
         self._reset_stage()
@@ -612,6 +615,7 @@ class WedgeWindow(QWidget):
             st = res["stats"]
             self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. Click a wedge row to zoom to it on the map."
                                 % (format(st["wedges"], ","), format(st["weekly_kept"], ","), format(st["unmatched_cells"], ",")))
+            self.on_done(self.wedge_layer)
             self.stage.celebrate()
             self.drawer.setText(self._drawer_text())
             self.drawer.setProperty("fresh", True)

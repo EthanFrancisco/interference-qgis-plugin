@@ -13,6 +13,7 @@ from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 from .docks import DockManager
 from .registry import OLD_PLUGINS, TOOLS
 from .ui import motion
+from .ui.panel import ToolkitPanel
 
 NAME = "Interference Toolkit"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,8 +33,9 @@ class InterferenceToolkit:
     def __init__(self, iface):
         self.iface = iface
         self.icon = QIcon(os.path.join(HERE, "icon.svg"))
-        self.toolbar = self.menu = self.docks = None
+        self.toolbar = self.menu = self.docks = self.panel = None
         self.tools = []          # tools that loaded
+        self.by_folder = {}
         self.shortcuts = []      # (action, default keys)
         self.message = None
 
@@ -48,6 +50,10 @@ class InterferenceToolkit:
             self.shortcuts.append((action, shortcut))
         return action
 
+    def tool(self, folder):
+        """Another tool, to hand it work. None if it did not load, so always check."""
+        return self.by_folder.get(folder)
+
     # ---------- QGIS calls these ----------
     def initGui(self):
         self.toolbar = self.iface.addToolBar(NAME)
@@ -56,6 +62,8 @@ class InterferenceToolkit:
         self.menu.setIcon(self.icon)
         self.iface.pluginMenu().addMenu(self.menu)
         self.docks = DockManager(self.iface)
+        self.panel = ToolkitPanel(self.docks)
+        self.docks.add(self.panel)
 
         failed = []
         for folder in TOOLS:
@@ -64,6 +72,7 @@ class InterferenceToolkit:
                 tool = module.TOOL(self)
                 self.tools.append(tool)
                 tool.load()
+                self.by_folder[folder] = tool
             except Exception:                 # one broken tool must not stop the others
                 failed.append(folder)
                 log("%s could not start:\n%s" % (folder, traceback.format_exc()), Qgis.Critical)
@@ -74,7 +83,7 @@ class InterferenceToolkit:
 
         self.menu.addSeparator()
         moves = QAction("Animations", self.menu)
-        moves.setToolTip("Animations of Site Circles and Search Group")
+        moves.setToolTip("Animations on the map and in the side panel")
         moves.setCheckable(True)
         moves.setChecked(motion.enabled())
         moves.toggled.connect(motion.set_enabled)
@@ -100,6 +109,7 @@ class InterferenceToolkit:
             except Exception:
                 log(traceback.format_exc())
         self.tools = []
+        self.by_folder = {}
         motion.unload()
         if self.docks is not None:
             self.docks.unload()
@@ -109,7 +119,7 @@ class InterferenceToolkit:
         if self.toolbar is not None:
             self.iface.mainWindow().removeToolBar(self.toolbar)
             self.toolbar.deleteLater()
-        self.toolbar = self.menu = self.docks = None
+        self.toolbar = self.menu = self.docks = self.panel = None
 
     # ---------- old separate plugins ----------
     def check_old_plugins(self):

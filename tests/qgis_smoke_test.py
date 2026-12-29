@@ -73,7 +73,7 @@ def main():
     Mo.MapMotion.paint=timed
     playing=lambda:[type(e).__name__ for _,e in Mo._item.effects] if Mo._item else []
     # search
-    sg.toggle(); d=sg.dock; d.group_box.setCurrentIndex(d.group_box.findText('Sources')); d.refresh_fields()
+    sg.toggle(); d=sg.page; pump(.5); ok('panel opens on Search',T.panel.in_front() and T.panel.current()=='search_group'); d.group_box.setCurrentIndex(d.group_box.findText('Sources')); d.refresh_fields()
     d.text_box.setPlainText('booster 1, nothere'); d.exact.setChecked(True); d.exact.setChecked(False); d.visible_only.setChecked(True); d.search(); ok('pulses',playing()==['Pulses'],playing()); pump(.45); win.grab().save(OUT+'/m_pulses.png'); pump(1.5); ok('idle after pulses',not Mo._item.timer.isActive()); ok('layer bar',d.bar.isVisible() and [p[1] for p in d.bar.parts]==[len(d.matches)])
     n=len(d.matches); ok('search',n==111,n); ok('search header',d.shell.header.count.text()==str(n)); ok('not found msg','nothere' in d.status.text())
     ok('selection',r.selectedFeatureCount()==n)
@@ -85,7 +85,7 @@ def main():
     # circles
     QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
     sc.toggle(); pump(1); c=sc.panel
-    ok('tabbed',d in win.tabifiedDockWidgets(c)); ok('front',not c.visibleRegion().isEmpty())
+    ok('switched page',T.panel.current()=='site_circles' and c.isVisible() and not d.isVisible()); ok('one panel',len(win.findChildren(QDockWidget,'InterferenceToolkitPanel'))==1)
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
     feats=list(s.getFeatures())
     iface.mapCanvas().setExtent(s.extent()); pump(1)
@@ -100,7 +100,7 @@ def main():
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
     # wedge -> circles
     c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; ok('wedge layers offered',{'Interfered Cells (Outdoor)','Interfered Cells'}<=set(names),names)
-    c.int_combo.setCurrentIndex(c.int_combo.findData('l:'+wl.id())); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
+    ok('new wedges picked by themselves',c.int_combo.currentData()=='l:'+wl.id()); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
     c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); pump(1); shot(c,'schedule')
     ok('4 days counts',M.INT_MIN_DAYS==4); ok('visit bar',[p[1] for p in c.visit_bar.parts]==[0,4,0],c.visit_bar.parts)
     c.tree.topLevelItem(0).setSelected(True); c.play_route(); ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(3); ok('idle after route',not Mo._item.timer.isActive())
@@ -110,13 +110,29 @@ def main():
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
     QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()=='Interfered Cells (Outdoor)',c.int_combo.currentText())
+    # tools hand work to each other
+    s,r=[QgsProject.instance().mapLayersByName(n)[0] for n in ('sites','sources')] if QgsProject.instance().mapLayersByName('sites')[0].featureCount() else data()
+    c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
+    T.panel.go('cells_interfered_wedge'); g=cw.page; pump(1.2); shot(T.panel,'wedge_page'); shot(win,'wedge_page_win')
+    ok('worst sites',g.tree.topLevelItemCount()==len(g.recs)>0 and int(g.tree.topLevelItem(0).text(1))==max(int(g.tree.topLevelItem(i).text(1)) for i in range(g.tree.topLevelItemCount())),len(g.recs))
+    ok('planned dates shown',sum(1 for i in range(g.tree.topLevelItemCount()) if g.tree.topLevelItem(i).text(3))>0,g.status.text())
+    free=[g.tree.topLevelItem(i) for i in range(g.tree.topLevelItemCount()) if not g.tree.topLevelItem(i).text(3)][:3]; names=[i.text(0) for i in free]
+    n0=len(M.circle_layers()); [i.setSelected(True) for i in free]; g.plan(); pump(1); ok('plan from wedges',len(M.circle_layers())==n0+3 and T.panel.current()=='site_circles' and c.tabs.currentIndex()==2,c.status.text()); shot(T.panel,'planned')
+    g.plan(); ok('not planned twice',len(M.circle_layers())==n0+3,c.status.text())
+    T.panel.go('cells_interfered_wedge'); pump(.6); ok('list knows the new plans',all(any(g.tree.topLevelItem(i).text(0)==n and g.tree.topLevelItem(i).text(3) for i in range(g.tree.topLevelItemCount())) for n in names))
+    g.find(); pump(1); ok('find from wedges',T.panel.current()=='search_group' and len(d.matches)==3,(d.status.text(),d.group_box.currentText()))
+    ok('search knows sites',sc.is_site(s) and sc.has_circle(d.lookup(0)[1])); sc.select_inside(*d.lookup(0)); pump(1); ok('search to circle',T.panel.current()=='site_circles' and len(c.site_rows)>0,c.status.text())
+    c.find_in_search('SITE007',s); pump(.8); ok('circle to search',T.panel.current()=='search_group' and len(d.matches)==1,d.status.text())
+    Q=__import__('interference_toolkit.ui.panel',fromlist=['x']); T.panel.go('site_circles'); pump(.1); win.grab().save(OUT+'/m_slide.png'); pump(.6); flush(); ok('slide ends',not T.panel.stack.findChildren(Q.Slide))
+    sc.toggle(); ok('same button hides',not T.panel.isVisible()); sc.toggle(); pump(.3); ok('and shows',T.panel.in_front())
+    c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('wrong layer explained','Setup' in c.status.text(),c.status.text())
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()
     ok('reload',len(win.findChildren(QDockWidget))==before and 'interference_toolkit' in qgis.utils.active_plugins,(before,len(win.findChildren(QDockWidget))))
     qgis.utils.unloadPlugin('interference_toolkit'); pump(1); flush()
     ok('overlay removed',Mo._item is None)
-    ok('unload',not win.findChildren(QDockWidget,'SearchGroupDock') and not win.findChildren(QDockWidget,'SiteCirclesPanel') and not win.findChildren(QToolBar,'InterferenceToolkitToolbar'))
+    ok('unload',not win.findChildren(QDockWidget,'InterferenceToolkitPanel') and not win.findChildren(QToolBar,'InterferenceToolkitToolbar'))
 def go():
     try: main()
     except Exception: L('FAIL exception\n'+traceback.format_exc())

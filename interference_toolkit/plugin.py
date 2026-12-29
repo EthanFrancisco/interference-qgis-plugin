@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
 from .history import History
-from .layer_cache import LAYERS
+from .layer_cache import LAYERS, heavy
 from .registry import OLD_PLUGINS, TOOLS
 from .ui import motion
 from .ui.panel import ToolkitPanel
@@ -66,8 +66,38 @@ class InterferenceToolkit:
         if self.card is not None:
             self.card.refresh()
 
+    def get_ready(self):
+        """Read the saved weeks in small pieces while QGIS has nothing to do, so the Weeks page opens at once."""
+        if not self.waiting and heavy():
+            return
+        more = self.history.prepare(0.015 if self.waiting else 0.006)
+        for name in list(self.waiting):
+            if self.history.ready(name) or not more:
+                call = self.waiting[name].pop(0)
+                if not self.waiting[name]:
+                    del self.waiting[name]
+                call()
+                return                        # the next one after QGIS had a turn
+        if not more:
+            self.idle.stop()
+        elif not self.waiting:
+            self.idle.setInterval(25)
+
+    def when_ready(self, name, call):
+        """True when this answer of the history is there. If not, call() runs as soon as it is."""
+        if not self.history.ready(name):
+            self.history.prepare(0.04)        # a small file needs no waiting
+        if self.history.ready(name):
+            return True
+        calls = self.waiting.setdefault(name, [])
+        if call not in calls:
+            calls.append(call)
+        self.idle.start(0)
+        return False
+
     def week_saved(self):
         """A weekly run was added to the history."""
+        self.idle.start(25)
         self.refresh_site()
         for folder in ("week_memory", "week_plan"):
             tool = self.tool(folder)
@@ -85,6 +115,9 @@ class InterferenceToolkit:
         self.panel = ToolkitPanel(self.docks)
         self.docks.add(self.panel)
         self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
+        self.waiting = {}                     # name of an answer of the history -> the calls that wait for it
+        self.idle = QTimer(self.toolbar)
+        self.idle.timeout.connect(self.get_ready)
         self.card = SiteCard(self)
         self.panel.top.insertLayout(0, self.card.framed())
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
@@ -121,9 +154,12 @@ class InterferenceToolkit:
         self.check.setSingleShot(True)
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
+        self.idle.start(25)
 
     def unload(self):
         self.close_message()
+        self.idle.stop()
+        self.waiting = {}
         if self.card is not None:
             self.iface.mapCanvas().selectionChanged.disconnect(self.card.map_selection)
         for action, _ in self.shortcuts:

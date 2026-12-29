@@ -2,13 +2,15 @@
 
 For each action it writes two numbers: how long the click took, and the longest moment QGIS did not respond.
 Set T_CELLS for another size and T_PKG for the folder that holds the plugin to test.
-T_PART=run stops after the source search, T_PART=map leaves the search out. T_SITES=cells takes the masterlist CSV
+T_PART=run stops after the source search, T_PART=map leaves the search out, T_PART=weeks tests only the Weeks page
+and the plan board, with 12 saved weeks. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
 import json
 import math
 import os
 import random
+import shutil
 import sys
 import time
 import traceback
@@ -159,6 +161,108 @@ def act(name, job, after=0.5):
     return out
 
 
+def make_history(history):
+    """Twelve weekly runs of the whole network, saved the way the plugin saves them."""
+    rnd = random.Random(8)
+    kept = DATA + "/history.sqlite"
+    if not os.path.isfile(kept):
+        say("making the weeks...")
+        with open(DATA + "/master.csv", newline="") as f:
+            r = csv.reader(f)
+            next(r)
+            cells = [{"cell": x[0], "bcf": x[9], "lat": float(x[7]), "lon": float(x[8]), "days": 0, "level": None} for x in r]
+        bad = {n for n in range(len(cells)) if rnd.random() < .07}
+        for week in range(41, 53):
+            bad = {n for n in bad if rnd.random() < .85} | {n for n in range(len(cells)) if rnd.random() < .012}
+            for n, c in enumerate(cells):
+                c["days"] = rnd.randint(4, 7) if n in bad else rnd.randint(1, 3) if rnd.random() < .05 else 0
+                c["level"] = -100.0 if n in bad else -112.0
+            t = time.perf_counter()
+            history.save("2026WK%02d" % week, cells)
+            took = time.perf_counter() - t
+        say("    saving one week takes %.1f s" % took)
+        shutil.copy(history.path, kept)
+    os.makedirs(os.path.dirname(history.path), exist_ok=True)
+    shutil.copy(kept, history.path)
+
+
+def weeks(T, sites):
+    """The Weeks page and the plan board."""
+    from qgis.PyQt.QtCore import QDate
+    make_history(T.history)
+    T.week_saved()
+    sc = T.tool("site_circles").panel
+    memory, plan = T.tool("week_memory"), T.tool("week_plan")
+    page, board = memory.page, plan.board
+    act("Open the Weeks page right after a save", lambda: T.panel.go("week_memory"), 2.0)
+    say("   ", page.title.text(), len(page.rows), "sites")
+    act("Go to another page", lambda: T.panel.go("site_circles"))
+    act("Open the Weeks page again", lambda: T.panel.go("week_memory"))
+    act("Slide to the week before", lambda: page.slider.setValue(10))
+    act("Slide over all weeks", lambda: [(page.slider.setValue(n), pump(.03)) for n in range(12)], 1.0)
+    act("Filter the changed sites, one letter", lambda: page.search.setText("1"))
+    act("Filter the changed sites, another letter", lambda: page.search.setText("12"))
+    page.search.clear()
+    act("Show only one state", lambda: page.state.setCurrentIndex(1))
+    page.state.setCurrentIndex(0)
+    act("Sort by site", lambda: page.tree.sortByColumn(0, Qt.AscendingOrder))
+    act("Click a site in Weeks", lambda: page.zoom(page.tree.topLevelItem(5)))
+    act("Click another site in Weeks", lambda: page.zoom(page.tree.topLevelItem(9)))
+    act("Play all weeks", lambda: page.play.setChecked(True), 14)
+    page.play.setChecked(False)
+    act("Hide the weeks on the map", lambda: page.on_map.setChecked(False))
+    act("Show the weeks on the map", lambda: page.on_map.setChecked(True))
+
+    act("Open the plan board", plan.open, 1.5)
+    act("Open the plan board again", lambda: (board.hide(), board.show()), 1.0)
+    act("Next week", lambda: board.turn(7))
+    act("Fill the week", board.fill_week, 1.0)
+    say("   ", board.status.text(), len(board.drafts))
+    drafts = list(board.drafts)
+    act("Drag a suggestion to another day", lambda: board.move(drafts[:1], board.columns[3].day))
+    act("Click a suggestion", lambda: board.zoom(drafts[2]))
+    act("Play a day", lambda: board.show_day(board.columns[1].day))
+    act("Save the plan", board.save, 1.5)
+    say("   ", board.status.text())
+
+    want = {i * 97 for i in range(CIRCLES)}
+    board.hide()
+    T.panel.go("site_circles")
+    for n, f in enumerate([f for n, f in enumerate(sites.getFeatures()) if n in want]):
+        sc.date_edit.setDate(QDate(2026, 10, 12).addDays(n))
+        sc.do_add(sites, f)
+        pump(.01)
+    sys.path.insert(0, os.environ["T_PKG"])
+    from interference_toolkit.tools.site_circles import site_circles
+    for layer in site_circles.circle_layers():
+        layer.setCustomProperty("visit_status", "Visited")
+    pump(2)
+    act("Open the plan board, 60 circles", lambda: board.show(), 1.5)
+    act("Turn the board to another week", lambda: board.turn(-7))
+    fixed = [i for i, c in board.cards.items() if not c["draft"]]
+    if fixed:
+        act("Drag a saved circle to another day", lambda: board.move(fixed[:1], board.columns[2].day), 1.0)
+    T.panel.go("week_memory")
+    path = OUT + "/older.csv"
+    shutil.copy(DATA + "/weekly.csv", path)
+    act("Add an older week in the background", lambda: memory.import_files([path], DATA + "/master.csv"), 0.1)
+    t = time.perf_counter()
+    pulse.reset()
+    while memory.task is not None and time.perf_counter() - t < 90:
+        pump(.05)
+    say("    added in %.1f s, longest freeze %.0f ms" % (time.perf_counter() - t, pulse.worst * 1000), page.note.text())
+    settle()
+    t = time.perf_counter()
+    act("Open Proof of fix, 60 visits", lambda: page.tabs.setCurrentIndex(1), 0.1)
+    while not page.cases and time.perf_counter() - t < 20:
+        pump(.05)
+    say("    filled after %.1f s," % (time.perf_counter() - t), len(page.cases), "visits")
+    settle()
+    act("Click another visit", lambda: page.proof_tree.setCurrentItem(page.proof_tree.topLevelItem(20)))
+    act("Mark a visit with the board open", lambda: (T.panel.go("site_circles"), sc.tabs.setCurrentIndex(2),
+        sc.tree.setCurrentItem(sc.tree.topLevelItem(0).child(0).child(0)), sc.set_visit("Visited")), 1.0)
+
+
 def main():
     win = iface.mainWindow()
     win.resize(1500, 950)
@@ -214,6 +318,10 @@ def main():
     c.combo.setCurrentIndex(c.combo.findData("l:" + sites.id()))
     c.src_combo.setCurrentIndex(c.src_combo.findData("l:" + sources.id()))
     settle()
+
+    if part == "weeks":
+        weeks(T, sites)
+        return
 
     # ---- the weekly run ----
     act("Open the block diagram", cw.show)

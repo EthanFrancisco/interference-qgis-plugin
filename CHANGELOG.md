@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.1 (2026-12-30)
+
+Makes the new pages of 1.3.0 as quick as the rest, and fixes one bug. The results are the same as in 1.3.0. Measured in QGIS 3.34 on Linux with an invented network of 206,700 cells, 22,966 sites, 12 saved weeks and 75 circles (`T_PART=weeks tests/speed.sh`).
+
+### Changed
+
+| Longest time that QGIS did not respond | 1.3.0 | 1.3.1 |
+|---|---|---|
+| Open the Weeks page right after a run | 1.4 s | 0.13 s |
+| Move the week slider one step | 0.2 s | 0.08 s |
+| Play all weeks | 0.36 s | 0.13 s |
+| Save a plan of 15 circles | 0.64 s | 0.05 s |
+| Open Proof of fix with 75 visits | 0.54 s | 0.07 s |
+
+- The saved weeks are read in small pieces while QGIS has nothing to do. Right after a new week was added, Proof of fix can take 2 or 3 seconds to fill, but QGIS keeps responding.
+- The points of a week are put on the map in small pieces, and the circles of a saved plan appear one by one.
+- Adding older weeks no longer holds up the window: 0.1 s at most.
+- Adding a circle with 60 circles in the project takes 0.12 s.
+
+### Fixed
+- Saving a circle while the map was being drawn could give "database disk image is malformed", and a circle could be missing until the next redraw (issue 22). The plugin now waits until the map is drawn.
+
 ## 1.3.0 (2026-12-30)
 
 ### Added

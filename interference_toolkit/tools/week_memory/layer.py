@@ -35,21 +35,33 @@ def create():
 
 
 def fill(layer, week, rows):
-    provider = layer.dataProvider()
-    provider.truncate()
-    feats = []
-    for r in rows:
-        if r["lat"] is None:
-            continue
-        f = QgsFeature(layer.fields())
-        f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(r["lon"], r["lat"])))
-        f.setAttributes([r["name"], r["state"], r["bad"], r["before"], r["days"], r["level"], week])
-        feats.append(f)
-    if feats and not provider.addFeatures(feats)[0]:
-        raise RuntimeError("; ".join(provider.errors()) or "QGIS did not accept the points")
-    layer.setName("%s: %s" % (NAME, week))
-    layer.updateExtents()
-    layer.triggerRepaint()
+    """Puts the points of a week in the layer, in small pieces: 12,000 at once would stop QGIS for a moment."""
+    key = layer.id()
+    feats, fields = [], layer.fields()
+    for n, r in enumerate(rows, 1):
+        if r["lat"] is not None:
+            f = QgsFeature(fields)
+            f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(r["lon"], r["lat"])))
+            f.setAttributes([r["name"], r["state"], r["bad"], r["before"], r["days"], r["level"], week])
+            feats.append(f)
+        if not n % 200:
+            yield
+    for n in range(0, max(1, len(feats)), 1500):
+        layer = QgsProject.instance().mapLayer(key)
+        if layer is None:                 # taken out of the project in the meantime
+            return
+        provider = layer.dataProvider()
+        if not n:
+            provider.truncate()
+        part = feats[n:n + 1500]
+        if part and not provider.addFeatures(part)[0]:
+            raise RuntimeError("; ".join(provider.errors()) or "QGIS did not accept the points")
+        yield
+    layer = QgsProject.instance().mapLayer(key)
+    if layer is not None:
+        layer.setName("%s: %s" % (NAME, week))
+        layer.updateExtents()
+        layer.triggerRepaint()
 
 
 def remove():

@@ -2,9 +2,11 @@
 import contextlib
 import os
 import sqlite3
+import time
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
+PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
 
 
@@ -12,24 +14,90 @@ def key(bcf):
     return " ".join(str(bcf or "").replace("_", " ").split()).lower()
 
 
+class Week(dict):
+    """A saved week. Its rows are made when someone looks at it: with 26 weeks most are never opened."""
+
+    def __init__(self, found, **values):
+        super().__init__(values)
+        self.found = found
+
+    def __missing__(self, name):
+        if name != "rows":
+            raise KeyError(name)
+        rows = [{"site": site, "name": label, "state": state, "cells": cells, "bad": bad, "before": before,
+                 "days": days, "level": level, "lat": lat, "lon": lon}
+                for (site, label, cells, bad, days, level, lat, lon), before, state in self.found]
+        rows.sort(key=lambda r: (-r["bad"], -(r["before"] or 0), r["name"]))
+        self[name] = rows
+        self.found = None
+        return rows
+
+
 class History:
     def __init__(self, path):
         self.path = path
-        self.kept = {}                        # answers that stay the same until the file changes
+        self.kept = {}                        # name -> (stamp, answer), good until the file changes
+        self.begun = {}                       # name -> (stamp, builder), the answers that prepare() works on
+        self.pause = 0.0                      # prepare() does nothing until then
+        self.read = (None, {})                # (stamp, sites), what weeks_of() has read
         self.known = {}                       # answers of site(), for the moments that a week is being saved
 
-    def keep(self, name, work):
+    def _stamp(self):
+        """Changes when the file changes. None when there is no file yet."""
         try:
             info = os.stat(self.path)
         except OSError:
+            return None
+        return info.st_mtime_ns, info.st_size
+
+    def _steps(self, name, stamp):
+        """The builder of this answer: the one that prepare() has begun, or a new one."""
+        begun = self.begun.pop(name, None)
+        return begun[1] if begun is not None and begun[0] == stamp else getattr(self, "_" + name)()
+
+    def work(self, name):
+        """Builds this answer step by step, for who does not want to wait for all of it at once."""
+        stamp = self._stamp()
+        if stamp is not None and self.kept.get(name, (None,))[0] != stamp:
+            self.kept[name] = (stamp, (yield from self._steps(name, stamp)))
+
+    def keep(self, name):
+        if self._stamp() is None:
             return []
-        stamp = (info.st_mtime_ns, info.st_size)
-        if self.kept.get(name, (None,))[0] != stamp:
+        if not self.ready(name):
             try:
-                self.kept[name] = (stamp, work())
+                for _ in self.work(name):
+                    pass
             except sqlite3.OperationalError:  # a week is being saved right now, the older answer has to do
-                return self.kept.get(name, (None, []))[1]
-        return self.kept[name][1]
+                pass
+        return self.kept.get(name, (None, []))[1]
+
+    def ready(self, name):
+        """Is this answer there already, or is there nothing to read?"""
+        stamp = self._stamp()
+        return stamp is None or self.kept.get(name, (None,))[0] == stamp
+
+    def prepare(self, seconds):
+        """Work on the big answers for this long, so they are there before someone asks. False when all are ready."""
+        end, stamp = time.monotonic() + seconds, self._stamp()
+        if stamp is None:
+            return False
+        if time.monotonic() < self.pause:
+            return True
+        for name in ("timeline", "all_places"):
+            if self.kept.get(name, (None,))[0] == stamp:
+                continue
+            steps = self._steps(name, stamp)
+            try:
+                while time.monotonic() < end:
+                    next(steps)
+                self.begun[name] = (stamp, steps)
+            except StopIteration as done:
+                self.kept[name] = (stamp, done.value)
+            except sqlite3.OperationalError:
+                self.pause = time.monotonic() + 0.3    # a week is being saved, begin again later
+            return True
+        return False
 
     @contextlib.contextmanager
     def _open(self):
@@ -127,60 +195,101 @@ class History:
         Returns [{week, sites, missing, rows}], oldest first. A site is compared with the last earlier week that
         has it. missing = sites that were interfered then and are not in the file of this week, so nobody knows.
         """
-        return self.keep("timeline", self._timeline)
+        return self.keep("timeline")
+
+    def _weeks(self):
+        """The saved weeks, newest first. One step in the index for each, instead of reading every row."""
+        out = []
+        with self._look() as db:
+            week, = db.execute("SELECT MAX(week) FROM sites").fetchone()
+            while week is not None:
+                out.append(week)
+                week, = db.execute("SELECT MAX(week) FROM sites WHERE week < ?", (week,)).fetchone()
+        return out
+
+    def _parts(self, week, columns):
+        """The sites of a week, some thousands at a time. The file is closed in between, so saving never waits."""
+        after = ""
+        while True:
+            with self._look() as db:
+                rows = db.execute("SELECT site, %s FROM sites WHERE week = ? AND site > ? ORDER BY site LIMIT %d"
+                                  % (columns, PART), (week, after)).fetchall()
+            if rows:
+                yield rows
+                after = rows[-1][0]
+            if len(rows) < PART:
+                return
 
     def _timeline(self):
-        with self._look() as db:
-            weeks = [w for w, in db.execute("SELECT DISTINCT week FROM sites ORDER BY week DESC LIMIT ?", (KEEP_WEEKS,))][::-1]
-            out, last, ever = [], {}, set()   # last: site -> interfered cells the last time it was seen
-            for week in weeks:
-                rows, seen = [], set()
-                for site, name, cells, bad, days, level, lat, lon in db.execute(
-                        "SELECT site, name, cells, bad, days, level, lat, lon FROM sites WHERE week = ?", (week,)):
-                    seen.add(site)
-                    before = last.get(site)
-                    last[site] = bad
+        out, last, ever = [], {}, set()       # last: site -> interfered cells the last time it was seen
+        for week in self._weeks()[:KEEP_WEEKS][::-1]:
+            found, seen = [], set()
+            for part in self._parts(week, "name, cells, bad, days, level, lat, lon"):
+                for r in part:
+                    bad, before = r[3], last.get(r[0])
                     if bad:
-                        state = ("First week" if before is None else "Still" if before
-                                 else "Came back" if site in ever else "New")
-                        ever.add(site)
+                        found.append((r, before, "First week" if before is None else "Still" if before
+                                      else "Came back" if r[0] in ever else "New"))
                     elif before:
-                        state = "Cleared"
-                    else:
-                        continue
-                    rows.append({"site": site, "name": name, "state": state, "cells": cells, "bad": bad, "before": before,
-                                 "days": days, "level": level, "lat": lat, "lon": lon})
-                rows.sort(key=lambda r: (-r["bad"], -(r["before"] or 0), r["name"]))
-                out.append({"week": week, "sites": len(seen), "rows": rows,
-                            "missing": sum(1 for k, bad in last.items() if bad and k not in seen)})
+                        found.append((r, before, "Cleared"))
+                now = {r[0]: r[3] for r in part}
+                ever.update([k for k, bad in now.items() if bad])
+                last.update(now)
+                seen.update(now)
+                yield
+            out.append(Week(found, week=week, sites=len(seen),
+                            missing=sum(1 for k, bad in last.items() if bad and k not in seen)))
+            yield
         return out
 
     def weeks_of(self, sites):
         """{week: {"sites": sites in the file, "cells": {cell: (site, days, level)}}} for these sites. Cells without
-        a bad day are left out."""
-        keys = [key(s) for s in sites]
-        if not keys or not os.path.isfile(self.path):
+        a bad day are left out. What was read of a site is kept, so ask for many sites at once first."""
+        keys, stamp = {key(s) for s in sites}, self._stamp()
+        if stamp is None:
             return {}
+        if self.read[0] != stamp:
+            self.read = (stamp, {})
+        known = self.read[1]                  # site -> {week: {cell: (site, days, level)}}
+        new = sorted(keys - known.keys())
+        if new:
+            fresh = {k: {} for k in new}
+            with self._look() as db:
+                for n in range(0, len(new), 500):
+                    part = new[n:n + 500]
+                    marks = ",".join("?" * len(part))
+                    weeks = set()
+                    for week, site in db.execute("SELECT week, site FROM sites WHERE site IN (%s)" % marks, part):
+                        fresh[site][week] = {}
+                        weeks.add(week)
+                    for week in weeks:
+                        for r in db.execute("SELECT cell, site, days, level FROM cells WHERE week = ? AND site IN (%s)"
+                                            % marks, [week] + part):
+                            fresh[r[1]].setdefault(week, {})[r[0]] = r[1:]
+            known.update(fresh)               # only when all was read
         out = {}
-        with self._open() as db:
-            for n in range(0, len(keys), 500):
-                part = keys[n:n + 500]
-                marks = ",".join("?" * len(part))
-                for week, site in db.execute("SELECT week, site FROM sites WHERE site IN (%s)" % marks, part):
-                    out.setdefault(week, {"sites": set(), "cells": {}})["sites"].add(site)
-                for week in list(out):
-                    for cell, site, days, level in db.execute(
-                            "SELECT cell, site, days, level FROM cells WHERE week = ? AND site IN (%s)" % marks, [week] + part):
-                        out[week]["cells"][cell] = (site, days, level)
+        for site in keys:
+            for week, cells in known[site].items():
+                w = out.get(week)
+                if w is None:
+                    w = out[week] = {"sites": set(), "cells": {}}
+                w["sites"].add(site)
+                w["cells"].update(cells)
         return dict(sorted(out.items()))
 
     def all_places(self):
-        """(name, lat, lon) of every site, from the newest week that has it."""
-        return self.keep("places", self._all_places)
+        """(name, lat, lon) of every site, from the newest week that has its place. From south to north."""
+        return self.keep("all_places")
 
     def _all_places(self):
-        with self._look() as db:
-            return db.execute("SELECT name, lat, lon, MAX(week) FROM sites WHERE lat IS NOT NULL GROUP BY site").fetchall()
+        found = {}
+        for week in self._weeks():
+            for part in self._parts(week, "name, lat, lon"):
+                for site, name, lat, lon in part:
+                    if lat is not None and site not in found:
+                        found[site] = (name, lat, lon)
+                yield
+        return sorted(found.values(), key=lambda p: p[1])
 
 
 def proof(weeks, visit_week):

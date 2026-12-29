@@ -17,7 +17,7 @@
 | Plan my week: spread the best circles over the days, drag to adjust | Done in 1.3.0 |
 | Proof of fix: did the cells recover after a visit, with a one-page PDF | Done in 1.3.0 |
 | Tests and releases that run by themselves on GitHub | Done: see [Development](development.md) |
-| No lag with a real run of 206,700 cells | Done in 1.2.6, and measured with `tests/speed.sh` before each release that touches it |
+| No lag with a real run of 206,700 cells | Done in 1.2.6, and in 1.3.1 for the pages of 1.3.0. Measured with `tests/speed.sh` before each release that touches it |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide

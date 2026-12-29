@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.2.6 (2026-12-30)
+
+Speed only. Nothing works differently, and the results are the same. Measured against 1.2.4 in QGIS 3.34 on Linux with an invented network of 206,700 cells, 22,966 sites and 60 circles (`tests/speed.sh`).
+
+### Changed
+
+| Action | Before | 1.2.6 |
+|---|---|---|
+| Click a site, a circle, a table row or a search result | 440 to 680 ms | under 10 ms |
+| Open the Wedges page again | 520 to 1,080 ms | 20 to 80 ms |
+| Add a circle | 860 ms | 170 ms |
+| Plan three sites | 3.2 s | 0.7 s |
+| Refresh the schedule, change a visit | 260 ms | 45 ms |
+| Search the sites for 100 names | 2.0 s | 0.7 s |
+| Weekly run, without the animation pauses | 13 s | 8 s |
+| Draw the map with Show only matches, 5,760 matches | 7.2 s | 0.2 s |
+
+- The Sites layer, the interference layer and the wedges are read once and remembered until they change, instead of on every click. A layer without a local file is read again after a minute, because nothing tells when someone else changes it.
+- CSV layers get a spatial index of their own in memory, so circles and counts are quick with them too.
+- A progress bar only appears when a task takes longer than a moment, so quick ones no longer make the page flicker.
+- The block diagram stops drawing while you work in another window, and draws its finished blocks once instead of 20 times a second.
+
+### Fixed
+- While the source search ran in the background, QGIS could stop for up to three seconds, again and again. Three causes: a check for new panels every three seconds, Python's own memory clean-up, and the site card waiting for the week to be saved.
+
+### Known
+- With a CSV of 200,000 rows as the Sites layer, a search and "Select inside" still take seconds, because QGIS reads the whole file. Save such a layer as a GeoPackage first.
+
 ## 1.2.5 (2026-12-29)
 
 ### Fixed

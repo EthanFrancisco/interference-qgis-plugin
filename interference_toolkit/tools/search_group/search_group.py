@@ -4,7 +4,7 @@ import os
 import re
 from datetime import datetime
 
-from qgis.PyQt.QtCore import Qt, QSettings, QUrl
+from qgis.PyQt.QtCore import Qt, QSettings, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon, QKeySequence
 from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox,
                                  QFileDialog, QInputDialog, QLabel, QMenu, QPlainTextEdit, QPushButton,
@@ -130,14 +130,23 @@ class SearchGroupPage(QWidget):
         self.results.itemClicked.connect(self.go_to)
         self.results.customContextMenuRequested.connect(self.show_menu)
 
+        # opening a project changes the groups hundreds of times, so read them once when that is over
+        self.later = QTimer(self)
+        self.later.setSingleShot(True)
+        self.later.setInterval(150)
+        self.later.timeout.connect(self.refresh_groups)
         root = QgsProject.instance().layerTreeRoot()
         for signal in (root.addedChildren, root.removedChildren, root.nameChanged):
-            signal.connect(self.refresh_groups)
+            signal.connect(self.groups_changed)
         self.refresh_groups()
         self.refresh_history()
 
     # ---------- groups and fields ----------
+    def groups_changed(self, *args):
+        self.later.start()
+
     def refresh_groups(self, *args):
+        self.later.stop()
         self.groups = {}
         root = QgsProject.instance().layerTreeRoot()
 
@@ -164,6 +173,8 @@ class SearchGroupPage(QWidget):
         self.refresh_fields()
 
     def layers(self):
+        if self.later.isActive():             # a group may be gone already
+            self.refresh_groups()
         group = self.groups.get(self.group_box.currentText())
         if group is None:
             return []
@@ -197,6 +208,8 @@ class SearchGroupPage(QWidget):
         field = self.field_box.currentText() if self.field_box.currentIndex() > 0 else None
         exact = self.exact.isChecked()
         found = set()
+        # all terms in one pattern: with a long pasted list that is far quicker than trying them one by one
+        any_term = re.compile("|".join(re.escape(t) for t in terms)).search
 
         nodes = self.layers()
         for node in nodes:
@@ -205,7 +218,7 @@ class SearchGroupPage(QWidget):
             nodes = [n for n in nodes if n.isVisible()]
         total = sum(max(0, n.layer().featureCount()) for n in nodes)
         progress = self.progress
-        progress.start("Searching...", total)
+        progress.start("Searching...", total, wait=True)
         done = 0
 
         for node in nodes:
@@ -218,6 +231,7 @@ class SearchGroupPage(QWidget):
             if field:
                 request.setSubsetOfAttributes([field], layer.fields())
 
+            columns = [(name, layer.fields().indexOf(name)) for name in ([field] if field else names)]
             ids = []
             progress.label.setText(f"Searching {layer.name()}...")
             for feature in layer.getFeatures(request):
@@ -226,13 +240,21 @@ class SearchGroupPage(QWidget):
                     progress.update_to(done)
                     if progress.canceled:
                         break
+                row = feature.attributes()
+                # one look at the whole row: most rows hold none of the terms
+                whole = "\n".join([str(row[i]) for _, i in columns]).lower()
+                if not any_term(whole):
+                    continue
                 first = None
-                for name in ([field] if field else names):
-                    value = feature[name]
+                for name, i in columns:
+                    value = row[i]
                     if value == NULL:
                         continue
                     text = str(value).strip().lower()
-                    hits = [t for t in terms if (t == text if exact else t in text)]
+                    if exact:
+                        hits = [text] if text in terms else []
+                    else:
+                        hits = [t for t in terms if t in text] if any_term(text) else []
                     if hits:
                         found.update(hits)
                         first = first or (name, str(value))
@@ -387,7 +409,10 @@ class SearchGroupPage(QWidget):
                 skipped.append(layer.name())
                 continue
             ids = ids_by_layer.get(layer.id())
-            expression = f"$id IN ({','.join(ids)})" if ids else "FALSE"
+            # looked up at once. "$id IN (...)" compares every feature with every number, and with thousands
+            # of matches each move of the map then takes seconds
+            known = ",".join(f'"{i}":1' for i in ids or [])
+            expression = f"map_exist(from_json('{{{known}}}'), to_string($id))" if ids else "FALSE"
             root = QgsRuleBasedRenderer.Rule(None)
             parent = QgsRuleBasedRenderer.Rule(None)
             parent.setFilterExpression(expression)
@@ -663,13 +688,14 @@ class SearchGroupTool:
     def unload(self):
         page = self.page
         page.progress.cancel()
+        page.later.stop()
         page.restore_styles()     # never leave the map filtered
         project = QgsProject.instance()
         root = project.layerTreeRoot()
         for signal, slot in (
-                (root.addedChildren, page.refresh_groups),
-                (root.removedChildren, page.refresh_groups),
-                (root.nameChanged, page.refresh_groups),
+                (root.addedChildren, page.groups_changed),
+                (root.removedChildren, page.groups_changed),
+                (root.nameChanged, page.groups_changed),
                 (project.cleared, page.reset),
                 (project.cleared, page.progress.cancel),
                 (project.layersWillBeRemoved, page.progress.cancel),

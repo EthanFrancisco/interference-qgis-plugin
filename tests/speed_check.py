@@ -1,0 +1,377 @@
+"""Runs inside QGIS (see speed.sh): uses the plugin on a made-up network of real size and times every action.
+
+For each action it writes two numbers: how long the click took, and the longest moment QGIS did not respond.
+Set T_CELLS for another size and T_PKG for the folder that holds the plugin to test.
+T_PART=run stops after the source search, T_PART=map leaves the search out. T_SITES=cells takes the masterlist CSV
+itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
+import csv
+import json
+import math
+import os
+import random
+import sys
+import time
+import traceback
+
+from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsPointXY, QgsProject,
+                       QgsVectorFileWriter, QgsVectorLayer)
+from qgis.PyQt.QtCore import QCoreApplication, QObject, Qt, QTimer
+from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QMessageBox
+from qgis.utils import iface
+
+OUT, DATA = os.environ["T_OUT"], os.environ["T_DATA"]
+CELLS = int(os.environ.get("T_CELLS", 206700))
+PER_SITE = 9
+SITES = CELLS // PER_SITE
+SOURCES, CIRCLES = 6000, 60
+DAYS = ["12/%d/2026" % d for d in range(21, 28)]
+log = open(OUT + "/speed.txt", "w")
+results = []
+
+
+def say(*a):
+    print(*a, file=log, flush=True)
+
+
+class Pulse(QObject):
+    """A timer that should fire all the time. The longest wait between two turns is a freeze."""
+
+    def __init__(self):
+        super().__init__()
+        self.last, self.worst = time.perf_counter(), 0.0
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.turn)
+        self.timer.start(5)
+
+    def turn(self):
+        now = time.perf_counter()
+        self.worst = max(self.worst, now - self.last)
+        self.last = now
+
+    def reset(self):
+        self.last, self.worst = time.perf_counter(), 0.0
+
+
+def pump(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QApplication.processEvents()
+        time.sleep(0.002)
+
+
+def settle():
+    """Wait until the map is drawn and every timer has had its turn."""
+    pump(0.4)
+    end = time.time() + 20
+    while iface.mapCanvas().isDrawing() and time.time() < end:
+        pump(0.1)
+    pump(0.2)
+
+
+def make_data():
+    """The same network every time: towns with sites, a few outside sources, with the size of a real run."""
+    rnd = random.Random(5)
+    towns = [(14.5 + rnd.random() * 4, 120.2 + rnd.random() * 1.6, 0.02 + rnd.random() * 0.08) for _ in range(120)]
+    places = []
+    for i in range(SITES):
+        t = towns[int(len(towns) * rnd.random() ** 2)]
+        places.append((t[0] + rnd.gauss(0, t[2]), t[1] + rnd.gauss(0, t[2])))
+    noisy = [places[rnd.randrange(SITES)] for _ in range(150)]
+    grid = {}
+    for la, lo in noisy:
+        grid.setdefault((round(la, 1), round(lo, 1)), []).append((la, lo))
+
+    def near(la, lo):
+        key = (round(la, 1), round(lo, 1))
+        spots = [s for a in (-.1, 0, .1) for b in (-.1, 0, .1) for s in grid.get((round(key[0] + a, 1), round(key[1] + b, 1)), ())]
+        return min([math.hypot((la - s[0]) * 111, (lo - s[1]) * 107) for s in spots] or [99])
+
+    bands = ("L700", "L1800", "L2100", "L2600")
+    extra = ["KPI %d" % n for n in range(1, 11)]
+    with open(DATA + "/weekly.csv", "w", newline="") as f, open(DATA + "/master.csv", "w", newline="") as g, \
+            open(DATA + "/sites.csv", "w", newline="") as h:
+        w, m, s = csv.writer(f), csv.writer(g), csv.writer(h)
+        w.writerow(["Weekly report"])
+        w.writerow(["BCF Name", "Town", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks", "Region", "Vendor"] + DAYS + ["Avg"] + DAYS)
+        m.writerow(["Transceiver Name", "Cell Name", "Valid Cell Name", "U2000 Cell Name w/o 4RFS", "LTE Band", "Azimuth",
+                    "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor"] + extra)
+        names = ["PLA ID", "Region", "Province", "BCF Name", "SITE NAME", "Town", "Latitude", "Longitude", "Vendor", "Owner",
+                 "Height", "Status", "Site Type"]
+        s.writerow(names)
+        for i, (la, lo) in enumerate(places):
+            bcf, town = "BCF_PROV_TOWN%03d_%05d" % (i % 120, i), "TOWN%03d" % (i % 120)
+            s.writerow([i, "R%d" % (i % 4), "P%d" % (i % 30), bcf, "SITE %05d %s" % (i, town), town, la, lo, "V", "O", 30, "On air", "Macro"])
+            far = near(la, lo)
+            for k in range(PER_SITE):
+                band = bands[k // 3 % 4]
+                bad = rnd.random() < (0.55 if far < 3 else 0.02) and band != "L700"
+                days = rnd.randint(4, 7) if bad else (rnd.randint(1, 3) if rnd.random() < .05 else 0)
+                tag = ("L", "R")[k % 2] if i % 11 == 0 else ""
+                name = "PROV_%s_%05d_%s-%s%d" % (town, i, band, tag, k + 1)
+                level = [round((-101 if x < days else -113) + rnd.gauss(0, 1), 1) for x in range(7)]
+                w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V"] + level + [-108] + [90] * 7)
+                m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
+                            bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
+    crs = QgsCoordinateReferenceSystem("EPSG:4326")
+    ctx = QgsProject.instance().transformContext()
+
+    def save(uri, name, rows):
+        lyr = QgsVectorLayer(uri, name, "memory")
+        feats = []
+        for lo, la, attrs in rows:
+            f = QgsFeature(lyr.fields())
+            f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(lo, la)))
+            f.setAttributes(attrs)
+            feats.append(f)
+        assert lyr.dataProvider().addFeatures(feats)[0], lyr.dataProvider().errors()
+        opts = QgsVectorFileWriter.SaveVectorOptions()
+        opts.driverName, opts.layerName = "GPKG", name
+        QgsVectorFileWriter.writeAsVectorFormatV3(lyr, DATA + "/%s.gpkg" % name, ctx, opts)
+
+    with open(DATA + "/sites.csv", newline="") as h:
+        r = list(csv.reader(h))
+    save("Point?crs=EPSG:4326&" + "&".join("field=%s:string(0)" % n for n in r[0]), "sites",
+         [(float(x[7]), float(x[6]), x) for x in r[1:]])
+    rows = []
+    for i in range(SOURCES):
+        la, lo = places[rnd.randrange(SITES)]
+        la, lo = la + rnd.gauss(0, .008), lo + rnd.gauss(0, .008)
+        rows.append((lo, la, ["S%d" % i, "Booster %d" % i, "%d Some Street, Town" % i, "Scan" if i % 2 else "Visit",
+                              "Open" if i % 3 else "Closed", "SITE %05d" % rnd.randrange(SITES)]))
+    save("Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string"
+         "&field=Activity:string&field=Status:string&field=Affected Site:string", "sources", rows)
+
+
+pulse = Pulse()
+
+
+def act(name, job, after=0.5):
+    """Do one thing the way a click does it, then let QGIS catch up."""
+    pump(0.05)
+    pulse.reset()
+    t = time.perf_counter()
+    out = job()
+    took = time.perf_counter() - t
+    pump(after)
+    results.append((name, took * 1000, pulse.worst * 1000))
+    say("%-46s %9.0f ms   frozen %7.0f ms" % (name, took * 1000, pulse.worst * 1000))
+    settle()
+    return out
+
+
+def main():
+    win = iface.mainWindow()
+    win.resize(1500, 950)
+    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Yes)
+    QMessageBox.warning = staticmethod(lambda *a, **k: say("WARN", a[1:]))
+    if not os.path.isfile(DATA + "/sources.gpkg"):
+        say("making the data...")
+        make_data()
+    import qgis.utils
+    sys.path.insert(0, os.environ["T_PKG"])
+    qgis.utils.plugin_paths.append(os.environ["T_PKG"])
+    qgis.utils.updateAvailablePlugins()
+    pulse.reset()
+    t = time.perf_counter()
+    qgis.utils.loadPlugin("interference_toolkit")
+    assert qgis.utils.startPlugin("interference_toolkit")
+    say("plugin start %.0f ms" % ((time.perf_counter() - t) * 1000))
+    T = qgis.utils.plugins["interference_toolkit"]
+    P = QgsProject.instance()
+    P.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
+    root = P.layerTreeRoot()
+    kind, part = os.environ.get("T_SITES", ""), os.environ.get("T_PART", "")
+    lay = {}
+    for name in ("sites", "sources"):
+        lay[name] = QgsVectorLayer(DATA + "/%s.gpkg|layername=%s" % (name, name), name, "ogr")
+        if kind:
+            path = OUT + "/%s.csv" % name
+            opts = QgsVectorFileWriter.SaveVectorOptions()
+            opts.driverName = "CSV"
+            if name == "sources":
+                opts.layerOptions = ["GEOMETRY=AS_XY"]
+                QgsVectorFileWriter.writeAsVectorFormatV3(lay[name], path, P.transformContext(), opts)
+            x, y = ("X", "Y") if name == "sources" else ("Longitude", "Latitude")
+            path = path if name == "sources" else DATA + ("/master.csv" if kind == "cells" else "/sites.csv")
+            lay[name] = QgsVectorLayer("file://%s?delimiter=,&xField=%s&yField=%s&crs=EPSG:4326" % (path, x, y),
+                                       name, "delimitedtext")
+        assert lay[name].isValid()
+        P.addMapLayer(lay[name], False)
+        root.addGroup(name.title()).addLayer(lay[name])
+    sites, sources = lay["sites"], lay["sources"]
+    for f in ("site_circles.gpkg", "proj.qgz"):
+        if os.path.exists(OUT + "/" + f):
+            os.remove(OUT + "/" + f)
+    P.write(OUT + "/proj.qgz")
+    canvas = iface.mapCanvas()
+    canvas.setExtent(sites.extent())
+    settle()
+    sc, sg, cw, sf = [T.tool(n) for n in ("site_circles", "search_group", "cells_interfered_wedge", "source_finder")]
+    c, d = sc.panel, sg.page
+
+    act("Open the panel (Sites)", lambda: T.panel.open("site_circles"))
+    c.refresh_targets()
+    c.combo.setCurrentIndex(c.combo.findData("l:" + sites.id()))
+    c.src_combo.setCurrentIndex(c.src_combo.findData("l:" + sources.id()))
+    settle()
+
+    # ---- the weekly run ----
+    act("Open the block diagram", cw.show)
+    W = cw.window
+    W.c_weekly.set_path(DATA + "/weekly.csv")
+    W.c_master.set_path(DATA + "/master.csv")
+    W.c_out.set_path(OUT)
+    W.pace.setCurrentIndex(W.pace.findData("Instant"))
+    act("Weekly run (206,700 cells)", W.build, 1.0)
+    say("   ", W.status.text())
+    say("    wedges", len(W.res["wedges"]))
+
+    pulse.reset()
+    t = time.perf_counter()
+    turns, clicked = [], [0]
+    if part == "map":
+        sf.cancel()
+    names = [w["bcf"] for w in W.res["wedges"][::1500]]
+    while sf.task is not None and time.perf_counter() - t < 300:   # QGIS is used while the search runs
+        if len(clicked) < len(names) and time.perf_counter() - t > 3 * len(clicked) + 3:
+            a = time.perf_counter()
+            T.show_site(names[len(clicked)])
+            clicked.append(time.perf_counter() - a)
+        a = time.perf_counter()
+        QApplication.processEvents()
+        turns.append(time.perf_counter() - a)
+        time.sleep(0.002)
+    results.append(("Source search in the background", (time.perf_counter() - t) * 1000, pulse.worst * 1000))
+    say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
+        "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
+    say("    site card during the search: longest %.0f ms" % (max(clicked) * 1000))
+    say("    found", len(sf.page.found), sf.page.status.text()[:80])
+    settle()
+    if part == "run":
+        return
+    act("Click a wedge in the results table", lambda: W.on_wedge_click(W.wedge_table, 100))
+    act("Search the results table", lambda: W.f_search.setText("00123"))
+    act("Clear that search", lambda: W.f_search.setText(""))
+    act("Open the results drawer", W.toggle_results, 1.0)
+    st = W.stage
+    for label, mv in (("Block diagram, one frame", [1.0, 0.0, 0.0]), ("Block diagram, zoomed frame", [3.0, 20.0, 20.0])):
+        st.mv = mv
+        pump(.5)
+        a = time.perf_counter()
+        for _ in range(20):
+            st.repaint()
+        say("%-46s %9.1f ms" % (label, (time.perf_counter() - a) * 50))
+    from qgis.PyQt.QtCore import QEvent, QPointF
+    from qgis.PyQt.QtGui import QMouseEvent
+    inner = st._map_inner
+    s, ox, oy = st._fit()
+
+    def move():
+        for n in range(30):
+            pos = QPointF(ox + s * (inner.left() + 40 + n * 5), oy + s * (inner.top() + 60 + n * 5))
+            st.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, pos, Qt.NoButton, Qt.NoButton, Qt.NoModifier))
+            QApplication.processEvents()
+    act("Move the mouse over the small map (30 moves)", move)
+    pump(3)
+    t = time.process_time()
+    pump(5)
+    say("block diagram open, nothing running: %.0f%% of one processor" % ((time.process_time() - t) * 20))
+    W.close()
+
+    # ---- pages ----
+    for key, name in (("cells_interfered_wedge", "Wedges"), ("source_finder", "Locate"), ("search_group", "Search"),
+                      ("site_circles", "Sites"), ("cells_interfered_wedge", "Wedges, second time")):
+        act("Go to the page " + name, lambda: T.panel.go(key), 0.6)
+    page = cw.page
+    say("    sites listed", page.tree.topLevelItemCount(), page.status.text())
+    act("Filter the wedge sites, one letter", lambda: page.search.setText("1"))
+    act("Filter the wedge sites, another letter", lambda: page.search.setText("12"))
+    page.search.clear()
+    if sf.page.found:
+        T.panel.go("source_finder")
+        sf.page.tree.setCurrentItem(sf.page.tree.topLevelItem(1))
+        act("Click a source in Locate", sf.page.zoom)
+    T.panel.go("cells_interfered_wedge")
+    act("Click a site in Wedges", lambda: page.zoom(page.tree.topLevelItem(3)))
+    act("Click another site in Wedges", lambda: page.zoom(page.tree.topLevelItem(9)))
+
+    # ---- circles ----
+    T.panel.go("site_circles")
+    want = {i * 97 * (PER_SITE if kind == "cells" else 1) for i in range(CIRCLES + 1)}
+    picks = [f for n, f in enumerate(sites.getFeatures()) if n in want]
+    from qgis.PyQt.QtCore import QDate
+    t = time.perf_counter()
+    for n, f in enumerate(picks[:-1]):
+        c.date_edit.setDate(QDate(2026, 12, 14).addDays(n // 5))
+        c.do_add(sites, f)
+        pump(.01)
+    say("    %d circles in %.1f s" % (CIRCLES, time.perf_counter() - t))
+    pump(2)
+    act("Add one more circle", lambda: c.do_add(sites, picks[-1]))
+    act("Select inside a circle", lambda: c.do_select(sites, picks[5]))
+    act("Open the Schedule tab", lambda: c.tabs.setCurrentIndex(2))
+    act("Refresh the schedule", c.refresh_schedule)
+    top = c.tree.topLevelItem(0)
+    leaf = top.child(0).child(0)
+    c.tree.setCurrentItem(leaf)
+    act("Mark a circle as visited", lambda: c.set_visit("Visited"))
+    act("Double-click a circle", lambda: c.zoom_item(c.tree.topLevelItem(0).child(0).child(0), 0))
+    act("Click a site on the map", lambda: (sites.selectByIds([picks[7].id()])))
+    act("Click a row in the Sites table", lambda: (c.tabs.setCurrentIndex(0), c.pan_to_row(c.site_table, 0)))
+    act("Turn a layer off", lambda: root.findLayer(sources.id()).setItemVisibilityChecked(False))
+    act("Turn it on again", lambda: root.findLayer(sources.id()).setItemVisibilityChecked(True))
+    act("Refresh the site card", T.card.refresh)
+
+    # ---- search ----
+    T.panel.go("search_group")
+    d.group_box.setCurrentIndex(d.group_box.findText("Sites"))
+    d.refresh_fields()
+    settle()
+    d.text_box.setPlainText("TOWN012")
+    act("Search all fields of the sites", d.search, 1.5)
+    say("   ", d.status.text())
+    d.text_box.setPlainText("\n".join("BCF_PROV_TOWN%03d_%05d" % (i % 120, i) for i in range(0, 3000, 30)))
+    act("Search 100 names", d.search, 1.5)
+    say("   ", d.status.text())
+    act("Click a search result", lambda: d.go_to(d.results.topLevelItem(2)))
+    act("Show only matches", lambda: d.only_button.setChecked(True))
+    act("Show everything again", lambda: d.only_button.setChecked(False))
+    act("Zoom to all matches", d.zoom_all)
+    d.text_box.setPlainText("TOWN01, TOWN02, TOWN03")
+    d.search()
+    say("   ", d.status.text().replace("\n", " "))
+    act("Show only 5,700 matches, and draw the map", lambda: (d.only_button.setChecked(True), iface.mapCanvas().waitWhileRendering()))
+    act("Show everything, and draw the map", lambda: (d.only_button.setChecked(False), iface.mapCanvas().waitWhileRendering()))
+    act("Find a site from the card", T.card.find, 1.0)
+
+    # ---- moving around with everything on the map ----
+    T.panel.go("cells_interfered_wedge")
+    settle()
+    box = canvas.extent()
+    act("Go to the page Wedges, 60 circles", lambda: T.panel.go("site_circles") or T.panel.go("cells_interfered_wedge"))
+    act("Plan three sites from Wedges", lambda: sc.plan(list(page.recs)[:3]))
+    act("Save the project", P.write)
+    pulse.reset()
+    t = time.process_time()
+    pump(5)
+    say("idle: %.0f%% of one processor, longest freeze %.0f ms" % ((time.process_time() - t) * 20, pulse.worst * 1000))
+    json.dump(results, open(OUT + "/speed.json", "w"))
+
+
+def go():
+    try:
+        main()
+    except Exception:
+        say("FAIL\n" + traceback.format_exc())
+    say("END")
+    os._exit(0)
+
+
+def hook(t, v, tb, *a, **k):
+    say("FAIL uncaught", "".join(traceback.format_exception(t, v, tb)))
+
+
+sys.excepthook = hook
+import qgis.utils
+qgis.utils.showException = hook
+QTimer.singleShot(3000, go)

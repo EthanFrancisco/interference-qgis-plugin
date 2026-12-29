@@ -1,0 +1,184 @@
+"""Keeps what was read from a layer, so a click does not read the whole layer again.
+
+    LAYERS.get(layer, "my list", build)     # build(layer) runs only when the layer has changed since the last time
+    LAYERS.warm(layer, "my list", build)    # the same, in small pieces while QGIS has nothing to do
+
+build is a generator: it yields now and then, and returns the finished value. Only for the main thread.
+"""
+import gc
+import os
+import sys
+import time
+
+from qgis.core import QgsProject, QgsProviderRegistry
+from qgis.PyQt.QtCore import QTimer
+
+SIGNALS = ("attributeValueChanged", "featureAdded", "featureDeleted", "geometryChanged", "dataChanged", "updatedFields",
+           "subsetStringChanged", "dataSourceChanged", "afterRollBack", "afterCommitChanges")
+MAX_AGE = 60.0            # seconds, for layers without a local file: nothing tells when someone else changes those
+SLICE = 0.006             # seconds of work at a time while warming up
+
+
+def finish(steps):
+    """Run a builder to its end and give its value."""
+    while True:
+        try:
+            next(steps)
+        except StopIteration as end:
+            return end.value
+
+
+class Entry:
+    def __init__(self, layer):
+        self.version = 0
+        self.stamp = None
+        self.read = 0.0
+        self.values = {}
+        self.started = {}                     # name -> builder that is part of the way
+        self.links = []
+        for name in SIGNALS:
+            signal = getattr(layer, name, None)
+            if signal is not None:
+                signal.connect(self.changed)
+                self.links.append(signal)
+        parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
+        self.path = parts.get("path") or ""
+
+    def changed(self, *args):
+        self.version += 1
+
+    def file_state(self):
+        out = []
+        for path in (self.path, self.path + "-wal"):      # new rows of a GeoPackage wait in the -wal file first
+            try:
+                s = os.stat(path)
+                out.append((s.st_mtime_ns, s.st_size) if s.st_size else None)
+            except (OSError, ValueError):
+                out.append(None)
+        return tuple(out)
+
+    def unlink(self):
+        for signal in self.links:
+            try:
+                signal.disconnect(self.changed)
+            except (TypeError, RuntimeError):
+                pass
+        self.links = []
+
+
+class LayerCache:
+    def __init__(self):
+        self.entries = {}
+        self.queue = []                       # (layer id, name, builder) to warm up
+        self.timer = None
+        self.linked = False
+
+    def _entry(self, layer):
+        """The entry of this layer, emptied when the layer is not what it was."""
+        if not self.linked:
+            QgsProject.instance().layersWillBeRemoved.connect(self.forget)
+            self.linked = True
+        entry = self.entries.get(layer.id())
+        if entry is None:
+            entry = self.entries[layer.id()] = Entry(layer)
+        files = entry.file_state()
+        stamp = (entry.version, layer.source(), layer.subsetString(), layer.featureCount(), files)
+        old = files[0] is None and time.monotonic() - entry.read > MAX_AGE
+        if stamp != entry.stamp or old:
+            entry.stamp, entry.read = stamp, time.monotonic()
+            entry.values, entry.started = {}, {}
+        return entry
+
+    def stamp(self, layer):
+        """Changes when the layer changes. Compare it to know if something made from the layer is still right."""
+        entry = self._entry(layer)
+        return layer.id(), entry.stamp, entry.read
+
+    def get(self, layer, name, build):
+        entry = self._entry(layer)
+        if name not in entry.values:
+            entry.values[name] = finish(entry.started.pop(name, None) or build(layer))
+        return entry.values[name]
+
+    def warm(self, layer, name, build):
+        if (layer.id(), name) not in [q[:2] for q in self.queue]:
+            self.queue.append((layer.id(), name, build))
+        if self.timer is None:
+            self.timer = QTimer()
+            self.timer.timeout.connect(self._work)
+        self.timer.start(25)
+
+    def _work(self):
+        if not self.queue:
+            self.timer.stop()
+            return
+        key, name, build = self.queue[0]
+        layer = QgsProject.instance().mapLayer(key)
+        if layer is None:
+            self.queue.pop(0)
+            return
+        entry = self._entry(layer)
+        if name not in entry.values:
+            steps = entry.started.get(name)
+            if steps is None:
+                steps = entry.started[name] = build(layer)
+            end = time.monotonic() + SLICE
+            try:
+                while time.monotonic() < end:
+                    next(steps)
+                return
+            except StopIteration as done:
+                entry.values[name] = done.value
+            except Exception:                 # get() will show what is wrong when the value is needed
+                pass
+            entry.started.pop(name, None)
+        self.queue.pop(0)
+
+    def forget(self, ids):
+        for key in ids:
+            entry = self.entries.pop(key, None)
+            if entry is not None:
+                entry.unlink()
+
+    def unload(self):
+        self.queue = []
+        if self.timer is not None:
+            self.timer.stop()
+        self.forget(list(self.entries))
+        if self.linked:
+            QgsProject.instance().layersWillBeRemoved.disconnect(self.forget)
+            self.linked = False
+
+
+LAYERS = LayerCache()
+
+# ---- keep QGIS quick while a lot of data is worked on ----
+
+_busy = 0
+_interval = sys.getswitchinterval()
+
+
+def heavy_start():
+    """Call before work on a whole weekly run, and heavy_end() when it is over, as many times.
+
+    Python stops now and then to look for unused objects. With 200,000 cells in memory each look freezes QGIS for a
+    quarter of a second, so that waits. And a background task hands over to the window every half millisecond
+    instead of every five."""
+    global _busy, _interval
+    if not _busy:
+        gc.disable()
+        _interval = sys.getswitchinterval()
+        sys.setswitchinterval(0.0005)
+    _busy += 1
+
+
+def heavy():
+    return _busy > 0
+
+
+def heavy_end():
+    global _busy
+    _busy = max(0, _busy - 1)
+    if not _busy:
+        gc.enable()
+        sys.setswitchinterval(_interval)

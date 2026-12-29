@@ -1,2 +1,41 @@
-# interference-qgis-plugin
-QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox
+# Interference Toolkit
+
+A QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox. It is built so more tools can be added.
+
+| Tool | What it does | Shortcut |
+|---|---|---|
+| **Site Circles** | Draws circles around sites, selects the sources inside them and plans the weekly drive tests | Ctrl+Alt+D |
+| **Search Group** | Searches inside one layer group, for one term or a list | Ctrl+Alt+F |
+| **Cells Interfered Wedge** | Builds interference wedges from the weekly assessment and masterlist CSVs, with an animated block diagram | Ctrl+Alt+W |
+
+![Cells Interfered Wedge](docs/images/cells_interfered_wedge.png)
+
+![Search Group and Site Circles, light and dark](docs/images/side_panels.png)
+
+The screenshots use made-up data.
+
+## Install
+
+Needs QGIS 3.22 or later (3.x). QGIS 4 is not supported yet.
+
+1. If you load any of these tools from `startup.py`, remove that code first.
+2. Download the newest ZIP from [`releases/`](releases).
+3. In QGIS, open **Plugins > Manage and Install Plugins > Install from ZIP**, choose the ZIP and click **Install Plugin**.
+4. If the separate plugins are still on, click **Turn them off** in the message that appears.
+
+The tools are on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
+
+## Documentation
+
+- [How to use each tool](docs/tools.md)
+- [Needs and ideas](docs/needs.md): what was asked for, what is done, what is open
+- [Changelog](CHANGELOG.md)
+- [Development](docs/development.md): layout, adding a tool, testing, releasing
+
+## Data
+
+Keep real site data, cell names and exports out of this repository.
+
+## License
+
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

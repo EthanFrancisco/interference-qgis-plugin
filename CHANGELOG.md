@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.3 (2026-12-30)
+
+Quicker searching. The results are the same as in 1.3.2. Measured in QGIS 3.34 on Linux with an invented network.
+
+### Changed
+
+| Action | 1.3.2 | 1.3.3 |
+|---|---|---|
+| Search 22,966 sites again, for 100 names | 0.45 s | 0.03 s |
+| Search a CSV of 206,700 rows again | 7 s | 0.2 s |
+| Click a search result in that CSV | 2.1 s | 0.02 s |
+| Zoom to all matches in that CSV | 1.4 s | 0.15 s |
+| Find a site from its card, with that CSV searched before | 7.6 s | 0.2 s |
+
+- The first search reads the layer and keeps its text until the layer changes, so the next searches do not read it again. Layers with more than 500,000 rows are still read each time.
+- The longest freeze during a search of that CSV went from 1 s to 0.2 s.
+- Clicking a search result of a CSV layer can zoom in a little closer than before.
+
+### Known
+- The first search of a CSV with 206,700 rows still takes 5 to 8 s, and *Select inside* 1.4 s. A GeoPackage is much quicker.
+
 ## 1.3.2 (2026-12-30)
 
 ### Added

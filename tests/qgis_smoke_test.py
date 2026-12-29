@@ -178,6 +178,23 @@ def main():
     dated=any(x for x in sc.planned(['BCF004']).values()); card.plan() if not dated else None; pump(.5); ok('plan from card',not card.plan_button.isEnabled() and card.values['Drive test'].text()!='Not planned',card.values['Drive test'].text())
     P.write(); P.read(OUT+'/proj.qgz'); pump(1); ok('sources after reopen',len(sf.page.found)==len(found) and sf.page.week=='2026WK52',len(sf.page.found))
     sf.start(lambda:([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2026WK53',True,''),OUT,'x'); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
+    # an empty or weak result must explain itself, and a saved project must not lose it
+    far=[dict(cell='C%d'%i,bcf='B%d'%i,days=7 if i<3 else 0,level=-90. if i<3 else -114.,lat=16.+i*.2,lon=120.58,azimuths=[0],outdoor=True,band='L') for i in range(6)]
+    def run(cs,during=None):
+        sf.start(lambda:(time.sleep(1),(cs,'2026WK54',True,''))[1],OUT,'e%d'%(time.time()*1000)); during and during(); t=time.time()
+        while sf.task is not None and time.time()-t<20: pump(.1)
+        pump(.3); return sf.page.status.text()
+    t=run(far); ok('empty result is explained','nothing wrong' in t and '3 of them interfered on 3 masts' in sf.page.read.text() and sf.page.run_button.isVisibleTo(sf.page),(t,sf.page.read.text())); T.panel.go('source_finder'); pump(.5); shot(T.panel,'locate_none')
+    ok('no interfered cell',"No outdoor cell" in run(far[3:])); ok('one mast','Only one mast' in run(far[2:])); ok('no place','None of the cells has a place' in run([dict(x,lat=None,lon=None,azimuths=[],outdoor=False) for x in far]))
+    near=[dict(far[0],cell='N%d'%i,bcf='N%d'%i,lat=16+la,lon=120.58+lo,azimuths=[az],level=-100.) for i,(la,lo,az) in enumerate(((0,0,90),(0,.012,270),(.006,.006,180),(-.006,.006,0)))]
+    near+=[dict(far[5],cell='Q%d'%i,bcf='Q%d'%i,lat=17+i*.2) for i in range(27)]
+    t=run(near,lambda:P.write(OUT+'/renamed.qgz')); ok('project saved during the search',P.fileName().endswith('renamed.qgz') and bool(sf.page.found) and sf.page.week=='2026WK54',(t,sf.page.week))
+    ok('weak guesses shown at once',all(x['rating']=='Weak' for x in sf.page.found) and sf.page.tree.topLevelItemCount()==len(sf.page.found)>0 and 'weak guesses' in t,t); pump(.3); shot(T.panel,'locate_weak')
+    P.write(); P.read(OUT+'/renamed.qgz'); pump(.5); ok('explanation after reopen','weak guesses' in sf.page.status.text() and sf.page.read.isVisibleTo(sf.page))
+    # daily levels: other dBm columns with dates, compact dates, no dates
+    def tab(names,extra): return WC.Table(['Days >-105']+extra+names,[dict([('Days >-105',str(i%8))]+[(h,'-90') for h in extra]+[(h,'-100' if x<i%8 else '-112') for x,h in enumerate(names)]) for i in range(80)])
+    D=['2026122%d'%x for x in range(1,8)]; o=['RSRP %d-Dec'%x for x in range(21,28)]
+    ok('levels checked with the days',WC.level_columns(tab(D,o),'Days >-105')==D and WC.level_columns(tab(list('ABCDEFG'),o),'Days >-105')==list('ABCDEFG') and WC.level_columns(tab([],o),'Days >-105')==[] and WC.header_dates(D)[0].day==21,(WC.level_columns(tab(D,o),'Days >-105')))
     c=sc.panel; T.card.close_card()
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

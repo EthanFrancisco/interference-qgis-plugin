@@ -35,7 +35,8 @@ class SearchTask(QgsTask):
     def __init__(self, prepare, done):
         super().__init__("Looking for interference sources", QgsTask.CanCancel)
         self.prepare, self.done = prepare, done
-        self.week, self.daily, self.count, self.problem = "", True, 0, ""
+        self.week, self.count, self.problem = "", 0, ""
+        self.facts = {}                       # what was read, for the page
         self.result, self.error = None, ""
 
     def run(self):
@@ -47,15 +48,21 @@ class SearchTask(QgsTask):
             self.setProgress(10 + 90.0 * n / max(1, total))
 
         try:
-            cells, self.week, self.daily, self.problem = self.prepare()
+            cells, self.week, daily, self.problem = self.prepare()
             usable = []
             for c in cells:
                 if c["outdoor"] and c["azimuths"]:
                     level = c["level"]
                     if level is None:
                         level = core.DAYS_DBM[max(0, min(7, c["days"]))]
+                    elif c["days"] >= 4:
+                        level = max(level, core.LIMIT_DBM)    # interfered, also when a day is missing
                     usable.append(dict(c, level=level))
             self.count = len(usable)
+            bad = [c for c in usable if c["level"] >= core.LIMIT_DBM]
+            self.facts = {"week": self.week, "read": len(cells), "used": len(usable), "bad": len(bad), "daily": bool(daily),
+                          "placed": sum(1 for c in cells if c["lat"] is not None),
+                          "masts": len({(round(c["lat"], 5), round(c["lon"], 5)) for c in bad})}
             self.result = core.find_sources(usable, tick)
             return True
         except Cancelled:
@@ -75,6 +82,7 @@ class SourceFinderTool:
         self.host = host
         self.task = None
         self.job = None
+        self.project = 0                      # goes up when another project is opened
 
     def load(self):
         from .page import LocatePage
@@ -85,8 +93,12 @@ class SourceFinderTool:
         self.action.setToolTip("Show or hide Source Finder")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
-        QgsProject.instance().readProject.connect(self.page.refresh)
-        QgsProject.instance().cleared.connect(self.page.refresh)
+        QgsProject.instance().readProject.connect(self.project_changed)
+        QgsProject.instance().cleared.connect(self.project_changed)
+
+    def project_changed(self, *args):
+        self.project += 1
+        self.page.refresh()
 
     def toggle(self, *args):
         self.host.panel.toggle("source_finder")
@@ -95,7 +107,7 @@ class SourceFinderTool:
     def start(self, prepare, folder, stamp):
         """Search a weekly run. prepare() gives (cells, week, had dBm levels, problem) and runs in the background."""
         self.cancel()
-        self.job = (folder, stamp, QgsProject.instance().fileName())
+        self.job = (folder, stamp, self.project)
         self.page.shell.progress.start("Reading the cells...", 100)
         self.task = SearchTask(prepare, self.finish)
         self.task.progressChanged.connect(self.progress)
@@ -117,12 +129,13 @@ class SourceFinderTool:
         self.task = None
         self.page.shell.progress.finish()
         folder, stamp, project = self.job
-        week, daily = task.week, task.daily
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
         self.host.refresh_site()              # the week is saved, also when the search was cancelled
-        if project != QgsProject.instance().fileName():
-            self.page.refresh()               # another project was opened meanwhile
+        if project != self.project:
+            self.page.refresh()
+            self.page.status.setText("Another project was opened during the search, so the result was not added. "
+                                     "Run the wedges again in this project.")
             return
         if task.result is None:
             self.page.status.setText("The search stopped with an error, see the log messages." if task.error else "Cancelled.")
@@ -132,17 +145,13 @@ class SourceFinderTool:
         from . import layers
         found, heat, step = task.result
         try:
-            layers.add_to_map(found, heat, step, week, folder, stamp)
+            layers.add_to_map(found, heat, step, task.week, folder, stamp)
+            layers.save_facts(task.facts)
         except Exception as e:
             self.log(traceback.format_exc())
             self.page.status.setText("Could not save the result: %s" % e)
             return
         self.page.refresh()
-        if not found:
-            self.page.status.setText("%s: no place explains the interfered cells better than chance." % week)
-        elif not daily:
-            self.page.status.setText(self.page.status.text() + " No daily dBm levels were found in the weekly file, "
-                                     "so this used the number of days, which finds fewer sources.")
         self.host.refresh_site()
 
     def log(self, text):
@@ -174,7 +183,7 @@ class SourceFinderTool:
         self.task = None
         for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):
             try:
-                signal.disconnect(self.page.refresh)
+                signal.disconnect(self.project_changed)
             except (TypeError, RuntimeError):
                 pass
         self.action.deleteLater()

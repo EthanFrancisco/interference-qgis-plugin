@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.3 (2026-12-29)
+
+### Fixed
+- Saving the project under a name while Locate was still searching threw the result away, and the page looked as if nothing had run.
+- When there were only weak guesses, the list was empty until a box was ticked. They are now shown at once, marked as hints.
+- Other dBm columns with dates could be taken for the daily UL interference. The columns are now checked against the number of days, and headers such as 20261221 or without a date also work.
+
+### Changed
+- The Locate page says how many cells it read, how many are interfered, and why a list is empty. This is kept in the project.
+
 ## 1.2.2 (2026-12-29)
 
 ### Fixed

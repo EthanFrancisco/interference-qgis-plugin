@@ -13,13 +13,17 @@ class LocatePage(QWidget):
     def __init__(self, tool, icon):
         super().__init__()
         self.tool, self.host = tool, tool.host
-        self.week, self.found = "", []
+        self.week, self.found, self.only_weak = "", [], False
         box = QWidget()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
         self.status = QLabel()
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.read = QLabel()
+        self.read.setObjectName("hint")
+        self.read.setWordWrap(True)
+        lay.addWidget(self.read)
         self.bar = StackBar()
         lay.addWidget(self.bar)
         self.weak = QCheckBox("Show weak guesses too")
@@ -49,6 +53,7 @@ class LocatePage(QWidget):
         self.sites_button.setToolTip("Search for the sites this source explains")
         self.sites_button.clicked.connect(self.find)
         lay.addLayout(row(self.plan_button, self.sites_button))
+        lay.addStretch()
         self.shell = PanelShell(box, icon, "Source Finder", "where interference starts", "likely sources")
         self.shell.progress.button.clicked.connect(tool.cancel)
         outer = QHBoxLayout(self)
@@ -61,21 +66,23 @@ class LocatePage(QWidget):
         counts = {k: sum(1 for s in self.found if s["rating"] == k) for k in ("Strong", "Fair", "Weak")}
         self.shell.header.set_count(counts["Strong"] + counts["Fair"])
         self.bar.set_parts([(k, counts[k], layers.COLORS[k]) for k in ("Strong", "Fair", "Weak")])
-        self.weak.setVisible(counts["Weak"] > 0)
         self.run_button.setVisible(not self.found)
+        self.tree.setVisible(bool(self.found))
+        self.bar.setVisible(bool(self.found))
         self.plan_button.setVisible(bool(self.found))
         self.sites_button.setVisible(bool(self.found))
-        if self.found:
-            self.status.setText("%s: strong and fair spots are worth a drive test. Check them on the map first." % self.week)
-        else:
-            self.status.setText("No likely sources yet. Choose the weekly and masterlist files and press Run. "
-                                "The search starts by itself when the wedges are done.")
+        self.only_weak = bool(self.found) and not counts["Strong"] + counts["Fair"]
+        self.weak.setVisible(counts["Weak"] > 0 and not self.only_weak)
+        facts = layers.facts()
+        self.status.setText(self.message(facts))
+        self.read.setText(self.what_was_read(facts))
+        self.read.setVisible(bool(self.read.text()))
         self.fill()
 
     def fill(self, *args):
         self.tree.clear()
         for s in self.found:
-            if s["rating"] == "Weak" and not self.weak.isChecked():
+            if s["rating"] == "Weak" and not self.weak.isChecked() and not self.only_weak:
                 continue
             item = QTreeWidgetItem([str(s["rank"]), s["rating"], str(s["cells"]), str(len(s["sites"])),
                                     s["sites"][0] if s["sites"] else "", s["bands"]])
@@ -87,9 +94,38 @@ class LocatePage(QWidget):
             self.tree.addTopLevelItem(item)
         for c in range(6):
             self.tree.resizeColumnToContents(c)
-        if self.found and not self.tree.topLevelItemCount():
-            self.status.setText("%s: only weak guesses, too few cells point to one place. "
-                                "Tick the box to see them." % self.week)
+
+    def message(self, facts):
+        """What the result means, in words. An empty list must never look like a mistake of the user."""
+        if self.only_weak:
+            return ("%s: the search is done. No strong or fair spot, so these are weak guesses, best first. "
+                    "Use them as hints and compare them with what you know before a drive test." % self.week)
+        if self.found:
+            return "%s: strong and fair spots are worth a drive test. Check them on the map first." % self.week
+        if not facts:
+            return ("No search yet in this project. Choose the weekly and masterlist files and press Run. "
+                    "The search starts by itself when the wedges are done.")
+        done = "%s: the search is done and found no likely source. " % (facts.get("week") or "Last run")
+        if not facts.get("placed"):
+            return done + "None of the cells has a place in the masterlist. Check that both files belong together."
+        if not facts.get("used"):
+            return done + "None of the cells is Outdoor with an azimuth in the masterlist, and the search needs both."
+        if not facts.get("bad"):
+            return done + "No outdoor cell is interfered for 4 days or more."
+        if facts.get("masts", 0) < 2:
+            return done + "Only one mast is interfered, and it takes two or more to point to a place."
+        return done + ("You did nothing wrong: the interfered cells don't point to a common place. "
+                       "They may each have a cause of their own, such as a fault at the site.")
+
+    def what_was_read(self, facts):
+        if not facts:
+            return ""
+        text = "Read %s cells: %s outdoor with a place, %s of them interfered on %s masts." % tuple(
+            format(int(facts.get(k, 0)), ",") for k in ("read", "used", "bad", "masts"))
+        if not facts.get("daily"):
+            text += (" No daily dBm levels were found in the weekly file, so this used the number of days, "
+                     "which finds fewer sources.")
+        return text
 
     def open_wedges(self, *args):
         tool = self.host.tool("cells_interfered_wedge")

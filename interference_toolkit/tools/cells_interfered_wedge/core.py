@@ -418,25 +418,44 @@ def write_csv(path, headers, rows):
 
 # ---- the daily levels of the weekly file, for the source finder and the history ----
 
-DATE_RE = re.compile(r"\d{1,4}[-/. ]\w{1,9}(?:[-/. ,]+\d{1,4})?|[A-Za-z]{3,9}[-/. ]\d{1,2}(?:[-/. ,]+\d{2,4})?")
-DATE_FORMATS = ("%Y-%m-%d", "%m-%d-%Y", "%d-%m-%Y", "%m-%d-%y", "%d-%m-%y", "%d-%b-%Y", "%d-%b-%y", "%d-%B-%Y",
+DATE_RE = re.compile(r"(?<!\d)20\d{6}(?!\d)|\d{1,4}[-/. ]\w{1,9}(?:[-/. ,]+\d{1,4})?|[A-Za-z]{3,9}[-/. ]\d{1,2}(?:[-/. ,]+\d{2,4})?")
+DATE_FORMATS = ("%Y%m%d", "%Y-%m-%d", "%m-%d-%Y", "%d-%m-%Y", "%m-%d-%y", "%d-%m-%y", "%d-%b-%Y", "%d-%b-%y", "%d-%B-%Y",
                 "%b-%d-%Y", "%b-%d-%y", "%B-%d-%Y", "%m-%d", "%d-%m", "%d-%b", "%b-%d", "%d-%B", "%B-%d")
 
 
-def level_columns(table):
-    """Headers of the daily UL interference columns, oldest first as in the file.
+def level_columns(table, days_col=None):
+    """Headers of the daily UL interference columns, oldest first as in the file, or [] when there are none.
 
     Found by what is in them, not by position: a date in the header and levels in dBm below it. The Health
     Index columns also have dates, but no dBm values. When both use the same date as header, the first is kept.
+    With days_col the columns are also checked against the number of days: a file can hold other dBm values
+    with dates. If they don't fit, any seven columns in a row that do fit are used.
     """
-    out = []
-    for h in table.headers:
-        if h in out or not DATE_RE.search(h):
-            continue
-        seen = [v for v in (to_float(r.get(h)) for r in table.rows[:400]) if v is not None]
+    sample = table.rows[::max(1, len(table.rows) // 1000)]
+    likely = []
+    for h in dict.fromkeys(table.headers):
+        seen = [v for v in (to_float(r.get(h)) for r in sample) if v is not None]
         if seen and sum(1 for v in seen if -140 <= v <= -40) >= 0.8 * len(seen):
-            out.append(h)
-    return out
+            likely.append(h)
+    dated = [h for h in likely if DATE_RE.search(h)]
+    checks = [r for r in table.rows if (to_int(r.get(days_col)) or 0) > 0] if days_col else []
+    checks = checks[::max(1, len(checks) // 1000)]
+    if len(checks) < 5:
+        return dated                          # too few interfered cells to check with
+
+    def fit(columns, slack):
+        good = total = 0
+        for r in checks:
+            values = [v for v in (to_float(r.get(h)) for h in columns) if v is not None]
+            if values:
+                total += 1
+                good += abs(sum(1 for v in values if v > -105) - to_int(r.get(days_col))) <= slack
+        return good / total if total else 0.0
+
+    if dated and fit(dated, 1) >= 0.7:
+        return dated
+    best = max((likely[n:n + 7] for n in range(len(likely) - 6)), key=lambda w: fit(w, 0), default=[])
+    return best if best and fit(best, 0) >= 0.8 else []
 
 
 def header_dates(headers, today=None):
@@ -490,7 +509,7 @@ def cell_levels(weekly, master, cols=None):
             k = make_key(m.get(h))
             if k:
                 ix.setdefault(k, []).append(m)
-    levels = level_columns(weekly)
+    levels = level_columns(weekly, w_days)
     cells = []
     for r in weekly.rows:
         k = make_key(r.get(w_cell))

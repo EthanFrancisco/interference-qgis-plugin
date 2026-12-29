@@ -28,7 +28,7 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 It starts by itself after a wedge run (**Choose files and run** on the empty page opens it), and the result is on the **Locate** page.
 
-1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hidden at first.
+1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.
 2. Click a spot to zoom to it. The sites it explains pulse on the map.
 3. Click **Plan this source** to add a circle there, on the date set in Site Circles.
 

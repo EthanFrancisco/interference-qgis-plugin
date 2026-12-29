@@ -1,4 +1,5 @@
 """Map side of the source finder: a heat map and a point for each likely source."""
+import json
 import math
 import os
 
@@ -130,6 +131,18 @@ def add_to_map(found, heat, step, week, folder, stamp):
                       and n.layer().customProperty("cells_interfered_wedge") == "1"]
             at = max(wedges) + 1 if wedges else 0
         root.insertLayer(at, layer)
+
+
+def save_facts(facts):
+    """Keep what the last search read in the project, so the page can explain an empty result later too."""
+    QgsProject.instance().writeEntry("InterferenceToolkit", "locate_facts", json.dumps(facts))
+
+
+def facts():
+    try:
+        return dict(json.loads(QgsProject.instance().readEntry("InterferenceToolkit", "locate_facts", "")[0]))
+    except (ValueError, TypeError):
+        return {}
 
 
 def current():

@@ -13,9 +13,9 @@
 | Count 4 days or more as interfered in every tool | Done in 1.1.0 |
 | Source finder | Done in 1.2.0 |
 | Site card | Done in 1.2.0 |
-| Week memory: New, Still, Cleared, Came back, with a week slider | Started in 1.2.0: every run is saved |
-| Plan my week: spread the best circles over the days, drag to adjust | Next |
-| Proof of fix: did the cells recover after a visit, with a one-page PDF | Next |
+| Week memory: New, Still, Cleared, Came back, with a week slider | Done in 1.3.0 |
+| Plan my week: spread the best circles over the days, drag to adjust | Done in 1.3.0 |
+| Proof of fix: did the cells recover after a visit, with a one-page PDF | Done in 1.3.0 |
 | Tests and releases that run by themselves on GitHub | Done: see [Development](development.md) |
 | Document everything in this repository | Started, kept up with each change |
 

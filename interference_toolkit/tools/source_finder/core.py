@@ -15,6 +15,9 @@ TILE = 16                 # grid squares along one side of a tile
 REACH_M = 5000.0          # a cell further away says nothing about a spot
 NEAR_M = 2500.0           # spots further than this from every interfered cell are not searched
 LIMIT_DBM = -105.0
+AROUND_M = 6000.0         # the surroundings of a cell, to see whether a whole area is raised
+AROUND_DBM = -108.0       # surroundings below this are normal, a strong source alone can lift them a little
+AROUND_MIN = 30           # sectors that are needed to judge that
 SLOPE = 35.0              # loss for ten times the distance, dB
 BEAM = 65.0               # horizontal beam of a sector antenna, degrees
 ODD_DB = 15.0             # interfered cells are spread over about this many dB
@@ -67,12 +70,33 @@ class Band:
         clean = self.level[self.level < LIMIT_DBM]
         # the quiet level of this band; the lower half, so a busy network does not hide it
         quiet = float(np.percentile(clean, 40)) if len(clean) else -115.0
-        self.floor = np.full(len(self.level), min(quiet, -110.0))
+        self.floor = np.maximum(self.around(), min(quiet, -110.0))
         # where many cells are interfered, a few next to each other mean less
         self.odd = max(OUTLIER / 50.0, float((self.level >= LIMIT_DBM).mean()) / ODD_DB)
         self.gain = np.zeros((len(self.level), X_COUNT), "f4")
         for n in range(0, len(self.level), 4000):
             self.explain(np.arange(n, min(n + 4000, len(self.level))))
+
+    def around(self):
+        """The usual level around each sector: 40% of the sectors nearby are below it.
+
+        When a whole area goes bad on one band there is no local source, for example far-away stations that reach
+        it over the air, or a timing fault. A source has to stand out from its surroundings, not from the network."""
+        out = np.full(len(self.level), -np.inf)
+        if not len(out):
+            return out
+        size = AROUND_M / 2
+        cos = np.cos(np.radians(self.lat))
+        tile = np.c_[np.floor(self.lat * DEG_M / size), np.floor(self.lon * DEG_M * cos / size)].astype(np.int64)
+        for key, part in _groups(tile):
+            lat, lon, c = self.lat[part].mean(), self.lon[part].mean(), cos[part[0]]
+            a, b = np.searchsorted(self.lat, (lat - AROUND_M / DEG_M, lat + AROUND_M / DEG_M))
+            near = np.hypot(self.lat[a:b] - lat, (self.lon[a:b] - lon) * c) * DEG_M < AROUND_M
+            if near.sum() >= AROUND_MIN:
+                usual = np.percentile(self.level[a:b][near], 40)
+                if usual > AROUND_DBM:
+                    out[part] = usual
+        return out
 
     def geometry(self, lat, lon, idx):
         """Path from spots to sectors: relative level (dB, 0 = 1 km, middle of the beam) and distance."""
@@ -115,6 +139,13 @@ class Band:
         top = rows.max(0)
         # averaged over the strengths, so having many to choose from is no advantage
         return top + np.log(np.exp(rows - top).mean(0)), strengths[rows.argmax(0)]
+
+
+def _groups(tile):
+    """(tile, positions) for each different row of an array of tiles."""
+    order = np.lexsort((tile[:, 1], tile[:, 0]))
+    cuts = np.nonzero(np.any(np.diff(tile[order], axis=0) != 0, axis=1))[0] + 1
+    return [(tuple(tile[p[0]]), p) for p in np.split(order, cuts)]
 
 
 def _tiles(band, dlat, dlon):

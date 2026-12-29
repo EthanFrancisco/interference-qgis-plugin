@@ -14,6 +14,7 @@
 
 ### Fixed
 - With no Sources layer chosen, the points of Locate were counted as known sources.
+- Locate showed false sources when a whole area went bad on one band. A source now has to stand out from its surroundings within 6 km. In invented networks this took 29 false spots down to 2, and the real ones were still found (issue 3).
 
 ## 1.2.5 (2026-12-29)
 

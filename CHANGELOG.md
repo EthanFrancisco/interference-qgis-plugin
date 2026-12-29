@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (2026-12-29)
+
+### Added
+- **Source Finder** (Ctrl+Alt+L, the *Locate* page). After every wedge run it works out where the interference probably comes from. It draws a heat map and a list of spots rated Strong, Fair or Weak. *Plan this source* adds a drive-test circle there.
+- **Site card.** Click a site in any list or select it on the map, and a card above the page shows its interfered cells, saved weeks, likely source, known sources nearby and drive test.
+- **Saved weeks.** Every wedge run is kept in a small history file in the QGIS profile. The site card shows the last 8 weeks. Comparing weeks on the map comes next.
+- The daily UL interference levels (dBm) are read from the weekly file. The columns are found by their dates and values, so their position does not matter.
+
 ## 1.1.0 (2026-12-29)
 
 ### Added

@@ -24,6 +24,24 @@ After a wedge run, the new wedges become the interference layer by themselves. T
 
 Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The daily limits and the High and Medium levels are first guesses.
 
+## Source Finder (Ctrl+Alt+L)
+
+It starts by itself after a wedge run, and the result is on the **Locate** page.
+
+1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hidden at first.
+2. Click a spot to zoom to it. The sites it explains pulse on the map.
+3. Click **Plan this source** to add a circle there, on the date set in Site Circles.
+
+**How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
+
+**What to expect.** On invented networks (14 to 20 for each area type and check), spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found more than half of the sources, in towns about one in ten, and in rural areas almost none. No spot does not mean no source. It has not been checked against real cases yet.
+
+The files `source_heat_*.tif` and `likely_sources_*.gpkg` go to the output folder of the run.
+
+## Site card
+
+Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
+
 ## Search Group (Ctrl+Alt+F)
 
 1. Choose a layer group and, if you like, one field.

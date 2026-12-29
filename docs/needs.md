@@ -11,6 +11,11 @@
 | Animations in Site Circles and Search Group | Done in 1.1.0 |
 | Make the tools seamless with each other | Done in 1.1.0: one side panel, and tools hand work to each other |
 | Count 4 days or more as interfered in every tool | Done in 1.1.0 |
+| Source finder | Done in 1.2.0 |
+| Site card | Done in 1.2.0 |
+| Week memory: New, Still, Cleared, Came back, with a week slider | Started in 1.2.0: every run is saved |
+| Plan my week: spread the best circles over the days, drag to adjust | Next |
+| Proof of fix: did the cells recover after a visit, with a one-page PDF | Next |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide
@@ -19,7 +24,12 @@
 
 ## To check
 
+- Source Finder on past weeks where the real source is known. So far it was only checked on invented networks.
 - First run on a team computer with real data. So far it has only run on made-up data in QGIS 3.34 on Linux.
+
+## Decided against (ethan, 2026-12-29)
+
+Field kit on a phone, bearings, search from the QGIS bar, Undo instead of pop-ups.
 
 ## Ideas, not agreed yet
 
@@ -31,8 +41,6 @@ These came up while Site Circles was being planned.
 - Suggest a day's sites from priority and daily limits
 - Source checklist for each circle: found, not found, cleared
 - Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)
-- Show how each circle's interfered cells changed since last week
 - Back up the visit log beside the project
-- Undo the last change
-- Support QGIS 4
+- Support QGIS 4 (needed by about March 2027, when the long-term version moves to it)
 - Publish on plugins.qgis.org (needs a contact email and a public repository)

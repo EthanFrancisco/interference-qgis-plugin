@@ -1,0 +1,212 @@
+"""Map side: builds the two model outputs (table and wedge layer), saves them and adds them to the project."""
+import os
+from urllib.parse import quote
+
+from qgis.core import (
+    QgsCategorizedSymbolRenderer, QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform, QgsFeature, QgsFillSymbol, QgsGeometry,
+    QgsPointXY, QgsProject, QgsRendererCategory, QgsVectorFileWriter, QgsVectorLayer,
+)
+
+from . import core
+
+TAG = "cells_interfered_wedge"
+WEDGE_LAYER = "Interfered Cells (Outdoor)"
+TABLE_LAYER = "Interfered Cells"
+# same field names as the model's "Clean fields" step, so wedge_style.qml keeps working
+WEDGE_URI = ("Polygon?crs=EPSG:4326&field=bcf_name:string&field=transceiver_name:string"
+             "&field=cell_name:string&field=valid_cell_name:string&field=u2000_cell_name_w/o_4rfs:string"
+             "&field=band:string&field=coverage_type:string&field=days:integer"
+             "&field=azimuth:double&field=latitude:double&field=longitude:double"
+             "&field=beam_width:double&field=beam_type:string&field=weekly_cell:string"
+             "&field=matched_by:integer")
+TABLE_TYPES = ["string"] * 6 + ["integer"] + ["string"] * 2 + ["double"] * 3   # = core.ATTR_HEADERS
+
+BEAM_COLORS = {
+    core.BEAM_STD: ("76,155,232,70", "31,95,168,220"),
+    core.BEAM_TWIN: ("244,162,97,80", "190,100,30,230"),
+    core.BEAM_QUAD: ("231,76,111,90", "160,30,60,240"),
+}
+
+
+def _ok_code():
+    code = getattr(QgsVectorFileWriter, "NoError", None)
+    if code is None:
+        code = QgsVectorFileWriter.WriterError.NoError
+    return code
+
+
+def _num(v, kind):
+    f = core.to_float(v)
+    if f is None:
+        return None
+    return int(round(f)) if kind == "integer" else f
+
+
+def make_layers(res, settings, cb):
+    """Wedges in EPSG:4326 with the model's 0.00065 degree radius, plus the merged table."""
+    wl = QgsVectorLayer(WEDGE_URI, WEDGE_LAYER, "memory")
+    feats = []
+    total = len(res["wedges"])
+    for i, rec in enumerate(res["wedges"]):
+        pts = core.wedge_points(rec["lon"], rec["lat"], rec["azimuth"], rec["beam_width"], core.RADIUS_DEG)
+        f = QgsFeature(wl.fields())
+        f.setGeometry(QgsGeometry.fromPolygonXY([[QgsPointXY(x, y) for x, y in pts]]))
+        f.setAttributes([rec["bcf"], rec["transceiver"], rec["cell_name"], rec["valid_name"],
+                         rec["u2000_name"], rec["band"], rec["coverage_type"], rec["days"],
+                         rec["azimuth"], rec["lat"], rec["lon"], rec["beam_width"],
+                         rec["beam_type"], rec["cell"], rec["matched_by"]])
+        feats.append(f)
+        if i % 200 == 0:
+            cb.tick(i, total)
+    wl.dataProvider().addFeatures(feats)
+    wl.updateExtents()
+
+    uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t)
+                             for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES))
+    tl = QgsVectorLayer(uri, TABLE_LAYER, "memory")
+    tfeats = []
+    for row in res["table_rows"]:
+        f = QgsFeature(tl.fields())
+        f.setAttributes([v if t == "string" else _num(v, t) for v, t in zip(row, TABLE_TYPES)])
+        tfeats.append(f)
+    tl.dataProvider().addFeatures(tfeats)
+    tl.updateExtents()
+    return wl, tl, 0
+
+
+def _write_gpkg(layer, path, name, first):
+    opts = QgsVectorFileWriter.SaveVectorOptions()
+    opts.driverName = "GPKG"
+    opts.layerName = name
+    opts.actionOnExistingFile = (QgsVectorFileWriter.CreateOrOverwriteFile if first
+                                 else QgsVectorFileWriter.CreateOrOverwriteLayer)
+    result = QgsVectorFileWriter.writeAsVectorFormatV3(
+        layer, path, QgsProject.instance().transformContext(), opts)
+    if result[0] != _ok_code():
+        raise RuntimeError(str(result[1]))
+
+
+def save_outputs(res, wl, tl, out_dir, stamp, cb):
+    out = {"attr": os.path.join(out_dir, "attribute_table_%s.csv" % stamp),
+           "unmatched": os.path.join(out_dir, "still_unmatched_%s.csv" % stamp),
+           "gpkg": None, "wedge_layer": wl, "table_layer": tl, "gpkg_error": ""}
+    core.write_csv(out["attr"], core.ATTR_HEADERS, res["table_rows"])
+    cb.tick(1, 3)
+    heads = res["weekly_headers"]
+    core.write_csv(out["unmatched"], heads, [[r.get(h, "") for h in heads] for r in res["unmatched"]])
+    cb.tick(2, 3)
+    if wl.featureCount() == 0:
+        return out
+    gpkg = os.path.join(out_dir, "cells_interfered_wedge_%s.gpkg" % stamp)
+    try:
+        _write_gpkg(wl, gpkg, "Interfered_Cells_Outdoor", True)
+        _write_gpkg(tl, gpkg, "Interfered_Cells", False)
+        w2 = QgsVectorLayer("%s|layername=Interfered_Cells_Outdoor" % gpkg, WEDGE_LAYER, "ogr")
+        t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr")
+        if w2.isValid() and t2.isValid():
+            out["gpkg"], out["wedge_layer"], out["table_layer"] = gpkg, w2, t2
+        else:
+            out["gpkg_error"] = "GeoPackage could not be read back"
+    except Exception as e:
+        out["gpkg_error"] = str(e)
+    cb.tick(3, 3)
+    return out
+
+
+def style_wedges(layer):
+    cats = []
+    for key in (core.BEAM_STD, core.BEAM_TWIN, core.BEAM_QUAD):
+        fill, line = BEAM_COLORS[key]
+        sym = QgsFillSymbol.createSimple({"color": fill, "outline_color": line, "outline_width": "0.26"})
+        cats.append(QgsRendererCategory(key, sym, key))
+    layer.setRenderer(QgsCategorizedSymbolRenderer("beam_type", cats))
+    layer.triggerRepaint()
+
+
+def find_style():
+    """The model's own wedge_style.qml if it can be found, otherwise None."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wedge_style.qml")
+    for path in (core.STYLE_QML, here):
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def add_to_map(out, settings, stamp):
+    """Add both outputs straight to the project (no group). Returns the wedge layer."""
+    wl, tl = out["wedge_layer"], out["table_layer"]
+    if wl.featureCount() == 0:
+        return None
+    qml = find_style()
+    if qml:
+        wl.loadNamedStyle(qml)
+        wl.triggerRepaint()
+    else:
+        style_wedges(wl)
+    proj = QgsProject.instance()
+    root = proj.layerTreeRoot()
+    for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
+        lyr.setCustomProperty(TAG, "1")
+        proj.addMapLayer(lyr, False)
+        root.insertLayer(0, lyr)
+    return wl
+
+
+def remove_layers():
+    proj = QgsProject.instance()
+    ids = [l.id() for l in proj.mapLayers().values() if l.customProperty(TAG) == "1"]
+    proj.removeMapLayers(ids)
+    return len(ids)
+
+
+def zoom_to(iface, layer):
+    if layer is None:
+        return
+    canvas = iface.mapCanvas()
+    xf = QgsCoordinateTransform(layer.crs(), canvas.mapSettings().destinationCrs(), QgsProject.instance())
+    rect = xf.transformBoundingBox(layer.extent())
+    rect.scale(1.15)
+    canvas.setExtent(rect)
+    canvas.refresh()
+
+
+def zoom_to_wedges(iface, recs):
+    """Centre the map on a group of wedges (one site) and flash them all."""
+    if not recs:
+        return
+    canvas = iface.mapCanvas()
+    src = QgsCoordinateReferenceSystem("EPSG:4326")
+    geoms = []
+    for rec in recs:
+        pts = core.wedge_points(rec["lon"], rec["lat"], rec["azimuth"], rec["beam_width"], core.RADIUS_DEG)
+        geoms.append(QgsGeometry.fromPolygonXY([[QgsPointXY(x, y) for x, y in pts]]))
+    union = QgsGeometry.unaryUnion(geoms)
+    g2 = QgsGeometry(union)
+    g2.transform(QgsCoordinateTransform(src, canvas.mapSettings().destinationCrs(), QgsProject.instance()))
+    box = g2.boundingBox()
+    box.scale(4.0)
+    canvas.setExtent(box)
+    canvas.refresh()
+    try:
+        canvas.flashGeometries(geoms, src)
+    except Exception:
+        pass
+
+
+def zoom_to_wedge(iface, rec):
+    """Centre the map on one wedge and flash it."""
+    canvas = iface.mapCanvas()
+    src = QgsCoordinateReferenceSystem("EPSG:4326")
+    pts = core.wedge_points(rec["lon"], rec["lat"], rec["azimuth"], rec["beam_width"], core.RADIUS_DEG)
+    geom = QgsGeometry.fromPolygonXY([[QgsPointXY(x, y) for x, y in pts]])
+    g2 = QgsGeometry(geom)
+    g2.transform(QgsCoordinateTransform(src, canvas.mapSettings().destinationCrs(), QgsProject.instance()))
+    box = g2.boundingBox()
+    box.scale(4.0)
+    canvas.setExtent(box)
+    canvas.refresh()
+    try:
+        canvas.flashGeometries([geom], src)
+    except Exception:
+        pass

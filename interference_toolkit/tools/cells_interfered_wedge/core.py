@@ -1,0 +1,415 @@
+"""Matching and wedge logic for the RFI wedge tool.
+
+Pure Python, no QGIS imports, so it can be tested outside QGIS.
+"""
+import csv
+import io
+import math
+import os
+import re
+from collections import Counter
+
+DEFAULT_COLS = {
+    "w_cell": "CellName_NORFS",
+    "w_days": "Days >-105",
+    "w_bcf": "BCF Name",
+    "w_town": "Town",
+    "w_territory": "TERR.PROV.TOWN",
+    "w_remarks": "Remarks",
+    "m_key1": "Transceiver Name",
+    "m_key2": "Cell Name",
+    "m_key3": "Valid Cell Name",
+    "m_key4": "U2000 Cell Name w/o 4RFS",
+    "m_band": "LTE Band",
+    "m_azimuth": "Azimuth",
+    "m_coverage": "Coverage Type",
+    "m_lat": "Latitude",
+    "m_lon": "Longitude",
+}
+
+# Everything below is fixed on purpose: it is exactly what the Model Designer model does.
+DEFAULT_SETTINGS = {"min_days": 4}          # the model's only parameter besides the two files
+RADIUS_DEG = 0.00065                        # wedge_buffer(..., 0.00065, 0) in EPSG:4326 (about 72 m)
+OUTDOOR = "outdoor"                         # lower(trim("Coverage Type")) = 'outdoor'
+WIDTH_STD, WIDTH_TWIN, WIDTH_QUAD = 60.0, 35.0, 20.0     # Beam width step of the model
+# the model's Set layer style step; the plugin also looks for wedge_style.qml next to its own files
+STYLE_QML = os.path.join(os.path.expanduser("~"), "Downloads", "QGIS", "RFI Interference Model", "wedge_style.qml")
+
+ATTR_HEADERS = [
+    "BCF Name", "Town", "Territory", "Cell Name", "Cell name w/out 4RFS",
+    "Band", "Days >-105", "Remarks", "Coverage Type", "Azimuth",
+    "Latitude", "Longitude",
+]
+
+BEAM_STD = "Standard"
+BEAM_TWIN = "Twin (L/R)"
+BEAM_QUAD = "Quad (LC/RC)"
+
+TAG_RE = re.compile(r"-[LR]C?(\d+)$")
+NON_ALNUM_RE = re.compile(r"[^A-Z0-9]")
+QUAD_RE = re.compile(r"-[LR]C\d+$")
+TWIN_RE = re.compile(r"-[LR]\d+$")
+
+
+def _norm_header(h):
+    return re.sub(r"\s+", " ", str(h).strip()).lower()
+
+
+class Table:
+    def __init__(self, headers, rows):
+        self.headers = headers
+        self.rows = rows
+        self._map = {}
+        for h in headers:
+            self._map.setdefault(_norm_header(h), h)
+
+    def col(self, wanted):
+        """Return the real header matching `wanted` (ignores case/extra spaces)."""
+        if not wanted:
+            return None
+        return self._map.get(_norm_header(wanted))
+
+
+def _decode(raw):
+    for enc in ("utf-8-sig", "cp1252"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            pass
+    return raw.decode("latin-1")
+
+
+def _split_line(line, delim):
+    try:
+        return next(csv.reader([line], delimiter=delim))
+    except (StopIteration, csv.Error):
+        return []
+
+
+def find_header(lines, wanted, scan=25):
+    """Index of the header line. With `wanted` it is the first line that holds all those names, so extra
+    lines above the header (the 'header lines to discard' of the delimited text dialog) are skipped."""
+    want = {_norm_header(w) for w in (wanted or []) if w}
+    if want:
+        for idx, line in enumerate(lines[:scan]):
+            for delim in (",", ";", "\t"):
+                if want <= {_norm_header(c) for c in _split_line(line, delim)}:
+                    return idx
+    for idx, line in enumerate(lines[:scan]):      # no match: first line that looks like a table row
+        if line.strip() and max(line.count(d) for d in ",;\t") >= 2:
+            return idx
+    return 0
+
+
+def read_table(path, skip=None, wanted=None, tick=None):
+    """skip = lines to discard before the header (None = find the header automatically).
+    If the header is not where `skip` says, the header is searched for instead."""
+    with open(path, "rb") as f:
+        text = _decode(f.read())
+    lines = text.splitlines()
+    if not lines:
+        raise ValueError("File is empty: %s" % path)
+    want = {_norm_header(w) for w in (wanted or []) if w}
+    start = find_header(lines, wanted) if skip is None else max(0, int(skip))
+    if skip is not None and want and start < len(lines):
+        d0 = max(",;\t", key=lines[start].count)
+        if not want <= {_norm_header(c) for c in _split_line(lines[start], d0)}:
+            start = find_header(lines, wanted)
+    if start >= len(lines):
+        raise ValueError("Header line %d is past the end of the file: %s" % (start + 1, path))
+    delim = max(",;\t", key=lines[start].count)
+    reader = csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=delim)
+    headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
+    total, out = len(lines) - start, []
+    for n, r in enumerate(reader):
+        if tick is not None and n % 1500 == 0:
+            tick(n, total)
+        if not any((c or "").strip() for c in r):
+            continue
+        d = {}
+        for h, v in zip(headers, r):
+            d.setdefault(h, (v or "").strip())
+        out.append(d)
+    t = Table(headers, out)
+    t.skipped = start
+    return t
+
+
+def to_float(v):
+    if v is None:
+        return None
+    s = str(v).strip()
+    if not s:
+        return None
+    if "," in s and "." not in s:
+        s = s.replace(",", ".")
+    try:
+        f = float(s)
+    except ValueError:
+        return None
+    if math.isnan(f) or math.isinf(f):
+        return None
+    return f
+
+
+def to_int(v):
+    f = to_float(v)
+    return int(f) if f is not None else None
+
+
+def make_key(value):
+    """Same rule as the model: drop the L/R/LC/RC tag, keep only A-Z and 0-9."""
+    if value is None:
+        return None
+    v = str(value).strip()
+    if not v:
+        return None
+    v = TAG_RE.sub(r"-\1", v.upper())
+    v = NON_ALNUM_RE.sub("", v)
+    return v or None
+
+
+def beam_type(names):
+    up = [(n or "").upper().strip() for n in names]
+    if any(QUAD_RE.search(n) for n in up):
+        return BEAM_QUAD
+    if any(TWIN_RE.search(n) for n in up):
+        return BEAM_TWIN
+    return BEAM_STD
+
+
+def wedge_points(cx, cy, azimuth, width, radius, step=4.0):
+    """Closed ring for a wedge (azimuth = centre, degrees clockwise from north)."""
+    start = azimuth - width / 2.0
+    n = max(2, int(math.ceil(width / step)))
+    pts = [(cx, cy)]
+    for i in range(n + 1):
+        a = math.radians(start + width * i / n)
+        pts.append((cx + radius * math.sin(a), cy + radius * math.cos(a)))
+    pts.append((cx, cy))
+    return pts
+
+
+class NullCB:
+    """Do-nothing progress callback, so the pipeline also runs without a window."""
+
+    def begin(self, key):
+        pass
+
+    def tick(self, done, total):
+        pass
+
+    def end(self, key, detail="", data=None):
+        pass
+
+    def skip(self, key, detail=""):
+        pass
+
+    def log(self, msg):
+        pass
+
+
+# (key, title, what the step does)
+STEP_DEFS = [
+    ("read_w", "Read weekly CSV", "Load the weekly interference file"),
+    ("read_m", "Read masterlist CSV", "Load the masterlist"),
+    ("days", "Filter by days", "Keep cells interfered for the minimum days"),
+    ("keys", "Build lookup keys", "Drop L/R/LC/RC tags, keep letters and digits"),
+    ("l1", "Lookup 1", "Match remaining cells on this column"),
+    ("l2", "Lookup 2", "Match remaining cells on this column"),
+    ("l3", "Lookup 3", "Match remaining cells on this column"),
+    ("l4", "Lookup 4", "Match remaining cells on this column"),
+    ("merge", "Merge matches", "One row per matched cell or beam"),
+    ("outdoor", "Outdoor filter", "Keep Outdoor cells that have azimuth, latitude and longitude"),
+    ("beams", "Detect beam types", "Standard, twin (L/R) or quad (LC/RC)"),
+    ("wedges", "Build wedge shapes", "Draw each sector as a polygon"),
+    ("save", "Save files", "CSV tables and GeoPackage"),
+    ("layers", "Add to map", "Group, style and zoom"),
+]
+
+
+def run_pipeline(weekly, master, cols, settings, cb=None):
+    cb = cb or NullCB()
+
+    def need(table, key, label):
+        h = table.col(cols[key])
+        if h is None:
+            raise ValueError(
+                "%s column '%s' not found. Headers found: %s"
+                % (label, cols[key], ", ".join(table.headers[:30])))
+        return h
+
+    w_cell = need(weekly, "w_cell", "Weekly")
+    w_days = need(weekly, "w_days", "Weekly")
+    m_az = need(master, "m_azimuth", "Masterlist")
+    m_cov = need(master, "m_coverage", "Masterlist")
+    m_lat = need(master, "m_lat", "Masterlist")
+    m_lon = need(master, "m_lon", "Masterlist")
+
+    w_bcf, w_town, w_terr, w_rem = [weekly.col(cols[k]) for k in
+                                    ("w_bcf", "w_town", "w_territory", "w_remarks")]
+    m_bcf, m_town, m_terr, m_rem = [master.col(cols[k]) for k in
+                                    ("w_bcf", "w_town", "w_territory", "w_remarks")]
+    m_band = master.col(cols["m_band"])
+    m_u2000 = master.col(cols["m_key4"])
+    m_first = master.col(cols["m_key1"])
+    key_hdr = {pos: master.col(cols["m_key%d" % pos]) for pos in (1, 2, 3, 4)}
+    if not any(key_hdr.values()):
+        raise ValueError("None of the masterlist lookup columns were found.")
+
+    # 1) days filter
+    cb.begin("days")
+    kept = []
+    n = len(weekly.rows)
+    for i, r in enumerate(weekly.rows):
+        d = to_int(r.get(w_days))
+        if d is not None and d >= settings["min_days"]:
+            kept.append((r, d))
+        if i % 150 == 0:
+            cb.tick(i, n)
+    cb.end("days", "%d of %d rows kept (days >= %d)" % (len(kept), n, settings["min_days"]),
+           {"total": n, "kept": len(kept)})
+
+    # 2) lookup keys
+    cb.begin("keys")
+    remaining = [(w, d, make_key(w.get(w_cell))) for w, d in kept]
+    index = {pos: {} for pos in (1, 2, 3, 4) if key_hdr[pos]}
+    total_m = len(master.rows)
+    for i, m in enumerate(master.rows):
+        for pos, ix in index.items():
+            k = make_key(m.get(key_hdr[pos]))
+            if k:
+                ix.setdefault(k, []).append(m)
+        if i % 150 == 0:
+            cb.tick(i, total_m)
+    cb.end("keys", "%d weekly keys, %d masterlist rows indexed" % (len(remaining), total_m),
+           {"weekly_keys": len(remaining), "master_rows": total_m})
+
+    # 3) one pass per lookup column, each only sees what the last pass could not match
+    hits, lookups = [], []
+    for pos in (1, 2, 3, 4):
+        key = "l%d" % pos
+        h = key_hdr[pos]
+        if h is None:
+            cb.skip(key, "column '%s' not found" % cols["m_key%d" % pos])
+            lookups.append({"pos": pos, "name": cols["m_key%d" % pos],
+                            "found": False, "matched": 0})
+            continue
+        cb.begin(key)
+        ix, still, matched = index[pos], [], 0
+        total = len(remaining)
+        for i, (w, d, k) in enumerate(remaining):
+            rows = ix.get(k) if k else None
+            if rows:
+                hits.append((w, d, rows, pos - 1))
+                matched += 1
+            else:
+                still.append((w, d, k))
+            if i % 60 == 0:
+                cb.tick(i, total)
+        remaining = still
+        lookups.append({"pos": pos, "name": h, "found": True, "matched": matched})
+        cb.end(key, "%d matched, %d still waiting" % (matched, len(still)),
+               {"pos": pos, "name": h, "matched": matched, "left": len(still)})
+    unmatched = [w for w, _, _ in remaining]
+
+    # 4) merge into one row per matched beam
+    cb.begin("merge")
+    pairs = [(w, d, m, pi) for w, d, rows, pi in hits for m in rows]
+    matched_cells = len({w.get(w_cell, "") for w, _, _, _ in pairs})
+    cb.end("merge", "%d rows from %d cells" % (len(pairs), matched_cells),
+           {"rows": len(pairs), "cells": matched_cells})
+
+    # 5) outdoor filter + coordinate check
+    cb.begin("outdoor")
+    labels = {OUTDOOR}
+
+    def pick(w, m, wh, mh):
+        v = w.get(wh, "") if wh else ""
+        if not v and mh:
+            v = m.get(mh, "")
+        return v
+
+    table_rows, candidates, other, bad_coords = [], [], 0, 0
+    total = len(pairs)
+    for i, (w, d, m, pi) in enumerate(pairs):
+        cov = (m.get(m_cov) or "").strip()
+        table_rows.append([
+            pick(w, m, w_bcf, m_bcf), pick(w, m, w_town, m_town),
+            pick(w, m, w_terr, m_terr), m.get(key_hdr[2], "") if key_hdr[2] else "",
+            w.get(w_cell, ""),
+            m.get(m_band, "") if m_band else "",
+            d, pick(w, m, w_rem, m_rem), cov,
+            m.get(m_az, ""), m.get(m_lat, ""), m.get(m_lon, ""),
+        ])
+        if cov.lower() not in labels:
+            other += 1
+        else:
+            az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
+            if az is None or lat is None or lon is None:
+                bad_coords += 1
+            else:
+                candidates.append((w, d, m, pi, cov, az, lat, lon))
+        if i % 60 == 0:
+            cb.tick(i, total)
+    cb.end("outdoor", "%d outdoor, %d indoor/other%s" % (
+        len(candidates), other,
+        (", %d bad coordinates" % bad_coords) if bad_coords else ""),
+        {"outdoor": len(candidates), "other": other, "bad": bad_coords})
+
+    # 6) beam types and widths
+    cb.begin("beams")
+    key_cols = [h for h in (key_hdr[1], key_hdr[2], key_hdr[3], key_hdr[4]) if h]
+    widths = {BEAM_STD: WIDTH_STD, BEAM_TWIN: WIDTH_TWIN, BEAM_QUAD: WIDTH_QUAD}
+    wedges = []
+    beam_counts, band_counts = Counter(), Counter()
+    total = len(candidates)
+    for i, (w, d, m, pi, cov, az, lat, lon) in enumerate(candidates):
+        bt = beam_type([m.get(h) for h in key_cols])
+        beam_counts[bt] += 1
+        band = m.get(m_band, "") if m_band else ""
+        band_counts[band or "(blank)"] += 1
+        wedges.append({
+            "cell": w.get(w_cell, ""), "bcf": pick(w, m, w_bcf, m_bcf),
+            "transceiver": m.get(m_first, "") if m_first else "",
+            "cell_name": m.get(key_hdr[2], "") if key_hdr[2] else "",
+            "valid_name": m.get(key_hdr[3], "") if key_hdr[3] else "",
+            "u2000_name": m.get(m_u2000, "") if m_u2000 else "",
+            "coverage_type": cov,
+            "band": band, "days": d, "azimuth": az % 360, "lat": lat, "lon": lon,
+            "beam_type": bt, "beam_width": widths[bt],
+            "matched_by": pi + 1, "coverage": cov,
+        })
+        if i % 60 == 0:
+            cb.tick(i, total)
+    cb.end("beams", "%d standard, %d twin, %d quad" % (
+        beam_counts.get(BEAM_STD, 0), beam_counts.get(BEAM_TWIN, 0),
+        beam_counts.get(BEAM_QUAD, 0)), dict(beam_counts))
+
+    stats = {
+        "weekly_total": len(weekly.rows), "weekly_kept": len(kept),
+        "matched_cells": matched_cells,
+        "unmatched_cells": len({w.get(w_cell, "") for w in unmatched}),
+        "unmatched_rows": len(unmatched),
+        "table_rows": len(table_rows), "wedges": len(wedges),
+        "indoor_other": other, "bad_coords": bad_coords,
+    }
+    return {
+        "stats": stats,
+        "lookups": lookups,
+        "beam_counts": dict(beam_counts),
+        "band_counts": dict(band_counts),
+        "table_rows": table_rows,
+        "unmatched": unmatched,
+        "unmatched_cell_col": w_cell, "unmatched_bcf_col": w_bcf, "unmatched_days_col": w_days,
+        "weekly_headers": weekly.headers,
+        "wedges": wedges,
+    }
+
+
+def write_csv(path, headers, rows):
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(headers)
+        for r in rows:
+            w.writerow(r)

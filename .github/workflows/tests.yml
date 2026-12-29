@@ -1,0 +1,67 @@
+# Runs the plugin in real QGIS on every pull request. release.yml runs it again before a release.
+name: Tests
+
+on:
+  pull_request:
+    paths: [interference_toolkit/**, tests/**, scripts/**, CHANGELOG.md, .github/workflows/**]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a newer push replaces the older run
+
+jobs:
+  qgis:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: QGIS 3.44, image: "qgis/qgis:3.44-noble", themes: light dark }
+          - { name: QGIS 3.22 (oldest supported), image: "ubuntu:22.04", themes: light }
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install QGIS
+        if: startsWith(matrix.image, 'ubuntu')
+        env: { DEBIAN_FRONTEND: noninteractive }
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends qgis python3-qgis xvfb xauth >/dev/null
+
+      - name: Build the ZIP and read the changelog
+        run: |
+          python3 scripts/release_notes.py
+          cp "$(python3 scripts/build_zip.py)" /tmp/plugin.zip
+
+      - name: Source finder on invented networks
+        run: for s in 0 1 2 3; do python3 tests/source_finder_check.py 1 $s; done
+
+      - name: Use every tool in QGIS (${{ matrix.themes }})
+        shell: bash
+        env: { T_ZIP: /tmp/plugin.zip }
+        run: |
+          mkdir -p out; export TMPDIR=$PWD/out
+          pids=()
+          for theme in ${{ matrix.themes }}; do bash tests/run.sh $theme >out/$theme.txt 2>&1 & pids+=($!); done
+          failed=0
+          for p in "${pids[@]}"; do wait "$p" || failed=1; done
+          for f in out/*.txt; do echo "== $f"; cat "$f"; done
+          exit $failed
+
+      - name: Keep the logs and screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failed-${{ matrix.themes == 'light' && 'qgis-3.22' || 'qgis-3.44' }}
+          path: |
+            out/**/*.txt
+            out/**/*.png
+          retention-days: 7

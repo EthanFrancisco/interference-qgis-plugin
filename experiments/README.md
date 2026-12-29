@@ -12,6 +12,7 @@ Where a limit had to be chosen, it was chosen on some networks and tested on oth
 | `wide_area.py` | What if a whole area goes bad on one band? | Locate showed false spots up to 1.2.6, fixed in 1.3.0. Locate also warns about it now ([#3](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/3)) |
 | `day_pattern.py` | Do cells with one source go bad on the same days? | Clear with 28 days, too little with 7 |
 | `four_weeks.py city` | Does that find sources Locate misses? | Yes, if sources switch off now and then ([#4](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/4)) |
+| `search_area.py` | How large should the circle around a Locate spot be? | 800 m held 99% of the sources, in 28% of the area of 1500 m. Fitting it to each spot was worse ([#16](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/16)) |
 | `where_to_start.py` | Can the levels tell a fault at the site from an outside source? | **No.** Saying "start at the site" was right 84% of the time in a city, but 81% of all cells were at the site anyway. "Hunt outside" was right 44% of the time |
 | `wrong_masterlist.py` | How much do swapped azimuths hurt Locate? | Little: with 10% of masts wrong it found 57% of sources instead of 61%. With 30% wrong, 43% |
 

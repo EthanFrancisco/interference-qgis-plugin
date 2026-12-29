@@ -390,9 +390,7 @@ def file_circle(layer, date):
     week, year = date.weekNumber()
     week_name = WEEK_FORMAT.format(year, week)
 
-    node = root.findLayer(layer.id())
-    if node is not None:
-        node.parent().removeChildNode(node)
+    old = root.findLayer(layer.id())
 
     dt_group = root.findGroup(SCHEDULE_GROUP)
     if dt_group is None:
@@ -406,7 +404,12 @@ def file_circle(layer, date):
     if day_group is None:
         day_group = week_group.addGroup(text)
 
+    if old is not None and old.parent() is day_group:
+        return
     day_group.addLayer(layer)
+    # only now, because QGIS deletes a layer that leaves the layer tree
+    if old is not None:
+        old.parent().removeChildNode(old)
 
 
 def cleanup_groups():

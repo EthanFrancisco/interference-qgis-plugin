@@ -8,6 +8,7 @@
 - *Locate* needs about 40% less time for its search and finds the same places.
 - Choosing a territory, province or town is about twice as quick, and going back to one that was chosen before does not read the map layers again.
 - QGIS no longer stops for up to half a second at a time while the wedges run and while *Locate* searches in the background. The *Wedges* page is ready when the run ends.
+- A click goes before the search now. On Windows a site card could take more than a second to open while *Locate* was searching.
 
 ## 1.9.0 (2026-12-30)
 

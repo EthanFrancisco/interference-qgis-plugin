@@ -13,6 +13,8 @@ import time
 from qgis.core import QgsProject, QgsProviderRegistry
 from qgis.PyQt.QtCore import QTimer
 
+from .turns import goes_first
+
 SIGNALS = ("attributeValueChanged", "featureAdded", "featureDeleted", "geometryChanged", "dataChanged", "updatedFields",
            "subsetStringChanged", "dataSourceChanged", "afterRollBack", "afterCommitChanges")
 MAX_AGE = 60.0            # seconds, for layers without a local file: nothing tells when someone else changes those
@@ -48,6 +50,7 @@ class Slices:
         self.timer.stop()
         self.steps = self.done = None
 
+    @goes_first
     def turn(self, seconds=0.01):
         steps, done, end = self.steps, self.done, time.monotonic() + seconds
         try:
@@ -139,6 +142,7 @@ class LayerCache:
         entry = self._entry(layer)
         return layer.id(), entry.stamp, entry.read
 
+    @goes_first
     def get(self, layer, name, build):
         entry = self._entry(layer)
         if name not in entry.values:
@@ -170,6 +174,7 @@ class LayerCache:
             self.timer.timeout.connect(self._work)
         self.timer.start(25)
 
+    @goes_first
     def _work(self):
         if not self.queue:
             self.timer.stop()
@@ -237,6 +242,7 @@ def heavy_start():
     global _busy, _interval
     if not _busy:
         gc.disable()
+        gc.unfreeze()
         _interval = sys.getswitchinterval()
         sys.setswitchinterval(0.0005)
     _busy += 1
@@ -250,5 +256,6 @@ def heavy_end():
     global _busy
     _busy = max(0, _busy - 1)
     if not _busy:
+        gc.freeze()                           # else each look goes over the cells of the run that are still in memory
         gc.enable()
         sys.setswitchinterval(_interval)

@@ -64,6 +64,7 @@ One code base runs on both. In new code:
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Never give each item a table of its own in a GeoPackage. QGIS looks at every table for every layer it opens, so 160 circles took 9 seconds to open. All circles are rows of one table, and each layer has a filter on `circle_id`.
+- Python runs one thread at a time, and on Windows a click waits up to 15 ms for each row it reads while a background task computes. So put `@goes_first` from `turns.py` on what a click calls, and loop over long lists in the background with `in_turns()`. To see this on Linux, set the time in `heavy_start()` to 0.015.
 - Read a layer that the search needs later before the search starts (`LAYERS.read()`). While a background task runs, each row that Python reads from a layer waits for its turn.
 - Write to the file of the circles only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
 

@@ -15,6 +15,7 @@ from .history import History
 from .layer_cache import LAYERS, heavy
 from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
+from .turns import goes_first
 from .ui import motion
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
@@ -58,15 +59,18 @@ class InterferenceToolkit:
         """Another tool, to hand it work. None if it did not load, so always check."""
         return self.by_folder.get(folder)
 
+    @goes_first
     def show_site(self, bcf, name=""):
         """Someone clicked a site, in any tool: show its card above the page."""
         if self.card is not None:
             self.card.show_site(bcf, name)
 
+    @goes_first
     def refresh_site(self):
         if self.card is not None:
             self.card.refresh()
 
+    @goes_first
     def get_ready(self):
         """Read the saved weeks in small pieces while QGIS has nothing to do, so the Weeks page opens at once."""
         if self.history.damaged:
@@ -116,6 +120,7 @@ class InterferenceToolkit:
         self.territory.choose_town(town)
         self.territory_changed()
 
+    @goes_first
     def territory_changed(self):
         if not self.when_ready("areas", self.territory_changed):
             return
@@ -144,6 +149,7 @@ class InterferenceToolkit:
     def project_opened(self, *args):
         self.territory.apply()                # it may have been saved by someone of another territory
 
+    @goes_first
     def week_saved(self):
         """A weekly run was added to the history."""
         self.idle.start(25)

@@ -375,7 +375,11 @@ def copy_test(T,sc,P):
     P.removeMapLayer(of('KEEP0').id()); c.ask_back=tick(['KEEP0']); c.bring_back(); pump(.5); q=of('KEEP0'); s=M.circle_state(q) if q else {}
     ok('a deleted circle comes back',q is not None and s['visit']=='Visited' and s['note']=='Booster off' and s['date']==text and abs(s['radius']-1500)<=2 and abs(s['lon']-122)<1e-4 and abs(s['lat']-17)<1e-4 and seen[-1]['KEEP0'].startswith('Removed'),s)
     # the file of the circles is damaged while the project is closed
-    P.write(); path=M.circles_file(); P.clear(); pump(.5); data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100)); [os.remove(path+x) for x in ('-wal','-shm') if os.path.exists(path+x)]
+    P.write(); path=M.circles_file(); P.clear(); pump(.5); t=time.time()
+    while time.time()-t<150:         # QGIS keeps the file open for a minute, and Windows does not let go of an open file
+        try: [os.remove(path+x) for x in ('-wal','-shm') if os.path.exists(path+x)]; break
+        except PermissionError: pump(2)
+    data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100))
     from qgis.PyQt.QtWidgets import QPushButton
     def reopen(answer):              # QGIS asks what to do with layers it cannot open
         pressed=[]
@@ -533,6 +537,16 @@ def main():
     p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.isfile(p) and os.path.getsize(p)>1000,(c.status.text(),os.path.isfile(p) and os.path.getsize(p))); open(OUT+'/cut.xlsx','wb').write(open(p,'rb').read()[:900]); ok('a cut workbook is noticed',M.broken_xlsx(p)=='' and 'not complete, 900 bytes' in M.broken_xlsx(OUT+'/cut.xlsx'),M.broken_xlsx(OUT+'/cut.xlsx'))
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
+    # work in the background waits for a click, also when the click waits for something itself, but not for ever
+    import threading; from interference_toolkit import turns; done=[0]; stop=[0]
+    def work():
+        for _ in turns.in_turns(iter(int,1),1):
+            done[0]+=1; time.sleep(.001)
+            if stop[0]: return
+    th=threading.Thread(target=work); th.start(); time.sleep(.1); free=done[0]
+    @turns.goes_first
+    def click(): time.sleep(.05); n=done[0]; time.sleep(.3); held=done[0]-n; time.sleep(1.2); return held,done[0]-n
+    held,later=click(); stop[0]=1; th.join(3); ok('a click goes first',free>5 and held<=1 and later>5 and not th.is_alive(),(free,held,later))
     # names that differ only in symbols or capitals keep their own circle, and a failed save keeps the old one
     names=('TOWN-A 1','TOWN A-1','town a 1'); mine=lambda n:[l for l in QgsProject.instance().mapLayers().values() if l.customProperty('circle_site')==n]
     for i,n in enumerate(names): c.make_circle(n,QgsPointXY(121+i*.1,17),QDate(2026,12,30))

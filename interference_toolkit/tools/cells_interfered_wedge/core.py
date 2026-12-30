@@ -15,6 +15,7 @@ from collections import Counter
 
 from ...history import pack
 from ...territory import Area, parse, split_place
+from ...turns import empty, in_turns
 
 DEFAULT_COLS = {
     "w_cell": "CellName_NORFS",
@@ -669,7 +670,7 @@ def cell_levels(weekly, master, cols=None):
     read_area = territory_reader(weekly, master, cols)
     keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
     index = [{} for _ in keys]
-    for m in master.rows:
+    for m in in_turns(master.rows):
         for ix, h in zip(index, keys):
             k = make_key(m.get(h))
             if k:
@@ -678,7 +679,7 @@ def cell_levels(weekly, master, cols=None):
     health, values = health_columns(weekly, levels), {}
     cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
     no_province, sample = 0, ""               # the same for the province
-    for r in weekly.rows:
+    for r in in_turns(weekly.rows):
         k = make_key(r.get(w_cell))
         days = to_int(r.get(w_days))
         if k is None or days is None:
@@ -715,6 +716,8 @@ def cell_levels(weekly, master, cols=None):
         })
     if values:
         add_drops(cells, values)
+    for ix in index:                          # leaving this to Python stops the window for a moment
+        empty(ix)
     dates = header_dates(levels)
     return cells, {"levels": levels, "health": health if values else [], "no_territory": "%d|%s" % (unknown, example) if unknown else "",
                    "no_province": "%d|%s" % (no_province, sample) if no_province else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}

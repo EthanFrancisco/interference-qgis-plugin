@@ -8,6 +8,7 @@ from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
 from ...layer_cache import heavy_end, heavy_start
+from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
 
@@ -66,8 +67,10 @@ class SearchTask(QgsTask):
 
     def run(self):
         from . import core
+        core.turns = in_turns
 
         def tick(n, total):
+            give_way()
             if self.isCanceled():
                 raise Cancelled()
             self.setProgress(10 + 70.0 * n / max(1, total))
@@ -75,7 +78,7 @@ class SearchTask(QgsTask):
         try:
             cells, self.week, daily, self.problem = self.prepare()
             usable = []
-            for c in cells:
+            for c in in_turns(cells):
                 if c["outdoor"] and c["azimuths"]:
                     level = c["level"]
                     if level is None:
@@ -92,6 +95,7 @@ class SearchTask(QgsTask):
             result = core.find_sources(usable, tick, raised=raised)
 
             def tick_pattern(n, total):
+                give_way()
                 if self.isCanceled():
                     raise Cancelled()
                 self.setProgress(80 + 20.0 * n / max(1, total))

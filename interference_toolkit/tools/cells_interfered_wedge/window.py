@@ -501,6 +501,8 @@ class WedgeWindow(QWidget):
     def _overall(self, key, frac):
         pass
 
+    stopped = Cancelled                       # what tick() raises after Cancel
+
     def begin(self, key):
         self._cur = key
         self._t_step = time.monotonic()

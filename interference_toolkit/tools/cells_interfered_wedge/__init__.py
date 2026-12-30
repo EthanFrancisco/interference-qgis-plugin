@@ -2,7 +2,8 @@
 import datetime
 
 from qgis.core import QgsProject
-from qgis.PyQt.QtWidgets import QAction
+from qgis.PyQt.QtCore import QEventLoop
+from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS
 from . import core, layers
@@ -50,10 +51,10 @@ class CellsInterferedWedgeTool:
         sites = self.host.tool("site_circles")
         if sites is not None and layer is not None:
             sites.use_wedges(layer)
-        if self.page.isVisible():
-            self.page.refresh()
-        elif layer is not None:               # it fills itself when it is opened
-            LAYERS.warm(layer, "wedges", self.read_wedges)
+        if layer is not None:                 # now, because reading goes slowly once the search has begun
+            LAYERS.read(layer, "wedges", self.read_wedges, self.breath)
+        self.page.refresh()                   # also when it is closed, so it opens at once
+        self.breath()
         history = self.host.history
         layer_id = layer.id() if layer is not None else ""
 
@@ -76,6 +77,11 @@ class CellsInterferedWedgeTool:
         finder = self.host.tool("source_finder")
         if finder is not None:
             finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read)))
+
+    def breath(self):
+        """Let the windows draw between two steps of a run."""
+        QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
+        return True
 
     def week_known(self, layer_id, week, read):
         """The week of a run is saved, so the list can show the impact of its sites."""

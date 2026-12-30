@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.11.0 (2026-12-30)
+## 1.9.2 (2026-12-30)
 
 A review of the whole plugin before it is shared: every page in light and dark, the texts, and the code.
 

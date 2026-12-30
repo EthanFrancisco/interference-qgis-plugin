@@ -386,6 +386,20 @@ def list_test(T,sc,P):
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
+def route_test(T,sc,P):
+    """The road route of a day, and visited circles on the map."""
+    from interference_toolkit.tools.site_circles import site_circles as M
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups(); day=QDate(2027,2,1)
+    for i in (2,0,1): c.make_circle('ROAD%d'%i,QgsPointXY(120.5+i*.1,-16),day,500)
+    c.refresh_schedule(); sel=c.selected_circles; c.selected_circles=lambda:M.circle_layers()[:1]; opened=[]; real=M.QDesktopServices.openUrl; M.QDesktopServices.openUrl=lambda u:opened.append(bytes(u.toEncoded()).decode())
+    c.open_maps(); c.copy_maps(); M.QDesktopServices.openUrl=real; link=QApplication.clipboard().text()
+    from urllib.parse import urlsplit,parse_qs
+    q={k:v[0] for k,v in parse_qs(urlsplit(link).query).items()}; lon=lambda t:round(float(t.split(',')[1]),3)
+    ok('road route in Google Maps',opened==[link] and '|' not in link and set(q)=={'api','origin','destination','waypoints','travelmode'} and lon(q['waypoints'])==120.6 and {lon(q['origin']),lon(q['destination'])}=={120.5,120.7} and q['origin'].startswith('-16.0') and '3 circle(s)' in c.status.text(),(opened,c.status.text()))
+    many=M.maps_link([QgsPointXY(120+i*.1,16) for i in range(14)]); one=M.maps_link([QgsPointXY(120,16)]); ok('long and short routes',many.count('%7C')==8 and len(many)<2048 and 'origin' not in one and 'destination=16.000000%2C120.000000' in one,(many,one))
+    lay=M.circle_layers()[0]; pen=lambda:lay.renderer().symbol().symbolLayer(0).strokeStyle(); a=pen(); c.selected_circles=lambda:[lay]; c.set_visit('Visited'); b=pen(); c.set_visit('Ongoing'); d=pen()
+    lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.DotLine); c.set_visit('Visited'); e=pen(); lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.SolidLine); c.refresh_schedule(); f=pen(); c.selected_circles=sel
+    S_=Qt.PenStyle; ok('visited circles are dashed',(a,b,d,e,f)==(S_.SolidLine,S_.DashLine,S_.SolidLine,S_.DotLine,S_.DashLine),(a,b,d,e,f)); M.zoom_to_layers(M.circle_layers()); pump(1.5); shot(iface.mainWindow(),'dashed')
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -556,6 +570,7 @@ def main():
     overdue_test(T,sc,P)
     list_test(T,sc,P)
     copy_test(T,sc,P)
+    route_test(T,sc,P)
     ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

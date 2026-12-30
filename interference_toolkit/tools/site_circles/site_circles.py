@@ -8,8 +8,8 @@ import traceback
 from urllib.parse import quote, unquote
 
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QEventLoop
-from qgis.PyQt.QtCore import QTimer, QVariant
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtCore import QTimer, QUrl, QVariant
+from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
 from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar
@@ -743,6 +743,30 @@ def set_circle_color(lyr, qcolor):
         iface.layerTreeView().refreshLayerSymbology(lyr.id())
 
 
+def show_visit(lyr):
+    """A visited circle has a dashed line, so the map shows what is done.
+    The colour is taken: it follows the basemap."""
+    renderer = lyr.renderer()
+    getter = getattr(renderer, 'symbol', None)
+    sym = getter() if getter is not None else None
+    if sym is None:
+        return
+    done = lyr.customProperty('visit_status') == 'Visited'
+    old, new = Qt.PenStyle.SolidLine, Qt.PenStyle.DashLine
+    if not done:
+        old, new = new, old
+    changed = False
+    for i in range(sym.symbolLayerCount()):
+        sl = sym.symbolLayer(i)
+        # any other line was chosen by hand and stays
+        if hasattr(sl, 'setStrokeStyle') and sl.strokeStyle() == old:
+            sl.setStrokeStyle(new)
+            changed = True
+    if changed:
+        lyr.triggerRepaint()
+        iface.layerTreeView().refreshLayerSymbology(lyr.id())
+
+
 def current_circle_color():
     kind = basemap_kind()
     if kind == 'osm':
@@ -884,6 +908,22 @@ def plan_day(recs):
         km += hav_km(pts[-1], start) * ROAD_FACTOR
     hrs = km / AVG_SPEED_KMH if AVG_SPEED_KMH else 0.0
     return ordered, km, hrs
+
+
+MAPS_STOPS = 11         # Google Maps takes a start, nine stops and an end
+
+
+def maps_link(points):
+    """A link to the driving route through these points (WGS 84), in this order."""
+    spots = ['%.6f,%.6f' % (p.y(), p.x()) for p in points[:MAPS_STOPS]]
+    parts = [('destination', spots[-1])]
+    if len(spots) > 1:
+        parts.insert(0, ('origin', spots[0]))
+    if len(spots) > 2:
+        parts.append(('waypoints', '|'.join(spots[1:-1])))
+    parts.append(('travelmode', 'driving'))
+    return ('https://www.google.com/maps/dir/?api=1&'
+            + '&'.join(k + '=' + quote(v, safe='') for k, v in parts))
 
 
 def day_summary(ordered):
@@ -1400,6 +1440,12 @@ class SiteCirclesPanel(QWidget):
         self.act_route = self.make_action('Play route', self.play_route)
         self.act_route.setToolTip('Show the visiting order of the selected '
                                   'day on the map')
+        self.act_maps = self.make_action('Open route in Google Maps',
+                                         self.open_maps)
+        self.act_maps.setToolTip('The driving route of the selected day on '
+                                 'real roads, in your browser')
+        self.act_maps_copy = self.make_action('Copy the Google Maps link',
+                                              self.copy_maps)
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
 
@@ -1430,7 +1476,14 @@ class SiteCirclesPanel(QWidget):
         edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         bar.addWidget(edit_btn)
 
-        bar.addAction(self.act_route)
+        route_menu = QMenu(self)
+        for a in (self.act_route, self.act_maps, self.act_maps_copy):
+            route_menu.addAction(a)
+        route_btn = QToolButton()
+        route_btn.setText('Route')
+        route_btn.setMenu(route_menu)
+        route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        bar.addWidget(route_btn)
         bar.addAction(self.act_list)
         cl.addWidget(bar)
         self.visit_bar = StackBar()     # planned, ongoing, visited
@@ -1556,6 +1609,8 @@ class SiteCirclesPanel(QWidget):
         menu.addAction(self.act_delete)
         menu.addSeparator()
         menu.addAction(self.act_route)
+        menu.addAction(self.act_maps)
+        menu.addAction(self.act_maps_copy)
         menu.addAction(self.act_list)
         circles = self.selected_circles()
         if len(circles) == 1:
@@ -2058,6 +2113,7 @@ class SiteCirclesPanel(QWidget):
         style['outline_color'] = current_circle_color()
         style['outline_width'] = OUTLINE_WIDTH
         circle.renderer().setSymbol(QgsFillSymbol.createSimple(style))
+        show_visit(circle)
 
         project.addMapLayer(circle, False)
         file_circle(circle, date)
@@ -2243,6 +2299,7 @@ class SiteCirclesPanel(QWidget):
             self.busy_step()
             recs = []
             for clyr in circles:
+                show_visit(clyr)        # circles of an older version
                 site, dt = circle_info(clyr)
                 if circle_shape(clyr).isEmpty():     # its file is damaged or gone
                     self.busy_step()
@@ -2669,6 +2726,7 @@ class SiteCirclesPanel(QWidget):
             lyr.setCustomProperty('visit_status', kept.get('visit', 'Planned'))
             lyr.setCustomProperty('visit_logged', kept.get('logged', ''))
             lyr.setCustomProperty('visit_note', kept.get('note', ''))
+            show_visit(lyr)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
         return True
@@ -2707,6 +2765,7 @@ class SiteCirclesPanel(QWidget):
                 lyr.setCustomProperty('visit_logged', '')
             else:
                 lyr.setCustomProperty('visit_logged', stamp)
+            show_visit(lyr)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
         self.refresh_schedule()
@@ -2718,26 +2777,58 @@ class SiteCirclesPanel(QWidget):
                                    lyr.crs())
         motion.play(motion.Pulses(spots, VISIT_COLORS[status], 0.3))
 
-    def play_route(self):
-        """Zoom to one day and run through its circles in visiting order."""
+    def day_stops(self):
+        """(day, its circles in visiting order) for the selected day."""
         days = self.selected_days()
         if not days:
             self.status.setText('Select a day or one of its circles in the '
                                 'Schedule tab first.')
-            return
+            return None, []
         if self.sched_dirty:
             self.refresh_schedule()
         day = sorted(days, key=day_key)[0]
         plan = (self.sched_data or {'plans': {}})['plans'].get(day)
-        if plan is None:
+        return day, plan['ordered'] if plan else []
+
+    def play_route(self):
+        """Zoom to one day and run through its circles in visiting order."""
+        day, stops = self.day_stops()
+        if not stops:
             return
-        stops = plan['ordered']
         zoom_to_layers([r['layer'] for r in stops])
         motion.stop()
         motion.play(motion.Route(motion.to_map(
             [r['center'] for r in stops], WGS)), 0.4, always=True)
         self.status.setText(
             day + ': ' + ' > '.join(r['site'] for r in stops))
+
+    def day_link(self):
+        """(link, what to say) for the selected day, or None."""
+        day, stops = self.day_stops()
+        if not stops:
+            return None
+        points = [r['center'] for r in stops]
+        start = start_point()
+        if start is not None:
+            points.insert(0, start)
+        text = day + ', ' + str(len(stops)) + ' circle(s) in visiting order'
+        if len(points) > MAPS_STOPS:
+            text += ('. Google Maps takes ' + str(MAPS_STOPS)
+                     + ' places, so the last '
+                     + str(len(points) - MAPS_STOPS) + ' are left out')
+        return maps_link(points), text
+
+    def open_maps(self):
+        link = self.day_link()
+        if link is not None:
+            QDesktopServices.openUrl(QUrl(link[0], QUrl.ParsingMode.StrictMode))
+            self.status.setText('Opened in Google Maps: ' + link[1] + '.')
+
+    def copy_maps(self):
+        link = self.day_link()
+        if link is not None:
+            QApplication.clipboard().setText(link[0])
+            self.status.setText('Copied the Google Maps link: ' + link[1] + '.')
 
     def edit_note(self):
         layers = self.selected_circles()

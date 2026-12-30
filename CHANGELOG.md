@@ -1,5 +1,14 @@
 # Changelog
 
+## Next version
+
+### Added
+- **The route of a day on real roads** (*Sites > Schedule > Route > Open route in Google Maps*). It opens the driving route through the circles of the day, in visiting order. *Copy the Google Maps link* is for sending it to the driver. The link holds the coordinates of the circles, and no names.
+- **Visited circles have a dashed line**, so the map shows what is done. The colour still follows the basemap. A line style you chose yourself stays.
+
+### Changed
+- *Play route* moved into the new *Route* menu above the schedule.
+
 ## 1.7.0 (2026-12-30)
 
 ### Added

@@ -1,5 +1,12 @@
 # Changelog
 
+## Next version
+
+### Added
+- **Circles past their date** (*Sites > Schedule*). A button says how many circles are past their date and not marked Visited, and gives all of them one new date.
+- The *Wedges* page names the columns of the weekly file that were used for the dBm levels and the Health Index, so a wrong guess can be seen.
+- *Export table* checks a new Excel file. When it is not complete, you get a message and a CSV instead.
+
 ## 1.5.1 (2026-12-30)
 
 ### Changed
@@ -27,7 +34,7 @@ ethan's picks from the second round of ideas.
 - Impact compares the bad days of a cell with its own good days. A cell without a good day is compared with the clean cells on its band. The plugin reads from the file whether a high Health Index is good or bad.
 - The day pattern needs the daily levels of every cell, which are saved from this version on. To use it at once, add the files of the last three weeks with *Weeks > Add older weeks*, then run the newest week. The newest five weeks are kept.
 - On invented networks with four weeks, Locate found 71% of the sources that matter in cities (58% before) and 24% in towns (7% before). All 60 places from the day pattern were right. Sources that are on nearly every day are still missed, and rural areas gain nothing. It has not been checked on real weeks.
-- All three were only tried on invented data. At the size of a real run, the day pattern makes the search in the background about 35 s longer.
+- All three were only tried on invented data. At the size of a real run, the day pattern makes the search in the background 35 to 45 s longer.
 
 ## 1.4.1 (2026-12-30)
 

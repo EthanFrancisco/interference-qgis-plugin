@@ -593,6 +593,18 @@ def add_drops(cells, values):
     return high_is_good
 
 
+def what_was_read(info):
+    """One line on the columns that were used, so that a wrong guess can be seen."""
+    def span(headers):
+        used = [h for h in headers if h]
+        return "%d days (%s to %s)" % (len(used), used[0], used[-1]) if len(used) > 1 else "1 day (%s)" % used[0]
+    levels, health = info["levels"], info["health"]
+    text = "Columns used: dBm levels of %s" % span(levels) if levels else "No daily dBm levels were found in the weekly file"
+    if health:
+        return text + ", Health Index of %s." % span(health)
+    return text + (". No Health Index was found for the same days, so there is no impact." if levels else ", so there is no impact.")
+
+
 def coverage_of(found, header):
     """'outdoor', 'indoor', or whatever else the masterlist rows of a cell say. '' when they say nothing."""
     texts = [(m.get(header) or "").strip() for m in found]
@@ -659,4 +671,4 @@ def cell_levels(weekly, master, cols=None):
     if values:
         add_drops(cells, values)
     dates = header_dates(levels)
-    return cells, {"levels": levels, "health": bool(values), "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}
+    return cells, {"levels": levels, "health": health if values else [], "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}

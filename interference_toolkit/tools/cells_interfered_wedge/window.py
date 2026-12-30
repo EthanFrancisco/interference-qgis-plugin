@@ -17,6 +17,7 @@ from qgis.core import QgsSettings
 from qgis.utils import iface
 
 from ... import territory
+from ...exports import broken_xlsx
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
 from . import core, layers
@@ -213,7 +214,10 @@ def write_xlsx(path, sheet, heads, rows):
         code = getattr(QgsVectorFileWriter, "NoError", None)
         if code is None:
             code = QgsVectorFileWriter.WriterError.NoError
-        return (res[0] == code), str(res[1])
+        if res[0] != code:
+            return False, str(res[1])
+        problem = broken_xlsx(path)
+        return not problem, problem
     except Exception as e:
         return False, str(e)
 

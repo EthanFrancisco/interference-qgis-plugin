@@ -5,15 +5,13 @@
 
 The roads are OpenStreetMap, as published by the Overture Maps Foundation. RELEASE is one of the
 folders in https://overturemaps-us-west-2.s3.amazonaws.com/?prefix=release/&delimiter=/ (they keep the
-last two). It downloads about 700 MB and takes a few minutes. The layout of the file is read by
-interference_toolkit/tools/site_circles/roads.py, so change VERSION in both when it changes.
+last two). It downloads about 700 MB and takes a few minutes. The file is written and read by
+interference_toolkit/tools/site_circles/roadpack.py.
 """
 import hashlib
 import os
-import sqlite3
 import sys
 import time
-import zlib
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -25,10 +23,14 @@ import shapely
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-VERSION = 1
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "interference_toolkit", "tools", "site_circles"))
+import roadpack  # noqa: E402
+
+SOURCE = "OpenStreetMap contributors (ODbL), by Overture Maps Foundation"
 CELL = 0.05                     # degrees, the size of one tile
 GRID = 1e5                      # coordinates are whole numbers of 0.00001 degree, about a metre
-SMOOTH = 0.00004                # leave out bends smaller than this, in degrees
+STEP = 2                        # and are written in steps of so many of them
+SMOOTH = 0.00008                # leave out bends smaller than this, in degrees
 WEST, EAST, SOUTH, NORTH = 116.5, 127.0, 4.4, 21.3
 LEAST_KM = 10                   # a piece of road network that is not joined to the rest must be this long
 # the order is the order of size: classes up to roads.py LOCAL are used only near the start and the end
@@ -101,9 +103,13 @@ def ways(rules):
 
 
 def cut(job):
-    """Roads as pieces between junctions: (from, to, class, ways, metres, coordinates)."""
+    """Roads as pieces between junctions, in arrays: from, to, class, ways, metres, points of each, coordinates."""
     table, junctions = job
     out = []
+    ends = pc.list_flatten(table["connectors"]).combine_chunks().field("connector_id").unique().to_pylist()
+    codes = np.array([number(e) for e in ends], np.int64)
+    junctions = set(codes[np.isin(codes, junctions)].tolist())
+    del ends, codes
     lines = shapely.from_wkb(table["geometry"].to_numpy(zero_copy_only=False))
     ids, classes = table["id"].to_pylist(), table["class"].to_pylist()
     joins, rules = table["connectors"].to_pylist(), table["access_restrictions"].to_pylist()
@@ -135,33 +141,29 @@ def cut(job):
         for a, b in zip(order, order[1:]):
             piece = shapely.get_coordinates(shapely.simplify(shapely.linestrings(xy[a:b + 1]), SMOOTH))
             out.append((cuts[a], cuts[b], CLASSES.index(classes[i]), ahead + 2 * back, along[b] - along[a],
-                        np.rint(piece * GRID).astype(np.int32)))
-    return out
-
-
-def pack(*arrays):
-    return zlib.compress(b"".join(a.tobytes() for a in arrays), 9)
+                        np.rint(piece * GRID / STEP).astype(np.int32)))
+    a, b, kind, way, metres, lines = zip(*out)
+    return (np.array(a), np.array(b), np.array(kind, np.uint8), np.array(way, np.uint8), np.array(metres),
+            np.array([len(q) for q in lines]), np.concatenate(lines))
 
 
 def build(table, target, release):
     # a junction is where more than two ends of road meet; anything else is only a point along one road
-    seen = {}
     ends = pc.list_flatten(table["connectors"]).combine_chunks()
     names, at = ends.field("connector_id"), ends.field("at").to_numpy(zero_copy_only=False)
     codes = names.dictionary_encode()
     weight = np.where((at <= 0) | (at >= 1), 1, 2)
     count = np.bincount(codes.indices.to_numpy(), weights=weight)
     many = codes.dictionary.filter(pa.array(count > 2)).to_pylist()
-    junctions = frozenset(number(n) for n in many)
-    del seen, codes, names, ends
-    size = len(table) // 16 + 1
-    with ProcessPoolExecutor(4) as pool:
-        pieces = [p for part in pool.map(cut, [(table.slice(i, size), junctions) for i in range(0, len(table), size)])
-                  for p in part]
-    print("pieces of road:", len(pieces), flush=True)
-    a, b = np.array([p[0] for p in pieces]), np.array([p[1] for p in pieces])
-    kind, way = np.array([p[2] for p in pieces], np.uint8), np.array([p[3] for p in pieces], np.uint8)
-    metres = np.array([p[4] for p in pieces])
+    junctions = np.array(sorted(number(n) for n in many), np.int64)
+    del codes, names, ends, many
+    size = len(table) // 24 + 1
+    # two at a time and only arrays, because the computers of GitHub have little memory
+    with ProcessPoolExecutor(2) as pool:
+        parts = list(pool.map(cut, [(table.slice(i, size), junctions) for i in range(0, len(table), size)]))
+    a, b, kind, way, metres, counts, xy = (np.concatenate(p) for p in zip(*parts))
+    del parts, table
+    print("pieces of road:", len(a), flush=True)
     nodes, idx = np.unique(np.concatenate((a, b)), return_inverse=True)
     a, b = idx[:len(a)], idx[len(a):]
     # keep only places from which every other place of the same network can be reached and left again
@@ -176,56 +178,68 @@ def build(table, target, release):
     net = rank[net]
     keep = np.nonzero(same & (net[a] > 0))[0]
     print("networks:", len(order), " longest, km:", np.round(km[order[:6]]), " left out: %.1f%%" % (100 * (1 - metres[keep].sum() / metres.sum())), flush=True)
-    # places in the order of their tiles, so a number tells the tile
-    spot = np.zeros((len(nodes), 2), np.int32)
-    for i in keep:
-        spot[a[i]], spot[b[i]] = pieces[i][5][0], pieces[i][5][-1]
-    used = np.unique(np.concatenate((a[keep], b[keep])))
-    per = int(CELL * GRID)
-    tile = (spot[:, 1] // per) * 10000 + spot[:, 0] // per
-    used = used[np.lexsort((spot[used, 0], tile[used]))]
-    new = np.full(len(nodes), -1)
-    new[used] = np.arange(len(used))
-    keep = keep[np.argsort(tile[a[keep]], kind="stable")]
-    own, other = tile[a[keep]], tile[b[keep]]
-    ea, eb = new[a[keep]], new[b[keep]]
-    if os.path.exists(target):
-        os.remove(target)
-    db = sqlite3.connect(target)
-    db.execute("PRAGMA page_size=4096")
-    db.execute("CREATE TABLE info (name TEXT PRIMARY KEY, value TEXT)")
-    db.executemany("INSERT INTO info VALUES (?,?)", [
-        ("version", str(VERSION)), ("release", release), ("cell", str(per)),
-        ("source", "OpenStreetMap contributors (ODbL), by Overture Maps Foundation")])
-    db.execute("CREATE TABLE tile (id INTEGER PRIMARY KEY, node INTEGER, nodes INTEGER, road INTEGER, roads INTEGER, more INTEGER, links BLOB, lines BLOB)")
-    tiles = np.unique(tile[used])
-    by_node = tile[used]
-    crossing = np.nonzero(own != other)[0]
-    crossing = crossing[np.argsort(other[crossing], kind="stable")]
-    for t in tiles:
-        n0, n1 = np.searchsorted(by_node, t), np.searchsorted(by_node, t, "right")
-        r0, r1 = np.searchsorted(own, t), np.searchsorted(own, t, "right")
-        c0, c1 = np.searchsorted(other[crossing], t), np.searchsorted(other[crossing], t, "right")
-        rows = np.concatenate((np.arange(r0, r1), crossing[c0:c1]))         # its own roads, then those that come in
-        src = keep[rows]
-        links = pack(spot[used[n0:n1]].T.astype("<i4"), rows[r1 - r0:].astype("<i4"), ea[rows].astype("<i4"),
-                     eb[rows].astype("<i4"), np.minimum(metres[src] * 10, 4e9).astype("<u4"), net[a[src]].astype("<u2"),
-                     kind[src], way[src])
-        shapes = [pieces[i][5] for i in keep[r0:r1]]
-        if shapes:
-            size = np.array([len(s) for s in shapes], "<u4")
-            first = np.array([s[0] for s in shapes], "<i4")
-            steps = np.concatenate([np.diff(s, axis=0) for s in shapes]).astype("<i4")
-            small = np.clip(steps, -32767, 32767)
-            assert (small == steps).all(), "a straight piece of road of more than 0.3 degrees"
-            lines = pack(size, first.T, small.T.astype("<i2"))
+    # merge what the coarser steps put on one spot, then put the roads in the order of a drive
+    held = np.zeros(len(a), bool)
+    held[keep] = True
+    xy, counts = xy[np.repeat(held, counts)].astype(np.int64), counts[keep]
+    start = np.concatenate(([0], np.cumsum(counts)))
+    order, turned, back, moves = walk(xy[start[:-1]], xy[start[1:] - 1], kind[keep])
+    out, kinds, ways, nets = [], [], [], []
+    last = np.zeros((1, 2), np.int64)
+    for n, (i, turn) in enumerate(zip(order, turned)):
+        if i < 0:                           # a step to another network, from the end of the road before it
+            line = np.concatenate((last, moves[n][None]))
+            row = (roadpack.MOVE, 0, 0)
         else:
-            lines = b""
-        db.execute("INSERT INTO tile VALUES (?,?,?,?,?,?,?,?)", (int(t), int(n0), int(n1 - n0), int(r0), int(r1 - r0), int(c1 - c0), links, lines))
-    db.commit()
-    db.execute("VACUUM")
-    db.close()
-    print("tiles:", len(tiles), " places:", len(used), " roads:", len(keep), " size: %.1f MB" % (os.path.getsize(target) / 1e6))
+            line = xy[start[i]:start[i + 1]]
+            w = int(way[keep[i]])
+            if turn:
+                line, w = line[::-1], (0, 2, 1, 3)[w]
+            row = (int(kind[keep[i]]), w, int(net[a[keep[i]]]))
+        out.append(line)
+        last = line[-1:]
+        kinds.append(row[0]), ways.append(row[1]), nets.append(row[2])
+    whole = np.concatenate(out)
+    sizes = roadpack.pack(target, whole[:, 0], whole[:, 1], np.array([len(q) for q in out]), np.array(kinds), np.array(ways),
+                          np.array(nets), np.array(back), STEP, {"release": release, "source": SOURCE})
+    print("roads:", len(keep), " points:", len(whole), " bytes:", sizes, " size: %.1f MB" % (os.path.getsize(target) / 1e6))
+
+
+def walk(first, last, kind):
+    """The order in which to write the roads, so that most begin where the one before it ends.
+
+    (roads, turned round, how many roads back the start is, {place in the list: first road}). -1 is a move."""
+    n = len(first)
+    code = np.concatenate((first, last))
+    code = (code[:, 1] << 32) + code[:, 0]
+    places, at = np.unique(code, return_inverse=True)
+    by = np.argsort(at, kind="stable")
+    begin = np.searchsorted(at[by], np.arange(len(places) + 1)).tolist()
+    roads, a, b, kinds = (by % n).tolist(), at[:n].tolist(), at[n:].tolist(), kind.tolist()
+    pos, used = begin[:-1], bytearray(n)
+    order, turned, back, moves = [], [], [], {}
+    for road in range(n):
+        if used[road]:
+            continue
+        moves[len(order)] = road
+        order.append(-1), turned.append(False), back.append(0)
+        stack = [(a[road], len(order))]     # places with roads left, and how long the list was on arrival
+        while stack:
+            here, came = stack[-1]
+            while pos[here] < begin[here + 1] and used[roads[pos[here]]]:
+                pos[here] += 1
+            left = [r for r in roads[pos[here]:begin[here + 1]] if not used[r]]
+            if not left:
+                stack.pop()
+                continue
+            same = kinds[order[-1]] if order[-1] >= 0 else None
+            pick = next((r for r in left if kinds[r] == same), left[0])
+            used[pick] = 1
+            turn = a[pick] != here
+            back.append(len(order) - came)
+            order.append(pick), turned.append(turn)
+            stack.append((a[pick] if turn else b[pick], len(order)))
+    return order, turned, back, {k: first[r] for k, r in moves.items()}
 
 
 if __name__ == "__main__":
@@ -234,10 +248,10 @@ if __name__ == "__main__":
     raw = target + ".download"
     if not os.path.exists(raw):
         files = [f.path for f in store().get_file_info(pafs.FileSelector(BUCKET % release))]
-        with ProcessPoolExecutor(4) as pool:
+        with ProcessPoolExecutor(2) as pool:
             jobs = [j for part in pool.map(parts_with_data, files) for j in part]
             pq.write_table(pa.concat_tables(pool.map(download, jobs)), raw)
         print("downloaded in %.0f s" % (time.time() - start), flush=True)
-    build(pq.read_table(raw).combine_chunks(), target, release)
+    build(pq.read_table(raw), target, release)
     os.remove(raw) if "--keep" not in sys.argv else None
     print("%.0f s" % (time.time() - start))

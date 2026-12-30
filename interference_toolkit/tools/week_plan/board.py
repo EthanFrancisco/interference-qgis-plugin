@@ -360,6 +360,13 @@ class Board(QDockWidget):
         share = card["weekdays"][n] if day and card.get("weekdays") and card["visit"] != "Visited" else None
         return "quiet on " + DAYS[n] if share is not None and share < QUIET else ""
 
+    def roads_learned(self):
+        """Distances by road were looked up: other km, and maybe another order."""
+        if self.isVisible() and not self.busy:
+            text = self.status.text()
+            self.refresh()
+            self.tell(text)
+
     def card(self, record, **more):
         """What the board needs to know about a circle or a suggestion."""
         cells = sum(v[0] for v in record["bcf_info"].values())
@@ -474,10 +481,10 @@ class Board(QDockWidget):
             column.addItem(item)
 
     @staticmethod
-    def sum_up(stops):
+    def sum_up(stops, ask=True):
         if not stops:
             return [], 0.0, 0.0, 0, []
-        ordered, km, hours = sc.plan_day(stops)
+        ordered, km, hours = sc.plan_day(stops, ask)
         keys, info = sc.day_summary(ordered)
         return ordered, km, hours, len(keys), sc.limit_flags(len(ordered), len(keys), km, hours)
 
@@ -486,7 +493,7 @@ class Board(QDockWidget):
         today = QDate.currentDate().toString("yyyy-MM-dd")
         days = {c.day: self.stops[c.day] for c in self.columns[1:6] if c.day >= today}
         waiting = [self.cards[self.columns[0].item(i).data(KEY)] for i in range(self.columns[0].count())]
-        plan = planner.spread(waiting, days, lambda stops: not self.sum_up(stops)[4])
+        plan = planner.spread(waiting, days, lambda stops: not self.sum_up(stops, False)[4])
         spots = []
         for day, cards in plan.items():
             for c in cards:

@@ -8,6 +8,10 @@ on:
         description: Also time every action on a network of real size
         type: boolean
         default: false
+      roads:
+        description: Install the ZIP with roads, the one colleagues get
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,12 +21,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  roads:
+    if: inputs.roads
+    uses: ./.github/workflows/roads.yml
+
   qgis:
+    needs: roads
+    if: ${{ !cancelled() && needs.roads.result != 'failure' }}
     name: QGIS LTR on Windows
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        if: inputs.roads
+        with: { name: roads, path: roads-file }
 
       - name: Install QGIS
         shell: pwsh
@@ -33,7 +47,11 @@ jobs:
       - name: Use every tool in QGIS
         shell: pwsh
         run: |
-          $zip = python scripts/build_zip.py
+          if ("${{ inputs.roads }}" -eq "true") {
+            $env:T_ROADS = "1"
+            $zip = python scripts/build_zip.py roads-file/philippines.roads .
+          } else { $zip = python scripts/build_zip.py }
+          Get-Item $zip | Format-Table Name, Length
           try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "The screen keeps its size: $_" }
           tests/run_windows.ps1 $zip
 

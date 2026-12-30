@@ -6,6 +6,16 @@
 - **The best day to visit.** Some sources are off on certain weekdays, and then a drive test finds nothing. The site card now says on which weekdays a site was quiet in the last four saved weeks. *Fill the week* in *Plan my week* gives such a site a day on which it is usually bad, and a card on a quiet day says so in orange. It needs a weekly file with dates in its headers, and starts with the next wedge run. Older weeks join in with *Add older weeks*.
 - **In a row**, a column on the *Weeks* page: in how many saved weeks in a row the site was interfered. Sort by it to find the stubborn ones.
 
+## 1.10.0 (2026-12-30)
+
+### Added
+- **The roads can come with the plugin.** There are two ZIPs now. `interference_toolkit-1.10.0-with-roads.zip` (about 10 MB) has the roads inside and needs no other step: use it for a first install. The small ZIP is for updates. At the first start the plugin unpacks them in the background, a few seconds, to the QGIS profile (50 MB there). So an update never loses them, and newer roads in a later ZIP replace older ones. *Route > Add roads* stays for a file of your own.
+- **The road file is 10 MB instead of 57**, with the same roads. Only bends smaller than about 9 m are left out: on 250 invented trips the km changed by 0.4% in the middle and 4% at most.
+- **The visiting order of a day follows the real roads**, on the *Schedule* tab and the *Plan my week* board. The order is the quickest one, not the shortest, and the km and hours beside it are by road too. Distances are looked up in the background and remembered, so a new day shows the estimate first (straight distance x 1.3). The estimate stays without roads, on a day with more than 12 circles, and where no road is found.
+
+### Changed
+- **No daily km limit.** Driving far no longer marks a day as over the limit or keeps a site out of *Fill the week*. The km are only information. The limits of 5 sites and 40 sources a day stay. `MAX_KM_PER_DAY` in `site_circles.py` brings a km limit back.
+
 ## 1.9.2 (2026-12-30)
 
 A review of the whole plugin before it is shared: every page in light and dark, the texts, and the code.

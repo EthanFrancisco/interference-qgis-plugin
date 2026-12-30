@@ -20,6 +20,7 @@ from qgis.PyQt.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QLineEdit
 from qgis.PyQt.QtWidgets import QMessageBox, QPushButton, QSpinBox
 from qgis.PyQt.QtWidgets import QTabWidget, QTableWidget, QTableWidgetItem
 from qgis.PyQt.QtWidgets import QTreeWidget, QTreeWidgetItem
+from qgis.PyQt.QtWidgets import QTreeWidgetItemIterator
 from qgis.PyQt.QtWidgets import QVBoxLayout, QWidget
 from qgis.core import *
 from qgis.gui import QgsMapToolIdentify
@@ -84,13 +85,14 @@ IGNORE_KEYWORDS = ['road', 'overlay']
 # None = no fixed start, the route simply links the circles of the day.
 START_LATLON = None
 RETURN_TO_START = False          # add the drive back to the start point
+# used while there is no road file, and where no road is found:
 ROAD_FACTOR = 1.3                # straight-line km x this = road km
 AVG_SPEED_KMH = 30.0             # used for the estimated drive hours
 
 # ---- daily limits (0 = no limit). These are guesses, set your own ---
 MAX_SITES_PER_DAY = 5
 MAX_SOURCES_PER_DAY = 40
-MAX_KM_PER_DAY = 120
+MAX_KM_PER_DAY = 0               # the team doesn't limit km, they are only shown
 MAX_HOURS_PER_DAY = 0
 
 # ---- interference priority -----------------------------------------
@@ -863,18 +865,38 @@ def start_point():
     return None
 
 
-def best_route(points):
-    """Visiting order (list of indexes) with the shortest total drive."""
+DRIVES = {}                      # 'now': the roads, while the plugin is loaded
+
+
+def gaps(points, ask=True):
+    """way(p, q) -> (km, hours) between these points: by road when the roads
+    of all of them are known, else an estimate from the straight distance."""
+    table = DRIVES['now'].table(points, ask) if 'now' in DRIVES else None
+
+    def way(p, q):
+        known = table(p, q) if table is not None else None
+        if known is not None:
+            return known
+        km = hav_km(p, q) * ROAD_FACTOR
+        return km, km / AVG_SPEED_KMH if AVG_SPEED_KMH else 0.0
+    return way
+
+
+def best_route(points, way):
+    """Visiting order (list of indexes) with the quickest total drive."""
     n = len(points)
     if n <= 1:
         return list(range(n))
     start = start_point()
+
+    def cost_of(a, b):
+        return way(a, b)[1 if AVG_SPEED_KMH else 0]
     dist = []
     for a in points:
-        dist.append([hav_km(a, b) for b in points])
+        dist.append([cost_of(a, b) for b in points])
     d_start = None
     if start is not None:
-        d_start = [hav_km(start, p) for p in points]
+        d_start = [cost_of(start, p) for p in points]
 
     def cost(order):
         total = d_start[order[0]] if d_start else 0.0
@@ -914,32 +936,26 @@ def best_route(points):
     return order
 
 
-def route_legs(pts):
-    legs = []
-    start = start_point()
-    for i, p in enumerate(pts):
-        if i == 0:
-            legs.append(hav_km(start, p) if start is not None else 0.0)
-        else:
-            legs.append(hav_km(pts[i - 1], p))
-    return legs
-
-
-def plan_day(recs):
-    """Orders a day's circle records and returns (ordered, km, hours)."""
+def plan_day(recs, ask=True):
+    """Orders a day's circle records and returns (ordered, km, hours).
+    ask=False doesn't look up roads, for days that are only tried out."""
     centers = [r['center'] for r in recs]
-    order = best_route(centers)
-    ordered = [recs[i] for i in order]
-    pts = [r['center'] for r in ordered]
-    legs = route_legs(pts)
-    for n, r in enumerate(ordered):
-        r['order'] = n + 1
-        r['leg_km'] = legs[n] * ROAD_FACTOR
-    km = sum(legs) * ROAD_FACTOR
     start = start_point()
-    if RETURN_TO_START and start is not None and pts:
-        km += hav_km(pts[-1], start) * ROAD_FACTOR
-    hrs = km / AVG_SPEED_KMH if AVG_SPEED_KMH else 0.0
+    way = gaps(centers + ([start] if start is not None else []), ask)
+    ordered = [recs[i] for i in best_route(centers, way)]
+    km = hrs = 0.0
+    last = start
+    for n, r in enumerate(ordered):
+        leg = way(last, r['center']) if last is not None else (0.0, 0.0)
+        r['order'] = n + 1
+        r['leg_km'] = leg[0]
+        km += leg[0]
+        hrs += leg[1]
+        last = r['center']
+    if RETURN_TO_START and start is not None and ordered:
+        leg = way(last, start)
+        km += leg[0]
+        hrs += leg[1]
     return ordered, km, hrs
 
 
@@ -1477,7 +1493,9 @@ class SiteCirclesPanel(QWidget):
         self.act_route = self.make_action('Play route', self.play_route)
         self.act_route.setToolTip('Run through the selected day on the map, '
                                   'in visiting order')
-        self.drives = Drives()
+        self.drives = DRIVES['now'] = Drives()
+        self.drives.learned_more = self.roads_learned
+        self.drives.settle()
         self.act_roads = self.make_action('Add roads...', self.add_roads)
         self.act_roads.setToolTip('Choose the file philippines.roads once. '
                                   'Play route then follows the roads, also '
@@ -2451,6 +2469,30 @@ class SiteCirclesPanel(QWidget):
         if board is not None:
             board.week_saved()
 
+    def roads_learned(self):
+        """The distances by road are there: new order, km and limits, from
+        what was read already. What is selected stays selected."""
+        data = self.sched_data
+        if data is not None and not self.sched_dirty:
+            for p in data['plans'].values():
+                p['ordered'], p['km'], p['hrs'] = plan_day(p['ordered'])
+                p['flags'] = limit_flags(len(p['ordered']), len(p['keys']),
+                                         p['km'], p['hrs'])
+            tags = {tree_tag(i) for i in self.tree.selectedItems()}
+            text = self.status.text()
+            place = self.tree.verticalScrollBar().value()
+            self.render_schedule()
+            walk = QTreeWidgetItemIterator(self.tree)
+            while walk.value():
+                if tree_tag(walk.value()) in tags:
+                    walk.value().setSelected(True)
+                walk += 1
+            self.tree.verticalScrollBar().setValue(place)
+            self.status.setText(text)
+        board = self.host.tool('week_plan')
+        if board is not None:
+            board.board.roads_learned()
+
     def fill_week_filter(self, weeks):
         combo = self.f_week
         current = combo.currentData()
@@ -3362,6 +3404,9 @@ class SiteCirclesTool:
                 canvas.unsetMapTool(tool)
         self.panel.progress.cancel()
         self.panel.drives.stop()
+        self.panel.drives.forget_pairs()
+        self.panel.drives.stop_setup()
+        DRIVES.clear()
         self.action.deleteLater()
         self.panel = None
         SC.clear()

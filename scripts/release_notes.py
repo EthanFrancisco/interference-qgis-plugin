@@ -14,4 +14,4 @@ with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as f:
 if not found or not found.group(1).strip():
     sys.exit("CHANGELOG.md has no section for version %s" % version)
 print(found.group(1).strip())
-print("\nIn QGIS: Plugins > Manage and Install Plugins > Install from ZIP, then choose the ZIP below.")
+print("\nIn QGIS: Plugins > Manage and Install Plugins > Install from ZIP, then choose the ZIP below. New here: take the one with roads (about 10 MB). Updating: the small one is enough, your roads stay.")

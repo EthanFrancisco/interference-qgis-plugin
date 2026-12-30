@@ -32,7 +32,7 @@
 
 ## To decide
 
-- **Daily limits and priority levels.** Site Circles uses 5 sites, 40 sources and 120 km a day, High from 10 cells and Medium from 3. These were first guesses.
+- **Daily limits and priority levels.** Site Circles uses 5 sites (confirmed) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
 
 ## To check
 
@@ -52,7 +52,8 @@ These came up while Site Circles was being planned.
 
 - ~~Show the visit state on the map~~: done, visited circles are dashed, in the version after 1.7.0
 - ~~The route of a day on real roads~~: done with a Google Maps link in 1.8.0, and *Play route* follows the roads in 1.9.0
-- Use road distances for the visiting order and the daily km limit, instead of straight distance x 1.3
+- ~~Use road distances for the visiting order, instead of straight distance x 1.3~~: done, in 1.10.0
+- ~~Roads inside the plugin, so colleagues only install one file~~: done, in 1.10.0
 - ~~Flag overdue circles and move them to a new date together~~: done, in the version after 1.5.0
 - Show sources that no circle covers yet
 - Source checklist for each circle: found, not found, cleared
@@ -83,6 +84,6 @@ Tried and dropped: telling a fault at the site from an outside source by levels 
 
 | Idea | State |
 |---|---|
-| Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in the version after 1.9.2. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
+| Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in the version after 1.10.0. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
 | Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Proposed to ethan, waits for which figures the lead wants |
-| Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in the version after 1.9.2 |
+| Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in the version after 1.10.0 |

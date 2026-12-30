@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 (2026-12-30)
+
+The speed test now has the size of a real run: about 225,000 cells in the weekly file and 390,000 rows in the masterlist, which is almost twice the masterlist of before. The network is invented. The plugin stayed quick, and one thing was made quicker.
+
+### Changed
+- Choosing a territory while the wedge window is open takes 0.1 to 0.2 s, it was 0.25 to 0.45 s.
+
+### Good to know, measured in QGIS 3.34 on Linux
+- A weekly run takes 9 to 10 s and stops QGIS for less than half a second at a time. Locate then searches in the background for 40 to 50 s, and QGIS can be used meanwhile.
+- With the masterlist CSV itself as the Sites layer, the first search takes 14 s and *Select inside* 2.3 s. A GeoPackage with one row for each site takes 1 s and 0.01 s.
+
 ## 1.4.0 (2026-12-30)
 
 ### Added

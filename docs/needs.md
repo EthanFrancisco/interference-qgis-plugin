@@ -17,7 +17,7 @@
 | Plan my week: spread the best circles over the days, drag to adjust | Done in 1.3.0 |
 | Proof of fix: did the cells recover after a visit, with a one-page PDF | Done in 1.3.0 |
 | Tests and releases that run by themselves on GitHub | Done: see [Development](development.md) |
-| No lag with a real run of 206,700 cells | Done in 1.2.6, and in 1.3.1 for the pages of 1.3.0. Measured with `tests/speed.sh` before each release that touches it |
+| No lag with a real run of about 225,000 cells and a masterlist of 390,000 rows | Done in 1.2.6, and in 1.3.1 for the pages of 1.3.0. Measured with `tests/speed.sh` before each release that touches it |
 | Remove a saved week that was a mistake | Done in 1.3.4 |
 | Keep the map where it is after a wedge run | Done in 1.3.4 |
 | Choose a territory, T1 to T5, so each colleague sees only their own. HUA and MGS stay together | Done in 1.4.0 |

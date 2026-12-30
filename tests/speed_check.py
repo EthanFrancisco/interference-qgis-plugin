@@ -491,6 +491,12 @@ def main():
     settle()
     d.text_box.setPlainText("TOWN012")
     act("Search all fields of the sites", d.search, 1.5)
+    from interference_toolkit.layer_cache import LAYERS
+    for node in d.layers():
+        LAYERS._entry(node.layer()).values.pop("text", None)
+    d.text_box.setPlainText("TOWN013")
+    pump(6)
+    act("Search all fields, read while typing", d.search, 1.5)
     say("   ", d.status.text())
     d.text_box.setPlainText("\n".join("BCF_PROV_TOWN%03d_%05d" % (i % 120, i) for i in range(0, 3000, 30)))
     act("Search 100 names", d.search, 1.5)

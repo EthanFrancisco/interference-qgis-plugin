@@ -1427,7 +1427,7 @@ class SiteCirclesPanel(QWidget):
         cl.addWidget(bar)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)
-        self.closing = False
+        self.gone = {}                  # circles that just left the project
         self.overdue = []               # circles whose day has passed without a visit
         self.overdue_btn = QPushButton()
         self.overdue_btn.setToolTip('Give all of them one new date. To move only '
@@ -2542,29 +2542,33 @@ class SiteCirclesPanel(QWidget):
 
     # ---- the safety copy ----
 
-    def copy_circles(self, layers, removed=False, only_new=False):
-        problem = safety.record(circle_states(layers)[0], removed, only_new)
+    def copy_circles(self, layers, only_new=False):
+        self.note_gone()
+        problem = safety.record(circle_states(layers)[0], only_new=only_new)
         if problem:
             self.status.setText('No safety copy of the schedule: ' + problem)
 
     def circles_leave(self, ids):
         """Circles that are deleted, here or in the Layers panel. When the
-        project closes they leave too, and that is not deleting."""
-        if self.closing:
-            return
+        project closes they leave too, and that is not deleting. QGIS says
+        "cleared" right after that, so wait a moment before writing it down."""
         project = QgsProject.instance()
         layers = [project.mapLayer(i) for i in ids]
         layers = [x for x in layers if x is not None
                   and x.customProperty('circle_site')]
         # circles of a damaged file are left as they are in the copy: QGIS
         # offers to remove such layers, and then they have to come back
-        safety.record(circle_states(layers)[0], removed=True)
+        states = circle_states(layers)[0]
+        if states:
+            self.gone.update(states)
+            QTimer.singleShot(0, self.note_gone)
 
-    def project_closes(self):
-        self.closing = True
+    def note_gone(self):
+        gone, self.gone = self.gone, {}
+        safety.record(gone, removed=True)
 
     def project_closed(self):
-        self.closing = False
+        self.gone = {}
         READ.clear()        # the same project has the same layer ids again
 
     def check_copy(self, circles):
@@ -2582,6 +2586,7 @@ class SiteCirclesPanel(QWidget):
         return dialog.ticked() if done else [], dialog.keep
 
     def bring_back(self, *args):
+        self.note_gone()
         circles = circle_layers()
         states, unreadable = circle_states(circles)
         found = safety.differences(states, unreadable)
@@ -2898,7 +2903,6 @@ class SiteCirclesTool:
         self._connect(project.readProject, queue_color_update)
         self._connect(project.readProject, panel.restore_choices)
         self._connect(project.layersWillBeRemoved, panel.circles_leave)
-        self._connect(project.aboutToBeCleared, panel.project_closes)
         self._connect(project.cleared, panel.project_closed)
         panel.restore_choices()
         queue_color_update()

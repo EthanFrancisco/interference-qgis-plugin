@@ -309,14 +309,14 @@ def copy_test(T,sc,P):
     """The safety copy brings back circles after a crash, a delete and a damaged file."""
     from interference_toolkit.tools.site_circles import site_circles as M, safety as S
     c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
-    gone={k:v['removed'] for k,v in S.read(S.copy_path()).items() if k.startswith('LATE')}; os.remove(S.copy_path()); c.make_circle('LATE0',QgsPointXY(121,17),QDate.currentDate()); P.removeMapLayers([l.id() for l in M.circle_layers()]); c.refresh_schedule()
+    pump(.1); gone={k:v['removed'] for k,v in S.read(S.copy_path()).items() if k.startswith('LATE')}; os.remove(S.copy_path()); c.make_circle('LATE0',QgsPointXY(121,17),QDate.currentDate()); P.removeMapLayers([l.id() for l in M.circle_layers()]); c.refresh_schedule()
     ok('deleted circles are not reported',len(gone)==5 and all(gone.values()) and not c.lost_btn.isVisibleTo(c) and S.read(S.copy_path())['LATE0']['removed']!='',(gone,c.lost_btn.text()))
     of=lambda n:next((l for l in M.circle_layers() if M.circle_info(l)[0]==n),None); day=QDate.currentDate().addDays(2); text=day.toString(M.DATE_FORMAT); ask=c.ask_back; sel=c.selected_circles
     for i in range(3): c.make_circle('KEEP%d'%i,QgsPointXY(122+i*.1,17),day,1500)
     P.write(); c.selected_circles=lambda:[of('KEEP0')]; c.set_visit('Visited')
     keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('Booster off',True)); c.edit_note(); QInputDialog.getText=keep; c.selected_circles=sel
     file=P.fileName(); P.setDirty(False); P.read(file); pump(1); c.refresh_schedule()      # QGIS stopped before the project was saved
-    ok('closing is not deleting',not any(S.read(S.copy_path())['KEEP%d'%i]['removed'] for i in range(3)) and not c.closing)
+    ok('closing is not deleting',not any(S.read(S.copy_path())['KEEP%d'%i]['removed'] for i in range(3)) and not c.gone)
     ok('lost visit is reported',of('KEEP0').customProperty('visit_status')!='Visited' and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('1 circle differs'),c.lost_btn.text()); shot(T.panel,'lost')
     seen=[]
     def tick(names):

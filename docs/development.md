@@ -61,6 +61,8 @@ One code base runs on both. In new code:
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
 
+Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
+
 ## Files of other people
 
 - Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.

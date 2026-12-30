@@ -2,7 +2,7 @@
 import datetime
 
 from qgis.core import QgsProject
-from qgis.PyQt.QtCore import QEventLoop
+from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS
@@ -95,6 +95,9 @@ class CellsInterferedWedgeTool:
     def territory_changed(self):
         if self.page.isVisible():
             self.page.refresh()
+        QTimer.singleShot(30, self.window_follows)    # after the panel, so the click itself is quick
+
+    def window_follows(self):
         if self.window is not None:
             self.window.territory_changed()
 

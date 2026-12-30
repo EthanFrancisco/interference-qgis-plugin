@@ -87,3 +87,22 @@ Tried and dropped: telling a fault at the site from an outside source by levels 
 | Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in 1.11.0. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
 | Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Proposed to ethan, waits for which figures the lead wants |
 | Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in 1.11.0 |
+
+## Fourth round of ideas (2026-12-30)
+
+Looked at from four sides: how field teams work, what other tools offer, the weekly routine as a new colleague, and what the saved weeks can still tell.
+
+| Idea | State |
+|---|---|
+| Visit again: visited circles that are still or again interfered, with the earlier visit kept | Done, in 1.12.0 |
+| Proof of fix over every week after a visit, with *Came back* | Done, in 1.12.0 |
+| Circles that hold the most interfered cells instead of the worst sites | Done, in 1.12.0 (`experiments/most_cells.py`) |
+| Km of road inside each circle, because a Tracking visit drives all of them. In city centres 42 to 123 km for 1500 m, in the country 10 to 19 km | Next |
+| Circles that were missed last week show in *To plan* of the new week, to spread them instead of giving all one date | To build |
+| Keep suggestions that are not saved yet when the project is closed | To build |
+| See the circles of colleagues through a shared folder, only in warnings and on the site card | To ask: is there such a folder, and do two people ever go to the same place? |
+| Load the track of a drive and show which roads in the circle were missed | To ask: can the phone or the drive test tool export a track? |
+| Say on which day the cells became quiet, next to the day of the visit | Unsure: only "quiet before the visit" was fairly safe on invented weeks |
+| How many cells outside the circles also recovered in the same weeks | Unsure: 21 to 23% on invented weeks. Look at real weeks first |
+
+Tried and dropped: sites that became interfered in the same week share a source (right for 41% of pairs), a warning before a site reaches 4 days (wrong 61% of the time), a rising level (wrong 86%), favouring sites that are bad two weeks in a row (no gain).

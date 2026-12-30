@@ -626,7 +626,7 @@ class Board(QDockWidget):
         panel = self.host.tool("site_circles").panel
         saved, failed, self.busy = 0, False, True
         try:
-            with sc.QuietMap():
+            with panel.several(), sc.QuietMap():
                 for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
                     c = self.cards.get(i)
                     if c is None or not panel.make_circle(

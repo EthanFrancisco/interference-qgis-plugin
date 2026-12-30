@@ -13,7 +13,7 @@ import time
 from qgis.core import QgsProject, QgsProviderRegistry
 from qgis.PyQt.QtCore import QTimer
 
-from .turns import goes_first
+from .turns import give_way, goes_first
 
 SIGNALS = ("attributeValueChanged", "featureAdded", "featureDeleted", "geometryChanged", "dataChanged", "updatedFields",
            "subsetStringChanged", "dataSourceChanged", "afterRollBack", "afterCommitChanges")
@@ -230,7 +230,7 @@ def let_go(rows):
     up the window for a quarter of a second."""
     while rows:
         del rows[-2000:]
-        time.sleep(0)
+        give_way()
 
 
 def heavy_start():

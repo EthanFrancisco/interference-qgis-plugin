@@ -1,3 +1,4 @@
+import contextlib
 import csv
 import itertools
 import math
@@ -1331,6 +1332,7 @@ class SiteCirclesPanel(QWidget):
         self.rendering = False
         self.setup_opened = False    # by the plugin, not by the person
         self.many = False       # several circles are being added
+        self.uncopied = []      # those that the safety copy does not have yet
         self.memo = (None, {})  # what is inside each circle
 
         box = QWidget()
@@ -2156,10 +2158,9 @@ class SiteCirclesPanel(QWidget):
                 if f.hasGeometry():
                     rows[(lid, f.id())] = wgs_point(lyr, f)
         done, stopped = 0, False
-        self.many = True        # one refresh at the end
         self.busy_start(len(new), 'Adding circles...')
         try:
-            with QuietMap():
+            with self.several(), QuietMap():
                 for (lid, fid, name), date in new:
                     self.busy_step()
                     place = rows.get((lid, fid))
@@ -2172,7 +2173,6 @@ class SiteCirclesPanel(QWidget):
         except Cancelled:
             stopped = True
         finally:
-            self.many = False
             self.busy_end()
         self.sched_dirty = True
         self.tabs.setCurrentIndex(2)
@@ -2184,6 +2184,21 @@ class SiteCirclesPanel(QWidget):
         elif done < len(new):
             text += '. The others have no place in the Sites layer or could not be saved'
         self.status.setText(text + '. Save the project to keep them.')
+
+    @contextlib.contextmanager
+    def several(self):
+        """Around adding many circles: what is needed once is done at the end,
+        and not after each circle."""
+        self.many = True
+        try:
+            yield
+        finally:
+            self.many = False
+            ids, self.uncopied = self.uncopied, []
+            layers = [QgsProject.instance().mapLayer(i) for i in ids]
+            cleanup_groups()
+            update_circle_colors()
+            self.copy_circles([x for x in layers if x is not None])
 
     def make_circle(self, name, center, date, radius=None):
         """Save a circle and put it in the schedule, without questions."""
@@ -2226,9 +2241,12 @@ class SiteCirclesPanel(QWidget):
 
         project.addMapLayer(circle, False)
         file_circle(circle, date)
-        cleanup_groups()
-        update_circle_colors()
-        self.copy_circles([circle])
+        if self.many:
+            self.uncopied.append(circle.id())
+        else:
+            cleanup_groups()
+            update_circle_colors()
+            self.copy_circles([circle])
 
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
@@ -3346,14 +3364,10 @@ class SiteCirclesTool:
         panel.fold_setup()
         already = [n for n in found if self.has_circle(found[n][1])]
         before = len(circle_layers())
-        panel.many = True       # one refresh at the end
-        try:
-            with QuietMap():
-                for name in bcf_names:
-                    if name in found and name not in already:
-                        panel.do_add(*found[name])
-        finally:
-            panel.many = False
+        with panel.several(), QuietMap():
+            for name in bcf_names:
+                if name in found and name not in already:
+                    panel.do_add(*found[name])
         if panel.sched_dirty and panel.tabs.currentIndex() == 2:
             panel.refresh_schedule()
         parts = [counted(len(circle_layers()) - before, 'circle') + ' added for '

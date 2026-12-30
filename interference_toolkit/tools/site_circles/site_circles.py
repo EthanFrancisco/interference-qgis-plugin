@@ -31,6 +31,7 @@ from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from . import paste, safety
+from .drive import Drives
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -1438,8 +1439,13 @@ class SiteCirclesPanel(QWidget):
         self.act_back = self.make_action('Bring back circles...',
                                          self.bring_back)
         self.act_route = self.make_action('Play route', self.play_route)
-        self.act_route.setToolTip('Show the visiting order of the selected '
-                                  'day on the map')
+        self.act_route.setToolTip('Run through the selected day on the map, '
+                                  'in visiting order')
+        self.drives = Drives()
+        self.act_roads = self.make_action('Add roads...', self.add_roads)
+        self.act_roads.setToolTip('Choose the file philippines.roads once. '
+                                  'Play route then follows the roads, also '
+                                  'without internet')
         self.act_maps = self.make_action('Open route in Google Maps',
                                          self.open_maps)
         self.act_maps.setToolTip('The driving route of the selected day on '
@@ -1479,6 +1485,10 @@ class SiteCirclesPanel(QWidget):
         route_menu = QMenu(self)
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
             route_menu.addAction(a)
+        route_menu.addSeparator()
+        route_menu.addAction(self.act_roads)
+        route_menu.aboutToShow.connect(lambda: self.act_roads.setText(
+            'Change the roads...' if self.drives.ready() else 'Add roads...'))
         route_btn = QToolButton()
         route_btn.setText('Route')
         route_btn.setMenu(route_menu)
@@ -2797,12 +2807,11 @@ class SiteCirclesPanel(QWidget):
         day, stops = self.day_stops()
         if not stops:
             return
-        zoom_to_layers([r['layer'] for r in stops])
-        motion.stop()
-        motion.play(motion.Route(motion.to_map(
-            [r['center'] for r in stops], WGS)), 0.4, always=True)
-        self.status.setText(
-            day + ': ' + ' > '.join(r['site'] for r in stops))
+        self.drives.play(day + ': ' + ' > '.join(r['site'] for r in stops),
+                         [r['center'] for r in stops], self.status.setText)
+
+    def add_roads(self):
+        self.drives.add_file(self, self.status.setText)
 
     def day_link(self):
         """(link, what to say) for the selected day, or None."""
@@ -3224,6 +3233,7 @@ class SiteCirclesTool:
             if canvas.mapTool() == tool:
                 canvas.unsetMapTool(tool)
         self.panel.progress.cancel()
+        self.panel.drives.stop()
         self.action.deleteLater()
         self.panel = None
         SC.clear()

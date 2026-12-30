@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0 (2026-12-30)
+
+### Added
+- **Play route follows the roads**, on the *Schedule* tab and on the *Plan my week* board. The line under the list says how many km it is by road and about how many hours of driving. It needs the file `philippines.roads` (57 MB, the whole country), which is separate from the ZIP: choose it once with *Route > Add roads*. It is kept in the QGIS profile, so updates of the plugin leave it alone.
+- The route is found on the computer itself, so no place of a site is sent anywhere and it works without internet. A normal day takes under half a second, in the background.
+- A part without a road, for example over water, is a dashed straight line. Without the road file, *Play route* draws straight lines as before.
+- `scripts/build_roads.py` makes a newer road file from open map data (OpenStreetMap, published by the Overture Maps Foundation).
+
+The visiting order and the daily km on the board are still estimates from straight distances.
+
 ## 1.8.0 (2026-12-30)
 
 ### Added

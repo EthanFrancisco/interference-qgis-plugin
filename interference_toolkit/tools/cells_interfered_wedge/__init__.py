@@ -66,6 +66,7 @@ class CellsInterferedWedgeTool:
             problem = ""
             read.append(core.what_was_read(info))
             self.host.territory.unknown = info["no_territory"]
+            self.host.territory.no_province = info["no_province"]
             try:
                 history.save(week, cells)
             except Exception as e:            # the search can go on without it

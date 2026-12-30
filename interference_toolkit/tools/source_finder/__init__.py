@@ -97,12 +97,13 @@ class SearchTask(QgsTask):
                 self.setProgress(80 + 20.0 * n / max(1, total))
 
             result = self.by_pattern(usable, result, tick_pattern)
-            codes = {key(c["bcf"]): c["territory"] for c in cells if c.get("territory")}
+            areas = {key(c["bcf"]): c["area"] for c in cells if c.get("area")}
             for s in result:
-                s["territories"] = {codes[key(n)] for n in s["sites"] if key(n) in codes}
+                s["areas"] = {areas[key(n)] for n in s["sites"] if key(n) in areas}
             for a in raised:
-                a["territory"] = codes.get(key(a["site"]), "")
-            self.facts.update(raised=raised, found=len(result), codes=sorted(set(codes.values())))
+                a["area"] = areas.get(key(a["site"]), ["", "", ""])[:3]
+            self.facts.update(raised=raised, found=len(result), codes=sorted({a.code for a in areas.values()} - {""}),
+                              provinces=any(a.province for a in areas.values()))
             self.result = result
             return True
         except Cancelled:

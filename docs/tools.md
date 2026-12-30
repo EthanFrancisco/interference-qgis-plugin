@@ -2,16 +2,19 @@
 
 The tools share one side panel. Switch between them with **Sites**, **Search** and **Wedges** at the top, or with the shortcuts.
 
-## Territory
+## Territory, province and town
 
-The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once.
+The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. **Province** and **town** below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.
 
 - Filtered: the lists of **Wedges**, **Locate** and **Weeks**, the suggestions in **Plan my week**, the results in the wedge window, and the layers *Interfered Cells*, *Interfered Cells (Outdoor)*, *Likely sources* and *Weeks* on the map.
 - Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.
 - The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
 - T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.
-- The territory of each site is saved with every run. After updating from a version before 1.4.0, run the wedges once.
-- Cells without a territory show only under **All**. A line under the buttons says how many there are.
+- Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.HUA.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
+- The *Vendor* column (HUA or MGS) is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
+- All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.
+- Cells without a territory or province show only under **All**. A line under the choices says how many there are, with an example.
+- Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.
 
 ## From interference to a drive-test plan
 

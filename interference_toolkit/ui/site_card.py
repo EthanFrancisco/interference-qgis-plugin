@@ -63,14 +63,15 @@ class SiteCard(QWidget):
         self.grid.setHorizontalSpacing(10)
         self.grid.setVerticalSpacing(3)
         self.grid.setColumnStretch(1, 1)
-        self.values = {}
-        for i, name in enumerate(("Interfered", "Likely source", "Known sources", "Drive test")):
+        self.values, self.labels = {}, {}
+        for i, name in enumerate(("Area", "Interfered", "Likely source", "Known sources", "Drive test")):
             label, value = QLabel(name), QLabel()
             label.setObjectName("tag")
             value.setWordWrap(True)
             self.grid.addWidget(label, i, 0, Qt.AlignmentFlag.AlignTop)
             self.grid.addWidget(value, i, 1)
             self.values[name] = value
+            self.labels[name] = label
         self.zoom_button = QPushButton("Zoom")
         self.plan_button = QPushButton("Plan")
         self.find_button = QPushButton("Find")
@@ -154,6 +155,10 @@ class SiteCard(QWidget):
         self.title.setText(self.bcf)
         self.title.setToolTip("%s, %s" % (self.bcf, self.site_name) if both else self.bcf)
         self.bars.set_weeks(weeks)
+        area = ", ".join(x for x in self.host.territory.area(self.bcf) if x)
+        self.values["Area"].setText(area)
+        for part in (self.values["Area"], self.labels["Area"]):
+            part.setVisible(bool(area))
         last = weeks[-1] if weeks else None
         if last is None:
             self.state.setText("")

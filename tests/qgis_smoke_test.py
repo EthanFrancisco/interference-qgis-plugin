@@ -284,6 +284,7 @@ def ready_test(T,cw,wm,P):
     for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
         b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
     b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
+    t=WC.read_table(put('only_days.csv','CellName_NORFS,Days >-105\nC1,5\nC2,0\n'),None,['Days >-105']); found,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); ok('a weekly file with only the number of days',len(found)==2 and info['week']=='' and info['levels']==[],info)
     ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
     h=T.history; told=[]; bar=T.iface.messageBar(); old=type(bar).pushMessage
     with open(h.path,'r+b') as f: n=os.path.getsize(h.path); f.write(bytes(n))       # what a power cut can leave

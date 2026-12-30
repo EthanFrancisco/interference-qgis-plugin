@@ -528,6 +528,8 @@ def level_columns(table, days_col=None):
 
 def header_dates(headers, today=None):
     """The dates in these headers, or [] when they can't be read for sure."""
+    if not headers:
+        return []                             # a file with only the number of days
     today = today or datetime.date.today()
     texts = []
     for h in headers:

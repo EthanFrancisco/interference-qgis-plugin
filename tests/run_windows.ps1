@@ -19,6 +19,7 @@ if ($Speed) {
 $env:T_PREV = Join-Path $root "releases\interference_toolkit-1.1.0.zip"
 $env:T_TEST = Join-Path $root "tests\$script"
 $env:T_DARK = if ($Theme -eq "dark") { "1" } else { "0" }
+Set-Location $out        # from the repository QGIS would load the plugin of the repository, not the installed ZIP
 Write-Host "$($qgis.FullName) -> $out"
 & $qgis.FullName --nologo --noversioncheck @more --profiles-path "$out\profile" --code $env:T_TEST   # returns at once
 $end = (Get-Date).AddMinutes($minutes)

@@ -5,7 +5,7 @@ import traceback
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettings, QgsTask
 from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
-from qgis.PyQt.QtWidgets import QAction, QFileDialog
+from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
 from ...layer_cache import heavy_end, heavy_start, let_go
 
@@ -84,6 +84,27 @@ class ImportTask(QgsTask):
         self.done(self)
 
 
+class RemoveTask(QgsTask):
+    """Takes one week out of the history. A big week takes a moment, so not on the main thread."""
+
+    def __init__(self, week, history, done):
+        super().__init__("Removing a saved week")
+        self.week, self.history, self.done = week, history, done
+        self.error = ""
+
+    def run(self):
+        try:
+            self.history.remove(self.week)
+            return True
+        except Exception as e:
+            self.error = str(e)
+            QgsMessageLog.logMessage(traceback.format_exc(), "Interference Toolkit", Qgis.Critical)
+            return False
+
+    def finished(self, ok):
+        self.done(self)
+
+
 class WeekMemoryTool:
     name = "Week Memory"
 
@@ -130,6 +151,7 @@ class WeekMemoryTool:
 
     def import_files(self, files, master):
         if self.task is not None:
+            self.busy()
             return
         self.page.shell.progress.start("Adding %d weekly file(s). You can keep working." % len(files), 100)
         self.task = ImportTask(files, master, self.host.history, self.import_done)
@@ -137,8 +159,51 @@ class WeekMemoryTool:
         heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)
 
-    def cancel(self, *args):
+    def busy(self):
+        self.page.note.setText("Please wait until the saved weeks are updated, then try again.")
+        self.page.note.show()
+
+    # ---------- a week saved by mistake ----------
+    def remove_week(self, *args):
+        """Asks first, then forgets the week that the page shows."""
+        self.page.play.setChecked(False)
+        week = self.page.week()
+        if week is None:
+            return
         if self.task is not None:
+            self.busy()
+            return
+        name, sites = week["week"], format(week["sites"], ",")
+        yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Cancel
+        if QMessageBox.question(
+                self.page, "Remove a saved week",
+                "Remove %s (%s sites) from the saved weeks?\n\nThe other weeks are compared again without it. Your "
+                "weekly files, wedge layers and circles stay as they are. To bring the week back, add its weekly file "
+                "again." % (name, sites), yes | no, no) != yes:
+            return
+        if self.task is not None:             # something began while the question was open
+            self.busy()
+            return
+        self.task = RemoveTask(name, self.host.history, self.remove_done)
+        self.page.remove_button.setEnabled(False)
+        QgsApplication.taskManager().addTask(self.task)
+
+    def remove_done(self, task):
+        if task is not self.task:
+            return
+        self.task = None
+        self.page.remove_button.setEnabled(True)
+        if task.error:
+            text = "%s could not be removed, nothing was changed: %s" % (task.week, task.error)
+        else:
+            text = "Removed: %s." % task.week
+            self.page.stay = self.page.slider.value()
+            self.host.week_saved()            # every page reads the history again
+        self.page.note.setText(text)
+        self.page.note.show()
+
+    def cancel(self, *args):
+        if isinstance(self.task, ImportTask):
             self.task.cancel()
 
     def import_done(self, task):

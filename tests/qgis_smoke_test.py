@@ -85,6 +85,19 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     p.play.setChecked(True); pump(2.8); ok('play runs',p.title.text()=='2026WK53',p.title.text()); pump(1.5); ok('play stops',not p.play.isChecked() and not p.timer.isActive()); shot(win,'weeks_win'); shot(T.panel,'weeks')
     p.state.setCurrentIndex(p.state.findData('New')); ok('filter by state',{p.tree.topLevelItem(i).text(1) for i in range(p.tree.topLevelItemCount())}=={'New'}); p.state.setCurrentIndex(0)
     P.removeMapLayer(WL.find().id()); pump(.2); p.slider.setValue(2); pump(.4); ok('a removed layer stays away',WL.find() is None and not p.on_map.isChecked()); p.on_map.setChecked(True); ok('back on the map',WL.find() is not None)
+    # a week saved by mistake can be removed, and comes back with its file
+    from qgis.PyQt.QtWidgets import QMessageBox as MB
+    asked=[]; question=MB.question; weeks=lambda:[w['week'] for w in p.weeks]
+    def remove(answer): MB.question=staticmethod(lambda *x:(asked.append(x[2]),answer)[1]); p.remove_button.click(); t=time.time()
+    def settle():
+        t=time.time()
+        while wm.task is not None and time.time()-t<20: pump(.1)
+        pump(.6)
+    four=weeks(); p.slider.setValue(1); pump(.4); remove(MB.StandardButton.Cancel); settle(); ok('cancel keeps the week',weeks()==four and '2026WK51' in asked[0] and T.history.site('BCF002')!=[])
+    remove(MB.StandardButton.Yes); settle(); ok('week removed',weeks()==[four[0],four[2],four[3]] and p.title.text()=='2026WK52' and p.slider.maximum()==2 and 'Removed: 2026WK51' in p.note.text() and '2026WK51' not in [w['week'] for w in T.history.site('BCF002')] and '2026WK51' not in T.history.weeks_of(['BCF002']) and WL.find().name().endswith('2026WK52'),(weeks(),p.title.text(),p.note.text()))
+    ok('compared without it',st(1)['BCF004']=='Still',st(1).get('BCF004')); shot(T.panel,'weeks_removed')
+    real_remove=T.history.remove; T.history.remove=lambda w:(_ for _ in ()).throw(RuntimeError('locked')); remove(MB.StandardButton.Yes); settle(); T.history.remove=real_remove; ok('a failed removal says so','nothing was changed' in p.note.text() and p.remove_button.isEnabled() and len(weeks())==3,p.note.text())
+    MB.question=question; wm.import_files(fs[1:2],OUT+'/master.csv'); settle(); ok('the week comes back',weeks()==four and st(2)['BCF004']=='Came back',weeks()); p.slider.setValue(2); pump(.4)
     # plan my week
     b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==(1280,700),(win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
@@ -243,7 +256,8 @@ def main():
     QInputDialog.getText=keep; del c.selected_circles
     c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); w.build(); pump(4)
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); w.build(); pump(4)
+    ok('the map stays where it was after a wedge run',w.wedge_layer is not None and cv.extent().toString(6)==seen,(seen,cv.extent().toString(6)))
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
     # wedge -> circles

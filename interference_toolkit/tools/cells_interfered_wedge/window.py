@@ -614,14 +614,14 @@ class WedgeWindow(QWidget):
             else:
                 self.begin("layers")
                 self.wedge_layer = layers.add_to_map(out, settings, stamp)
-                layers.zoom_to(iface, self.wedge_layer)
                 self.end("layers", "table + wedge layer added to the project", {})
 
             self.fill_tables(res)
             self._pump()                      # a breath between the long steps, so the window keeps moving
             self.fill_summary(res, settings, stamp, out_dir)
             st = res["stats"]
-            self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. Click a wedge row to zoom to it on the map."
+            self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. The map stays where it was. "
+                                "Click a wedge row to zoom to it, or choose More > Zoom to wedges."
                                 % (format(st["wedges"], ","), format(st["weekly_kept"], ","), format(st["unmatched_cells"], ",")))
             self._pump()
             self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)

@@ -2,6 +2,17 @@
 
 The tools share one side panel. Switch between them with **Sites**, **Search** and **Wedges** at the top, or with the shortcuts.
 
+## Territory
+
+The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once.
+
+- Filtered: the lists of **Wedges**, **Locate** and **Weeks**, the suggestions in **Plan my week**, the results in the wedge window, and the layers *Interfered Cells*, *Interfered Cells (Outdoor)*, *Likely sources* and *Weeks* on the map.
+- Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.
+- The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
+- T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.
+- The territory of each site is saved with every run. After updating from a version before 1.4.0, run the wedges once.
+- Cells without a territory show only under **All**. A line under the buttons says how many there are.
+
 ## From interference to a drive-test plan
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
@@ -60,6 +71,8 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 
 - Move the slider, or press **Play**, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick **Show on map** to remove it.
 - **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
+- **Remove...** beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and **Add older weeks...** or a new wedge run brings the week back.
+- Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.
 - The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.
 
 **Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
@@ -84,7 +97,7 @@ A solid card is a circle in the schedule. Dragging it changes its date at once. 
 
 1. Choose the **Weekly** CSV, the **Masterlist** CSV and an **Output** folder.
 2. Set **Min days interfered** (4 by default) and press **Run**.
-3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom.
+3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: **More > Zoom to wedges** shows them all.
 
 It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.
 

@@ -46,6 +46,7 @@ class WeeksPage(QWidget):
         self.weeks, self.rows = [], []
         self.dirty, self.layer_id, self.cases = True, "", []
         self.sized = False
+        self.stay = None                      # where the slider has to stay after a week was removed
         box = QWidget()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
@@ -93,7 +94,12 @@ class WeeksPage(QWidget):
         self.slider.setTickInterval(1)
         self.slider.valueChanged.connect(self.slid)
         head = QHBoxLayout()
-        head.addWidget(self.title, 1)
+        head.addWidget(self.title)
+        self.remove_button = QPushButton("Remove...")
+        self.remove_button.setToolTip("Take this week out of the saved weeks, for example after a run with a wrong file")
+        self.remove_button.clicked.connect(self.tool.remove_week)
+        head.addWidget(self.remove_button)
+        head.addStretch(1)
         self.on_map = QCheckBox("Show on map")
         self.on_map.setChecked(QSettings().value(SHOW_KEY, True, type=bool))
         self.on_map.toggled.connect(self.map_toggled)
@@ -185,7 +191,8 @@ class WeeksPage(QWidget):
         n = len(self.weeks)
         self.slider.blockSignals(True)
         self.slider.setRange(0, max(0, n - 1))
-        self.slider.setValue(max(0, n - 1))
+        self.slider.setValue(max(0, n - 1) if self.stay is None else min(self.stay, max(0, n - 1)))
+        self.stay = None
         self.slider.blockSignals(False)
         self.slider_box.setVisible(n > 1)     # one week has nothing to slide to
         self.show_week()
@@ -210,13 +217,17 @@ class WeeksPage(QWidget):
         elif weeks_layer.find() is not None:
             self.project_changed()
 
+    def week(self):
+        """The week that the slider is on, or None."""
+        return self.weeks[min(self.slider.value(), len(self.weeks) - 1)] if self.weeks else None
+
     def slid(self, *args):
         self.title.setText(self.weeks[self.slider.value()]["week"] if self.weeks else "")
         self.wait.start()
 
     def show_week(self, *args):
         full = bool(self.weeks)
-        for w in (self.tree, self.state, self.search, self.plan_button, self.on_map):
+        for w in (self.tree, self.state, self.search, self.plan_button, self.on_map, self.remove_button):
             w.setVisible(full)
         if not full:
             self.title.setText("No saved week yet")
@@ -225,7 +236,7 @@ class WeeksPage(QWidget):
             self.shell.header.set_count(0)
             self.rows = []
             return
-        now = self.weeks[min(self.slider.value(), len(self.weeks) - 1)]
+        now = self.week()
         self.rows, unknown = self.host.territory.rows(now["rows"])
         counts = {k: sum(1 for r in self.rows if r["state"] == k) for k in STATES}
         self.title.setText(now["week"])

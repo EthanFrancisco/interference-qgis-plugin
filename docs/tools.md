@@ -34,7 +34,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
 
    The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under **All** it says *By territory*, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings *By territory* back. The numbers are in `RADIUS_M` in `territory.py`.
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
-4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The **Route** menu, also under the right mouse button, has **Play route**, which runs through the day on the map along the real roads and says the km and hours, and **Open route in Google Maps** for the driver. *Play route* needs the file `philippines.roads`: choose it once with **Route > Add roads**. Without it the lines are straight. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.
+4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The **Route** menu, also under the right mouse button, has **Play route**, which runs through the day on the map along the real roads and says the km and hours, and **Open route in Google Maps** for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and **Route > Add roads** takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.
 
    Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.
 
@@ -101,7 +101,7 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 
-A solid card is a circle in the schedule. Dragging it changes its date at once. A site that already has a circle, also a visited one, is not suggested again. Distances are straight lines times 1.3, not real roads.
+A solid card is a circle in the schedule. Dragging it changes its date at once. A site that already has a circle, also a visited one, is not suggested again. The order, km and hours of a day follow the real roads once the road file is added (see *Site Circles*). They are looked up in the background, so a new day shows an estimate first: the straight distance times 1.3.
 
 ## Search Group (Ctrl+Alt+F)
 

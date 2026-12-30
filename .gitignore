@@ -224,3 +224,7 @@ __marimo__/
 
 # saved weeks hold real site data
 history.sqlite
+
+# too big, and made by scripts/build_roads.py
+*.roads
+*-with-roads.zip

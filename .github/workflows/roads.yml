@@ -1,0 +1,49 @@
+# The road file for the ZIP with roads. Other workflows call this and take the artifact "roads".
+# It is taken from the last ZIP with roads, or made from open map data when scripts/roads_release.txt names a newer release.
+name: Roads
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Take the roads of the last release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          want=$(cat scripts/roads_release.txt)
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith("-with-roads.zip"))) | .tag_name][0] // empty')
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --pattern '*-with-roads.zip' --dir last
+            unzip -p last/*-with-roads.zip interference_toolkit/roads/philippines.roads >philippines.roads
+            have=$(head -c 1000 philippines.roads | sed -n '2s/.*"release": "\([^"]*\)".*/\1/p')
+            echo "$tag has roads of $have, wanted: $want"
+            [ "$have" = "$want" ] || rm philippines.roads
+          fi
+
+      - name: Make them from open map data
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q numpy
+          if [ ! -f philippines.roads ]; then
+            /tmp/venv/bin/pip install -q pyarrow scipy shapely
+            sudo fallocate -l 10G /mnt/more && sudo chmod 600 /mnt/more && sudo mkswap /mnt/more && sudo swapon /mnt/more   # it needs more memory than there is
+            free -m; df -h /mnt
+            /tmp/venv/bin/python scripts/build_roads.py "$(cat scripts/roads_release.txt)" philippines.roads
+          fi
+          /tmp/venv/bin/python tests/roads_check.py philippines.roads
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: roads
+          path: philippines.roads
+          retention-days: 1
+          compression-level: 0

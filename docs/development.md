@@ -11,6 +11,7 @@
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |
+| `interference_toolkit/tools/site_circles/roadpack.py` | The small form of the road file that comes with the plugin, and how it is unpacked |
 | `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
@@ -38,7 +39,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
 
-The **Windows** workflow (*Actions > Windows > Run workflow*) runs the same test in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 7 minutes, and more with *speed*.
+The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP with roads and runs the same test in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 7 minutes, and more with *speed*.
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
@@ -94,7 +95,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 ## Road file
 
-`philippines.roads` is not in the repository or the ZIP, because of its size. Make a newer one with `python3 scripts/build_roads.py RELEASE philippines.roads` (the top of the script says how; it takes about 2 minutes) and share it with the team. The data is from OpenStreetMap contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/), so keep that name where the route is shown. `VERSION` in the script and in `roads.py` must be the same.
+`philippines.roads` is not in the repository, because of its size. `.github/workflows/roads.yml` takes it from the last release, puts it in the ZIP with roads, and the Release workflow publishes that ZIP beside the small one. For newer roads, write a newer release of the map data in `scripts/roads_release.txt`, and the next release makes them. To make the file by hand: `python3 scripts/build_roads.py RELEASE philippines.roads`, about 2 minutes, then `python3 scripts/build_zip.py philippines.roads FOLDER`. At the first start the plugin unpacks the file to the QGIS profile (`settle()` in `drive.py`). The data is from OpenStreetMap contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/), so keep that name where the route is shown. The packed form is described in `roadpack.py`; `roads.py` reads the unpacked one.
 
 ## Issues
 

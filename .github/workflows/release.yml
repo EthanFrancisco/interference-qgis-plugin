@@ -37,18 +37,26 @@ jobs:
     if: needs.version.outputs.new == 'true'
     uses: ./.github/workflows/tests.yml
 
+  roads:
+    needs: version
+    if: needs.version.outputs.new == 'true'
+    uses: ./.github/workflows/roads.yml
+
   publish:
-    needs: [version, tests]
+    needs: [version, tests, roads]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: roads, path: /tmp/roads }
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           python3 scripts/release_notes.py >/tmp/notes.md
-          gh release create "v$VERSION" "$(python3 scripts/build_zip.py)" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" "$(python3 scripts/build_zip.py /tmp/roads/philippines.roads /tmp)" \
+            "$(python3 scripts/build_zip.py)" --target "$GITHUB_SHA" \
             --title "Interference Toolkit $VERSION" --notes-file /tmp/notes.md

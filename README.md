@@ -28,10 +28,9 @@ The screenshots use made-up data.
 Needs QGIS 3.22 or later, or QGIS 4.
 
 1. If you load any of these tools from `startup.py`, remove that code first.
-2. Download the ZIP from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest). Older versions are also in [`releases/`](releases).
+2. Download the ZIP **with roads** from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest). It is about 10 MB and needs no other step. To update later, the small ZIP is enough: your roads stay. Older versions are also in [`releases/`](releases).
 3. In QGIS, open **Plugins > Manage and Install Plugins > Install from ZIP**, choose the ZIP and click **Install Plugin**.
-4. For routes on real roads, choose the file `philippines.roads` once with **Route > Add roads** on the *Schedule* tab. Ask the team for it, or [make it](docs/development.md#road-file).
-5. If the separate plugins are still on, click **Turn them off** in the message that appears.
+4. If the separate plugins are still on, click **Turn them off** in the message that appears.
 
 The tools are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
 

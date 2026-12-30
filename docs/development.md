@@ -63,6 +63,15 @@ One code base runs on both. In new code:
 
 Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
 
+## Texts and looks
+
+- Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
+- Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
+- Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
+- Give a button that is grey a tooltip that says why.
+- Open message boxes with `iface.mainWindow()` as the parent. With `None` they can hide behind QGIS.
+- Rows that keep a layer or a feature must go when `layersWillBeRemoved` names that layer. See `rows_leave()` in Site Circles.
+
 ## Files of other people
 
 - Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.

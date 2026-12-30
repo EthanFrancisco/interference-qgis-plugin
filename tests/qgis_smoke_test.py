@@ -265,6 +265,34 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     ok('daily levels are kept for five weeks',len(T.history.daily(names[3]))==0 or len(T.history.daily(names[3]))<=5)
     for n in names: T.history.remove(n)
     ok('removed weeks take their levels along',not T.history.daily(names[3]) and not T.history.impact(names[3]))
+def ready_test(T,cw,wm,P):
+    """What colleagues can meet: wrong files, a folder that can't be written, a damaged file with the weeks, a small screen."""
+    from qgis.PyQt.QtWidgets import QMessageBox
+    WC=__import__('interference_toolkit.tools.cells_interfered_wedge.core',fromlist=['x']); WL=__import__('interference_toolkit.tools.cells_interfered_wedge.layers',fromlist=['x'])
+    cw.show(); w=cw.window; pump(.5); hint=w.minimumSizeHint(); ok('wedge window fits a laptop',hint.width()<=1240 and hint.height()<=640,(hint.width(),hint.height()))
+    good=open(OUT+'/weekly.csv',encoding='utf-8').read(); had=w.res; w.res=None
+    def put(name,text,enc='utf-8'):
+        with open(OUT+'/'+name,'wb') as f: f.write(text if isinstance(text,bytes) else text.encode(enc))
+        return OUT+'/'+name
+    def run(weekly,master=OUT+'/master.csv'):
+        w.c_weekly.set_path(weekly); w.c_master.set_path(master); w.res=None; w.build(); return w.status.text()
+    for name,file,want in (('Excel workbook',put('book.csv',b'PK\x03\x04'+bytes(900)),'Excel workbook'),('empty file',put('empty.csv',''),'empty'),
+                           ('renamed column',put('renamed.csv',good.replace('CellName_NORFS','My cells')),"no column 'CellName_NORFS'"),('any text',put('text.csv','hello'),'no column')):
+        t=run(file); ok('clear message: '+name,want in t and w.res is None and not w.busy,t[:200])
+    t=run(OUT+'/master.csv',OUT+'/weekly.csv'); ok('clear message: swapped files','swapped' in t,t[:200]); size=w.width(); ok('a long message keeps the window size',w.minimumSizeHint().width()<=1240,w.minimumSizeHint().width())
+    a=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); names=list(a.headers)
+    for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
+        b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
+    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
+    ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
+    h=T.history; told=[]; bar=T.iface.messageBar(); old=type(bar).pushMessage
+    with open(h.path,'r+b') as f: n=os.path.getsize(h.path); f.write(bytes(n))       # what a power cut can leave
+    T.panel.open('week_memory'); T.week_saved(); t=time.time()
+    while h.damaged=='' and os.path.exists(h.path) and time.time()-t<10: pump(.1)
+    pump(1); left=[x for x in os.listdir(os.path.dirname(h.path)) if 'damaged' in x]; ok('damaged weeks put aside',len(left)==1 and not h.damaged and not h.timeline() and bar.currentItem() is not None and 'damaged' in bar.currentItem().text(),(left,h.damaged)); shot(T.iface.mainWindow(),'damaged'); bar.clearWidgets()
+    MB=QMessageBox; wm.import_files([OUT+'/weekly.csv'],OUT+'/master.csv'); t=time.time()
+    while wm.task is not None and time.time()-t<30: pump(.1)
+    pump(1); ok('weeks can be added again',len(h.timeline())==1 and wm.page.tree.topLevelItemCount()>0 if hasattr(wm.page,'tree') else len(h.timeline())==1,len(h.timeline()))
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -432,6 +460,7 @@ def main():
     c=sc.panel; T.card.close_card(); weeks_test(T,wm,wp,c,win,s,M,P,Mo)
     territory_test(T,sc,cw,sf,wm,wp,P,win)
     picks_test(T,sg,cw,sf,wm,win,s,r,P)
+    ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

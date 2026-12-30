@@ -61,6 +61,17 @@ class Week(dict):
         return rows
 
 
+TABLES = (
+    "CREATE TABLE IF NOT EXISTS sites (week TEXT, site TEXT, name TEXT, cells INTEGER, bad INTEGER,"
+    " days INTEGER, level REAL, lat REAL, lon REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
+    "CREATE INDEX IF NOT EXISTS by_site ON sites (site, week);"
+    "CREATE TABLE IF NOT EXISTS cells (week TEXT, cell TEXT, site TEXT, days INTEGER, level REAL,"
+    " PRIMARY KEY (week, cell)) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS impact (week TEXT, site TEXT, points REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
+    "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;")
+
+
 class History:
     def __init__(self, path):
         self.path = path
@@ -69,6 +80,29 @@ class History:
         self.pause = 0.0                      # prepare() does nothing until then
         self.read = (None, {})                # (stamp, sites), what weeks_of() has read
         self.known = {}                       # answers of site(), for the moments that a week is being saved
+        self.damaged = ""                     # the name of a damaged file that was put aside, until someone was told
+
+    def _look_into(self, error):
+        """After an error: a damaged file, for example after a power cut, is put aside so that a new one can begin."""
+        if type(error) is not sqlite3.DatabaseError:      # its subclasses are for a busy file and mistakes in a question
+            return
+        db = sqlite3.connect(self.path, timeout=5)
+        try:
+            fine = db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok"
+        except sqlite3.OperationalError:
+            fine = True                       # busy, so it is not known
+        except sqlite3.DatabaseError:
+            fine = False
+        finally:
+            db.close()
+        if not fine:
+            aside = "%s_damaged_%s.sqlite" % (os.path.splitext(self.path)[0], datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
+            try:
+                os.replace(self.path, aside)
+                self.damaged = aside
+            except OSError:                   # another QGIS has it open, try again later
+                self.pause = time.monotonic() + 60
+        raise sqlite3.OperationalError("the file with the saved weeks could not be read") from error
 
     def _stamp(self):
         """Changes when the file changes. None when there is no file yet."""
@@ -123,7 +157,7 @@ class History:
             except StopIteration as done:
                 self.kept[name] = (stamp, done.value)
             except sqlite3.OperationalError:
-                self.pause = time.monotonic() + 0.3    # a week is being saved, begin again later
+                self.pause = max(self.pause, time.monotonic() + 0.3)    # a week is being saved, begin again later
             return True
         return False
 
@@ -132,17 +166,25 @@ class History:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         db = sqlite3.connect(self.path, timeout=5)
         try:
-            db.executescript(
-                "CREATE TABLE IF NOT EXISTS sites (week TEXT, site TEXT, name TEXT, cells INTEGER, bad INTEGER,"
-                " days INTEGER, level REAL, lat REAL, lon REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
-                "CREATE INDEX IF NOT EXISTS by_site ON sites (site, week);"
-                "CREATE TABLE IF NOT EXISTS cells (week TEXT, cell TEXT, site TEXT, days INTEGER, level REAL,"
-                " PRIMARY KEY (week, cell)) WITHOUT ROWID;"
-                "CREATE TABLE IF NOT EXISTS impact (week TEXT, site TEXT, points REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
-                "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
-                "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;")
+            db.executescript(TABLES)
+        except sqlite3.DatabaseError as e:
+            db.close()
+            try:
+                self._look_into(e)
+            except sqlite3.OperationalError:
+                if os.path.exists(self.path):
+                    raise
+            else:
+                raise
+            db = sqlite3.connect(self.path, timeout=5)    # the damaged one is gone, begin a new one
+            db.executescript(TABLES)
+        try:
             yield db
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
+        except sqlite3.DatabaseError as e:
+            db.close()
+            self._look_into(e)
+            raise
         finally:
             db.close()
 
@@ -152,6 +194,10 @@ class History:
         db = sqlite3.connect(self.path, timeout=0.02)
         try:
             yield db
+        except sqlite3.DatabaseError as e:
+            db.close()
+            self._look_into(e)
+            raise
         finally:
             db.close()
 
@@ -353,13 +399,11 @@ class History:
         A click must never wait for that: the site card is read again when the search is done."""
         if not os.path.isfile(self.path):
             return None
-        db = sqlite3.connect(self.path, timeout=0.02)
         try:
-            return ask(db)
+            with self._look() as db:
+                return ask(db)
         except sqlite3.OperationalError:
             return None
-        finally:
-            db.close()
 
     def places(self, names):
         """[(lat, lon)] of these sites in their last saved week. Sites without a place are left out."""

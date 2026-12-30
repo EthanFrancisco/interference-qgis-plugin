@@ -1,18 +1,27 @@
 # Usage: tests/run_windows.ps1 ZIP [light|dark]     Runs the smoke test in the installed QGIS for Windows, started the way people start it.
-param([string]$Zip, [string]$Theme = "light")
+#        tests/run_windows.ps1 -Speed               Times every action on a network of real size, see speed_check.py.
+param([string]$Zip, [string]$Theme = "light", [switch]$Speed)
 $root = Split-Path $PSScriptRoot
 $qgis = Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat" | Where-Object { $_.Name -in "qgis-ltr.bat", "qgis.bat" } | Select-Object -First 1
 if (-not $qgis) { throw "QGIS is not installed" }
 # a folder name with a space and letters that are not English, like the ones people have
 $out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme)
 New-Item -ItemType Directory -Force $out | Out-Null
-$env:T_OUT = $out; $env:T_ZIP = (Resolve-Path $Zip).Path
+$env:T_OUT = $out
+if ($Speed) {
+    $script = "speed_check.py"; $log = "$out\speed.txt"; $minutes = 25; $more = @("--noplugins")
+    $env:T_PKG = $root; $env:T_DATA = Join-Path $root "out\data"
+    New-Item -ItemType Directory -Force $env:T_DATA | Out-Null
+} else {
+    $script = "qgis_smoke_test.py"; $log = "$out\log.txt"; $minutes = 12; $more = @()
+    $env:T_ZIP = (Resolve-Path $Zip).Path
+}
 $env:T_PREV = Join-Path $root "releases\interference_toolkit-1.1.0.zip"
-$env:T_TEST = Join-Path $root "tests\qgis_smoke_test.py"
+$env:T_TEST = Join-Path $root "tests\$script"
 $env:T_DARK = if ($Theme -eq "dark") { "1" } else { "0" }
 Write-Host "$($qgis.FullName) -> $out"
-& $qgis.FullName --nologo --noversioncheck --profiles-path "$out\profile" --code $env:T_TEST   # returns at once
-$log = "$out\log.txt"; $end = (Get-Date).AddMinutes(12)
+& $qgis.FullName --nologo --noversioncheck @more --profiles-path "$out\profile" --code $env:T_TEST   # returns at once
+$end = (Get-Date).AddMinutes($minutes)
 while ((Get-Date) -lt $end) {
     Start-Sleep 3
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)) { break }

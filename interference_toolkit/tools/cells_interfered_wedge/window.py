@@ -643,11 +643,16 @@ class WedgeWindow(QWidget):
             self.stage.fail(self._cur, "Cancelled")
             self.status.setText("Cancelled.")
         except Exception as e:
-            self.stage.fail(self._cur, str(e))
-            self.status.setText("Stopped at '%s': %s" % (self._cur, e))
+            text = str(e)
+            if isinstance(e, PermissionError):
+                text = "%s is in use or locked. Close it in Excel and run again." % os.path.basename(str(e.filename or "A file"))
+            elif isinstance(e, MemoryError):
+                text = "This computer has not enough free memory. Close other programs and run again."
+            self.stage.fail(self._cur, text)
+            self.status.setText("Stopped: %s" % text)
             print("Cells Interfered Wedge failed:\n" + traceback.format_exc())
             try:
-                iface.messageBar().pushWarning("Cells Interfered Wedge", str(e))
+                iface.messageBar().pushWarning("Cells Interfered Wedge", text)
             except Exception:
                 pass
         finally:

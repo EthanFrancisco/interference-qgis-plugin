@@ -32,7 +32,25 @@ jobs:
         run: |
           python scripts/build_zip.py
           $zip = Get-ChildItem releases\*.zip | Sort-Object LastWriteTime | Select-Object -Last 1
+          try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "The screen keeps its size: $_" }
           tests/run_windows.ps1 $zip.FullName
+
+      - name: Time every action on a network of real size
+        if: always()
+        shell: pwsh
+        run: tests/run_windows.ps1 -Speed
+
+      - name: Show some screenshots in the log
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in "sites_win", "damaged", "locate") {
+            $p = Get-ChildItem out -Recurse -Filter "$n.png" | Select-Object -First 1
+            if (-not $p) { continue }
+            $i = [System.Drawing.Image]::FromFile($p.FullName); $i.Save("$n.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "JPG $n " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$n.jpg"))
+          }
 
       - name: Keep the logs and screenshots
         if: always()

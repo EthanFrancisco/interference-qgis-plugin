@@ -7,7 +7,7 @@ from qgis.core import *
 from qgis.utils import iface
 import qgis.utils
 OUT=os.environ['T_OUT']; DARK=os.environ.get('T_DARK')=='1'; OLD=os.environ.get('T_OLD')
-log=open(OUT+'/log.txt','w')
+log=open(OUT+'/log.txt','w',encoding='utf-8')
 def L(*a): print(*a,file=log,flush=True)
 def ok(n,c,extra=''): L('PASS' if c else 'FAIL',n,extra)
 def pump(s=0.5):
@@ -289,7 +289,7 @@ def main():
     d.only_button.setChecked(True); ok('filter',r.renderer().type()=='RuleRenderer'); shot(win,'search_win'); shot(d,'search'); d.only_button.setChecked(False); ok('filter off',r.renderer().type()=='singleSymbol')
     d.go_to(d.results.topLevelItem(5)); ok('lock on',playing()==['LockOn'],playing()); pump(.5); win.grab().save(OUT+'/m_lock.png'); pump(1.5)
     d.zoom_all(); d.save_layers(); ok('saved layer',any('(matches)' in l.name() for l in QgsProject.instance().mapLayers().values()))
-    p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p).readlines())==n+1); 
+    p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p,encoding='utf-8-sig').readlines())==n+1); 
     d.clear_all(); pump(.7); ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
     # circles
     QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.StandardButton.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))

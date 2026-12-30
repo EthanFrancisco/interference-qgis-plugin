@@ -68,7 +68,7 @@ class ImportTask(QgsTask):
                 elif not info["week"]:
                     self.skipped.append(name + " (no dates in its headers, so its week is not known)")
                 else:
-                    self.history.save(info["week"], cells)
+                    self.history.save(info["week"], cells, info["dates"])
                     self.saved.append(info["week"])
                 let_go(cells)
             let_go(master.rows)

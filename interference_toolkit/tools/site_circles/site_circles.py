@@ -3248,6 +3248,17 @@ class SiteCirclesTool:
                 return
 
     @goes_first
+    def bcf_of(self, site_names):
+        """Site name -> BCF name, for the names in the Sites layers."""
+        found = {}
+        for lyr in get_click_layers() if site_names else ():
+            index = site_index(lyr)
+            for name in site_names:
+                fid = index.by_name.get(name)
+                if fid is not None:
+                    found.setdefault(name, index.names[fid][0])
+        return found
+
     def site_info(self, bcf):
         """What the site card shows, or None when the site is not in the Sites layer."""
         for lyr in get_click_layers():

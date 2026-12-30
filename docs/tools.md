@@ -71,7 +71,7 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 ## Site card
 
-Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
+Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. **Weekdays** says on which days of the week the site was quiet. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
 
 ## Week Memory (Ctrl+Alt+K)
 
@@ -85,6 +85,8 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 | Cleared | Was interfered, now clean |
 | The week, such as 2026WK51 | Interfered, and this is the first saved week that has this site, so there is nothing to compare |
 
+The column **In a row** counts the saved weeks in a row that a site was interfered, up to the week on the slider.
+
 - Move the slider, or press **Play**, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick **Show on map** to remove it.
 - **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
 - **Remove...** beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and **Add older weeks...** or a new wedge run brings the week back.
@@ -97,7 +99,7 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 ## Plan My Week (Ctrl+Alt+B)
 
 1. Open the board with **Plan my week** on the Sites page. **To plan** holds the worst sites of the newest saved week that no circle covers. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day (`SUGGEST_SOURCES` in `week_plan/board.py`).
-2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles.
+2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 

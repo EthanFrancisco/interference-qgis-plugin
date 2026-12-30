@@ -15,6 +15,7 @@ Where a limit had to be chosen, it was chosen on some networks and tested on oth
 | `verify_order.py city` | Which known sources went off? | Works where a source was heard before: 115 of 124 that went quiet were off, and none of the 155 still heard. In towns 73% were never heard, in rural areas 93% |
 | `search_area.py` | How large should the circle around a Locate spot be? | 800 m held 99% of the sources, in 28% of the area of 1500 m. Fitting it to each spot was worse ([#16](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/16)) |
 | `where_to_start.py` | Can the levels tell a fault at the site from an outside source? | **No.** Saying "start at the site" was right 84% of the time in a city, but 81% of all cells were at the site anyway. "Hunt outside" was right 44% of the time |
+| `visit_day.py` | Which weekday should a site be visited? | The weekday that was bad most often in the saved levels. For sources off on one or two weekdays, the source was on at 97% of the visits instead of 78%. For sources on four days a week 94% instead of 56%, already with one saved week. No loss worth speaking of for other sources. How many real sources follow the weekdays is not known |
 | `wrong_masterlist.py` | How much do swapped azimuths hurt Locate? | Little: with 10% of masts wrong it found 57% of sources instead of 61%. With 30% wrong, 43% |
 
 Run one with `python3 experiments/known_sources.py 10`. The number is how many networks to test on. `four_weeks.py`, `verify_order.py` and `active_sources.py` take the area first.

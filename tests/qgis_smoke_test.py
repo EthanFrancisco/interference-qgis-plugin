@@ -188,7 +188,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     pick(pv,'NORTHLAND'); ok('a town with the same name is not a province',sites()=={i for i in range(0,30,3) if out(i)} and tn.currentText()=='All towns',sites()); pick(pv,"N'LAND"); ok('a quote in a name',sites()=={i for i in range(1,30,3) if out(i) and i!=7} and rows(wl)==3*len(sites()),(sites(),wl.subsetString()))
     ok('remembered with the territory',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).chosen==('',"N'LAND",'')); T.territory.choose_province('GONE'); T.territory_changed(); pump(.5); ok('a province that is gone goes back to All',T.territory.chosen==('','','') and sites()==want(0,30) and pv.currentIndex()==0)
     vend=lambda tree,c:{tree.topLevelItem(k).text(0):tree.topLevelItem(k).text(c) for k in range(tree.topLevelItemCount())}; right=lambda d:len(d)==24 and all(v==('MGS' if int(n[3:])>=27 else 'HUA') for n,v in d.items())
-    cw.show(); pump(.8); w.close(); T.panel.go('week_memory'); pump(.3); T.panel.go('cells_interfered_wedge'); pump(.3); ok('vendor in the lists',right(vend(g.tree,5)) and right(vend(p.tree,5)) and {f['vendor'] for f in wl.getFeatures()}=={'HUA','MGS'} and [r[-1] for r in w.wedge_table.src.rows].count('MGS')==9 and tl.fields().indexOf('Vendor')>=0,(vend(g.tree,5),vend(p.tree,5))); shot(T.panel,'vendor_wedges'); T.show_site('BCF028'); pump(.3); ok('area on the site card',T.card.values['Area'].text()=="T5, N'LAND, NORTHLAND, MGS",T.card.values['Area'].text()); shot(T.panel,'vendor_card'); T.card.close_card(); T.panel.go('week_memory'); pump(.4)
+    cw.show(); pump(.8); w.close(); T.panel.go('week_memory'); pump(.3); T.panel.go('cells_interfered_wedge'); pump(.3); ok('vendor in the lists',right(vend(g.tree,5)) and right(vend(p.tree,6)) and {f['vendor'] for f in wl.getFeatures()}=={'HUA','MGS'} and [r[-1] for r in w.wedge_table.src.rows].count('MGS')==9 and tl.fields().indexOf('Vendor')>=0,(vend(g.tree,5),vend(p.tree,6))); shot(T.panel,'vendor_wedges'); T.show_site('BCF028'); pump(.3); ok('area on the site card',T.card.values['Area'].text()=="T5, N'LAND, NORTHLAND, MGS",T.card.values['Area'].text()); shot(T.panel,'vendor_card'); T.card.close_card(); T.panel.go('week_memory'); pump(.4)
     # a history file of 1.7.0 has the territories only
     import sqlite3,tempfile
     from interference_toolkit import history as HI
@@ -514,6 +514,26 @@ def route_test(T,sc,P):
     lay=M.circle_layers()[0]; pen=lambda:lay.renderer().symbol().symbolLayer(0).strokeStyle(); a=pen(); c.selected_circles=lambda:[lay]; c.set_visit('Visited'); b=pen(); c.set_visit('Ongoing'); d=pen()
     lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.DotLine); c.set_visit('Visited'); e=pen(); lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.SolidLine); c.refresh_schedule(); f=pen(); c.selected_circles=sel
     S_=Qt.PenStyle; ok('visited circles are dashed',(a,b,d,e,f)==(S_.SolidLine,S_.DashLine,S_.SolidLine,S_.DotLine,S_.DashLine),(a,b,d,e,f)); M.zoom_to_layers(M.circle_layers()); pump(1.5); shot(iface.mainWindow(),'dashed')
+def weekday_test(T,sc,P):
+    """On which weekdays a site is bad, and what the plan does with it."""
+    import datetime as dt,tempfile
+    from interference_toolkit import history as HI
+    from interference_toolkit.tools.week_plan import planner as PL
+    h=HI.History(tempfile.mkdtemp()+'/h.sqlite'); sunday=lambda w:[dt.date.fromisocalendar(2026,w,7)-dt.timedelta(days=7-i) for i in range(7)]      # Sunday to Saturday
+    def cs(quiet,n=2): return [dict(cell='c%s%d'%(b,i),bcf=b,days=7-len(q),level=-90.,lat=1.,lon=2.,coverage='outdoor',daily=HI.pack([-112. if d.weekday() in q else -90. for d in sunday(50)])) for b,q in quiet.items() for i in range(n)]
+    h.save('2026WK50',cs({'A':(6,2),'B':()}),sunday(50)); h.save('2026WK51',cs({'A':(6,2,3),'B':(),'CLEAN':(0,1,2,3,4)}),sunday(51)); got=h.weekdays(['a','B','CLEAN','NONE'])
+    ok('weekdays of a site',set(got)=={'a','b'} and got['a']==([1,1,0,.5,1,1,0],2) and HI.weekday_text(*got['a'])=='Quiet on Wed, Sun (2 weeks)' and HI.weekday_text(*got['b'])=='Bad on every day (2 weeks)' and HI.weekday_text((),0)=='',got)
+    h.save('2026WK52',cs({'A':()}),()); ok('no dates, no weekdays',h.weekdays(['A'])['a'][1]==2); ok('weekdays go with their week',h.remove('2026WK51')>0 and h.weekdays(['A'])['a'][1]==1); [h.save('2027WK%02d'%w,cs({'A':(0,)}),sunday(50)) for w in range(1,8)]; ok('only the newest weeks count',h.weekdays(['A'])['a']==([0,1,1,1,1,1,1],4),h.weekdays(['A']))
+    week=['2026-12-%d'%d for d in range(28,32)]+['2027-01-01']; site=lambda n,s,q:dict(name=n,score=s,at=(16,120),weekdays=[0. if i in q else 1. for i in range(7)] if q is not None else None)
+    plan=PL.spread([site('a',9,(0,1)),site('b',8,(0,1,2,3)),site('c',1,None),site('d',5,(0,1,2,3,4))],{d:[] for d in week},lambda x:len(x)<=1); ok('plan waits for a good day',[[c['name'] for c in plan[d]] for d in week]==[['d'],['c'],['a'],[],['b']],{d:[c['name'] for c in v] for d,v in plan.items()})
+    full=PL.spread([site('a',9,(0,)),site('b',8,(0,))],{d:[] for d in week[:2]},lambda x:len(x)<=1); ok('a quiet day is better than none',[[c['name'] for c in full[d]] for d in week[:2]]==[['b'],['a']],full)
+    weeks=T.history.timeline(); r=max(weeks[-1]['rows'],key=lambda r:r['bad']); T.show_site(r['name']); pump(.3); ok('weekdays on the site card',T.card.values['Weekdays'].isVisibleTo(T.card) and 'week' in T.card.values['Weekdays'].text(),(r['name'],T.card.values['Weekdays'].text(),T.card.values['Weekdays'].toolTip())); shot(T.panel,'weekdays')
+    runs=[{x['name']:x['run'] for x in w['rows']} for w in weeks]; ok('weeks in a row',all((x['run']>0)==(x['bad']>0) and (x['state']!='Still' or x['run']>1) and (x['state'] not in ('New','Came back','First week') or x['run']==1) for w in weeks for x in w['rows']),runs)
+    T.panel.open('week_memory'); pump(.8); p=T.tool('week_memory').page; ok('column In a row',p.tree.headerItem().text(5)=='In a row' and p.tree.topLevelItemCount()>0 and all(p.tree.topLevelItem(i).text(5) for i in range(p.tree.topLevelItemCount()))); shot(T.panel,'in_a_row')
+    b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1); card=next((x for x in b.cards.values() if x['draft']),None); day=b.columns[1].day
+    if card: b.weekdays[card['bcf']]=[0.,1.,1.,1.,1.,0.,0.]; b.drafts[card['id']]=day; b.refresh(); pump(.4); c=b.cards[card['id']]; ok('quiet day is marked',c['warn']=='quiet on Mon' and 'better chance' in b.columns[1].item(0).toolTip(),(c['warn'],c['weekdays'])); shot(b,'quiet_day'); b.clear()
+    else: ok('quiet day is marked',False,'no suggestion on the board')
+    b.hide()
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -705,6 +725,7 @@ def main():
     review_test(T,sc,P)
     copy_test(T,sc,P)
     route_test(T,sc,P)
+    weekday_test(T,sc,P)
     roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)
     # reload twice

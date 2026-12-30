@@ -4,6 +4,7 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QPainter
 from qgis.PyQt.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
+from ..history import DAYS, key, weekday_text
 from . import motion
 from .widgets import row
 
@@ -64,7 +65,7 @@ class SiteCard(QWidget):
         self.grid.setVerticalSpacing(3)
         self.grid.setColumnStretch(1, 1)
         self.values, self.labels = {}, {}
-        for i, name in enumerate(("Area", "Interfered", "Likely source", "Known sources", "Drive test")):
+        for i, name in enumerate(("Area", "Interfered", "Weekdays", "Likely source", "Known sources", "Drive test")):
             label, value = QLabel(name), QLabel()
             label.setObjectName("tag")
             value.setWordWrap(True)
@@ -171,6 +172,12 @@ class SiteCard(QWidget):
             if points is not None:
                 text += ". Impact %s" % (format(points, ",.0f") if points >= 20 else "%.1f" % points)
             self.values["Interfered"].setText(text)
+        shares, count = self.host.history.weekdays([self.bcf]).get(key(self.bcf), ((), 0)) if last and last["bad"] else ((), 0)
+        self.values["Weekdays"].setText(weekday_text(shares, count))
+        self.values["Weekdays"].setToolTip("Bad cells per day: " + ", ".join(
+            "%s %.0f%%" % (d, 100 * v) for d, v in zip(DAYS, shares) if v is not None))
+        for part in (self.values["Weekdays"], self.labels["Weekdays"]):
+            part.setVisible(bool(count))
         near = finder.near_site(self.bcf, self.place) if finder is not None else ""
         self.values["Likely source"].setText(near or "None found for this site")
         self.values["Known sources"].setText(

@@ -124,8 +124,8 @@ class WeeksPage(QWidget):
         self.search.setMinimumWidth(60)
         self.search.textChanged.connect(self.fill)
         lay.addLayout(row(self.state, self.search))
-        self.tree = make_tree(["Site", "State", "Cells", "Was", "Days", "Vendor"], 140)
-        self.tree.header().moveSection(5, 1)  # beside the site, where it is seen without scrolling
+        self.tree = make_tree(["Site", "State", "Cells", "Was", "Days", "In a row", "Vendor"], 140)
+        self.tree.header().moveSection(6, 1)  # beside the site, where it is seen without scrolling
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(2, Qt.SortOrder.DescendingOrder)
@@ -289,8 +289,8 @@ class WeeksPage(QWidget):
         for r in rows[:MAX_ROWS]:
             before = "-" if r["before"] is None else str(r["before"])
             item = Item([r["name"], state_text(r["state"], week), str(r["bad"]), before, str(r["days"]),
-                         self.host.territory.area(r["name"]).vendor])
-            for c, v in ((2, r["bad"]), (3, -1 if r["before"] is None else r["before"]), (4, r["days"])):
+                         str(r["run"] or "-"), self.host.territory.area(r["name"]).vendor])
+            for c, v in ((2, r["bad"]), (3, -1 if r["before"] is None else r["before"]), (4, r["days"]), (5, r["run"])):
                 item.setData(c, Qt.ItemDataRole.UserRole, v)
                 item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             item.setData(0, Qt.ItemDataRole.UserRole + 1, (r["lon"], r["lat"]))
@@ -300,20 +300,21 @@ class WeeksPage(QWidget):
                 item.setToolTip(1, "The first saved week that has this site, so there is nothing to compare it with yet")
             items.append(item)
         self.tree.addTopLevelItems(items)
-        vendors = any(i.text(5) for i in items)          # runs before 1.8.0 did not save the vendor
-        if vendors == self.tree.isColumnHidden(5):
-            self.tree.setColumnHidden(5, not vendors)
-            self.tree.resizeColumnToContents(5)
+        vendors = any(i.text(6) for i in items)          # runs before 1.8.0 did not save the vendor
+        if vendors == self.tree.isColumnHidden(6):
+            self.tree.setColumnHidden(6, not vendors)
+            self.tree.resizeColumnToContents(6)
         self.tree.setSortingEnabled(True)
         if not self.sized and items:          # the widths stay right for every week, and measuring takes a moment
             self.sized = True
             text = self.tree.fontMetrics().horizontalAdvance
-            for c in range(6):
+            for c in range(7):
                 self.tree.resizeColumnToContents(c)
             self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), max(text(state_text(k, "2026WK53")) for k in STATES) + 40))
         self.tree.headerItem().setToolTip(2, "Interfered cells in this week")
         self.tree.headerItem().setToolTip(3, "Interfered cells in the week before")
         self.tree.headerItem().setToolTip(4, "Days of the worst cell")
+        self.tree.headerItem().setToolTip(5, "Saved weeks in a row that the site was interfered, this one included")
         self.tree.setColumnWidth(0, min(self.tree.columnWidth(0), 120))    # long names must not hide the rest
         self.tree.setToolTip("The %s worst of %s sites. Use the filter for the others."
                              % (format(MAX_ROWS, ","), format(len(rows), ",")) if len(rows) > MAX_ROWS else "")

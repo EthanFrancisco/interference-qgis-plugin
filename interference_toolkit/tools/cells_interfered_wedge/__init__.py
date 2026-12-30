@@ -69,7 +69,7 @@ class CellsInterferedWedgeTool:
             self.host.territory.unknown = info["no_territory"]
             self.host.territory.no_province = info["no_province"]
             try:
-                history.save(week, cells)
+                history.save(week, cells, info["dates"])
             except Exception as e:            # the search can go on without it
                 problem = "Could not save this week to the history: %s" % e
             return cells, week, bool(info["levels"]), problem

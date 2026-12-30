@@ -79,3 +79,11 @@ The tries behind them are in [`experiments/`](../experiments/README.md).
 **Verification** checks the status of a known source and needs no radius. **Tracking** drives every route inside a radius and needs the circle. The layer *Appsheet* is updated when it is sent to the team, so it can hold sources that are off by now.
 
 Tried and dropped: telling a fault at the site from an outside source by levels alone.
+
+## Third round of ideas (2026-12-30)
+
+| Idea | State |
+|---|---|
+| Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in 1.11.0. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
+| Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Proposed to ethan, waits for which figures the lead wants |
+| Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in 1.11.0 |

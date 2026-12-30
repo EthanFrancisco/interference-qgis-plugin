@@ -57,11 +57,14 @@ class CellsInterferedWedgeTool:
         history = self.host.history
         layer_id = layer.id() if layer is not None else ""
 
+        read = []
+
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
             cells, info = core.cell_levels(weekly, master)
             # without dates in the file, the week of the run is the best guess
             week = info["week"] or core.week_name(datetime.date.today())
             problem = ""
+            read.append(core.what_was_read(info))
             self.host.territory.unknown = info["no_territory"]
             try:
                 history.save(week, cells)
@@ -71,13 +74,14 @@ class CellsInterferedWedgeTool:
 
         finder = self.host.tool("source_finder")
         if finder is not None:
-            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week))
+            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read)))
 
-    def week_known(self, layer_id, week):
+    def week_known(self, layer_id, week, read):
         """The week of a run is saved, so the list can show the impact of its sites."""
         layer = QgsProject.instance().mapLayer(layer_id)
         if layer is not None and week:
             layer.setCustomProperty(layers.WEEK, week)
+            layer.setCustomProperty(layers.READ, read)
             if self.page.isVisible():
                 self.page.refresh()
 

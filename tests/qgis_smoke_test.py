@@ -215,7 +215,7 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     while sf.task is not None and time.time()-t<30: pump(.2)
     w.close(); pump(1)
     ok('impact shown',not g.tree.isColumnHidden(3) and len(g.points)==len(g.recs)>0 and all(v>=0 for v in g.points.values()) and max(g.points.values())>0,(len(g.points),len(g.recs),list(g.points.items())[:3]))
-    g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
+    g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('columns used are named','7 days (12/21/2026 to 12/27/2026), Health Index of 7 days (12/21/2026 (2)' in g.read.text(),g.read.text()); ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
     [T.history.remove(x['week']) for x in T.history.timeline() if x['week']>'2026WK52']; T.show_site(g.tree.topLevelItem(0).text(0)); ok('impact on the card','Impact' in T.card.values['Interfered'].text(),T.card.values['Interfered'].text()); T.card.close_card(); g.tree.sortByColumn(1,Qt.SortOrder.DescendingOrder)
     # close names
     T.panel.go('search_group'); d=sg.page; s,r=data(); d.refresh_groups(); d.group_box.setCurrentIndex(d.group_box.findText(next(k for k,v in d.groups.items() if v.findLayer(s.id())))); d.refresh_fields(); d.field_box.setCurrentIndex(0)

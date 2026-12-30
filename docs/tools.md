@@ -71,19 +71,20 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 | Still | Interfered now and the time before |
 | Came back | Interfered again after a clean week |
 | Cleared | Was interfered, now clean |
-| First week | Interfered, but no earlier week has this site |
+| The week, such as 2026WK51 | Interfered, and this is the first saved week that has this site, so there is nothing to compare |
 
 - Move the slider, or press **Play**, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick **Show on map** to remove it.
 - **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
 - **Remove...** beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and **Add older weeks...** or a new wedge run brings the week back.
 - Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.
+- **Outdoor only.** Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are. Nothing is lost: with `OUTDOOR_ONLY = False` in `history.py` the next run brings the indoor cells back.
 - The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.
 
 **Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
 
 ## Plan My Week (Ctrl+Alt+B)
 
-1. Open the board with **Plan my week** on the Sites page. **To plan** holds the likely sources (Strong and Fair) and the worst sites of the newest saved week that no circle covers.
+1. Open the board with **Plan my week** on the Sites page. **To plan** holds the worst sites of the newest saved week that no circle covers. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day (`SUGGEST_SOURCES` in `week_plan/board.py`).
 2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles.
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.

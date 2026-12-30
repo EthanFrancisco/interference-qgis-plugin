@@ -22,6 +22,9 @@
 | Keep the map where it is after a wedge run | Done in 1.3.4 |
 | Choose a territory, T1 to T5, so each colleague sees only their own. HUA and MGS stay together | Done in 1.4.0 |
 | Impact by Health Index, sources from the day pattern, close names in Search | Done in 1.5.0 |
+| Outdoor cells only, for the time being | Done in 1.5.1 |
+| Plan my week without the likely sources, for the time being | Done in 1.5.1 |
+| Smaller points for the weeks on the map | Done in 1.5.1 |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide

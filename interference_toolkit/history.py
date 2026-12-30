@@ -1,4 +1,5 @@
 """Remembers every weekly run, so weeks can be compared. One small SQLite file in the QGIS user profile."""
+import collections
 import contextlib
 import datetime
 import os
@@ -10,14 +11,22 @@ from .territory import CHOICES
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
+OUTDOOR, INDOOR = "outdoor", "indoor"
+OUTDOOR_ONLY = True       # False counts indoor cells again. The next run then brings back what was set aside
 KEEP_DAILY = 5            # weeks of which the daily levels of every cell are kept, for the day pattern
 MISSING = 255             # in the daily levels: 0 = -140 dBm, 200 = -40 dBm
 PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
+FIRST = STATES[-1]
 
 
 def key(bcf):
     return " ".join(str(bcf or "").replace("_", " ").split()).lower()
+
+
+def state_text(state, week):
+    """What people read for a state. A site that no earlier week has gets the week itself, there is nothing to compare."""
+    return week if state == FIRST else state
 
 
 def pack(levels):
@@ -148,16 +157,70 @@ class History:
 
     def save(self, week, cells):
         """Keep one week: a row for each site, clean ones too, and a row for each cell with a bad day.
-        Running the same week again replaces its sites, and leaves sites that only another file had."""
-        sites, codes, drops = {}, {}, {}
+        Running the same week again replaces its sites, and leaves sites that only another file had.
+        Indoor cells are left out: the team does not track them. Cells without a known coverage type count."""
+        cells = [c for c in cells if key(c["bcf"])]
+        every, inside, outside = cells, {}, set()
+        if OUTDOOR_ONLY:
+            known = self._indoor()
+            outside = {c["cell"] for c in cells if c.get("coverage") == OUTDOOR}
+            inside = {c["cell"]: key(c["bcf"]) for c in cells
+                      if c.get("coverage") == INDOOR or c["cell"] in known and c["cell"] not in outside}
+            cells = [c for c in cells if c["cell"] not in inside]
+        unclear = [c["coverage"] for c in cells if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
+        codes, drops = {}, {}
         for c in cells:
-            if not key(c["bcf"]):
-                continue
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
-            s = sites.setdefault(key(c["bcf"]), [str(c["bcf"]).strip(), 0, 0, 0, None, None, None])
             if c.get("drop") is not None:
                 drops[key(c["bcf"])] = drops.get(key(c["bcf"]), 0) + c["drop"]
+        sites = self._sum_up(cells)
+        mixed = set(inside.values())
+        aside = self._sum_up([c for c in every if key(c["bcf"]) in mixed])
+        daily = self._pack_daily(week, cells, sites)
+        with self._open() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS indoor (cell TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.execute("CREATE TABLE IF NOT EXISTS indoor_sites (week TEXT, site TEXT, name TEXT, cells INTEGER, bad INTEGER,"
+                       " days INTEGER, level REAL, lat REAL, lon REAL, PRIMARY KEY (week, site)) WITHOUT ROWID")
+            db.execute("CREATE TABLE IF NOT EXISTS indoor_cells (week TEXT, cell TEXT, site TEXT, days INTEGER, level REAL,"
+                       " PRIMARY KEY (week, cell)) WITHOUT ROWID")
+            if not OUTDOOR_ONLY:
+                self._bring_back(db)
+            db.execute("CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID")
+            newest, = db.execute("SELECT MAX(week) FROM sites").fetchone()
+            db.executemany("INSERT OR %s INTO territories VALUES (?,?)"     # an older week only fills the gaps
+                           % ("IGNORE" if newest is not None and week < newest else "REPLACE"), codes.items())
+            db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
+            # also sites with indoor cells only. All sites in one go: one by one, SQLite reads the whole week each time
+            db.execute("CREATE TEMP TABLE again (site TEXT PRIMARY KEY) WITHOUT ROWID")
+            db.executemany("INSERT INTO again VALUES (?)", [(k,) for k in {key(c["bcf"]) for c in every}])
+            for table in ("sites", "cells", "impact", "indoor_sites", "indoor_cells"):
+                db.execute("DELETE FROM %s WHERE week = ? AND site IN (SELECT site FROM again)" % table, (week,))
+            db.executemany("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in sites.items()])
+            db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
+                           [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
+            db.executemany("INSERT INTO impact VALUES (?,?,?)", [(week, k, max(0.0, v)) for k, v in drops.items()])
+            if OUTDOOR_ONLY:
+                db.executemany("DELETE FROM indoor WHERE cell = ?", [(c,) for c in outside & known])
+                new = {c: site for c, site in inside.items() if c not in known}
+                if new:
+                    self._learn_indoor(db, week, new)
+                db.executemany("INSERT INTO indoor_sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in aside.items()])
+                db.executemany("INSERT OR REPLACE INTO indoor_cells VALUES (?,?,?,?,?)",
+                               [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in every
+                                if c["days"] > 0 and c["cell"] in inside])
+            db.execute("INSERT OR REPLACE INTO facts VALUES ('unclear_coverage', ?)",
+                       ("%d|%s" % (len(unclear), max(unclear)) if unclear else "",))
+            if daily is not None:
+                db.execute("INSERT OR REPLACE INTO daily VALUES (?,?,?,?)", (week,) + daily)
+                db.execute("DELETE FROM daily WHERE week NOT IN (SELECT week FROM daily ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
+
+    @staticmethod
+    def _sum_up(cells):
+        """{site key: [name, cells, interfered cells, days of the worst, level of the worst, lat, lon]}"""
+        sites = {}
+        for c in cells:
+            s = sites.setdefault(key(c["bcf"]), [str(c["bcf"]).strip(), 0, 0, 0, None, None, None])
             s[1] += 1
             s[2] += c["days"] >= LIMIT_DAYS
             s[3] = max(s[3], c["days"])
@@ -165,23 +228,71 @@ class History:
                 s[4] = c["level"] if s[4] is None else max(s[4], c["level"])
             if s[5] is None and c["lat"] is not None:
                 s[5], s[6] = c["lat"], c["lon"]
-        daily = self._pack_daily(week, cells, sites)
-        with self._open() as db:
-            newest, = db.execute("SELECT MAX(week) FROM sites").fetchone()
-            db.executemany("INSERT OR %s INTO territories VALUES (?,?)"     # an older week only fills the gaps
-                           % ("IGNORE" if newest is not None and week < newest else "REPLACE"), codes.items())
-            gone = [(week, k) for k in sites]
+        return sites
+
+    def _indoor(self):
+        """The cells that a run called indoor. Empty before the first run that looked at this."""
+        return {c for c, in self._read(lambda db: db.execute("SELECT cell FROM indoor").fetchall()) or []}
+
+    def _learn_indoor(self, db, saving, new):
+        """Take cells that turn out to be indoor out of the weeks that were saved before. new = {cell: site}.
+
+        The indoor cells, and the rows of their sites as they were, are set aside and not lost: see _bring_back()."""
+        count = collections.Counter(new.values())
+        db.executemany("INSERT OR REPLACE INTO indoor VALUES (?)", [(c,) for c in new])
+        db.execute("CREATE TEMP TABLE fresh (cell TEXT PRIMARY KEY) WITHOUT ROWID")
+        db.execute("CREATE TEMP TABLE touched (site TEXT PRIMARY KEY) WITHOUT ROWID")
+        db.executemany("INSERT INTO fresh VALUES (?)", [(c,) for c in new])
+        db.executemany("INSERT INTO touched VALUES (?)", [(site,) for site in count])
+        for week, in db.execute("SELECT DISTINCT week FROM sites WHERE week != ?", (saving,)).fetchall():
+            hit = {site for site, in db.execute(
+                "SELECT DISTINCT site FROM cells WHERE week = ? AND cell IN (SELECT cell FROM fresh)", (week,))}
+            db.execute("INSERT OR IGNORE INTO indoor_sites SELECT * FROM sites WHERE week = ? AND site IN (SELECT site FROM touched)", (week,))
+            db.execute("INSERT OR REPLACE INTO indoor_cells SELECT * FROM cells WHERE week = ? AND cell IN (SELECT cell FROM fresh)", (week,))
+            db.execute("DELETE FROM cells WHERE week = ? AND cell IN (SELECT cell FROM fresh)", (week,))
+            # the cells that are left say how bad each site was
+            left = {r[0]: r[1:] for r in db.execute(
+                "SELECT site, SUM(days >= ?), MAX(days), MAX(level) FROM cells WHERE week = ? GROUP BY site", (LIMIT_DAYS, week))
+                if r[0] in count}
+            gone, change = [], []
+            for site, cells, bad, days, level in db.execute(
+                    "SELECT site, cells, bad, days, level FROM sites WHERE week = ? AND site IN (SELECT site FROM touched)", (week,)):
+                if site in hit:
+                    bad, days, level = left.get(site, (0, 0, None))
+                if cells <= count[site] and site not in left:
+                    gone.append((week, site))         # it had indoor cells only
+                else:
+                    change.append((max(1, bad, cells - count[site]), bad, days, level, week, site))
             db.executemany("DELETE FROM sites WHERE week = ? AND site = ?", gone)
-            db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
-            db.executemany("DELETE FROM cells WHERE week = ? AND site = ?", gone)
-            db.executemany("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in sites.items()])
-            db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
-                           [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
-            db.executemany("DELETE FROM impact WHERE week = ? AND site = ?", gone)
-            db.executemany("INSERT INTO impact VALUES (?,?,?)", [(week, k, max(0.0, v)) for k, v in drops.items()])
-            if daily is not None:
-                db.execute("INSERT OR REPLACE INTO daily VALUES (?,?,?,?)", (week,) + daily)
-                db.execute("DELETE FROM daily WHERE week NOT IN (SELECT week FROM daily ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
+            db.executemany("UPDATE sites SET cells = ?, bad = ?, days = ?, level = ? WHERE week = ? AND site = ?", change)
+            db.executemany("DELETE FROM impact WHERE week = ? AND site = ?", gone + [(week, k) for k in hit])  # can't be split
+        db.execute("DROP TABLE fresh")
+        db.execute("DROP TABLE touched")
+
+    @staticmethod
+    def _bring_back(db):
+        """With OUTDOOR_ONLY switched off, the next run puts everything that was set aside back in its week."""
+        db.execute("INSERT OR REPLACE INTO sites SELECT * FROM indoor_sites")
+        db.execute("INSERT OR REPLACE INTO cells SELECT * FROM indoor_cells")
+        for table in ("indoor_sites", "indoor_cells", "indoor"):
+            db.execute("DELETE FROM " + table)
+
+    def coverage(self):
+        """What the pages have to say about indoor cells, or ''."""
+        if self._stamp() is None or not OUTDOOR_ONLY:
+            return ""
+        found = self._read(lambda db: (
+            db.execute("SELECT 1 FROM sqlite_master WHERE name = 'facts'").fetchone()
+            and db.execute("SELECT value FROM facts WHERE name = 'unclear_coverage'").fetchone() or ("old",)))
+        if found is None:                     # a week is being saved right now
+            return ""
+        if found[0] == "old":
+            return "These weeks still count indoor cells. Run the wedges once, and they are taken out of every saved week."
+        number, _, example = found[0].partition("|")
+        if not number:
+            return ""
+        return ("%s interfered cells of the last run are neither Outdoor nor Indoor in the masterlist (%s). They are counted."
+                % (format(int(number), ","), 'for example "%s"' % example[:40] if example else "no match or an empty field"))
 
     def _pack_daily(self, week, cells, sites):
         """(days, cells, levels) for the table, with the cells of sites that only another file of this week had."""
@@ -231,7 +342,8 @@ class History:
         """Forget one week: all its sites and cells. Returns how many sites it had."""
         with self._open() as db:
             count = db.execute("DELETE FROM sites WHERE week = ?", (week,)).rowcount
-            for table in ("cells", "impact", "daily"):
+            here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            for table in {"cells", "impact", "daily", "indoor_sites", "indoor_cells"} & here:
                 db.execute("DELETE FROM %s WHERE week = ?" % table, (week,))
         self.known = {}
         return count
@@ -316,7 +428,7 @@ class History:
                 for r in part:
                     bad, before = r[3], last.get(r[0])
                     if bad:
-                        found.append((r, before, "First week" if before is None else "Still" if before
+                        found.append((r, before, FIRST if before is None else "Still" if before
                                       else "Came back" if r[0] in ever else "New"))
                     elif before:
                         found.append((r, before, "Cleared"))

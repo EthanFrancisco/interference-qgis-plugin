@@ -98,10 +98,32 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     ok('compared without it',st(1)['BCF004']=='Still',st(1).get('BCF004')); shot(T.panel,'weeks_removed')
     real_remove=T.history.remove; T.history.remove=lambda w:(_ for _ in ()).throw(RuntimeError('locked')); remove(MB.StandardButton.Yes); settle(); T.history.remove=real_remove; ok('a failed removal says so','nothing was changed' in p.note.text() and p.remove_button.isEnabled() and len(weeks())==3,p.note.text())
     MB.question=question; wm.import_files(fs[1:2],OUT+'/master.csv'); settle(); ok('the week comes back',weeks()==four and st(2)['BCF004']=='Came back',weeks()); p.slider.setValue(2); pump(.4)
+    # a site without an earlier week shows the week itself, in the list, the filter, the bar and the legend
+    p.slider.setValue(0); pump(.8); wk=four[0]; legend=lambda:[(c.value(),c.label()) for c in WL.find().renderer().categories()]
+    ok('the first week shows its name',{p.tree.topLevelItem(i).text(1) for i in range(p.tree.topLevelItemCount())}=={wk} and any(p.state.itemText(i).startswith(wk) for i in range(p.state.count())) and {f['state'] for f in WL.find().getFeatures()}=={wk} and (wk,wk) in legend() and len(legend())==5 and wk in [x[0] for x in p.bar.parts],(legend(),p.bar.parts)); shot(win,'weeks_first')
+    p.zoom(p.tree.topLevelItem(0)); pump(.3); p.slider.setValue(3); pump(.8); ok('legend follows the week',(four[3],four[3]) in legend() and wk not in [x[0] for x in legend()] and len(legend())==5 and all(f['state'] in [x[0] for x in legend()] for f in WL.find().getFeatures()),legend())
+    # a layer with the big points of 1.5.0 and older gets the small ones, an own style stays
+    lay=WL.find();
+    old=lambda a,b:QgsCategorizedSymbolRenderer('state',[QgsRendererCategory(n,QgsMarkerSymbol.createSimple({'name':'circle','color':k,'size':str(b if n=='Cleared' else a)}),n) for n,k in WL.COLORS.items()])
+    unit=lambda:{str(c.symbol().sizeUnit()) for c in lay.renderer().categories()}; new=unit()
+    o=old(3.4,3.0); o.updateCategoryRenderState(3,False); lay.setRenderer(o); p.show_week(); pump(.6); ok('old big points are renewed',unit()==new and not lay.renderer().categories()[3].renderState() and (four[3],four[3]) in legend(),(unit(),new))
+    lay.setRenderer(old(2.0,2.0)); p.show_week(); pump(.6); ok('an own style stays',{c.symbol().size() for c in lay.renderer().categories()}=={2.0}); lay.setRenderer(WL.renderer()); p.show_week(); pump(.6)
+    # indoor cells are left out, also of weeks that an older version saved, and can be brought back
+    import sqlite3,tempfile
+    from interference_toolkit import history as HI
+    from interference_toolkit.tools.cells_interfered_wedge import core as WC
+    ok('coverage types',[WC.coverage_of([{'c':x} for x in v],'c') for v in (['Outdoor '],['INDOOR'],['Indoor','outdoor'],['IBS'],[None],[])]==['outdoor','indoor','outdoor','IBS','',''])
+    def cs(cov): return [dict(dict(cell=n,bcf=x,days=d,level=l,lat=1.,lon=2.),**(dict(coverage=k) if cov else {})) for n,x,d,l,k in (('a1','A',6,-90.,'indoor'),('a2','A',5,-100.,'outdoor'),('a3','A',0,-114.,'indoor'),('b1','B',7,-91.,'indoor'),('c1','C',4,-101.,'IBS'))]
+    dump=lambda h:[(w['week'],[(r['name'],r['cells'],r['bad'],r['days'],r['level']) for r in w['rows']]) for w in h.timeline()]
+    h=HI.History(tempfile.mkdtemp()+'/h.sqlite'); HI.OUTDOOR_ONLY=False; h.save('2026WK50',cs(0)); HI.OUTDOOR_ONLY=True; was=dump(h); db=sqlite3.connect(h.path)
+    for t in ('indoor','facts','indoor_sites','indoor_cells'): db.execute('DROP TABLE '+t)
+    db.commit(); db.close(); n0=h.coverage(); h.save('2026WK51',cs(1)); h.save('2026WK51',cs(1)); left=[('A',1,1,5,-100.),('C',1,1,4,-101.)]
+    ok('indoor cells are left out of old and new weeks',dump(h)==[('2026WK50',left),('2026WK51',left)] and set(h.weeks_of(['A','B'])['2026WK50']['cells'])=={'a2'} and 'still count indoor' in n0 and h.coverage().startswith('1 interfered') and 'IBS' in h.coverage(),(dump(h),n0,h.coverage()))
+    HI.OUTDOOR_ONLY=False; h.save('2026WK51',cs(1)); back=dump(h); HI.OUTDOOR_ONLY=True; ok('indoor can come back',len(was[0][1])==3 and back[0]==was[0] and back[1][1]==was[0][1],back); h.save('2026WK52',cs(1)); ok('and be left out again',all(x[1]==left for x in dump(h)) and h.remove('2026WK50')==2,dump(h))
     # plan my week
     b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==(1280,700),(win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
-    b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
+    ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.pool)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
     # drag a card from the first day to the last one, with the same calls as the mouse
     a=b.columns[1]; z=b.columns[7]; a.setCurrentRow(0); i=a.item(0).data(Qt.ItemDataRole.UserRole); a.item(0).setSelected(True)
     class Drop:
@@ -147,9 +169,9 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     rows=lambda l:sum(1 for _ in l.getFeatures()); ok('All shows everything, MGS too',sites()==want(0,30) and rows(wl)==3*len(want(0,30)) and rows(tl)==90 and not wl.subsetString(),(sorted(sites()),rows(wl),rows(tl)))
     press('T2'); ok('only T2 in the wedges and on the map',sites()==want(6,12) and {f[FIELD] for f in wl.getFeatures()}=={' T2 '} and rows(tl)==18 and 'in T2' in g.status.text() and note().startswith('3 cells of the last run'),(sorted(sites()),wl.subsetString(),g.status.text(),note())); shot(T.panel,'territory_wedges'); shot(win,'territory_win')
     ok('only T2 in the results of the diagram',w.tabs.tabText(0)=='Wedges (%d)'%(3*len(want(6,12))) and w.tabs.tabText(2)=='Table (18)',[w.tabs.tabText(n) for n in range(3)]); w.close()
-    T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12)} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
-    p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12)}); shot(T.panel,'territory_weeks')
-    press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18)}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.pool if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18)},pool()); wp.board.hide()
+    T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks, no indoor site',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12) if i%5} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
+    p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12) if i%5}); shot(T.panel,'territory_weeks')
+    press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18) if i%5}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.pool if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18) if i%5},pool()); wp.board.hide()
     T.panel.go('source_finder'); ok('locate page works in a territory',bool(sf.page.status.text())); L('locate',sf.page.status.text())
     ok('remembered on this computer',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).choice=='T3')
     P.write(); T.territory.choose('T4'); P.read(P.fileName()); pump(1); wl=[l for l in P.mapLayers().values() if l.customProperty('cells_interfered_wedge')=='1' and l.isSpatial() and l.customProperty('interference_toolkit_territories')][0]

@@ -10,6 +10,11 @@ from ...ui.widgets import PanelShell, StackBar, row
 from . import layers
 
 
+HOW = {"Levels": "Several cells around this place are interfered, and their levels fit one source",
+       "Day pattern": "Cells around this place go bad and recover on the same days over the saved weeks",
+       "Both": "The levels and the day pattern point to the same place"}
+
+
 class LocatePage(QWidget):
     def __init__(self, tool, icon):
         super().__init__()
@@ -35,7 +40,7 @@ class LocatePage(QWidget):
         self.weak.toggled.connect(self.fill)
         lay.addWidget(self.weak)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["#", "Rating", "Cells", "Sites", "Near", "Band"])
+        self.tree.setHeaderLabels(["#", "Rating", "Cells", "Sites", "Near", "Band", "Found by"])
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
@@ -92,14 +97,15 @@ class LocatePage(QWidget):
             if s["rating"] == "Weak" and not self.weak.isChecked() and not self.only_weak:
                 continue
             item = QTreeWidgetItem([str(s["rank"]), s["rating"], str(s["cells"]), str(len(s["sites"])),
-                                    s["sites"][0] if s["sites"] else "", s["bands"]])
+                                    s["sites"][0] if s["sites"] else "", s["bands"], s["found_by"]])
+            item.setToolTip(6, HOW.get(s["found_by"], ""))
             item.setData(0, Qt.ItemDataRole.UserRole, s["rank"])
             item.setToolTip(4, ", ".join(s["sites"]))
             item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(layers.COLORS[s["rating"]]))
             for c in (2, 3):
                 item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self.tree.addTopLevelItem(item)
-        for c in range(6):
+        for c in range(7):
             self.tree.resizeColumnToContents(c)
 
     def message(self, facts):
@@ -150,6 +156,11 @@ class LocatePage(QWidget):
         if not facts.get("daily"):
             text += (" No daily dBm levels were found in the weekly file, so this used the number of days, "
                      "which finds fewer sources.")
+        elif facts.get("pattern_new") is not None:
+            text += " The day pattern of %d saved weeks added %d of the sources." % (facts["pattern_weeks"], facts["pattern_new"])
+        elif "pattern_weeks" in facts:
+            text += (" With two weeks or more saved, the day pattern can find more sources. Add last weeks' files on the "
+                     "Weeks page, then run again.")
         return text
 
     def open_wedges(self, *args):

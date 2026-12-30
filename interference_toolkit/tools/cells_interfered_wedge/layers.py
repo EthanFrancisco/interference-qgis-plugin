@@ -13,6 +13,7 @@ from . import core
 
 TAG = "cells_interfered_wedge"
 STAMP = TAG + "_run"
+WEEK = TAG + "_week"        # the saved week of this run, for the impact of its sites
 WEDGE_LAYER = "Interfered Cells (Outdoor)"
 TABLE_LAYER = "Interfered Cells"
 # same field names as the model's "Clean fields" step, so wedge_style.qml keeps working

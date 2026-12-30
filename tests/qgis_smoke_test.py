@@ -45,7 +45,7 @@ def network():
             for k in range(3):
                 az=(i*37+k*120)%360; dy,dx=(src[0]-la)*111320,(src[1]-lo)*107270; r=max(80,math.hypot(dx,dy)); off=abs((math.degrees(math.atan2(dx,dy))-az+180)%360-180)
                 v=10*math.log10(10**-11.4+10**((-98-35*math.log10(r/1000)-min(23,12*(off/65)**2))/10)); d=[round(v+random.gauss(0,1),1) for _ in range(7)]
-                n='NET%03d-%d'%(i,k+1); w.writerow(['NBCF%03d'%i,'T','X',n,sum(x>-105 for x in d),'']+d+[90]*7); m.writerow([n,n,n,n,'L1800',az,'Outdoor',la,lo])
+                n='NET%03d-%d'%(i,k+1); w.writerow(['NBCF%03d'%i,'T','X',n,sum(x>-105 for x in d),'']+d+[60 if x>-105 else 90 for x in d]); m.writerow([n,n,n,n,'L1800',az,'Outdoor',la,lo])
     return src
 def csvs():
     with open(OUT+'/weekly.csv','w',newline='') as f:
@@ -191,6 +191,58 @@ def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
         g.wheelEvent(QWheelEvent(m,QPointF(g.mapToGlobal(m.toPoint())),QPoint(0,0),QPoint(0,120),Qt.MouseButton.NoButton,none,Qt.ScrollPhase.NoScrollPhase,False)); ok('diagram zoom',g.mv[0]>z,g.mv)
         QTest.mousePress(g,left,none,m.toPoint()); QTest.mouseMove(g,m.toPoint()+QPoint(30,20)); pump(.1); QTest.mouseRelease(g,left,none,m.toPoint()+QPoint(30,20)); QTest.mouseDClick(g,left,none,m.toPoint()); ok('diagram back to full size',g.mv[0]==1.0,g.mv)
     cw.window.close(); pump(.3)
+def picks_test(T,sg,cw,sf,wm,win,s,r,P):
+    """Impact, close names and the day pattern (1.5.0)."""
+    from interference_toolkit.tools.cells_interfered_wedge import core as WC
+    from interference_toolkit.tools.source_finder import core as F
+    from interference_toolkit.history import pack
+    # the Health Index: with its name above the columns, with percent signs, turned around, and missing
+    D=['12/%d/2026'%x for x in range(21,28)]
+    def file(health,title='',names=None):
+        path=OUT+'/health.csv'; names=names or [x+' ' for x in D]
+        with open(path,'w',newline='') as f:
+            w=csv.writer(f); w.writerow(['']*3+['UL Interference (dBm)']+['']*6+['Other']+['']*6+[title]+['']*6); w.writerow(['BCF Name','CellName_NORFS','Days >-105']+D+D+names)
+            for i in range(240): d=i%8 if i%3 else 0; w.writerow(['H%03d'%(i//3),'HC%03d-1'%i,d]+[-100 if x<d else -113 for x in range(7)]+[i%5+x for x in range(7)]+[health(x<d,i) for x in range(7)])
+        t=WC.read_table(path,None,['Days >-105']); cells,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); return t,cells
+    t,cells=file(lambda bad,i:'%d%%'%(70-i%10 if bad else 95),'Health Index'); got=WC.health_columns(t,D); drops=[x['drop'] for x in cells if 'drop' in x]
+    ok('Health Index by its title',len(got)==7 and got[0]==D[0]+' (3)' and drops and all(24<x<36 for x in drops) and all(x['days']>=4 for x in cells if 'drop' in x),(got,drops[:5]))
+    ok('a cell without a good day is compared with clean ones',any(x['days']==7 and 'drop' in x for x in cells))
+    t,cells=file(lambda bad,i:30 if bad else 5,'Health Index'); ok('a high index that is bad',all(x['drop']==25 for x in cells if 'drop' in x) and any('drop' in x for x in cells))
+    t,cells=file(lambda bad,i:5,''); ok('of two groups the one in columns 17 to 23',WC.health_columns(t,D)==t.headers[17:24])
+    # impact in the Wedges list
+    g=cw.page; T.panel.go('cells_interfered_wedge'); pump(.6); ok('no impact column without a Health Index',g.tree.isColumnHidden(3))
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
+    while sf.task is not None and time.time()-t<30: pump(.2)
+    w.close(); pump(1)
+    ok('impact shown',not g.tree.isColumnHidden(3) and len(g.points)==len(g.recs)>0 and all(v>=0 for v in g.points.values()) and max(g.points.values())>0,(len(g.points),len(g.recs),list(g.points.items())[:3]))
+    g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
+    [T.history.remove(x['week']) for x in T.history.timeline() if x['week']>'2026WK52']; T.show_site(g.tree.topLevelItem(0).text(0)); ok('impact on the card','Impact' in T.card.values['Interfered'].text(),T.card.values['Interfered'].text()); T.card.close_card(); g.tree.sortByColumn(1,Qt.SortOrder.DescendingOrder)
+    # close names
+    T.panel.go('search_group'); d=sg.page; s,r=data(); d.refresh_groups(); d.group_box.setCurrentIndex(d.group_box.findText(next(k for k,v in d.groups.items() if v.findLayer(s.id())))); d.refresh_fields(); d.field_box.setCurrentIndex(0)
+    def look(text):
+        d.text_box.setPlainText(text); d.search(); t=time.time()
+        while d.finder.steps is not None and time.time()-t<10: pump(.05)
+        pump(.2); return d.close
+    x=look('SITE-007, bcf 8; STIE009\nSITE999, SITE010'); ok('close names',x=={'SITE-007':['SITE007'],'bcf 8':['BCF008'],'STIE009':['SITE009']} and d.close_text.isVisible() and len(d.matches)==1,x); shot(T.panel,'close_names')
+    d.use_close('1/0'); pump(.5); ok('one click adds the name','BCF008' in d.text_box.toPlainText() and 'SITE-007' in d.text_box.toPlainText() and len(d.matches)==2 and len(d.close)==2,(d.text_box.toPlainText(),d.close))
+    d.use_close('all'); pump(.5); ok('all close names at once',len(d.matches)==4 and not d.close and not d.close_text.isVisible() and 'SITE999' in d.status.text(),(d.status.text(),d.close))
+    d.exact.setChecked(True); x=look('site_0-11'); d.exact.setChecked(False); ok('close names in an exact search',x=={'site_0-11':['SITE011']},x)
+    d.field_box.setCurrentIndex(d.field_box.findText('Site Type')); x=look('SITE-007'); ok('close names stay in the field',not x,x); d.field_box.setCurrentIndex(0); d.clear_all()
+    # day pattern: three saved weeks and a run of the fourth
+    sys.path.insert(0,os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(os.environ['T_TEST']))),'experiments')); import four_weeks as W
+    cells,src=W.world(13,'town',.8,28,'plain'); names=['2028WK%d'%n for n in (20,21,22,23)]
+    def week(n): return [dict(x,outdoor=True,days=int((x['daily'][n*7:n*7+7]>-105).sum()),level=float(W.np.median(x['daily'][n*7:n*7+7])),daily=pack(x['daily'][n*7:n*7+7].tolist())) for x in cells]
+    def run(n):
+        cs=week(n); T.history.save(names[n],cs); sf.start(lambda:(cs,names[n],True,''),OUT,'p%d'%(time.time()*1000)); t=time.time()
+        while sf.task is not None and time.time()-t<60: pump(.1)
+        pump(.3); return [x for x in sf.page.found if x['found_by']=='Day pattern']
+    x=run(0); ok('one week has no day pattern',not x and 'two weeks or more' in sf.page.read.text(),sf.page.read.text())
+    for n in (1,2): T.history.save(names[n],week(n))
+    x=run(3); far=[min(F.distance_m(q['place'].y(),q['place'].x(),W.LAT0+b/F.DEG_M,W.LON0+a/W.KX) for a,b in src['xy']) for q in x]
+    ok('day pattern finds sources',len(x)>=2 and max(far)<1000 and all(q['rating']=='Fair' for q in x) and '4 saved weeks added %d'%len(x) in sf.page.read.text(),(far,sf.page.read.text())); T.panel.go('source_finder'); pump(.4); shot(T.panel,'day_pattern')
+    ok('daily levels are kept for five weeks',len(T.history.daily(names[3]))==0 or len(T.history.daily(names[3]))<=5)
+    for n in names: T.history.remove(n)
+    ok('removed weeks take their levels along',not T.history.daily(names[3]) and not T.history.impact(names[3]))
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -291,11 +343,11 @@ def main():
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
     T.panel.go('cells_interfered_wedge'); g=cw.page; pump(1.2); shot(T.panel,'wedge_page'); shot(win,'wedge_page_win')
     ok('worst sites',g.tree.topLevelItemCount()==len(g.recs)>0 and int(g.tree.topLevelItem(0).text(1))==max(int(g.tree.topLevelItem(i).text(1)) for i in range(g.tree.topLevelItemCount())),len(g.recs))
-    ok('planned dates shown',sum(1 for i in range(g.tree.topLevelItemCount()) if g.tree.topLevelItem(i).text(3))>0,g.status.text())
-    free=[g.tree.topLevelItem(i) for i in range(g.tree.topLevelItemCount()) if not g.tree.topLevelItem(i).text(3)][:3]; names=[i.text(0) for i in free]
+    ok('planned dates shown',sum(1 for i in range(g.tree.topLevelItemCount()) if g.tree.topLevelItem(i).text(4))>0,g.status.text())
+    free=[g.tree.topLevelItem(i) for i in range(g.tree.topLevelItemCount()) if not g.tree.topLevelItem(i).text(4)][:3]; names=[i.text(0) for i in free]
     n0=len(M.circle_layers()); [i.setSelected(True) for i in free]; g.plan(); pump(1); ok('plan from wedges',len(M.circle_layers())==n0+3 and T.panel.current()=='site_circles' and c.tabs.currentIndex()==2,c.status.text()); shot(T.panel,'planned')
     g.plan(); ok('not planned twice',len(M.circle_layers())==n0+3,c.status.text())
-    T.panel.go('cells_interfered_wedge'); pump(.6); ok('list knows the new plans',all(any(g.tree.topLevelItem(i).text(0)==n and g.tree.topLevelItem(i).text(3) for i in range(g.tree.topLevelItemCount())) for n in names))
+    T.panel.go('cells_interfered_wedge'); pump(.6); ok('list knows the new plans',all(any(g.tree.topLevelItem(i).text(0)==n and g.tree.topLevelItem(i).text(4) for i in range(g.tree.topLevelItemCount())) for n in names))
     g.find(); pump(1); ok('find from wedges',T.panel.current()=='search_group' and len(d.matches)==3,(d.status.text(),d.group_box.currentText()))
     ok('search knows sites',sc.is_site(s) and sc.has_circle(d.lookup(0)[1])); sc.select_inside(*d.lookup(0)); pump(1); ok('search to circle',T.panel.current()=='site_circles' and len(c.site_rows)>0,c.status.text())
     c.find_in_search('SITE007',s); pump(.8); ok('circle to search',T.panel.current()=='search_group' and len(d.matches)==1,d.status.text())
@@ -313,7 +365,7 @@ def main():
     from interference_toolkit.tools.source_finder import layers as SL, core as SC2
     from interference_toolkit.tools.cells_interfered_wedge import core as WC
     ok('header dates',[str(x) for x in WC.header_dates(['21-Dec','22-Dec'],__import__('datetime').date(2027,1,3))]==['2026-12-21','2026-12-22'] and WC.header_dates(['13/12/2026','14/12/2026'])[0].month==12 and WC.header_dates(['1/2/2026','5/9/2026'])==[])
-    tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb))
+    tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb)); ok('Health Index columns by place',WC.health_columns(tb,DAYS)==[x+' (2)' for x in DAYS],WC.health_columns(tb,DAYS))
     T.panel.open('source_finder'); pump(.5); shot(T.panel,'locate_empty') if not sf.page.found else None
     ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
     while sf.task is not None and time.time()-t0<30: pump(.2)
@@ -357,6 +409,7 @@ def main():
     ok('levels checked with the days',WC.level_columns(tab(D,o),'Days >-105')==D and WC.level_columns(tab(list('ABCDEFG'),o),'Days >-105')==list('ABCDEFG') and WC.level_columns(tab([],o),'Days >-105')==[] and WC.header_dates(D)[0].day==21,(WC.level_columns(tab(D,o),'Days >-105')))
     c=sc.panel; T.card.close_card(); weeks_test(T,wm,wp,c,win,s,M,P,Mo)
     territory_test(T,sc,cw,sf,wm,wp,P,win)
+    picks_test(T,sg,cw,sf,wm,win,s,r,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

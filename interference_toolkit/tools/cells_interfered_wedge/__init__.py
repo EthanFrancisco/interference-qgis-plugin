@@ -1,10 +1,11 @@
 """Cells Interfered Wedge: the animated window (Ctrl+Alt+W) and the Wedges page of the side panel."""
 import datetime
 
+from qgis.core import QgsProject
 from qgis.PyQt.QtWidgets import QAction
 
 from ...layer_cache import LAYERS
-from . import core
+from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
 
@@ -54,6 +55,7 @@ class CellsInterferedWedgeTool:
         elif layer is not None:               # it fills itself when it is opened
             LAYERS.warm(layer, "wedges", self.read_wedges)
         history = self.host.history
+        layer_id = layer.id() if layer is not None else ""
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
             cells, info = core.cell_levels(weekly, master)
@@ -69,7 +71,15 @@ class CellsInterferedWedgeTool:
 
         finder = self.host.tool("source_finder")
         if finder is not None:
-            finder.start(prepare, out_dir, stamp)
+            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week))
+
+    def week_known(self, layer_id, week):
+        """The week of a run is saved, so the list can show the impact of its sites."""
+        layer = QgsProject.instance().mapLayer(layer_id)
+        if layer is not None and week:
+            layer.setCustomProperty(layers.WEEK, week)
+            if self.page.isVisible():
+                self.page.refresh()
 
     def territory_changed(self):
         if self.page.isVisible():

@@ -4,6 +4,7 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QPainter
 from qgis.PyQt.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
+from ..history import key
 from . import motion
 from .widgets import row
 
@@ -163,6 +164,9 @@ class SiteCard(QWidget):
             text = "%d of %d cells, worst %d days" % (last["bad"], last["cells"], last["days"])
             if last["level"] is not None:
                 text += ", %.0f dBm" % last["level"]
+            points = self.host.history.impact(last["week"]).get(key(self.bcf)) if last["bad"] else None
+            if points is not None:
+                text += ". Impact %s" % (format(points, ",.0f") if points >= 20 else "%.1f" % points)
             self.values["Interfered"].setText(text)
         near = finder.near_site(self.bcf, self.place) if finder is not None else ""
         self.values["Likely source"].setText(near or "None found for this site")

@@ -5,6 +5,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEd
                                  QTreeWidgetItem, QVBoxLayout, QWidget)
 from qgis.utils import iface
 
+from ...history import key
 from ...layer_cache import LAYERS
 from ...territory import CODES
 from ...ui import motion
@@ -14,6 +15,9 @@ from .window import make_icon
 
 # all wedges are red on the map, so the counts are only shades of it
 BEAMS = ((core.BEAM_STD, "#ef5350"), (core.BEAM_TWIN, "#ffab91"), (core.BEAM_QUAD, "#ef9a9a"))
+
+IMPACT_TIP = ("How much worse the Health Index is on the days with interference, added over the interfered cells of the "
+              "site. Click to put the sites that suffer most first")
 
 
 def newest_wedges():
@@ -48,6 +52,7 @@ class WedgePage(QWidget):
         self.recs = {}                        # BCF name -> its wedges
         self.items = {}                       # BCF name -> its line in the list
         self.dates = {}                       # BCF name -> planned date
+        self.points = {}                      # BCF name -> impact
         box = QWidget()
         lay = QVBoxLayout(box)
         lay.setSpacing(8)
@@ -67,7 +72,9 @@ class WedgePage(QWidget):
         self.search.textChanged.connect(self.filter)
         lay.addWidget(self.search)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Site", "Cells", "Max days", "Planned"])
+        self.tree.setHeaderLabels(["Site", "Cells", "Max days", "Impact", "Planned"])
+        self.tree.headerItem().setToolTip(3, IMPACT_TIP)
+        self.tree.setColumnHidden(3, True)    # until a run with a Health Index
         self.tree.setRootIsDecorated(False)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
@@ -106,10 +113,11 @@ class WedgePage(QWidget):
             self.tree.setSortingEnabled(False)
             for name in set(dates) | set(self.dates):
                 if dates.get(name) != self.dates.get(name):
-                    self.items[name].setText(3, dates.get(name, ""))
+                    self.items[name].setText(4, dates.get(name, ""))
             self.tree.setSortingEnabled(True)
-            self.tree.resizeColumnToContents(3)
+            self.tree.resizeColumnToContents(4)
             self.dates = dates
+        self.show_impact(layer)
         if layer is None:
             self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
         else:
@@ -119,27 +127,44 @@ class WedgePage(QWidget):
                 self.status.setText(self.status.text() + " These wedges are from an older version, so they show every "
                                     "territory. Run again to see only yours.")
 
+    def show_impact(self, layer):
+        week = str(layer.customProperty(layers.WEEK) or "") if layer is not None else ""
+        found = self.host.history.impact(week) if week else {}
+        points = {name: found[key(name)] for name in self.recs if key(name) in found}
+        self.tree.setColumnHidden(3, not points)
+        if points == self.points:
+            return
+        top = max(points.values(), default=0)
+        digits = 0 if top >= 20 else 1 if top >= 2 else 2
+        self.tree.setSortingEnabled(False)
+        for name, item in self.items.items():
+            value = points.get(name)          # "" sorts below every number
+            item.setData(3, Qt.ItemDataRole.DisplayRole, "" if value is None else round(value, digits) if digits else int(round(value)))
+        self.tree.setSortingEnabled(True)
+        self.tree.resizeColumnToContents(3)
+        self.points = points
+
     def fill(self, beams):
         chosen = {i.text(0) for i in self.tree.selectedItems()}
         self.shell.header.set_count(sum(beams.values()))
         self.bar.set_parts([(name, beams.get(name, 0), color) for name, color in BEAMS])
         self.tree.setSortingEnabled(False)    # no sorting work while filling
         self.tree.clear()
-        self.items, self.dates = {}, {}
+        self.items, self.dates, self.points = {}, {}, {}
         items = []
         for name, recs in self.recs.items():
-            item = self.items[name] = QTreeWidgetItem([name, "", "", ""])
+            item = self.items[name] = QTreeWidgetItem([name, "", "", "", ""])
             item.setData(1, Qt.ItemDataRole.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
             item.setData(2, Qt.ItemDataRole.DisplayRole, max(int(r["days"] or 0) for r in recs))
-            item.setTextAlignment(1, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            item.setTextAlignment(2, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            for c in (1, 2, 3):
+                item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             items.append(item)
         self.tree.addTopLevelItems(items)
         for name in chosen:
             if name in self.items:
                 self.items[name].setSelected(True)
         self.tree.setSortingEnabled(True)
-        for c in range(4):
+        for c in range(5):
             self.tree.resizeColumnToContents(c)
         self.filter()
 

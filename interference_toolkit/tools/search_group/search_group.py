@@ -1,4 +1,5 @@
 import csv
+import html
 import json
 import os
 import re
@@ -17,10 +18,11 @@ from qgis.gui import QgsCollapsibleGroupBox
 from qgis.PyQt.QtWidgets import QFormLayout
 from qgis.utils import iface
 
-from ...layer_cache import LAYERS
+from ...layer_cache import LAYERS, Slices
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from ..site_circles.site_circles import build_places, needs_places
+from .close_names import suggest
 
 SETTING = "search_group/last_group"
 MAX_ROWS = 1000
@@ -168,6 +170,13 @@ class SearchGroupPage(QWidget):
         search_button.setObjectName("primary")
         layout.addLayout(row(search_button, clear_button))
         layout.addWidget(self.status)
+        self.close_text = QLabel()            # names close to the terms that were not found
+        self.close_text.setWordWrap(True)
+        self.close_text.setTextFormat(Qt.TextFormat.RichText)
+        self.close_text.linkActivated.connect(self.use_close)
+        self.close_text.hide()
+        self.close, self.finder = {}, Slices(self)
+        layout.addWidget(self.close_text)
         self.bar = StackBar()  # matches per layer
         layout.addWidget(self.bar)
         layout.addWidget(self.results, 1)
@@ -267,6 +276,7 @@ class SearchGroupPage(QWidget):
     @with_progress
     def search(self):
         self.restore_styles()
+        self.forget_close()
         self.results.clear()
         self.matches = []
         self.shell.header.set_count(0)
@@ -355,9 +365,61 @@ class SearchGroupPage(QWidget):
         missing = [shown for low, shown in terms.items() if low not in found]
         if missing:
             message += "\nNot found: " + ", ".join(missing)
+            self.finder.start(self.look_for_close(missing, nodes, field, exact), self.show_close)
         self.status.setText(message)
         if self.only_button.isChecked():
             self.apply_filter()
+
+    # ---------- names close to what was not found ----------
+    def forget_close(self):
+        self.finder.stop()
+        self.close = {}
+        self.close_text.hide()
+
+    def look_for_close(self, missing, nodes, field, exact):
+        """Builder: {term: [names]}. Uses the text that the search has read, so it reads no layer again."""
+        out = {}
+        for key in [n.layer().id() for n in nodes]:
+            layer = QgsProject.instance().mapLayer(key)
+            left = [t for t in missing if t not in out]
+            if layer is None or not left or not LAYERS.has(layer, "text"):
+                continue
+            column = layer.fields().indexOf(field) if field else None
+            if column == -1:
+                continue
+            found = yield from suggest(left, LAYERS.get(layer, "text", read_text), column, exact)
+            for term, names in found.items():
+                names = [n for n in names if not re.search(r"[,;\n\t]", n)]     # those would be cut in two terms
+                if names:
+                    out[term] = names
+        return out
+
+    def show_close(self, found):
+        self.close = found
+        if not found:
+            return
+        lines = []
+        for n, (term, names) in enumerate(list(found.items())[:10]):
+            links = ", ".join('<a style="color:#90caf9" href="%d/%d">%s</a>' % (n, i, html.escape(name)) for i, name in enumerate(names))
+            lines.append("%s: did you mean %s?" % (html.escape(term), links))
+        if len(found) > 10:
+            lines.append("and %d more" % (len(found) - 10))
+        if len(found) > 1:
+            lines.append('<a style="color:#90caf9" href="all">Use the first name of all %d</a>' % len(found))
+        self.close_text.setText("<br>".join(lines))
+        self.close_text.show()
+
+    def use_close(self, link):
+        """Put the name that was clicked in the place of the term, and search again."""
+        terms = list(self.close)
+        if link == "all":
+            swap = {t.lower(): self.close[t][0] for t in terms}
+        else:
+            n, i = link.split("/")
+            swap = {terms[int(n)].lower(): self.close[terms[int(n)]][int(i)]}
+        parts = re.split(r"([,;\n\t]+)", self.text_box.toPlainText())
+        self.text_box.setPlainText("".join(swap.get(p.strip().lower(), p) for p in parts))
+        self.search()
 
     def show_spread(self):
         """Bar with the matches per layer, and a pulse on each match in view."""
@@ -511,6 +573,7 @@ class SearchGroupPage(QWidget):
         self.original_styles = {}
 
     def reset(self):
+        self.forget_close()
         self.original_styles = {}
         self.matches = []
         self.shell.header.set_count(0)
@@ -771,6 +834,7 @@ class SearchGroupTool:
         page = self.page
         page.progress.cancel()
         page.later.stop()
+        page.finder.stop()
         page.restore_styles()     # never leave the map filtered
         project = QgsProject.instance()
         root = project.layerTreeRoot()

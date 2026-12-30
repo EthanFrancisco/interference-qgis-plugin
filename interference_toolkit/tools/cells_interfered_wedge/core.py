@@ -9,8 +9,10 @@ import io
 import math
 import os
 import re
+import statistics
 from collections import Counter
 
+from ...history import pack
 from ...territory import parse
 
 DEFAULT_COLS = {
@@ -62,6 +64,7 @@ class Table:
     def __init__(self, headers, rows):
         self.headers = headers
         self.rows = rows
+        self.above = []                       # the line above the headers, if there is one
         self._map = {}
         for h in headers:
             self._map.setdefault(_norm_header(h), h)
@@ -124,18 +127,24 @@ def read_table(path, skip=None, wanted=None, tick=None):
     reader = csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=delim)
     headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
     total, out = len(lines) - start, []
-    names = list(dict.fromkeys(headers))
-    first = [headers.index(h) for h in names]     # when a header is there twice, the first column counts
-    unique = len(names) == len(headers)
+    # when a header is there twice, the first column keeps the name and the next one is "name (2)"
+    seen = set()
+    for i, h in enumerate(headers):
+        n, name = 2, h
+        while name in seen:
+            n, name = n + 1, "%s (%d)" % (h, n)
+        seen.add(name)
+        headers[i] = name
     for n, r in enumerate(reader):
         if tick is not None and n % 1500 == 0:
             tick(n, total)
         r = [c.strip() for c in r]
         if not any(r):
             continue
-        out.append(dict(zip(names, r if unique else [r[i] for i in first if i < len(r)])))
+        out.append(dict(zip(headers, r)))
     t = Table(headers, out)
     t.skipped = start
+    t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups
     return t
 
 
@@ -440,11 +449,14 @@ DATE_FORMATS = ("%Y%m%d", "%Y-%m-%d", "%m-%d-%Y", "%d-%m-%Y", "%m-%d-%y", "%d-%m
                 "%b-%d-%Y", "%b-%d-%y", "%B-%d-%Y", "%m-%d", "%d-%m", "%d-%b", "%b-%d", "%d-%B", "%B-%d")
 
 
+HEALTH_RE = re.compile(r"health|\bHI\b", re.I)
+
+
 def level_columns(table, days_col=None):
     """Headers of the daily UL interference columns, oldest first as in the file, or [] when there are none.
 
     Found by what is in them, not by position: a date in the header and levels in dBm below it. The Health
-    Index columns also have dates, but no dBm values. When both use the same date as header, the first is kept.
+    Index columns also have dates, but no dBm values.
     With days_col the columns are also checked against the number of days: a file can hold other dBm values
     with dates. If they don't fit, any seven columns in a row that do fit are used.
     """
@@ -509,11 +521,84 @@ def week_name(day):
     return "%dWK%02d" % (year, week)
 
 
+def to_index(v):
+    """A Health Index value, with or without a percent sign."""
+    return to_float(v.strip().rstrip("%") if isinstance(v, str) else v)
+
+
+def health_columns(table, levels):
+    """[Health Index column of the same day, or None] for each of these level columns, or [] when there are none.
+
+    Taken by name: "Health" in the header, or in the title above a group of columns. Without such a name it is the
+    group of dated columns with other values than dBm that has as many days as the levels."""
+    if not levels:
+        return []
+    sample = table.rows[::max(1, len(table.rows) // 500)]
+
+    def usable(h):
+        seen = [v for v in (to_index(r.get(h)) for r in sample) if v is not None]
+        return bool(seen) and sum(1 for v in seen if v >= 0) >= 0.8 * len(seen)
+
+    groups, title = [], ""
+    named = []
+    for i, h in enumerate(table.headers):
+        title = (table.above[i] if i < len(table.above) else "") or title
+        dated = DATE_RE.search(h) and h not in levels
+        if dated and HEALTH_RE.search(h) or dated and HEALTH_RE.search(title):
+            named.append(h)
+        if not dated:
+            groups.append([])
+        elif not groups or len(groups[-1]) == len(levels):
+            groups.append([h])
+        else:
+            groups[-1].append(h)
+    found = [h for h in named if usable(h)]
+    if not found:
+        fit = [g for g in groups if len(g) == len(levels) and all(usable(h) for h in g)]
+        if len(fit) > 1:                      # other KPIs have dates too: the team's file has it in columns 17 to 23
+            fit = [g for g in fit if table.headers.index(g[0]) == 17]
+        if not fit:
+            return []
+        found = fit[0]
+    days, own = header_dates(levels), header_dates(found)
+    if days and own:
+        by_day = dict(zip(own, found))
+        out = [by_day.get(d) for d in days]
+        return out if any(out) else []
+    return found if len(found) == len(levels) else []
+
+
+def add_drops(cells, values):
+    """How much worse the Health Index of each interfered cell is on its bad days: c["drop"], in points of the index.
+
+    values = {position of the cell: (mean on bad days or None, mean on good days or None)}. A cell without a good day
+    is compared with the middle of the clean cells on its band. Whether a high index is good is read from the file
+    itself: on bad days it gets worse. Without a clear answer a high index is taken as good. Returns False when a
+    high index is bad."""
+    clean, moves = {}, []
+    for n, (bad, good) in values.items():
+        if bad is None and good is not None:
+            clean.setdefault(cells[n]["band"], []).append(good)
+        elif bad is not None and good is not None and bad != good:
+            moves.append(bad < good)
+    usual = {b: statistics.median(v) for b, v in clean.items() if len(v) >= 20}
+    alls = [v for part in clean.values() for v in part]
+    middle = statistics.median(alls) if alls else None
+    high_is_good = len(moves) < 50 or sum(moves) >= 0.4 * len(moves)
+    for n, (bad, good) in values.items():
+        c = cells[n]
+        base = good if good is not None else usual.get(c["band"], middle)
+        if bad is not None and base is not None and c["days"] >= DEFAULT_SETTINGS["min_days"]:
+            c["drop"] = base - bad if high_is_good else bad - base
+    return high_is_good
+
+
 def cell_levels(weekly, master, cols=None):
     """Every cell of the weekly file, clean ones too, with its level and place.
 
     Returns (cells, info). Cells without a masterlist match or coordinates have lat None.
     level is the middle of the daily levels, or None when the file has only the number of days.
+    daily holds the levels day by day, see pack(). Interfered cells have drop when the file has a Health Index.
     """
     cols = cols or DEFAULT_COLS
     w_cell, w_days, w_bcf = (weekly.col(cols[k]) for k in ("w_cell", "w_days", "w_bcf"))
@@ -528,6 +613,7 @@ def cell_levels(weekly, master, cols=None):
             if k:
                 ix.setdefault(k, []).append(m)
     levels = level_columns(weekly, w_days)
+    health, values = health_columns(weekly, levels), {}
     cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
     for r in weekly.rows:
         k = make_key(r.get(w_cell))
@@ -540,7 +626,16 @@ def cell_levels(weekly, master, cols=None):
             az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
             if None not in (az, lat, lon) and abs(lat) <= 90 and abs(lon) <= 180 and (lat or lon):
                 beams.append((az, lat, lon, (m.get(m_cov) or "").strip().lower() == OUTDOOR, m))
-        day = sorted(v for v in (to_float(r.get(h)) for h in levels) if v is not None and -140 <= v <= -40)
+        each = [v if v is not None and -140 <= v <= -40 else None for v in (to_float(r.get(h)) for h in levels)]
+        day = sorted(v for v in each if v is not None)
+        if health:
+            bad, good = [], []
+            for v, h in zip(each, health):
+                score = to_index(r.get(h)) if v is not None and h else None
+                if score is not None:
+                    (bad if v > -105 else good).append(score)
+            if bad or good:
+                values[len(cells)] = (sum(bad) / len(bad) if bad else None, sum(good) / len(good) if good else None)
         first = beams[0] if beams else (None, None, None, False, found[0] if found else {})
         code, text = read_code(r, first[4])
         if not code:
@@ -550,7 +645,9 @@ def cell_levels(weekly, master, cols=None):
             "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
-            "territory": code, "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
+            "daily": pack(each), "territory": code, "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
         })
+    if values:
+        add_drops(cells, values)
     dates = header_dates(levels)
-    return cells, {"levels": levels, "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}
+    return cells, {"levels": levels, "health": bool(values), "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}

@@ -7,7 +7,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PREV=$ROOT/releases/interference_toolkit-1.1.0.zip
 QT_QPA_PLATFORM=offscreen qgis --version 2>/dev/null | grep -q "^QGIS 4" && PREV=       # versions before QGIS 4 support do not start there
 export T_PREV=${T_PREV-$PREV}
-export T_ZIP T_OUT=$(mktemp -d) T_DARK=0
+export T_TEST=$ROOT/tests/qgis_smoke_test.py T_ZIP T_OUT=$(mktemp -d) T_DARK=0
 [ "$1" = dark ] && T_DARK=1
 QT_QPA_PLATFORM=xcb timeout 400 xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \
   --profiles-path "$T_OUT/profile" --code "$ROOT/tests/qgis_smoke_test.py" >"$T_OUT/qgis.txt" 2>&1 || true

@@ -339,6 +339,14 @@ def copy_test(T,sc,P):
         t=QTimer(); t.timeout.connect(press); t.start(200); P.setDirty(False); P.read(file); pump(1); t.stop(); c.refresh_schedule(); pump(.3); return pressed
     p0=reopen('Remove'); ok('removed by QGIS is not deleted',bool(p0) and not M.circle_layers() and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(p0,c.lost_btn.text()))
     p1=reopen('Keep'); ok('damaged file is reported',len(M.circle_layers())==3 and S.is_damaged(path) and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(S.is_damaged(path),c.lost_btn.text(),c.status.text()))
+    import sqlite3
+    def says(text):
+        real=S.sqlite3.connect
+        def fail(*x,**k): raise sqlite3.OperationalError(text)
+        S.sqlite3.connect=fail
+        try: return S.is_damaged(path)
+        finally: S.sqlite3.connect=real
+    ok('busy is not damaged',[says(x) for x in ('disk I/O error','database is locked','unable to open database file')]==[True,False,False])
     c.ask_back=tick(None); c.lost_btn.click(); pump(.5); st=M.circle_states(M.circle_layers())
     ok('circles come back in a new file',set(st[0])=={'KEEP0','KEEP1','KEEP2'} and not st[1] and st[0]['KEEP0']['note']=='Booster off' and M.circles_file()!=path and os.path.exists(M.circles_file()) and not c.lost_btn.isVisibleTo(c),(st,M.circles_file(),c.status.text()))
     of('KEEP1').setCustomProperty('visit_note','from elsewhere'); c.refresh_schedule(); c.ask_back=lambda found:([],True); c.lost_btn.click(); c.refresh_schedule(); ok('the project can stay as it is',not c.lost_btn.isVisibleTo(c) and of('KEEP1').customProperty('visit_note')=='from elsewhere' and S.read(S.copy_path())['KEEP1']['note']=='from elsewhere')

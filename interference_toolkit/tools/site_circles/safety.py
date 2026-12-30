@@ -107,10 +107,10 @@ def is_damaged(path):
             return db.execute('PRAGMA quick_check(1)').fetchone()[0] != 'ok'
         finally:
             db.close()
-    except sqlite3.OperationalError:       # busy, or a folder that cannot be opened: not a damaged file
-        return False
-    except sqlite3.DatabaseError:
-        return True
+    except sqlite3.DatabaseError as e:
+        # busy, or a folder that cannot be opened, is not a damaged file. Older
+        # versions of SQLite call a damaged one "disk I/O error"
+        return not any(x in str(e) for x in ('locked', 'busy', 'unable to open'))
 
 
 class BringBack(QDialog):

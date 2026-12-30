@@ -272,7 +272,8 @@ class WedgeWindow(QWidget):
         self.setObjectName("win")
         self.setWindowTitle("Cells Interfered Wedge")
         self.setWindowIcon(make_icon())
-        self.resize(1560, 900)
+        room = iface.mainWindow().screen().availableGeometry()     # a laptop at 150% scaling has about 1280 x 680
+        self.resize(min(1560, room.width() - 40), min(900, room.height() - 60))
         self.qs = QgsSettings()
         self.res, self.out, self.wedge_layer = None, {}, None
         self.step_log, self._cur, self._t_step, self._last_pump = [], None, 0.0, 0.0
@@ -309,8 +310,8 @@ class WedgeWindow(QWidget):
         self.c_out.set_path(str(self.qs.value(SETTINGS_SCOPE + "outdir", "")))
         self.c_weekly.changed = self._weekly_changed
         for c in (self.c_weekly, self.c_master, self.c_out):
-            c.setFixedWidth(250)
-            top.addWidget(c)
+            c.setMaximumWidth(250)
+            top.addWidget(c, 5)
         root.addLayout(top)
 
         ctl = QHBoxLayout()
@@ -378,6 +379,7 @@ class WedgeWindow(QWidget):
         self.split.setChildrenCollapsible(True)
         self.split.setStretchFactor(0, 1)
         self.split.setSizes([900, 0])
+        self.split.setMinimumHeight(330)      # small enough for a laptop, the results take their room from the diagram
         root.addWidget(self.split, 1)
         self.drawer = QPushButton("\u25B2  Results  \u2013  appear here after a run")
         self.drawer.setObjectName("drawer")
@@ -390,6 +392,7 @@ class WedgeWindow(QWidget):
         root.addWidget(self.drawer)
         self.status = QLabel("Choose the two CSV files, then press Run.")
         self.status.setObjectName("tag")
+        self.status.setWordWrap(True)         # a long message must not make the window wider than the screen
         root.addWidget(self.status)
         self.stage.on_pick = self.on_map_pick
         self.apply_theme()
@@ -570,6 +573,11 @@ class WedgeWindow(QWidget):
             self.status.setText("Choose both CSV files first (Weekly and Masterlist).")
             return
         out_dir = self.c_out.path if os.path.isdir(self.c_out.path) else os.path.dirname(weekly_path)
+        problem = layers.cannot_write(out_dir)
+        if problem:                           # say it now, not after the whole run
+            self.status.setText(problem)
+            iface.messageBar().pushWarning("Cells Interfered Wedge", problem)
+            return
         self.c_out.set_path(out_dir)
         settings = {"min_days": self.min_days.value()}
         for k, v in (("weekly", weekly_path), ("master", master_path), ("outdir", out_dir),
@@ -590,7 +598,7 @@ class WedgeWindow(QWidget):
                      (", header on line %d" % (weekly.skipped + 1)) if weekly.skipped else ""),
                      {"rows": len(weekly.rows)})
             self.begin("read_m")
-            master = core.read_table(master_path, None, [c["m_lat"], c["m_lon"], c["m_coverage"]], self.tick)
+            master = core.read_table(master_path, None, [c["m_lat"], c["m_lon"], c["m_coverage"]], self.tick, c.values())
             self.end("read_m", "%s rows, %d columns%s" % (format(len(master.rows), ","), len(master.headers),
                      (", header on line %d" % (master.skipped + 1)) if master.skipped else ""),
                      {"rows": len(master.rows)})

@@ -76,7 +76,14 @@ def is_dark_theme():
 
 
 def arrow_style():
-    """Create the arrow images and return the style that uses them."""
+    """Create the arrow images and return the style that uses them, or no style when they can't be saved."""
+    try:
+        return _arrow_style()
+    except OSError:                           # the drive is full, or another account on this computer made the files
+        return ""
+
+
+def _arrow_style():
     folder = tempfile.gettempdir()
     down = os.path.join(folder, "interference_toolkit_arrow.svg")
     up = os.path.join(folder, "interference_toolkit_arrow_up.svg")

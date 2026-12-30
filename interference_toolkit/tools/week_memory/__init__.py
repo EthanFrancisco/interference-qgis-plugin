@@ -48,7 +48,7 @@ class ImportTask(QgsTask):
                 raise Cancelled()
 
         try:
-            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick)
+            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values())
             for n, path in enumerate(self.files):
                 self.setProgress(100.0 * n / len(self.files))
                 name = os.path.basename(path)

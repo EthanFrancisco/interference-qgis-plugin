@@ -2,10 +2,11 @@
 
 Pure Python, no QGIS imports, so it can be tested outside QGIS.
 """
+import codecs
 import csv
 import datetime
 import functools
-import io
+import itertools
 import math
 import os
 import re
@@ -60,6 +61,11 @@ def _norm_header(h):
     return re.sub(r"\s+", " ", str(h).strip()).lower()
 
 
+def _loose(h):
+    """The same without spaces and signs, so "Days > -105" is "Days >-105" and "Cell_Name" is "Cell Name"."""
+    return re.sub(r"[^a-z0-9<>=]", "", re.sub(r"(?<=[<>=])\s*-\s*(?=\d)", "minus", str(h).lower()))
+
+
 class Table:
     def __init__(self, headers, rows):
         self.headers = headers
@@ -68,21 +74,39 @@ class Table:
         self._map = {}
         for h in headers:
             self._map.setdefault(_norm_header(h), h)
+        self._loose = {}
+        for h in headers:
+            self._loose.setdefault(_loose(h), h)
 
     def col(self, wanted):
-        """Return the real header matching `wanted` (ignores case/extra spaces)."""
+        """Return the real header matching `wanted` (ignores case, spaces and signs)."""
         if not wanted:
             return None
-        return self._map.get(_norm_header(wanted))
+        return self._map.get(_norm_header(wanted)) or self._loose.get(_loose(wanted))
 
 
-def _decode(raw):
-    for enc in ("utf-8-sig", "cp1252"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            pass
-    return raw.decode("latin-1")
+def look_at(path):
+    """(encoding, number of lines) of a text file, read in pieces so that a big file does not fill the memory."""
+    decoder, lines, first = codecs.getincrementaldecoder("utf-8")(), 0, True
+    encoding = "utf-8-sig"
+    with open(path, "rb") as f:
+        while True:
+            part = f.read(1 << 20)
+            if first:
+                if part.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
+                    raise ValueError("%s is an Excel workbook. Open it in Excel, choose Save As, and save it as CSV."
+                                     % os.path.basename(path))
+                if part.startswith((b"\xff\xfe", b"\xfe\xff")):
+                    encoding = "utf-16"           # "Unicode Text" of Excel
+                first = False
+            lines += part.count(b"\n")
+            if encoding == "utf-8-sig":
+                try:
+                    decoder.decode(part, not part)
+                except UnicodeDecodeError:
+                    encoding = "cp1252"           # what Excel for Windows writes
+            if not part:
+                return encoding, lines
 
 
 def _split_line(line, delim):
@@ -95,11 +119,11 @@ def _split_line(line, delim):
 def find_header(lines, wanted, scan=25):
     """Index of the header line. With `wanted` it is the first line that holds all those names, so extra
     lines above the header (the 'header lines to discard' of the delimited text dialog) are skipped."""
-    want = {_norm_header(w) for w in (wanted or []) if w}
+    want = {_loose(w) for w in (wanted or []) if w}
     if want:
         for idx, line in enumerate(lines[:scan]):
             for delim in (",", ";", "\t"):
-                if want <= {_norm_header(c) for c in _split_line(line, delim)}:
+                if want <= {_loose(c) for c in _split_line(line, delim)}:
                     return idx
     for idx, line in enumerate(lines[:scan]):      # no match: first line that looks like a table row
         if line.strip() and max(line.count(d) for d in ",;\t") >= 2:
@@ -107,42 +131,56 @@ def find_header(lines, wanted, scan=25):
     return 0
 
 
-def read_table(path, skip=None, wanted=None, tick=None):
+def read_table(path, skip=None, wanted=None, tick=None, keep=None):
     """skip = lines to discard before the header (None = find the header automatically).
-    If the header is not where `skip` says, the header is searched for instead."""
-    with open(path, "rb") as f:
-        text = _decode(f.read())
-    lines = text.splitlines()
-    if not lines:
-        raise ValueError("File is empty: %s" % path)
-    want = {_norm_header(w) for w in (wanted or []) if w}
+    If the header is not where `skip` says, the header is searched for instead.
+    keep = names of the only columns to remember. A masterlist can have 60 columns, which would take gigabytes."""
+    encoding, total = look_at(path)
+    with open(path, newline="", encoding=encoding, errors="replace") as f:
+        lines = [line.rstrip("\r\n") for line in itertools.islice(f, max(25, int(skip or 0) + 1))]
+    if not any(line.strip() for line in lines):
+        raise ValueError("%s is empty." % os.path.basename(path))
+    want = {_loose(w) for w in (wanted or []) if w}
     start = find_header(lines, wanted) if skip is None else max(0, int(skip))
-    if skip is not None and want and start < len(lines):
-        d0 = max(",;\t", key=lines[start].count)
-        if not want <= {_norm_header(c) for c in _split_line(lines[start], d0)}:
+    if skip is not None and want:
+        d0 = max(",;\t", key=lines[start].count) if start < len(lines) else ","
+        if start >= len(lines) or not want <= {_loose(c) for c in _split_line(lines[start], d0)}:
             start = find_header(lines, wanted)
-    if start >= len(lines):
-        raise ValueError("Header line %d is past the end of the file: %s" % (start + 1, path))
     delim = max(",;\t", key=lines[start].count)
-    reader = csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=delim)
-    headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
-    total, out = len(lines) - start, []
-    # when a header is there twice, the first column keeps the name and the next one is "name (2)"
-    seen = set()
-    for i, h in enumerate(headers):
-        n, name = 2, h
-        while name in seen:
-            n, name = n + 1, "%s (%d)" % (h, n)
-        seen.add(name)
-        headers[i] = name
-    for n, r in enumerate(reader):
-        if tick is not None and n % 1500 == 0:
-            tick(n, total)
-        r = [c.strip() for c in r]
-        if not any(r):
-            continue
-        out.append(dict(zip(headers, r)))
-    t = Table(headers, out)
+    out, same = [], {}                        # same: one copy of each text, most values are there many times
+    with open(path, newline="", encoding=encoding, errors="replace") as f:
+        for _ in range(start):
+            next(f)
+        reader = csv.reader((line.replace("\0", "") for line in f), delimiter=delim)
+        headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
+        # when a header is there twice, the first column keeps the name and the next one is "name (2)"
+        seen = set()
+        for i, h in enumerate(headers):
+            n, name = 2, h
+            while name in seen:
+                n, name = n + 1, "%s (%d)" % (h, n)
+            seen.add(name)
+            headers[i] = name
+        t = Table(headers, out)
+        places = range(len(headers))
+        if keep is not None:
+            kept = {t.col(k) for k in keep}
+            places = [i for i, h in enumerate(headers) if h in kept]
+        names = [headers[i] for i in places]
+        try:
+            for n, r in enumerate(reader):
+                if tick is not None and n % 1500 == 0:
+                    tick(n, max(total - start, n + 1))
+                if len(r) < len(headers):
+                    r += [None] * (len(headers) - len(r))      # a short row has no value there
+                values = [r[i] for i in places]
+                row = {h: same.setdefault(v, v) for h, v in zip(names, [v and v.strip() for v in values]) if v is not None}
+                if any(row.values()) or any(v and v.strip() for v in r):
+                    out.append(row)
+                if len(same) > 300000:
+                    same.clear()
+        except csv.Error as e:
+            raise ValueError("%s cannot be read near line %d: %s" % (os.path.basename(path), start + reader.line_num, e))
     t.skipped = start
     t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups
     return t
@@ -258,17 +296,18 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
     def need(table, key, label):
         h = table.col(cols[key])
         if h is None:
-            raise ValueError(
-                "%s column '%s' not found. Headers found: %s"
-                % (label, cols[key], ", ".join(table.headers[:30])))
+            if weekly.col(cols["w_days"]) is None and master.col(cols["w_days"]) is not None:
+                raise ValueError("The two files are swapped: the masterlist was chosen as the weekly file.")
+            raise ValueError("The %s has no column '%s'. Is it the right file, or was the column renamed? Its columns are: %s"
+                             % (label, cols[key], ", ".join(table.headers[:30])))
         return h
 
-    w_cell = need(weekly, "w_cell", "Weekly")
-    w_days = need(weekly, "w_days", "Weekly")
-    m_az = need(master, "m_azimuth", "Masterlist")
-    m_cov = need(master, "m_coverage", "Masterlist")
-    m_lat = need(master, "m_lat", "Masterlist")
-    m_lon = need(master, "m_lon", "Masterlist")
+    w_cell = need(weekly, "w_cell", "weekly file")
+    w_days = need(weekly, "w_days", "weekly file")
+    m_az = need(master, "m_azimuth", "masterlist")
+    m_cov = need(master, "m_coverage", "masterlist")
+    m_lat = need(master, "m_lat", "masterlist")
+    m_lon = need(master, "m_lon", "masterlist")
 
     w_bcf, w_town, w_terr, w_rem = [weekly.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]

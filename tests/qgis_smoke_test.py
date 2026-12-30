@@ -296,6 +296,18 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     d.use_close('all'); pump(.5); ok('all close names at once',len(d.matches)==4 and not d.close and not d.close_text.isVisible() and 'SITE999' in d.status.text(),(d.status.text(),d.close))
     d.exact.setChecked(True); x=look('site_0-11'); d.exact.setChecked(False); ok('close names in an exact search',x=={'site_0-11':['SITE011']},x)
     d.field_box.setCurrentIndex(d.field_box.findText('Site Type')); x=look('SITE-007'); ok('close names stay in the field',not x,x); d.field_box.setCurrentIndex(0); d.clear_all()
+    from interference_toolkit.tools.search_group import search_group as SG
+    from interference_toolkit.layer_cache import LAYERS as LC
+    big=[n.layer() for n in d.layers()]; old=SG.WORTH_WARMING; SG.WORTH_WARMING=1
+    def forget(): [LC._entry(l).values.pop('text',None) for l in big]
+    d.exact.setChecked(False); forget(); d.text_box.setPlainText('BCF008'); d.typed.stop(); d.search(); slow=list(d.matches)
+    forget(); d.text_box.setPlainText(''); d.text_box.setPlainText('BCF008'); pump(1.5); warm=[LC.has(l,'text') for l in big]; d.search()
+    ok('sites are read while typing',all(warm) and big and slow and d.matches==slow,(warm,len(slow),len(d.matches)))
+    # a search that starts when a part has been read goes on from there
+    forget(); [LC.warm(l,'text',SG.read_text) for l in big]
+    for l in big: steps=LC._entry(l).started.setdefault('text',SG.read_text(l)); next(steps,None)
+    d.search(); ok('a search goes on where the reading was',d.matches==slow and not LC.queue,(len(d.matches),len(slow),len(LC.queue)))
+    SG.WORTH_WARMING=old; d.clear_all()
     # day pattern: three saved weeks and a run of the fourth
     sys.path.insert(0,os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(os.environ['T_TEST']))),'experiments')); import four_weeks as W
     cells,src=W.world(13,'town',.8,28,'plain'); names=['2028WK%d'%n for n in (20,21,22,23)]

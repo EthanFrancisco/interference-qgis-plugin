@@ -35,6 +35,7 @@ ICON_PATH = os.path.join(os.path.dirname(__file__), "search_group.svg")
 
 STEP = 500                # rows to read at a time
 KEEP_TEXT = 500000        # the text of larger layers is read again for each search, it would take too much memory
+WORTH_WARMING = 5000      # rows. Smaller layers are read in no time, and circles must not be read while they are saved
 
 
 def read_text(layer):
@@ -50,7 +51,9 @@ def _read_blocks(layer):
     ids, rows = [], []
     for feature in layer.getFeatures(QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry)):
         ids.append(feature.id())
-        rows.append("\x1f".join(["" if v == NULL else str(v) for v in feature.attributes()]))
+        # comparing with NULL is slow, and most values are text or numbers
+        rows.append("\x1f".join([v if type(v) is str else str(v) if type(v) in (int, float) else
+                                 "" if v == NULL else str(v) for v in feature.attributes()]))
         if len(ids) == STEP:
             yield ids, rows
             ids, rows = [], []
@@ -213,6 +216,11 @@ class SearchGroupPage(QWidget):
             shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
             shortcut.activated.connect(self.search)
         self.group_box.activated.connect(self.group_chosen)
+        self.typed = QTimer(self)             # a term is being typed: a good moment to read the layers for the search
+        self.typed.setSingleShot(True)
+        self.typed.setInterval(300)
+        self.typed.timeout.connect(self.read_ahead)
+        self.text_box.textChanged.connect(self.typed.start)
         self.results.itemClicked.connect(self.go_to)
         self.results.customContextMenuRequested.connect(self.show_menu)
 
@@ -265,6 +273,16 @@ class SearchGroupPage(QWidget):
         if group is None:
             return []
         return [n for n in group.findLayers() if isinstance(n.layer(), QgsVectorLayer)]
+
+    def read_ahead(self):
+        """Read the text of the large layers in small pieces, so the search itself takes less time."""
+        if not self.text_box.toPlainText().strip():
+            return
+        for node in self.layers():
+            if self.visible_only.isChecked() and not node.isVisible():
+                continue
+            if WORTH_WARMING <= node.layer().featureCount() <= KEEP_TEXT:
+                LAYERS.warm(node.layer(), "text", read_text)
 
     def refresh_fields(self):
         current = self.field_box.currentText()
@@ -837,6 +855,7 @@ class SearchGroupTool:
         page = self.page
         page.progress.cancel()
         page.later.stop()
+        page.typed.stop()
         page.finder.stop()
         page.restore_styles()     # never leave the map filtered
         project = QgsProject.instance()

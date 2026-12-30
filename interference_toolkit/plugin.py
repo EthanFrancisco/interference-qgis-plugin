@@ -220,6 +220,7 @@ class InterferenceToolkit:
             except Exception:                 # one broken tool must not stop the others
                 failed.append(folder)
                 log("%s could not start:\n%s" % (folder, traceback.format_exc()), Qgis.Critical)
+        self.panel.ready()
         if failed:
             self.iface.messageBar().pushMessage(
                 NAME, "Could not start: %s. See View > Panels > Log Messages > %s." % (", ".join(failed), NAME),

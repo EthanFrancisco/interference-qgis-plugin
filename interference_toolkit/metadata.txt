@@ -22,6 +22,8 @@ changelog=1.13.0
     - Planning many sites at once asks once about the daily limit, and the buttons say the date they plan on
     - After an update, a message has a button with what is new
     - A weekly file without dates says under which week it is saved
+ 1.12.1
+    - Search is quicker: the sites are read while you type
  1.12.0
     - How many km of public road lie inside a circle, on the site card and for each day of Plan my week
     - Circles that were missed come back on top in Plan my week, and Fill the week gives them a new day first

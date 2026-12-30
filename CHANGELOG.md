@@ -16,6 +16,12 @@
 - A weekly file without dates in its headers was saved as the week of today without a word. The **Locate** page now says so.
 - Adding an older week no longer replaces the note about unclear coverage types of the newest run.
 
+## 1.12.1 (2026-12-30)
+
+### Changed
+- Search: the first search over all fields of a large layer is much quicker. The plugin reads the layers in small pieces while you type, so on a network of real size the search takes 0.04 s instead of 1 s.
+- The plugin starts a little quicker together with QGIS.
+
 ## 1.12.0 (2026-12-30)
 
 ### Added

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.0 (2026-12-30)
+
+### Added
+- **How much road is inside a circle.** A Tracking visit drives every road inside the circle, and *Plan my week* only counted the driving between the circles. The site card now says "about 95 km of public road within 1,500 m", and each day of the plan board has the km inside its circles. A road in two circles counts once. The tooltips have the hours it takes to drive each road once, a guess without traffic. Driveways, parking roads and farm tracks are left out. It is only information, there is no limit. It needs the roads, and is worked out in the background, a tenth of a second for a circle in a city.
+- **Missed circles come back.** A circle whose day passed in the last four weeks without being marked Visited is on top of *To plan*, in orange with its old date. *Fill the week* spreads these over the days first. *Save plan* moves the circle, and keeps its note.
+- **Visit again.** *Plan my week* now brings back visited circles in which cells are interfered in a later week, with the day of the visit in orange. Drag one to a day to go again. *Fill the week* leaves them out, because their source may be known and waiting for its owner. The circle starts a new visit, and the earlier one is kept with its date and note: *Proof of fix* lists both, and the site card names the earlier days. On the *Schedule* tab, a date in the future does the same for a visited circle.
+- **Proof of fix looks at every week after the visit**, not only the newest. *Came back* is new: all cells were clean after the visit, and later they were interfered again. A recovery says for how many saved weeks it has held, and whether the cells stayed interfered for some weeks after the visit.
+
+### Changed
+- **To plan holds the circles with the most interfered cells inside**, at all sites together, and not only at the site in the middle. A card says so, such as "14 cells at 5 sites". On invented networks, 25 circles of 1500 m held 6 more sources in a city (27 before) and 3 more in towns (13 before). With 500 m it makes no difference. See `experiments/most_cells.py`.
+- After a new wedge run, the wedges of the run before are switched off and get their week in the name. They looked the same as the new ones. Layers that you gave a name of your own stay as they are.
+- When a whole day or week moves to a date in the future, its visited circles stay where they are.
+- The plan board opens at the week of today again after QGIS was open for days.
+
+### Fixed
+- *To plan* could be empty, saying that every interfered site has a circle, while there were many left: only the 60 worst sites were looked at, and when those had circles nothing remained.
+- *Proof of fix* could judge a visit by a week from before it, when a circle was planned for one week and marked Visited in another. Now only weeks after the later of the two days count. A date up to today, set with *Edit > Change date*, corrects the day of the visit.
+- Marking a visit or writing a note keeps the selection in the schedule. Marking a circle Visited twice keeps the first day.
+- When a plan can't be saved completely, the board says so.
+
 ## 1.11.1 (2026-12-30)
 
 ### Changed

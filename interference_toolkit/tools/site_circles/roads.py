@@ -24,6 +24,7 @@ GRID = 1e5                       # coordinates in the file are whole numbers of 
 # km/h that a car really makes there, in the order of CLASSES in build_roads.py: motorway, trunk, primary,
 # secondary, tertiary, unclassified, unknown, residential, living_street, service, track
 SPEED = (80, 45, 40, 35, 30, 22, 15, 18, 12, 12, 10)
+PUBLIC = 9                       # classes from here on are service roads and tracks: driveways, parking, farm tracks
 LOCAL = 6                        # classes from here on are used only near the start and the end of a leg
 NEAR_KM = 4
 CORNER_M = 15
@@ -208,6 +209,55 @@ class Roads:
         i = road - self.first_road[k]
         s = slice(start[i], start[i + 1])
         return np.column_stack((x[s], y[s])) / GRID
+
+    # ---------- how much road there is ----------
+    def inside(self, circles):
+        """(km, hours) to drive every public road inside these circles [(lon, lat, metres)] once. Where they overlap a
+        road counts once. The two sides of a divided road are two roads, as each has to be driven."""
+        seconds = far = 0.0
+        tiles = set()
+        for lon, lat, m in circles:
+            dy = m / 111195 * GRID
+            dx = dy / math.cos(math.radians(lat))
+            # a road belongs to one tile and can reach into the next
+            for ty in range(int((lat * GRID - dy) // self.cell) - 1, int((lat * GRID + dy) // self.cell) + 2):
+                for tx in range(int((lon * GRID - dx) // self.cell) - 1, int((lon * GRID + dx) // self.cell) + 2):
+                    tiles.add(ty * 10000 + tx)
+        for tile in tiles & self.known:
+            if self.stopped():
+                raise Stopped()
+            self.load(tile)
+            got = self.lines(tile)
+            if got is None:
+                continue
+            start, x, y = got
+            kind = np.array([q[4] for q in self.links[tile][:len(start) - 1]])
+            kind = np.repeat(kind, np.diff(start))[:-1]           # of each piece between two points
+            whole = np.ones(len(x) - 1, bool)
+            whole[start[1:-1] - 1] = False                        # not from the end of one road to the next
+            k = math.cos(math.radians(float(y.mean()) / GRID)) * 111195 / GRID
+            up = 111195 / GRID
+            px, py = x * k, y * up
+            size = np.hypot(np.diff(px), np.diff(py))
+            near = np.zeros(len(size), bool)
+            for lon, lat, m in circles:
+                away = np.hypot(px - lon * GRID * k, py - lat * GRID * up)
+                near |= np.minimum(away[:-1], away[1:]) < m + size / 2
+            pick = np.nonzero(near & whole & (kind < PUBLIC) & (size > 0))[0]
+            if not len(pick):
+                continue
+            parts = np.ceil(size[pick] / 20).astype(np.int64)     # in parts of 20 m at most, each inside or not
+            one = np.repeat(pick, parts)
+            nth = np.arange(len(one)) - np.repeat(np.cumsum(parts) - parts, parts)
+            t = (nth + 0.5) / np.repeat(parts, parts)
+            mx, my = px[one] + t * (px[one + 1] - px[one]), py[one] + t * (py[one + 1] - py[one])
+            hit = np.zeros(len(one), bool)
+            for lon, lat, m in circles:
+                hit |= np.hypot(mx - lon * GRID * k, my - lat * GRID * up) <= m
+            metres_ = (size[one] / np.repeat(parts, parts))[hit]
+            far += metres_.sum()
+            seconds += (metres_ * 3.6 / np.array(SPEED, float)[kind[one[hit]]]).sum()
+        return float(far) / 1000, float(seconds) / 3600
 
     # ---------- the nearest road ----------
     def nearest(self, point):

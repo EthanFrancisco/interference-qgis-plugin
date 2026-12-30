@@ -99,7 +99,8 @@ def draw(p, case, image, spot):
     text(EDGE, 148, wide, 28, "Visited %s (%s)   |   %.4f, %.4f   |   circle of %s m, %s inside" % (
         case["day"].toString("d MMMM yyyy"), case["week"], case["place"].y(), case["place"].x(),
         format(int(round(case["radius"], -1)), ","), counted(len(case["sites"]), "site")), 19, SOFT)
-    text(EDGE, 186, wide, 62, (visits.explain(case) + " " + visits.sources_now(case)).strip(), 21, wrap=True)
+    words = (visits.explain(case) + " " + visits.sources_now(case)).strip()
+    text(EDGE, 186, wide, 66, words, 21 if len(words) < 190 else 17, wrap=True)
 
     # the map
     top, high = 256.0, 560.0
@@ -179,8 +180,8 @@ def draw(p, case, image, spot):
         text(EDGE, y - 4, wide, 46, "Note: " + case["note"], 17, wrap=True)
     p.setPen(QPen(LINE, 1))
     p.drawLine(QPointF(EDGE, 1602), QPointF(WIDTH - EDGE, 1602))
-    text(EDGE, 1610, wide, 24, "Compares the last saved week before the visit with the newest one after it. "
-         "It shows that the cells changed, not what caused it.", 15, SOFT)
+    text(EDGE, 1610, wide, 24, "Compares the last saved week before the visit with the newest one after it%s. "
+         "It shows that the cells changed, not what caused it." % (", up to the next visit" if case["until"] else ""), 15, SOFT)
     text(EDGE, 1632, wide, 24, "Interference Toolkit, %s" % QDate.currentDate().toString("d MMMM yyyy"), 15, SOFT)
 
 

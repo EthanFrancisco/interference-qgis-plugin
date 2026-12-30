@@ -158,6 +158,20 @@ def find_style():
     return path if os.path.isfile(path) else None
 
 
+def put_aside(proj, root):
+    """The wedges of earlier runs look the same as the new ones. So they are switched off and get their week in the
+    name. Layers with a name of their own were kept on purpose, and stay as they are."""
+    ours = [l for l in proj.mapLayers().values() if l.customProperty(TAG) == "1"]
+    weeks = {l.customProperty(STAMP): l.customProperty(WEEK) for l in ours if l.customProperty(WEEK)}      # only the wedges have it
+    for lyr in ours:
+        if lyr.name() in (WEDGE_LAYER, TABLE_LAYER):
+            stamp = lyr.customProperty(STAMP)
+            lyr.setName("%s, %s" % (lyr.name(), weeks.get(stamp) or stamp or "earlier"))
+            node = root.findLayer(lyr.id())
+            if node is not None:
+                node.setItemVisibilityChecked(False)
+
+
 def add_to_map(out, settings, stamp, areas):
     """Add both outputs straight to the project (no group). Returns the wedge layer."""
     wl, tl = out["wedge_layer"], out["table_layer"]
@@ -171,6 +185,7 @@ def add_to_map(out, settings, stamp, areas):
         style_wedges(wl)
     proj = QgsProject.instance()
     root = proj.layerTreeRoot()
+    put_aside(proj, root)
     areas = set(areas)
     for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
         lyr.setCustomProperty(TAG, "1")

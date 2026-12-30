@@ -228,3 +228,8 @@ history.sqlite
 # too big, and made by scripts/build_roads.py
 *.roads
 *-with-roads.zip
+
+# circles hold real site names
+circles*.gpkg
+site_circles.gpkg
+*_schedule_copy.json*

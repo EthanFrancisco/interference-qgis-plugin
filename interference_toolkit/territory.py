@@ -225,6 +225,11 @@ class Territory:
         code = next((a.code for a in map(self.area, sites) if a.code), "")
         return RADIUS_M.get(code, OTHER_RADIUS_M)
 
+    def radii(self, keys):
+        """The same for many site keys, each its own."""
+        sites = self.sites()
+        return [RADIUS_M.get(sites.get(k, NOWHERE).code, OTHER_RADIUS_M) for k in keys]
+
     def picker(self, areas):
         return picker(self.chosen, areas)
 

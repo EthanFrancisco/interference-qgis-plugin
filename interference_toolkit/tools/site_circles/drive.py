@@ -76,6 +76,10 @@ class Drives:
         self.stamp = None                     # the road file they belong to
         self.wanted = {}                      # pairs to look up, in this order
         self.learned_more = lambda: None      # called when distances were added
+        self.held = {}                        # circles -> (km, hours) of the roads inside
+        self.held_wanted = {}                 # circles to look at, in this order
+        self.held_task = None
+        self.measured = lambda: None          # called when they are there
         self.pair_task = None
         self.timer = QTimer()
         self.timer.setSingleShot(True)
@@ -195,8 +199,55 @@ class Drives:
         heavy_start()
         QgsApplication.taskManager().addTask(self.pair_task)
 
+    # ---------- roads inside circles ----------
+    def inside(self, circles):
+        """(km, hours) of the public roads in these circles together, [(point, metres)]. None without roads or while they
+        are not looked at yet. measured() is called when they are."""
+        if not circles or not self.ready():
+            return None
+        key = tuple(sorted((*spot(p), round(m)) for p, m in circles))
+        if key not in self.held:
+            self.held_wanted.setdefault(key)
+            QTimer.singleShot(200, self.next_held)
+            return None
+        return self.held[key]
+
+    def next_held(self):
+        if self.held_task is not None or not self.held_wanted:
+            return
+        batch = list(self.held_wanted)
+
+        def work(task):
+            roads = Roads(self.path, task.stopped)
+            try:
+                return {key: roads.inside(key) for key in batch}
+            finally:
+                roads.close()
+
+        def done(task):
+            if task is not self.held_task:
+                return
+            self.held_task = None
+            for key in batch:
+                self.held_wanted.pop(key, None)
+            if len(self.held) > 2000:
+                self.held.clear()
+            # a file that can't be read: no numbers, and no second try before it changes
+            self.held.update(task.result if task.result is not None else dict.fromkeys(batch))
+            if self.held_wanted:
+                self.next_held()
+            self.measured()
+        self.held_task = RoadTask("Measuring the roads in the circles", work, done)
+        heavy_start()
+        QgsApplication.taskManager().addTask(self.held_task)
+
     def forget_pairs(self):
         """Stop looking up, for example because the road file changes."""
+        self.held_wanted.clear()
+        self.held.clear()
+        task, self.held_task = self.held_task, None
+        if task is not None:
+            task.cancel()
         self.timer.stop()
         self.wanted.clear()
         task, self.pair_task = self.pair_task, None
@@ -309,6 +360,7 @@ class Drives:
             self.known.clear()
             self.pairs = None
             self.learned_more()               # the lists ask for the distances
+            self.measured()
             tell("The roads were not added. " + task.problem if task.problem else
                  "The roads were not added." if task.isCanceled() else ADDED)
         self.setup = RoadTask("Adding the roads", lambda task: install(source, self.path, task.stopped), done)

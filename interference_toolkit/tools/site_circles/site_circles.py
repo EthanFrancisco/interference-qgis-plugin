@@ -5,6 +5,7 @@ import os
 import re
 import time
 import traceback
+import uuid
 from urllib.parse import quote, unquote
 
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QEventLoop
@@ -28,6 +29,7 @@ from qgis.utils import iface
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
+from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from . import paste, safety
@@ -62,7 +64,7 @@ SOURCES_LAYER = 'appsheet'
 
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
-GPKG_NAME = 'site_circles.gpkg'
+GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
 SAVED_GPKG = 'selected_sources.gpkg'
 
 # layer tree: DT Scheduling > 2026WK53 > 12-28-2026 > site circle
@@ -466,26 +468,56 @@ def select_on_map(rows):
 
 # ---- circle layers -------------------------------------------------
 
-def circle_table(name):
-    """The table for the circle of this site. Names that differ only in
-    symbols or capitals must not share one, SQLite sees them as the same."""
-    used, own = {}, []
-    for lyr in QgsProject.instance().mapLayers().values():
-        site = lyr.customProperty('circle_site')
-        found = re.search(r'\|layername=([^|]+)', lyr.source())
-        if site and found:
-            used.setdefault(found.group(1).lower(), set()).add(site)
-            if site == name:
-                own.append(found.group(1))
-    for table in own:
-        if used[table.lower()] == {name}:
-            return table
-    base = re.sub(r'\W+', '_', name)
-    table, n = base, 1
-    while table.lower() in used:
-        n += 1
-        table = '%s_%d' % (base, n)
-    return table
+CIRCLE_ID = re.compile(r'"circle_id" = \'(\w+)\'')
+
+
+def circle_layer(path, key, name):
+    """The map layer of one circle. All circles are rows of one table: with a
+    table for each, as before 1.9.1, QGIS takes 10 seconds to open a project
+    with 150 circles, because it looks at every table for every layer."""
+    lyr = QgsVectorLayer(path + '|subset="circle_id" = \'' + key + '\'',
+                         name, 'ogr')
+    return lyr if lyr.isValid() else None
+
+
+def save_circle(site, date_text, geom, old):
+    """Write a circle and give its layer. old = the layers of this site: their
+    row is used again, so a project that was not saved still has its circle."""
+    path = circles_file()
+    key = ''
+    for lyr in old:
+        found = CIRCLE_ID.search(lyr.subsetString())
+        if found and os.path.normcase(os.path.abspath(
+                lyr.source().split('|')[0])) == os.path.normcase(
+                os.path.abspath(path)):
+            key = found.group(1)
+    fresh = not key
+    key = key or uuid.uuid4().hex
+    if not os.path.exists(path):
+        temp = QgsVectorLayer('Polygon?crs=EPSG:4326&field=circle_id:string(0)'
+                              '&field=site:string(0)&field=date:string(0)',
+                              'temp', 'memory')
+        opts = QgsVectorFileWriter.SaveVectorOptions()
+        opts.driverName = 'GPKG'
+        opts.layerName = 'circles'
+        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+            temp, path, QgsProject.instance().transformContext(), opts)
+        if result[0] != QgsVectorFileWriter.NoError:
+            raise OSError(str(result[1]))
+    circle = circle_layer(path, key, site)
+    if circle is None:
+        raise OSError('Could not open ' + path)
+    data = circle.dataProvider()
+    rows = [] if fresh else [f.id() for f in circle.getFeatures()]
+    f = QgsFeature(circle.fields())
+    f.setGeometry(geom)
+    f['circle_id'], f['site'], f['date'] = key, site, date_text
+    if not data.addFeatures([f])[0]:
+        raise OSError('; '.join(data.errors()) or 'Could not write to ' + path)
+    if rows:                    # the new row is safe, so the old one can go
+        data.deleteFeatures(rows)
+    circle.updateExtents()
+    return circle
 
 
 def circle_layers():
@@ -580,7 +612,7 @@ def circle_states(layers):
 def circles_file():
     """The file for the circles. After a damaged file it is a new one."""
     project = QgsProject.instance()
-    name = project.readEntry(SC_SCOPE, 'circles_file', GPKG_NAME)[0]
+    name = project.readEntry(SC_SCOPE, 'circles_store', GPKG_NAME)[0]
     return os.path.join(project.homePath(), name or GPKG_NAME)
 
 
@@ -589,7 +621,7 @@ def new_circles_file():
     home = QgsProject.instance().homePath()
     while os.path.exists(os.path.join(home, '%s_%d.gpkg' % (base, n))):
         n += 1
-    QgsProject.instance().writeEntry(SC_SCOPE, 'circles_file',
+    QgsProject.instance().writeEntry(SC_SCOPE, 'circles_store',
                                      '%s_%d.gpkg' % (base, n))
 
 
@@ -1770,6 +1802,7 @@ class SiteCirclesPanel(QWidget):
         heads, rows = table_data(table)
         return ['Sites', 'Sources'][idx], heads, rows
 
+    @goes_first
     def on_tab_changed(self, index):
         if index == 2 and self.sched_dirty:
             self.refresh_schedule()
@@ -1929,6 +1962,7 @@ class SiteCirclesPanel(QWidget):
         typed = self.radius.value()
         return max(100, typed) if typed else self.host.territory.radius(*sites)
 
+    @goes_first
     def do_add(self, layer, feat, sites=()):
         """sites: BCF names that say the territory of a place without one."""
         project = QgsProject.instance()
@@ -2017,6 +2051,7 @@ class SiteCirclesPanel(QWidget):
                                  self.list_radius)
         return dialog.new if dialog.exec() == QDialog.DialogCode.Accepted else []
 
+    @goes_first
     def add_list(self, *args):
         if not QgsProject.instance().homePath():
             QMessageBox.warning(None, 'Site circle',
@@ -2078,15 +2113,6 @@ class SiteCirclesPanel(QWidget):
         text = date.toString(DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
-        uri = 'Polygon?crs=EPSG:4326'
-        uri = uri + '&field=site:string(0)'
-        uri = uri + '&field=date:string(0)'
-        temp = QgsVectorLayer(uri, 'temp', 'memory')
-        f = QgsFeature(temp.fields())
-        f.setGeometry(new_geom)
-        f.setAttributes([name, text])
-        temp.dataProvider().addFeatures([f])
-
         # clicking the same site again replaces its old circle,
         # and keeps its visit log
         keep = {}
@@ -2098,23 +2124,14 @@ class SiteCirclesPanel(QWidget):
                 if val:
                     keep[prop] = val
 
-        path = circles_file()
-        table = circle_table(name)
-        writer = QgsVectorFileWriter
-        opts = writer.SaveVectorOptions()
-        opts.driverName = 'GPKG'
-        opts.layerName = table
-        if os.path.exists(path):
-            opts.actionOnExistingFile = writer.CreateOrOverwriteLayer
-        wctx = project.transformContext()
-        result = writer.writeAsVectorFormatV3(temp, path, wctx, opts)
-        if result[0] != writer.NoError:
-            QMessageBox.warning(None, 'Site circle', str(result[1]))
+        try:
+            circle = save_circle(name, text, new_geom, old)
+        except OSError as e:
+            QMessageBox.warning(None, 'Site circle', str(e))
             return False
         # only now: when saving fails, the old circle has to stay
         project.removeMapLayers([lyr.id() for lyr in old])
 
-        circle = QgsVectorLayer(path + '|layername=' + table, name, 'ogr')
         circle.setCustomProperty('circle_site', name)
         for prop, val in keep.items():
             circle.setCustomProperty(prop, val)
@@ -2145,6 +2162,7 @@ class SiteCirclesPanel(QWidget):
         lyr.selectByIds([f.id() for f in found])
         return found
 
+    @goes_first
     def do_select(self, layer, feat):
         project = QgsProject.instance()
         name = name_of(feat)
@@ -2300,6 +2318,7 @@ class SiteCirclesPanel(QWidget):
 
     # ---- schedule tab: calculation ----
 
+    @goes_first
     def refresh_schedule(self, *args):
         if self.many:
             self.sched_dirty = True
@@ -2704,8 +2723,9 @@ class SiteCirclesPanel(QWidget):
             return
         if not ticked:
             return
-        damaged = safety.is_damaged(circles_file())
-        if damaged:
+        files = {x.source().split('|')[0] for x in circles}
+        damaged = [x for x in files | {circles_file()} if safety.is_damaged(x)]
+        if circles_file() in damaged:
             new_circles_file()
         done = 0
         with QuietMap():
@@ -3075,6 +3095,7 @@ class SiteCirclesTool:
         if self.is_site(layer):
             self.host.show_site(*self.names_of(feat))
 
+    @goes_first
     def show_card_by_id(self, layer, fid):
         """The same, without reading the feature again."""
         if self.is_site(layer):
@@ -3091,6 +3112,7 @@ class SiteCirclesTool:
                 self.host.show_site(*index.names[fid])
                 return
 
+    @goes_first
     def site_info(self, bcf):
         """What the site card shows, or None when the site is not in the Sites layer."""
         for lyr in get_click_layers():
@@ -3161,6 +3183,7 @@ class SiteCirclesTool:
                     out[n] = dates[name]
         return out
 
+    @goes_first
     def plan(self, bcf_names):
         """Add a circle for each site that has none, on the date in the panel."""
         panel = self.panel

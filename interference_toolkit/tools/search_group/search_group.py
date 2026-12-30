@@ -19,6 +19,7 @@ from qgis.PyQt.QtWidgets import QFormLayout
 from qgis.utils import iface
 
 from ...layer_cache import LAYERS, Slices
+from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from ..site_circles.site_circles import build_places, needs_places
@@ -274,6 +275,7 @@ class SearchGroupPage(QWidget):
 
     # ---------- search ----------
     @with_progress
+    @goes_first
     def search(self):
         self.restore_styles()
         self.forget_close()
@@ -652,6 +654,7 @@ class SearchGroupPage(QWidget):
         return round(point.y(), 6), round(point.x(), 6)
 
     # ---------- map actions ----------
+    @goes_first
     def go_to(self, item, column=0):
         layer, feature = self.lookup(item.data(0, Qt.ItemDataRole.UserRole))
         if feature is not None and layer.isSpatial():

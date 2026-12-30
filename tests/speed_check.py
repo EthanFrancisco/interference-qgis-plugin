@@ -6,6 +6,7 @@ T_PART=run stops after the source search, T_PART=map leaves the search out, T_PA
 and the plan board, with 12 saved weeks. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
+import faulthandler
 import json
 import math
 import os
@@ -29,6 +30,8 @@ SITES = -(-MASTER // PER_SITE)
 SOURCES, CIRCLES = 6000, 60
 DAYS = ["12/%d/2026" % d for d in range(21, 28)]
 log = open(OUT + "/speed.txt", "w")
+SLOW = 0.1                                            # seconds that a turn may take during the search
+stuck = open(OUT + "/stuck.txt", "w")
 results = []
 
 
@@ -325,7 +328,7 @@ def main():
         P.addMapLayer(lay[name], False)
         root.addGroup(name.title()).addLayer(lay[name])
     sites, sources = lay["sites"], lay["sources"]
-    for f in ("site_circles.gpkg", "proj.qgz"):
+    for f in ("site_circles.gpkg", "circles.gpkg", "proj.qgz"):
         if os.path.exists(OUT + "/" + f):
             os.remove(OUT + "/" + f)
     P.write(OUT + "/proj.qgz")
@@ -367,16 +370,27 @@ def main():
     while sf.task is not None and time.perf_counter() - t < 300:   # QGIS is used while the search runs
         if len(clicked) < len(names) and time.perf_counter() - t > 3 * len(clicked) + 3:
             a = time.perf_counter()
+            faulthandler.dump_traceback_later(SLOW, file=stuck)
             T.show_site(names[len(clicked)])
+            faulthandler.cancel_dump_traceback_later()
             clicked.append(time.perf_counter() - a)
         a = time.perf_counter()
+        faulthandler.dump_traceback_later(SLOW, file=stuck)
         QApplication.processEvents()
+        faulthandler.cancel_dump_traceback_later()
         turns.append(time.perf_counter() - a)
+        if turns[-1] > 2 * SLOW:
+            say("    a turn of %.0f ms, %.1f s after the start" % (turns[-1] * 1000, a - t))
         time.sleep(0.002)
     results.append(("Source search in the background", (time.perf_counter() - t) * 1000, pulse.worst * 1000))
     say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
         "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
-    say("    site card during the search: longest %.0f ms" % (max(clicked) * 1000))
+    say("    site card during the search: %s ms" % ", ".join("%.0f" % (x * 1000) for x in clicked))
+    stuck.flush()
+    with open(stuck.name) as f:               # where QGIS was when a turn took long
+        for part in f.read().split("Timeout")[1:]:
+            lines = [x.strip().replace("\\", "/").rsplit("/", 1)[-1] for x in part.split("most recent call first")[-1].split("\n") if "File" in x]
+            say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     # ---- the territory buttons ----
@@ -498,7 +512,27 @@ def main():
     box = canvas.extent()
     act("Go to the page Wedges, 60 circles", lambda: T.panel.go("site_circles") or T.panel.go("cells_interfered_wedge"))
     act("Plan three sites from Wedges", lambda: sc.plan(list(page.recs)[:3]))
+
+    # ---- a pasted list, and the safety copy of the schedule ----
+    rows = [f for n, f in enumerate(sites.getFeatures()) if n % 997 == 5]
+    lines = "\n".join("%s\t01-%02d-2027" % (f["BCF Name"], 4 + n // 5) for n, f in enumerate(rows[:40]))
+    from interference_toolkit.tools.site_circles import paste, site_circles as code
+
+    def answer(dialog):                       # in place of the person who pastes the list
+        dialog.box.setPlainText(lines)
+        a = time.perf_counter()
+        dialog.accept()
+        say("    the preview of 40 pasted sites takes %.0f ms" % ((time.perf_counter() - a) * 1000))
+        return dialog.DialogCode.Accepted
+    paste.PasteList.exec = answer
+    act("Add circles for a pasted list of 40 sites", c.add_list, 1.5)
+    say("   ", c.status.text())
+    act("Compare the schedule with its safety copy", lambda: c.check_copy(code.circle_layers()))
+    act("Add a circle, with 100 in the schedule", lambda: c.do_add(sites, rows[41]))
     act("Save the project", P.write)
+    n = len(code.circle_layers())
+    act("Open the project again, %d circles" % n, lambda: P.read(OUT + "/proj.qgz"), 2.0)
+    say("    circles that can be read: %d" % sum(1 for x in code.circle_layers() if not code.circle_shape(x).isEmpty()))
     pulse.reset()
     t = time.process_time()
     pump(5)

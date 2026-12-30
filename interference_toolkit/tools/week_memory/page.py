@@ -10,6 +10,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
 
 from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
+from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from . import layer as weeks_layer
@@ -44,6 +45,7 @@ class WeeksPage(QWidget):
         super().__init__()
         self.tool, self.host = tool, tool.host
         self.weeks, self.rows = [], []
+        self.late = False                     # the list waits until someone looks at the page
         self.dirty, self.layer_id, self.cases = True, "", []
         self.sized = False
         self.stay = None                      # where the slider has to stay after a week was removed
@@ -167,17 +169,22 @@ class WeeksPage(QWidget):
         return page
 
     # ---------- what is shown ----------
+    @goes_first
     def showEvent(self, event):
         super().showEvent(event)
         if self.dirty:
             self.reload()
-        elif self.tabs.currentIndex() == 1:
+            return
+        if self.late:
+            self.fill()
+        if self.tabs.currentIndex() == 1:
             self.fill_proof()                 # a visit may have been marked in Site Circles
 
     def hideEvent(self, event):
         self.play.setChecked(False)
         super().hideEvent(event)
 
+    @goes_first
     def reload(self):
         """Read the history again. Waits until someone looks at the page."""
         self.dirty = True
@@ -264,10 +271,14 @@ class WeeksPage(QWidget):
                 self.state.addItem("%s (%s)" % (state_text(k, now["week"]), format(counts[k], ",")), k)
         self.state.setCurrentIndex(max(0, self.state.findData(keep)))
         self.state.blockSignals(False)
-        self.fill()
+        self.late = not self.isVisible()
+        if not self.late:
+            self.fill()
         self.draw(now)
 
+    @goes_first
     def fill(self, *args):
+        self.late = False
         state, text = self.state.currentData(), self.search.text().strip().lower()
         rows = [r for r in self.rows if (not state or r["state"] == state) and text in r["name"].lower()]
         self.tree.setSortingEnabled(False)
@@ -384,6 +395,7 @@ class WeeksPage(QWidget):
         if index == 1:
             self.fill_proof()
 
+    @goes_first
     def fill_proof(self):
         if not self.isVisible():
             return

@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 from qgis.core import (
     QgsSingleSymbolRenderer, QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform, QgsFeature, QgsFillSymbol, QgsGeometry,
+    QgsCoordinateTransform, QgsFeature, QgsFeatureSink, QgsFillSymbol, QgsGeometry,
     QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer,
 )
 
@@ -59,9 +59,10 @@ def make_layers(res, settings, cb):
                          rec["azimuth"], rec["lat"], rec["lon"], rec["beam_width"],
                          rec["beam_type"], rec["cell"], rec["matched_by"], rec["area"].vendor] + area_values([rec["area"]]))
         feats.append(f)
-        if i % 200 == 0:
+        if len(feats) == 200 or i == total - 1:
+            wl.dataProvider().addFeatures(feats)
+            feats = []
             cb.tick(i, total)
-    wl.dataProvider().addFeatures(feats)
     wl.updateExtents()
 
     uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
@@ -73,21 +74,38 @@ def make_layers(res, settings, cb):
         f.setAttributes([v if t == "string" else _num(v, t) for v, t in zip(row, TABLE_TYPES)]
                         + area_values([area]))
         tfeats.append(f)
+        if len(tfeats) == 200:
+            tl.dataProvider().addFeatures(tfeats)
+            tfeats = []
+            cb.tick(total, total)
     tl.dataProvider().addFeatures(tfeats)
     tl.updateExtents()
     return wl, tl, 0
 
 
-def _write_gpkg(layer, path, name, first):
+def _write_gpkg(layer, path, name, first, tick):
+    """A few hundred rows at a time, so the window keeps moving."""
     opts = QgsVectorFileWriter.SaveVectorOptions()
     opts.driverName = "GPKG"
     opts.layerName = name
     opts.actionOnExistingFile = (QgsVectorFileWriter.CreateOrOverwriteFile if first
                                  else QgsVectorFileWriter.CreateOrOverwriteLayer)
-    result = QgsVectorFileWriter.writeAsVectorFormatV3(
-        layer, path, QgsProject.instance().transformContext(), opts)
-    if result[0] != _ok_code():
-        raise RuntimeError(str(result[1]))
+    writer = QgsVectorFileWriter.create(path, layer.fields(), layer.wkbType(), layer.crs(),
+                                        QgsProject.instance().transformContext(), opts)
+    ok, rows, fast = _ok_code(), [], QgsFeatureSink.Flag.FastInsert
+    try:
+        if writer.hasError() == ok:
+            for f in layer.getFeatures():
+                rows.append(f)
+                if len(rows) == 200:
+                    writer.addFeatures(rows, fast)
+                    rows = []
+                    tick()
+            writer.addFeatures(rows, fast)
+        if writer.hasError() != ok:
+            raise RuntimeError(writer.errorMessage())
+    finally:
+        del writer                            # this closes the file
 
 
 def cannot_write(folder):
@@ -112,14 +130,16 @@ def save_outputs(res, wl, tl, out_dir, stamp, cb):
         return out
     gpkg = os.path.join(out_dir, "cells_interfered_wedge_%s.gpkg" % stamp)
     try:
-        _write_gpkg(wl, gpkg, "Interfered_Cells_Outdoor", True)
-        _write_gpkg(tl, gpkg, "Interfered_Cells", False)
+        _write_gpkg(wl, gpkg, "Interfered_Cells_Outdoor", True, lambda: cb.tick(2, 3))
+        _write_gpkg(tl, gpkg, "Interfered_Cells", False, lambda: cb.tick(2, 3))
         w2 = QgsVectorLayer("%s|layername=Interfered_Cells_Outdoor" % gpkg, WEDGE_LAYER, "ogr")
         t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr")
         if w2.isValid() and t2.isValid():
             out["gpkg"], out["wedge_layer"], out["table_layer"] = gpkg, w2, t2
         else:
             out["gpkg_error"] = "GeoPackage could not be read back"
+    except cb.stopped:
+        raise
     except Exception as e:
         out["gpkg_error"] = str(e)
     cb.tick(3, 3)

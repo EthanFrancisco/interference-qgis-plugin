@@ -2,12 +2,13 @@
 import traceback
 
 from qgis.core import QgsApplication, QgsPointXY, QgsProject, QgsTask
-from qgis.PyQt.QtCore import QPointF, Qt
+from qgis.PyQt.QtCore import QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
 from ...layer_cache import heavy_end, heavy_start
+from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
 
@@ -66,8 +67,10 @@ class SearchTask(QgsTask):
 
     def run(self):
         from . import core
+        core.turns = in_turns
 
         def tick(n, total):
+            give_way()
             if self.isCanceled():
                 raise Cancelled()
             self.setProgress(10 + 70.0 * n / max(1, total))
@@ -75,7 +78,7 @@ class SearchTask(QgsTask):
         try:
             cells, self.week, daily, self.problem = self.prepare()
             usable = []
-            for c in cells:
+            for c in in_turns(cells):
                 if c["outdoor"] and c["azimuths"]:
                     level = c["level"]
                     if level is None:
@@ -92,6 +95,7 @@ class SearchTask(QgsTask):
             result = core.find_sources(usable, tick, raised=raised)
 
             def tick_pattern(n, total):
+                give_way()
                 if self.isCanceled():
                     raise Cancelled()
                 self.setProgress(80 + 20.0 * n / max(1, total))
@@ -174,14 +178,19 @@ class SourceFinderTool:
     def finish(self, task):
         if task is not self.task:
             return                            # a newer search has taken its place
-        self.task = None
         self.page.shell.progress.finish()
-        folder, stamp, project = self.job
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
         self.host.week_saved()                # also when the search was cancelled
         if self.saved is not None and task.week and not task.problem:
             self.saved(task.week)
+        QTimer.singleShot(20, lambda: self.show_result(task))     # QGIS has a turn first, both parts take a moment
+
+    def show_result(self, task):
+        if task is not self.task:
+            return
+        self.task = None
+        folder, stamp, project = self.job
         if project != self.project:
             self.page.refresh()
             self.page.status.setText("Another project was opened during the search, so the result was not added. "

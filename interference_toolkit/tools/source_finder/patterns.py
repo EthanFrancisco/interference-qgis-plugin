@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 from ...history import MISSING
+from . import core
 from .core import BACK, BEAM, DEG_M, LIMIT_DBM, SLOPE
 
 MIN_DAYS = 14             # with fewer days too many cells look alike by accident
@@ -34,8 +35,8 @@ def join(weeks, names):
     parts = []
     for have, days, levels in weeks:
         levels = np.frombuffer(levels, "u1").reshape(-1, days)
-        at = {n: i for i, n in enumerate(have)}
-        rows = np.array([at.get(n, -1) for n in names], dtype=np.int64)
+        at = {n: i for i, n in enumerate(core.turns(have))}
+        rows = np.array([at.get(n, -1) for n in core.turns(names)], dtype=np.int64)
         part = np.full((len(names), levels.shape[1]), np.nan, "f4")
         ok = rows >= 0
         values = levels[rows[ok]].astype("f4")
@@ -50,7 +51,7 @@ class Sectors:
 
     def __init__(self, cells, daily):
         best = {}
-        for n, c in enumerate(cells):
+        for n, c in enumerate(core.turns(cells)):
             key = (round(c["lat"], 5), round(c["lon"], 5), tuple(sorted(int(round(a)) % 360 for a in c["azimuths"])))
             if key not in best or cells[best[key]]["level"] < c["level"]:
                 best[key] = n
@@ -59,11 +60,22 @@ class Sectors:
         X = np.clip(daily[order], -118, -90)
         self.level = np.array([c["level"] for c in self.cells])
         self.X = np.where(np.isnan(X), np.nanmean(X, axis=1, keepdims=True), X)
+        self.sd, self.middle = self.X.std(1), np.median(self.X, axis=1)      # when no day is left out
+        self.masts = {}                       # place -> what group() found out about the days there
         self.lat = np.array([c["lat"] for c in self.cells])
         self.lon = np.array([c["lon"] for c in self.cells])
         self.cos = np.cos(np.radians(self.lat))
         n = max(len(c["azimuths"]) for c in self.cells)
-        self.az = np.array([(list(c["azimuths"]) + [c["azimuths"][0]] * n)[:n] for c in self.cells], "f4").reshape(-1, n)
+        self.az = np.array([(list(c["azimuths"]) + [c["azimuths"][0]] * n)[:n] for c in core.turns(self.cells)], "f4").reshape(-1, n)
+
+    def around(self, i):
+        """(cells near cell i, the usual level there on each day, the days that count). All sectors of a mast share it."""
+        place = float(self.lat[i]), float(self.lon[i])
+        if place not in self.masts:
+            idx = self.near(i)
+            usual = np.median(self.X[idx], axis=0)
+            self.masts[place] = idx.astype("i4"), usual, usual < np.median(usual) + AREA_DB
+        return self.masts[place]
 
     def near(self, i):
         a, b = np.searchsorted(self.lat, (self.lat[i] - REACH_M / DEG_M, self.lat[i] + REACH_M / DEG_M))
@@ -72,15 +84,16 @@ class Sectors:
 
     def group(self, i):
         """(cells that move together with cell i, quiet cells around it, levels of the first on a bad day), or None."""
-        idx = self.near(i)
-        X = self.X[idx]
         # days when the whole area is raised, for example by far-away stations, say nothing about a source here
-        usual = np.median(X, axis=0)
-        use = usual < np.median(usual) + AREA_DB
+        idx, usual, use = self.around(i)
         if use.sum() < max(MIN_DAYS, DAYS_LEFT * len(use)):
             return None
-        X, usual = X[:, use], usual[use]
-        sd, level = X.std(1), np.median(X, axis=1)
+        X = self.X[idx]
+        if use.all():
+            sd, level = self.sd[idx], self.middle[idx]
+        else:
+            X, usual = X[:, use], usual[use]
+            sd, level = X.std(1), np.median(X, axis=1)
         # what all the cells around share, such as the busy days of the week, is not a source either
         Z = X - usual
         Z = Z - Z.mean(1, keepdims=True)
@@ -110,7 +123,8 @@ class Sectors:
             bearing = np.degrees(np.arctan2(dx, dy))
             gain = np.full(dx.shape, -BACK, "f4")
             for k in range(self.az.shape[1]):
-                off = np.abs((bearing - self.az[idx, k] + 180) % 360 - 180)
+                off = bearing - self.az[idx, k]
+                off = np.abs(off - 360 * np.rint(off / 360))
                 gain = np.maximum(gain, -np.minimum(12 * (off / BEAM) ** 2, BACK))
             return -SLOPE * np.log10(np.maximum(np.hypot(dx, dy), 80) / 1000) + gain
 
@@ -137,7 +151,7 @@ def find(cells, daily, tick=None):
     tick = tick or (lambda done, total: None)
     known = np.isfinite(daily).sum(1)
     bands = {}
-    for n, c in enumerate(cells):
+    for n, c in enumerate(core.turns(cells)):
         if known[n] >= max(MIN_DAYS, 0.7 * daily.shape[1]):
             bands.setdefault(c["band"] or "", []).append(n)
     todo, out = [], []

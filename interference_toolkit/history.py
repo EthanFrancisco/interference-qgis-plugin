@@ -2,12 +2,14 @@
 import collections
 import contextlib
 import datetime
+import functools
 import os
 import sqlite3
 import time
 import zlib
 
 from .territory import CHOICES, Area
+from .turns import in_turns
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
@@ -20,6 +22,7 @@ STATES = ("New", "Came back", "Still", "Cleared", "First week")
 FIRST = STATES[-1]
 
 
+@functools.lru_cache(maxsize=65536)           # the same names come back in every list
 def key(bcf):
     return " ".join(str(bcf or "").replace("_", " ").split()).lower()
 
@@ -206,29 +209,29 @@ class History:
         """Keep one week: a row for each site, clean ones too, and a row for each cell with a bad day.
         Running the same week again replaces its sites, and leaves sites that only another file had.
         Indoor cells are left out: the team does not track them. Cells without a known coverage type count."""
-        cells = [c for c in cells if key(c["bcf"])]
+        cells = [c for c in in_turns(cells) if key(c["bcf"])]
         every, inside, outside = cells, {}, set()
         if OUTDOOR_ONLY:
             known = self._indoor()
-            outside = {c["cell"] for c in cells if c.get("coverage") == OUTDOOR}
-            inside = {c["cell"]: key(c["bcf"]) for c in cells
+            outside = {c["cell"] for c in in_turns(cells) if c.get("coverage") == OUTDOOR}
+            inside = {c["cell"]: key(c["bcf"]) for c in in_turns(cells)
                       if c.get("coverage") == INDOOR or c["cell"] in known and c["cell"] not in outside}
-            cells = [c for c in cells if c["cell"] not in inside]
-        unclear = [c["coverage"] for c in cells if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
+            cells = [c for c in in_turns(cells) if c["cell"] not in inside]
+        unclear = [c["coverage"] for c in in_turns(cells) if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
         codes, places, drops = {}, {}, {}
-        for c in every:                       # a site with indoor cells only has a territory too
+        for c in in_turns(every):                       # a site with indoor cells only has a territory too
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
             if c.get("area") and any(c["area"][1:]):
                 old = places.get(key(c["bcf"]))
                 if old is None or c["area"][1] and not old[0]:
                     places[key(c["bcf"])] = c["area"][1:]
-        for c in cells:
+        for c in in_turns(cells):
             if c.get("drop") is not None:
                 drops[key(c["bcf"])] = drops.get(key(c["bcf"]), 0) + c["drop"]
         sites = self._sum_up(cells)
         mixed = set(inside.values())
-        aside = self._sum_up([c for c in every if key(c["bcf"]) in mixed])
+        aside = self._sum_up([c for c in in_turns(every) if key(c["bcf"]) in mixed])
         daily = self._pack_daily(week, cells, sites)
         with self._open() as db:
             db.execute("CREATE TABLE IF NOT EXISTS indoor (cell TEXT PRIMARY KEY) WITHOUT ROWID")
@@ -246,12 +249,12 @@ class History:
             db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
             # also sites with indoor cells only. All sites in one go: one by one, SQLite reads the whole week each time
             db.execute("CREATE TEMP TABLE again (site TEXT PRIMARY KEY) WITHOUT ROWID")
-            db.executemany("INSERT INTO again VALUES (?)", [(k,) for k in {key(c["bcf"]) for c in every}])
+            db.executemany("INSERT INTO again VALUES (?)", [(k,) for k in {key(c["bcf"]) for c in in_turns(every)}])
             for table in ("sites", "cells", "impact", "indoor_sites", "indoor_cells"):
                 db.execute("DELETE FROM %s WHERE week = ? AND site IN (SELECT site FROM again)" % table, (week,))
             db.executemany("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in sites.items()])
             db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
-                           [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
+                           [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in in_turns(cells) if c["days"] > 0])
             db.executemany("INSERT INTO impact VALUES (?,?,?)", [(week, k, max(0.0, v)) for k, v in drops.items()])
             if OUTDOOR_ONLY:
                 db.executemany("DELETE FROM indoor WHERE cell = ?", [(c,) for c in outside & known])
@@ -260,7 +263,7 @@ class History:
                     self._learn_indoor(db, week, new)
                 db.executemany("INSERT INTO indoor_sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in aside.items()])
                 db.executemany("INSERT OR REPLACE INTO indoor_cells VALUES (?,?,?,?,?)",
-                               [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in every
+                               [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in in_turns(every)
                                 if c["days"] > 0 and c["cell"] in inside])
             db.execute("INSERT OR REPLACE INTO facts VALUES ('unclear_coverage', ?)",
                        ("%d|%s" % (len(unclear), max(unclear)) if unclear else "",))
@@ -272,7 +275,7 @@ class History:
     def _sum_up(cells):
         """{site key: [name, cells, interfered cells, days of the worst, level of the worst, lat, lon]}"""
         sites = {}
-        for c in cells:
+        for c in in_turns(cells):
             s = sites.setdefault(key(c["bcf"]), [str(c["bcf"]).strip(), 0, 0, 0, None, None, None])
             s[1] += 1
             s[2] += c["days"] >= LIMIT_DAYS
@@ -352,7 +355,7 @@ class History:
         days = max((len(c.get("daily") or b"") for c in cells), default=0)
         if not days:
             return None
-        rows = {"%s\t%s" % (key(c["bcf"]), c["cell"]): c["daily"] for c in cells if c.get("daily") and key(c["bcf"])}
+        rows = {"%s\t%s" % (key(c["bcf"]), c["cell"]): c["daily"] for c in in_turns(cells) if c.get("daily") and key(c["bcf"])}
         for name, levels in self._daily_rows(week, days).items():
             if name.partition("\t")[0] not in sites:
                 rows[name] = levels

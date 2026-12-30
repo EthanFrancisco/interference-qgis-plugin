@@ -4,6 +4,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QMenu, QPushButton, QTreeWidget,
                                  QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from ...territory import shown
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
 from . import layers
@@ -112,6 +113,9 @@ class LocatePage(QWidget):
             return ("No search yet in this project. Choose the weekly and masterlist files and press Run. "
                     "The search starts by itself when the wedges are done.")
         done = "%s: the search is done and found no likely source. " % (facts.get("week") or "Last run")
+        if facts.get("found"):                # the list is empty only because of the territory
+            return ("%s: none of the %d likely sources has sites in %s. Choose All above to see the others."
+                    % (facts.get("week") or "Last run", facts["found"], self.host.territory.choice))
         if not facts.get("placed"):
             return done + "None of the cells has a place in the masterlist. Check that both files belong together."
         if not facts.get("used"):
@@ -120,7 +124,7 @@ class LocatePage(QWidget):
             return done + "No outdoor cell is interfered for 4 days or more."
         if facts.get("masts", 0) < 2:
             return done + "Only one mast is interfered, and it takes two or more to point to a place."
-        if facts.get("raised"):
+        if self.raised(facts):
             return done.strip()               # the warning below says why
         return done + ("You did nothing wrong: the interfered cells don't point to a common place. "
                        "They may each have a cause of their own, such as a fault at the site.")
@@ -131,7 +135,12 @@ class LocatePage(QWidget):
             "%s is bad over a whole area around %s: %s of %s sites there are interfered. That often comes from far-away "
             "stations or a timing fault, so check that first. Only spots that stand out from it are listed."
             % (a["band"] or "One band", a["site"], format(a["bad"], ","), format(a["sites"], ","))
-            for a in facts.get("raised") or [])
+            for a in self.raised(facts))
+
+    def raised(self, facts):
+        """The wide areas of the chosen territory, and those of which the territory is not known."""
+        choice, known = self.host.territory.choice, facts.get("codes") or []
+        return [a for a in facts.get("raised") or [] if not a.get("territory") or shown(a["territory"], choice, known)]
 
     def what_was_read(self, facts):
         if not facts:

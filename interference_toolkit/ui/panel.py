@@ -2,7 +2,7 @@
 from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QEasingCurve, QSize, Qt, QTimer, QVariantAnimation
 from qgis.PyQt.QtGui import QPainter
-from qgis.PyQt.QtWidgets import (QButtonGroup, QDockWidget, QFrame, QHBoxLayout, QPushButton, QScrollArea, QStackedWidget,
+from qgis.PyQt.QtWidgets import (QButtonGroup, QDockWidget, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget,
                                  QVBoxLayout, QWidget)
 from qgis.utils import iface
 
@@ -76,6 +76,16 @@ class ToolkitPanel(QDockWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addLayout(self.nav)
+        self.territories = QHBoxLayout()      # filled by set_territory()
+        self.territories.setContentsMargins(9, 6, 9, 0)
+        self.territories.setSpacing(4)
+        layout.addLayout(self.territories)
+        self.territory_note = QLabel()
+        self.territory_note.setWordWrap(True)
+        self.territory_note.setTextFormat(Qt.TextFormat.PlainText)
+        self.territory_note.setContentsMargins(11, 4, 11, 0)
+        self.territory_note.hide()
+        layout.addWidget(self.territory_note)
         # The card and the page scroll when they don't fit. Without this, a tall page makes the whole QGIS
         # window grow, even past the edge of the screen.
         inside = QWidget()
@@ -90,6 +100,27 @@ class ToolkitPanel(QDockWidget):
         self.setWidget(self.body)
         self.visibilityChanged.connect(self.apply_theme)
         iface.currentThemeChanged.connect(self.theme_changed)
+
+    # ---------- territory ----------
+    def set_territory(self, choices, chosen, changed):
+        """The territory buttons. changed('T1') is called on a click, changed('') for All."""
+        self.territories.addWidget(QLabel("Territory"))
+        self.territory_buttons = QButtonGroup(self)
+        for choice in ("",) + tuple(choices):
+            button = QPushButton(choice or "All")
+            button.setObjectName("nav")
+            button.setCheckable(True)
+            button.setChecked(choice == chosen)
+            button.setMinimumWidth(30)
+            button.setToolTip("Show only the sites of %s in every page and on the map" % choice if choice
+                              else "Show the sites of every territory")
+            button.clicked.connect(lambda checked=False, c=choice: changed(c))
+            self.territory_buttons.addButton(button)
+            self.territories.addWidget(button, 1)
+
+    def note_territory(self, text):
+        self.territory_note.setText(text)
+        self.territory_note.setVisible(bool(text))
 
     # ---------- pages ----------
     def add_page(self, key, page, icon, label, tip):

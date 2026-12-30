@@ -8,6 +8,7 @@ from qgis.core import (
     QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer,
 )
 
+from ...territory import FIELD, field_value, mark
 from . import core
 
 TAG = "cells_interfered_wedge"
@@ -21,7 +22,7 @@ WEDGE_URI = ("Polygon?crs=EPSG:4326&field=bcf_name:string(0)&field=transceiver_n
              "&field=band:string(0)&field=coverage_type:string(0)&field=days:integer"
              "&field=azimuth:double&field=latitude:double&field=longitude:double"
              "&field=beam_width:double&field=beam_type:string(0)&field=weekly_cell:string(0)"
-             "&field=matched_by:integer")
+             "&field=matched_by:integer&field=" + FIELD + ":string(0)")
 TABLE_TYPES = ["string"] * 6 + ["integer"] + ["string"] * 2 + ["double"] * 3   # = core.ATTR_HEADERS
 
 WEDGE_FILL, WEDGE_LINE = "229,57,53,90", "183,28,28,235"      # one red for every beam width
@@ -53,7 +54,7 @@ def make_layers(res, settings, cb):
         f.setAttributes([rec["bcf"], rec["transceiver"], rec["cell_name"], rec["valid_name"],
                          rec["u2000_name"], rec["band"], rec["coverage_type"], rec["days"],
                          rec["azimuth"], rec["lat"], rec["lon"], rec["beam_width"],
-                         rec["beam_type"], rec["cell"], rec["matched_by"]])
+                         rec["beam_type"], rec["cell"], rec["matched_by"], field_value({rec["territory"]} - {""})])
         feats.append(f)
         if i % 200 == 0:
             cb.tick(i, total)
@@ -61,12 +62,13 @@ def make_layers(res, settings, cb):
     wl.updateExtents()
 
     uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
-                             for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES))
+                             for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES)) + "&field=%s:string(0)" % FIELD
     tl = QgsVectorLayer(uri, TABLE_LAYER, "memory")
     tfeats = []
-    for row in res["table_rows"]:
+    for row, code in zip(res["table_rows"], res["table_codes"]):
         f = QgsFeature(tl.fields())
-        f.setAttributes([v if t == "string" else _num(v, t) for v, t in zip(row, TABLE_TYPES)])
+        f.setAttributes([v if t == "string" else _num(v, t) for v, t in zip(row, TABLE_TYPES)]
+                        + [field_value({code} - {""})])
         tfeats.append(f)
     tl.dataProvider().addFeatures(tfeats)
     tl.updateExtents()
@@ -137,9 +139,11 @@ def add_to_map(out, settings, stamp):
         style_wedges(wl)
     proj = QgsProject.instance()
     root = proj.layerTreeRoot()
+    codes = {f[FIELD].strip() for f in tl.getFeatures()}
     for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
         lyr.setCustomProperty(TAG, "1")
         lyr.setCustomProperty(STAMP, stamp)
+        mark(lyr, codes)
         proj.addMapLayer(lyr, False)
         root.insertLayer(0, lyr)
     return wl

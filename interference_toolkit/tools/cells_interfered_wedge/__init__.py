@@ -31,11 +31,13 @@ class CellsInterferedWedgeTool:
         from .window import WedgeWindow
         if self.window is None:
             self.window = WedgeWindow()
+            self.window.territory = self.host.territory
             self.window.on_done = self.run_done
             self.window.on_panel = self.open_page
         self.window.show()
         self.window.raise_()
         self.window.activateWindow()
+        self.window.territory_changed()       # the choice may have changed while it was closed
 
     def open_page(self, *args):
         self.host.panel.open("cells_interfered_wedge")
@@ -43,6 +45,7 @@ class CellsInterferedWedgeTool:
 
     def run_done(self, layer, weekly, master, out_dir, stamp):
         """A run has finished: the other tools get its results without anyone picking them."""
+        self.host.territory.apply()
         sites = self.host.tool("site_circles")
         if sites is not None and layer is not None:
             sites.use_wedges(layer)
@@ -57,6 +60,7 @@ class CellsInterferedWedgeTool:
             # without dates in the file, the week of the run is the best guess
             week = info["week"] or core.week_name(datetime.date.today())
             problem = ""
+            self.host.territory.unknown = info["no_territory"]
             try:
                 history.save(week, cells)
             except Exception as e:            # the search can go on without it
@@ -66,6 +70,12 @@ class CellsInterferedWedgeTool:
         finder = self.host.tool("source_finder")
         if finder is not None:
             finder.start(prepare, out_dir, stamp)
+
+    def territory_changed(self):
+        if self.page.isVisible():
+            self.page.refresh()
+        if self.window is not None:
+            self.window.territory_changed()
 
     def unload(self):
         if self.window is not None:

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0 (2026-12-30)
+
+### Added
+- **Territory.** Buttons above the pages choose All, or T1 to T5. *Wedges*, *Locate*, *Weeks*, the suggestions of *Plan my week*, the results in the wedge window and the toolkit's own map layers then show only that territory. The choice is remembered on each computer, and a project that a colleague saved opens in your own territory. It is a filter, not a lock.
+- T1 to T5 come from the *Territory* column of the weekly file. Where that says nothing, `TERR.PROV.TOWN` or the masterlist is used. HUA and MGS sites are shown together.
+- When cells of the last run have no T1 to T5, a line under the buttons says how many and gives an example of the text.
+
+### Good to know
+- Run the wedges once after updating. Until then the plugin does not know the territories and shows everything. Wedges from an older version are not filtered.
+- Locate still searches with every cell, because a source near a border is found better with the cells on both sides. A source shows in each territory where it has sites.
+- Your circles and schedule, *Proof of fix*, *Search* and the CSV files of a run are not filtered.
+
 ## 1.3.4 (2026-12-30)
 
 ### Added

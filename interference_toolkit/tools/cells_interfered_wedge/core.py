@@ -11,12 +11,15 @@ import os
 import re
 from collections import Counter
 
+from ...territory import parse
+
 DEFAULT_COLS = {
     "w_cell": "CellName_NORFS",
     "w_days": "Days >-105",
     "w_bcf": "BCF Name",
     "w_town": "Town",
     "w_territory": "TERR.PROV.TOWN",
+    "w_area": "Territory",                  # says T1 to T5
     "w_remarks": "Remarks",
     "m_key1": "Transceiver Name",
     "m_key2": "Cell Name",
@@ -230,6 +233,16 @@ STEP_DEFS = [
 ]
 
 
+def territory_reader(weekly, master, cols):
+    """A function that gives (code, text of the Territory column) for a weekly row and its masterlist row: 'T1' to 'T5' or ''."""
+    columns = [(weekly.col(cols[k]), master.col(cols[k])) for k in ("w_area", "w_territory")]
+
+    def read(w, m):
+        area, place = ((w.get(wh, "") if wh else "") or (m.get(mh, "") if mh else "") for wh, mh in columns)
+        return parse(area, place), area
+    return read
+
+
 def run_pipeline(weekly, master, cols, settings, cb=None):
     cb = cb or NullCB()
 
@@ -250,6 +263,7 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
 
     w_bcf, w_town, w_terr, w_rem = [weekly.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]
+    code = territory_reader(weekly, master, cols)
     m_bcf, m_town, m_terr, m_rem = [master.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]
     m_band = master.col(cols["m_band"])
@@ -332,10 +346,12 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
             v = m.get(mh, "")
         return v
 
+    table_codes = []                          # the territory of each table row
     table_rows, candidates, other, bad_coords = [], [], 0, 0
     total = len(pairs)
     for i, (w, d, m, pi) in enumerate(pairs):
         cov = (m.get(m_cov) or "").strip()
+        table_codes.append(code(w, m)[0])
         table_rows.append([
             pick(w, m, w_bcf, m_bcf), pick(w, m, w_town, m_town),
             pick(w, m, w_terr, m_terr), m.get(key_hdr[2], "") if key_hdr[2] else "",
@@ -380,7 +396,7 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
             "coverage_type": cov,
             "band": band, "days": d, "azimuth": az % 360, "lat": lat, "lon": lon,
             "beam_type": bt, "beam_width": widths[bt],
-            "matched_by": pi + 1, "coverage": cov,
+            "matched_by": pi + 1, "coverage": cov, "territory": code(w, m)[0],
         })
         if i % 60 == 0:
             cb.tick(i, total)
@@ -401,8 +417,8 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
         "lookups": lookups,
         "beam_counts": dict(beam_counts),
         "band_counts": dict(band_counts),
-        "table_rows": table_rows,
-        "unmatched": unmatched,
+        "table_rows": table_rows, "table_codes": table_codes,
+        "unmatched": unmatched, "unmatched_codes": [code(w, {})[0] for w in unmatched],
         "unmatched_cell_col": w_cell, "unmatched_bcf_col": w_bcf, "unmatched_days_col": w_days,
         "weekly_headers": weekly.headers,
         "wedges": wedges,
@@ -503,6 +519,7 @@ def cell_levels(weekly, master, cols=None):
     w_cell, w_days, w_bcf = (weekly.col(cols[k]) for k in ("w_cell", "w_days", "w_bcf"))
     m_az, m_cov, m_lat, m_lon, m_band, m_bcf = (
         master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf"))
+    read_code = territory_reader(weekly, master, cols)
     keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
     index = [{} for _ in keys]
     for m in master.rows:
@@ -511,7 +528,7 @@ def cell_levels(weekly, master, cols=None):
             if k:
                 ix.setdefault(k, []).append(m)
     levels = level_columns(weekly, w_days)
-    cells = []
+    cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
     for r in weekly.rows:
         k = make_key(r.get(w_cell))
         days = to_int(r.get(w_days))
@@ -525,11 +542,15 @@ def cell_levels(weekly, master, cols=None):
                 beams.append((az, lat, lon, (m.get(m_cov) or "").strip().lower() == OUTDOOR, m))
         day = sorted(v for v in (to_float(r.get(h)) for h in levels) if v is not None and -140 <= v <= -40)
         first = beams[0] if beams else (None, None, None, False, found[0] if found else {})
+        code, text = read_code(r, first[4])
+        if not code:
+            unknown += 1
+            example = example or text
         cells.append({
             "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
-            "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
+            "territory": code, "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
         })
     dates = header_dates(levels)
-    return cells, {"levels": levels, "dates": dates, "week": week_name(max(dates)) if dates else ""}
+    return cells, {"levels": levels, "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}

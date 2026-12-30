@@ -366,7 +366,8 @@ class Board(QDockWidget):
         """The worst sites and the likely sources, wherever they are."""
         tool, finder = self.host.tool("site_circles"), self.host.tool("source_finder")
         weeks = self.host.history.timeline()
-        rows = [r for r in (weeks[-1]["rows"] if weeks else []) if r["bad"]][:POOL]
+        rows = self.host.territory.rows(weeks[-1]["rows"])[0] if weeks else []
+        rows = [r for r in rows if r["bad"]][:POOL]
         self.week_used = weeks[-1]["week"] if weeks else ""
         found = tool.find_sites([r["name"] for r in rows]) if rows else {}
         out = []

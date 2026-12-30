@@ -6,6 +6,7 @@ from qgis.PyQt.QtCore import QPointF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
+from ...history import key
 from ...layer_cache import heavy_end, heavy_start
 
 SHORTCUT = "Ctrl+Alt+L"
@@ -67,7 +68,12 @@ class SearchTask(QgsTask):
                           "masts": len({(round(c["lat"], 5), round(c["lon"], 5)) for c in bad})}
             raised = []
             result = core.find_sources(usable, tick, raised=raised)
-            self.facts["raised"] = raised
+            codes = {key(c["bcf"]): c["territory"] for c in cells if c.get("territory")}
+            for s in result:
+                s["territories"] = {codes[key(n)] for n in s["sites"] if key(n) in codes}
+            for a in raised:
+                a["territory"] = codes.get(key(a["site"]), "")
+            self.facts.update(raised=raised, found=len(result), codes=sorted(set(codes.values())))
             self.result = result
             return True
         except Cancelled:
@@ -155,10 +161,15 @@ class SourceFinderTool:
         try:
             layers.add_to_map(found, task.week, folder, stamp)
             layers.save_facts(task.facts)
+            self.host.territory.apply()
         except Exception as e:
             self.log(traceback.format_exc())
             self.page.status.setText("Could not save the result: %s" % e)
             return
+        self.page.refresh()
+        self.host.refresh_site()
+
+    def territory_changed(self):
         self.page.refresh()
         self.host.refresh_site()
 
@@ -173,7 +184,6 @@ class SourceFinderTool:
 
     def near_site(self, bcf, place):
         """One line for the site card: the best source that explains this site."""
-        from ...history import key
         from . import layers
         if self.best[0] is not self.page.found:   # a new result: note the best source of every site
             best = {}

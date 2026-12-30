@@ -131,6 +131,9 @@ class WeekMemoryTool:
         """A run was added to the history."""
         self.page.reload()
 
+    def territory_changed(self):
+        self.page.territory_changed()
+
     # ---------- older weeks ----------
     def add_weeks(self, *args):
         settings = QgsSettings()

@@ -16,6 +16,7 @@ from qgis.PyQt.QtWidgets import (
 from qgis.core import QgsSettings
 from qgis.utils import iface
 
+from ... import territory
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
 from . import core, layers
@@ -276,6 +277,7 @@ class WedgeWindow(QWidget):
         self.res, self.out, self.wedge_layer = None, {}, None
         self.step_log, self._cur, self._t_step, self._last_pump = [], None, 0.0, 0.0
         self.busy, self.cancel_flag = False, False
+        self.territory, self.codes, self.filled = None, set(), ""   # the choice above the pages, set by the toolkit
         self.on_done = self.on_panel = lambda *args: None      # set by the toolkit
 
         root = QVBoxLayout(self)
@@ -679,17 +681,30 @@ class WedgeWindow(QWidget):
             self._set_busy(False)
 
     # ------------------------------------------------------------ tables
+    def shown(self, codes, code):
+        """Does a row with this territory belong to the choice above the pages?"""
+        return territory.shown(code, self.territory.choice, codes) if self.territory is not None else True
+
+    def territory_changed(self):
+        """Also called when the window opens: a closed window does not make the click wait."""
+        if self.res and not self.busy and self.isVisible() and self.filled != self.territory.choice:
+            self.fill_tables(self.res)
+
     def fill_tables(self, res):
+        self.filled = self.territory.choice if self.territory is not None else ""
+        codes = self.codes = set(res["table_codes"]) | set(res["unmatched_codes"])
         for v in (self.unm_table, self.attr_table):
             v.search_box.clear()
         self.show_wedges(None)
         rows = [(r.get(res["unmatched_cell_col"], ""), r.get(res["unmatched_bcf_col"], "") if res["unmatched_bcf_col"] else "",
-                 r.get(res["unmatched_days_col"], "")) for r in res["unmatched"]]
+                 r.get(res["unmatched_days_col"], ""))
+                for r, code in zip(res["unmatched"], res["unmatched_codes"]) if self.shown(codes, code)]
         set_table(self.unm_table, rows)
         self.tabs.setTabText(1, "Unmatched (%d)" % len(rows))
         self._pump()
-        set_table(self.attr_table, res["table_rows"])
-        self.tabs.setTabText(2, "Table (%d)" % len(res["table_rows"]))
+        rows = [r for r, code in zip(res["table_rows"], res["table_codes"]) if self.shown(codes, code)]
+        set_table(self.attr_table, rows)
+        self.tabs.setTabText(2, "Table (%d)" % len(rows))
 
     def show_wedges(self, text=None):
         if not self.res:
@@ -697,6 +712,8 @@ class WedgeWindow(QWidget):
         q = self.f_search.text().strip().lower()
         rows, payload = [], []
         for i, w in enumerate(self.res["wedges"]):
+            if not self.shown(self.codes, w["territory"]):
+                continue
             if q and q not in (w["cell"] + " " + w["bcf"] + " " + w["transceiver"]).lower():
                 continue
             rows.append((w["cell"], w["bcf"], w["band"], "%.0f" % w["azimuth"], w["beam_type"],

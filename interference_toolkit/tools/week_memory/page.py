@@ -207,8 +207,15 @@ class WeeksPage(QWidget):
         if found is not None and not self.isVisible():
             weeks = self.host.history.timeline()   # the points are not in the project file
             if weeks:
-                self.points.start(weeks_layer.fill(found, weeks[-1]["week"], weeks[-1]["rows"]))
+                self.points.start(weeks_layer.fill(found, weeks[-1]["week"], self.host.territory.rows(weeks[-1]["rows"])[0]))
         self.reload()
+
+    def territory_changed(self):
+        """Another territory: the same week, other sites. Its points on the map change too, also behind another page."""
+        if self.weeks and not self.dirty:
+            self.show_week()
+        elif weeks_layer.find() is not None:
+            self.project_changed()
 
     def week(self):
         """The week that the slider is on, or None."""
@@ -230,7 +237,7 @@ class WeeksPage(QWidget):
             self.rows = []
             return
         now = self.week()
-        self.rows = now["rows"]
+        self.rows, unknown = self.host.territory.rows(now["rows"])
         counts = {k: sum(1 for r in self.rows if r["state"] == k) for k in STATES}
         self.title.setText(now["week"])
         self.shell.header.set_count(sum(1 for r in self.rows if r["bad"]))
@@ -240,8 +247,11 @@ class WeeksPage(QWidget):
             text = "Compared with %s." % self.weeks[i - 1]["week"]
         else:
             text = "This is the first saved week, so there is nothing to compare it with. Add older weekly files to see changes."
-        if now["missing"]:
-            text += " %s site(s) that were interfered before are not in this file." % format(now["missing"], ",")
+        missing = len(self.host.territory.rows([{"site": k} for k in now["missing"]])[0])
+        if unknown:
+            text += " %s site(s) are left out, because no run said their territory." % format(unknown, ",")
+        if missing:
+            text += " %s site(s) that were interfered before are not in this file." % format(missing, ",")
         self.summary.setText(text)
         keep = self.state.currentData()
         self.state.blockSignals(True)
@@ -296,8 +306,8 @@ class WeeksPage(QWidget):
         if layer is None:
             layer = weeks_layer.create()
         self.layer_id = layer.id()
-        self.points.start(weeks_layer.fill(layer, now["week"], now["rows"]))
-        fresh = [QgsPointXY(r["lon"], r["lat"]) for r in now["rows"] if r["state"] == "New" and r["lat"] is not None]
+        self.points.start(weeks_layer.fill(layer, now["week"], self.rows))
+        fresh = [QgsPointXY(r["lon"], r["lat"]) for r in self.rows if r["state"] == "New" and r["lat"] is not None]
         if self.play.isChecked() and fresh:
             motion.stop()
             motion.play(motion.Pulses(motion.to_map(fresh, motion.WGS), weeks_layer.COLORS["New"], 0.1))

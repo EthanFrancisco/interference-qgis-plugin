@@ -7,6 +7,7 @@
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
+| `interference_toolkit/territory.py` | The territory choice, and how T1 to T5 are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
@@ -17,7 +18,8 @@
 2. Add the folder name to `TOOLS` in `registry.py`.
 3. For a page in the side panel, build it with `ui.widgets.PanelShell` and call `host.panel.add_page(...)`.
 4. To work with another tool, use `host.tool("<folder>")` and check for `None`.
-5. For a map animation, use `ui.motion.play(...)`. Keep coordinates in effects, never layers or features.
+5. If the tool shows sites, filter them with `host.territory` and add `territory_changed()` to its class.
+6. For a map animation, use `ui.motion.play(...)`. Keep coordinates in effects, never layers or features.
 
 A tool that fails to start is reported in QGIS and does not stop the others.
 

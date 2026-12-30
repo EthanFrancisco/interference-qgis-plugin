@@ -127,6 +127,38 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     for n in ('SITE003','SITE002'):
         t=time.time(); R.write(OUT+'/proof_%s.pdf'%n,res[n]); ok('pdf '+n,open(OUT+'/proof_%s.pdf'%n,'rb').read(4)==b'%PDF' and os.path.getsize(OUT+'/proof_%s.pdf'%n)>20000,'%.1f s'%(time.time()-t))
     P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); b.hide()
+def territory_test(T,sc,cw,sf,wm,wp,P,win):
+    """T1 to T5 above the pages: a run with sites of five territories, marked HUA or MGS, and without any."""
+    from interference_toolkit.territory import parse,FIELD
+    from interference_toolkit.tools.week_memory import layer as WL
+    ok('territory texts',[parse(x) for x in ('HUA T1.BULACAN.MALOLOS','HUA-T2.X','HUAT3.X','T4.CEBU.HUANG','5.X.Y','MGS T1.X','MGST2.X','T10.X','NCR.MANILA','',None)]==['T1','T2','T3','T4','T5','T1','T2','','','',''] and [parse(*x) for x in (('T3','HUA.PROV.TOWN'),('t 3','hua-prov-town'),('3','HUA'),('T3','MGS.PROV.TOWN'),('','HUA T2.X'),('NORTH','HUA.X'))]==['T3','T3','T3','T3','T2',''])
+    ok('all by default',T.territory.choice=='' and [b.text() for b in T.panel.territory_buttons.buttons() if b.isChecked()]==['All'])
+    press=lambda n:([b.click() for b in T.panel.territory_buttons.buttons() if b.text()==n],pump(.8)); note=lambda:T.panel.territory_note.text()
+    press('T2'); ok('nothing is hidden before a run with territories',not T.territory.filtering() and 'Everything is shown' in note(),note()); shot(T.panel,'territory_unknown'); press('All'); ok('no note for All',not T.panel.territory_note.isVisibleTo(T.panel))
+    area=lambda i:'' if i==26 else 'T%d'%(1+i//6)
+    with open(OUT+'/weekly3.csv','w',newline='') as f:
+        w=csv.writer(f); w.writerow(['BCF Name','Town','Territory','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+['01/%02d/2027'%d for d in range(4,11)])
+        for i in range(30):
+            for k in range(3): w.writerow(['BCF%03d'%i,'T',area(i),'MGS.PROV.TOWN' if i>=27 else 'HUA.PROV.TOWN','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),6,'']+[-100.5]*6+[-113.2])
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
+    while sf.task is not None and time.time()-t<30: pump(.2)
+    pump(1); wl=w.out['wedge_layer']; tl=w.out['table_layer']; out=lambda i:i%5!=0
+    T.panel.open('cells_interfered_wedge'); pump(.5); g=cw.page; sites=lambda:{int(n[3:]) for n in g.recs}; want=lambda a,b:{i for i in range(a,b) if out(i)}
+    rows=lambda l:sum(1 for _ in l.getFeatures()); ok('All shows everything, MGS too',sites()==want(0,30) and rows(wl)==3*len(want(0,30)) and rows(tl)==90 and not wl.subsetString(),(sorted(sites()),rows(wl),rows(tl)))
+    press('T2'); ok('only T2 in the wedges and on the map',sites()==want(6,12) and {f[FIELD] for f in wl.getFeatures()}=={' T2 '} and rows(tl)==18 and 'in T2' in g.status.text() and note().startswith('3 cells of the last run'),(sorted(sites()),wl.subsetString(),g.status.text(),note())); shot(T.panel,'territory_wedges'); shot(win,'territory_win')
+    ok('only T2 in the results of the diagram',w.tabs.tabText(0)=='Wedges (%d)'%(3*len(want(6,12))) and w.tabs.tabText(2)=='Table (18)',[w.tabs.tabText(n) for n in range(3)]); w.close()
+    T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12)} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
+    p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12)}); shot(T.panel,'territory_weeks')
+    press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18)}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.pool if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18)},pool()); wp.board.hide()
+    T.panel.go('source_finder'); ok('locate page works in a territory',bool(sf.page.status.text())); L('locate',sf.page.status.text())
+    ok('remembered on this computer',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).choice=='T3')
+    P.write(); T.territory.choose('T4'); P.read(P.fileName()); pump(1); wl=[l for l in P.mapLayers().values() if l.customProperty('cells_interfered_wedge')=='1' and l.isSpatial() and l.customProperty('interference_toolkit_territories')][0]
+    ok('a project of a colleague opens in my territory',{f[FIELD] for f in wl.getFeatures()}=={' T4 '},wl.subsetString()); wl.setSubsetString('"days" > 6'); press('T1'); ok('a filter set by hand stays',wl.subsetString()=='"days" > 6'); wl.setSubsetString('')
+    spots=[dict(rank=n,rating='Strong',score=9.,cells=['a'],sites=['BCF007','BCF013'][:n],bands=['L'],lat=16.,lon=120.5+n*.01,territories={'T2','T3'} if n==2 else {'T2'}) for n in (1,2)]
+    from interference_toolkit.tools.source_finder import layers as SL
+    SL.add_to_map(spots,'2027WK01',OUT,'terr'); SL.save_facts({'week':'2027WK01','found':2}); n=[]
+    for x in ('T2','T3','T4','All'): press(x); n.append(len(sf.page.found)); x=='T4' and ok('empty territory is explained','in T4' in sf.page.status.text(),sf.page.status.text())
+    ok('a source shows in every territory it touches',n==[2,1,0,2],n)
 def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
     """What the mouse does: right-click menus, a click on the map with the circle tool, and the wedge diagram."""
     from qgis.PyQt.QtCore import QEvent,QPoint,QPointF
@@ -324,6 +356,7 @@ def main():
     D=['2026122%d'%x for x in range(1,8)]; o=['RSRP %d-Dec'%x for x in range(21,28)]
     ok('levels checked with the days',WC.level_columns(tab(D,o),'Days >-105')==D and WC.level_columns(tab(list('ABCDEFG'),o),'Days >-105')==list('ABCDEFG') and WC.level_columns(tab([],o),'Days >-105')==[] and WC.header_dates(D)[0].day==21,(WC.level_columns(tab(D,o),'Days >-105')))
     c=sc.panel; T.card.close_card(); weeks_test(T,wm,wp,c,win,s,M,P,Mo)
+    territory_test(T,sc,cw,sf,wm,wp,P,win)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

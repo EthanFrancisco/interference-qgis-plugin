@@ -2775,6 +2775,12 @@ class SiteCirclesTool:
         panel.tabs.setCurrentIndex(2)
         panel.status.setText('. '.join(parts))
 
+    def territory_changed(self):
+        """The interference layer shows other sites now, so the schedule counts other cells."""
+        self.panel.sched_dirty = True
+        if self.panel.isVisible() and self.panel.tabs.currentIndex() == 2:
+            self.panel.refresh_schedule()
+
     def use_wedges(self, layer):
         """New wedges replace older wedges as the interference layer.
         A layer that was picked by hand is left alone."""

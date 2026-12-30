@@ -400,12 +400,12 @@ class SearchGroupPage(QWidget):
             return
         lines = []
         for n, (term, names) in enumerate(list(found.items())[:10]):
-            links = ", ".join('<a style="color:#90caf9" href="%d/%d">%s</a>' % (n, i, html.escape(name)) for i, name in enumerate(names))
+            links = ", ".join('<a style="color:#1e88e5" href="%d/%d">%s</a>' % (n, i, html.escape(name)) for i, name in enumerate(names))
             lines.append("%s: did you mean %s?" % (html.escape(term), links))
         if len(found) > 10:
             lines.append("and %d more" % (len(found) - 10))
         if len(found) > 1:
-            lines.append('<a style="color:#90caf9" href="all">Use the first name of all %d</a>' % len(found))
+            lines.append('<a style="color:#1e88e5" href="all">Use the first name of all %d</a>' % len(found))
         self.close_text.setText("<br>".join(lines))
         self.close_text.show()
 

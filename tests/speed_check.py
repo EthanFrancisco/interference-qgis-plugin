@@ -1,7 +1,7 @@
 """Runs inside QGIS (see speed.sh): uses the plugin on a made-up network of real size and times every action.
 
 For each action it writes two numbers: how long the click took, and the longest moment QGIS did not respond.
-Set T_CELLS for another size and T_PKG for the folder that holds the plugin to test.
+T_CELLS and T_MASTER set the rows of the weekly file and of the masterlist. Use another T_DATA with them. T_PKG is the folder that holds the plugin to test.
 T_PART=run stops after the source search, T_PART=map leaves the search out, T_PART=weeks tests only the Weeks page
 and the plan board, with 12 saved weeks. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
@@ -22,9 +22,10 @@ from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QMessageBox
 from qgis.utils import iface
 
 OUT, DATA = os.environ["T_OUT"], os.environ["T_DATA"]
-CELLS = int(os.environ.get("T_CELLS", 206700))
+CELLS = int(os.environ.get("T_CELLS", 225000))        # rows of the weekly file
+MASTER = int(os.environ.get("T_MASTER", 390000))      # rows of the masterlist, which has many cells the weekly file has not
 PER_SITE = 9
-SITES = CELLS // PER_SITE
+SITES = -(-MASTER // PER_SITE)
 SOURCES, CIRCLES = 6000, 60
 DAYS = ["12/%d/2026" % d for d in range(21, 28)]
 log = open(OUT + "/speed.txt", "w")
@@ -111,7 +112,10 @@ def make_data():
                 tag = ("L", "R")[k % 2] if i % 11 == 0 else ""
                 name = "PROV_%s_%05d_%s-%s%d" % (town, i, band, tag, k + 1)
                 level = [round((-101 if x < days else -113) + rnd.gauss(0, 1), 1) for x in range(7)]
-                w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
+                if i * PER_SITE + k >= MASTER:
+                    break
+                if i * PER_SITE + k < CELLS:
+                    w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
                             bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -170,7 +174,8 @@ def make_history(history):
         with open(DATA + "/master.csv", newline="") as f:
             r = csv.reader(f)
             next(r)
-            cells = [{"cell": x[0], "bcf": x[9], "lat": float(x[7]), "lon": float(x[8]), "days": 0, "level": None} for x in r]
+            cells = [{"cell": x[0], "bcf": x[9], "lat": float(x[7]), "lon": float(x[8]), "days": 0, "level": None}
+                     for n, x in enumerate(r) if n < CELLS]
         bad = {n for n in range(len(cells)) if rnd.random() < .07}
         for week in range(41, 53):
             bad = {n for n in bad if rnd.random() < .85} | {n for n in range(len(cells)) if rnd.random() < .012}
@@ -349,7 +354,7 @@ def main():
     W.c_master.set_path(DATA + "/master.csv")
     W.c_out.set_path(OUT)
     W.pace.setCurrentIndex(W.pace.findData("Instant"))
-    act("Weekly run (206,700 cells)", W.build, 1.0)
+    act("Weekly run (%s cells)" % format(CELLS, ","), W.build, 1.0)
     say("   ", W.status.text())
     say("    wedges", len(W.res["wedges"]))
 

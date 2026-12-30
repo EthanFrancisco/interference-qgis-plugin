@@ -97,11 +97,11 @@ class Sectors:
         g = np.sort(g)
         return g, idx[(sd < STILL_DB) & (level < QUIET_DBM)], np.percentile(self.X[g][:, use], 70, axis=1)
 
-    def place(self, g, quiet, up):
+    def place(self, g, quiet, up, grid=GRID_M):
         """(lat, lon, spread in metres): the middle of the likely places of a group."""
         lat0, lon0 = float(self.lat[g].mean()), float(self.lon[g].mean())
         kx = DEG_M * math.cos(math.radians(lat0))
-        s = np.arange(-5000, 5001, GRID_M, dtype="f4")
+        s = np.arange(-5000, 5001, grid, dtype="f4")
         gx, gy = (v.ravel() for v in np.meshgrid(s, s))
 
         def path(idx):
@@ -157,6 +157,9 @@ def find(cells, daily, tick=None):
             if found is None or found[0].tobytes() in seen:
                 continue
             seen.add(found[0].tobytes())
+            # most groups give no place, and a rough look is enough to see that
+            if s.place(*found, grid=2 * GRID_M)[2] > 1.3 * SPREAD_M:
+                continue
             lat, lon, spread = s.place(*found)
             if spread < SPREAD_M:
                 spots.append((spread, lat, lon, found[0]))

@@ -35,6 +35,8 @@ jobs:
           /tmp/venv/bin/pip install -q numpy
           if [ ! -f philippines.roads ]; then
             /tmp/venv/bin/pip install -q pyarrow scipy shapely
+            sudo fallocate -l 10G /mnt/more && sudo chmod 600 /mnt/more && sudo mkswap /mnt/more && sudo swapon /mnt/more   # it needs more memory than there is
+            free -m; df -h /mnt
             /tmp/venv/bin/python scripts/build_roads.py "$(cat scripts/roads_release.txt)" philippines.roads
           fi
           /tmp/venv/bin/python tests/roads_check.py philippines.roads

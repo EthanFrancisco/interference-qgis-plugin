@@ -3,9 +3,38 @@
 ## Next version
 
 ### Added
+- **Safety copy of the schedule.** Visit states and notes were kept only in the QGIS project, so they were gone when QGIS stopped before a save, or when a circle was deleted. Each change now also goes to `<project>_schedule_copy.json` beside the project. When it has more than the project, a button above the schedule says so. *Edit > Bring back circles* shows the difference and brings back what you tick, also circles that were deleted in the last year, and all circles when `site_circles.gpkg` is damaged.
+- **Add circles from a list** (*Sites > Add from a list*). Paste site names or BCF names, or columns from Excel with a date. Before anything is added you see what will happen with each line: new, has a circle already, not in the Sites layer, or a date that is not understood.
+
+### Fixed
+- The question at *Delete* said that the data of a circle stays in the file. That was true for its place, not for its visit state and note.
+- After opening the same project again, the schedule could show the circles as they were before for up to 10 seconds.
+
+## 1.6.0 (2026-12-30)
+
+Makes the plugin ready for more computers and more kinds of files, before it is shared with the whole team.
+
+### Added
 - **Circles past their date** (*Sites > Schedule*). A button says how many circles are past their date and not marked Visited, and gives all of them one new date.
 - The *Wedges* page names the columns of the weekly file that were used for the dBm levels and the Health Index, so a wrong guess can be seen.
 - *Export table* checks a new Excel file. When it is not complete, you get a message and a CSV instead.
+
+### Changed
+- **Less memory.** From the masterlist only the columns that are used are kept. A run with a masterlist of 390,000 rows and 63 columns took 3.9 GB of memory, now 1.5 GB.
+- **The wedge window fits a laptop screen.** It was 1560 x 900 and could not be made lower than 752, which is too tall for a screen of 1366 x 768. Now it opens inside the screen and can be made as small as about 820 x 500.
+- **Clear messages for a wrong file.** The wedge window says so when a file is an Excel workbook, is empty, is open in Excel, misses a column, or when the weekly file and the masterlist are swapped. It checks before a run that the output folder can be written, not after it.
+- Column names are found when only spaces, capitals or signs differ, such as `Days > -105`. Files that Excel saved as *Unicode Text* can be read too.
+- The name of the chosen page is no longer cut off on Windows.
+- *Add circle* and *Select inside* say at once that no Sites layer was chosen, and open *Setup*.
+
+### Fixed
+- With a weekly file that has only the number of days and no daily levels, Locate stopped with an error and the week was not saved.
+- A damaged file with the saved weeks, for example after a power cut, gave an error again and again. It is now put aside with a message, and a new one is begun. The other tools keep working.
+
+### Good to know
+- For the first time tested on **Windows**: every tool works in QGIS 3.44 for Windows, also in a folder with a space and a letter like ñ in its name. A run with 225,000 cells takes 9.5 s there, and a click on a site under 0.02 s, the same as on Linux.
+- On a third of one processor core, to imitate a slow computer, a weekly run took 30 s and Locate about 4 minutes in the background. QGIS stopped for 1.5 s at most.
+- Updating keeps the saved weeks of 1.3.0, 1.3.2 and 1.5.0.
 
 ## 1.5.1 (2026-12-30)
 

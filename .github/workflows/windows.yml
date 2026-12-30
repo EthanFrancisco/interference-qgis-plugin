@@ -1,0 +1,53 @@
+# Runs the plugin in QGIS for Windows. Windows minutes count double, so this does not run on every pull request.
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      speed:
+        description: Also time every action on a network of real size
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qgis:
+    name: QGIS LTR on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install QGIS
+        shell: pwsh
+        run: |
+          choco install qgis-ltr -y --no-progress --limit-output | Select-Object -Last 15
+          Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat"
+
+      - name: Use every tool in QGIS
+        shell: pwsh
+        run: |
+          $zip = python scripts/build_zip.py
+          try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "The screen keeps its size: $_" }
+          tests/run_windows.ps1 $zip
+
+      - name: Time every action on a network of real size
+        if: always() && inputs.speed
+        shell: pwsh
+        run: tests/run_windows.ps1 -Speed
+
+      - name: Keep the logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            out/**/*.txt
+            out/**/*.png
+          retention-days: 7

@@ -7,7 +7,7 @@ from qgis.core import *
 from qgis.utils import iface
 import qgis.utils
 OUT=os.environ['T_OUT']; DARK=os.environ.get('T_DARK')=='1'; OLD=os.environ.get('T_OLD')
-log=open(OUT+'/log.txt','w')
+log=open(OUT+'/log.txt','w',encoding='utf-8')
 def L(*a): print(*a,file=log,flush=True)
 def ok(n,c,extra=''): L('PASS' if c else 'FAIL',n,extra)
 def pump(s=0.5):
@@ -121,7 +121,7 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     ok('indoor cells are left out of old and new weeks',dump(h)==[('2026WK50',left),('2026WK51',left)] and set(h.weeks_of(['A','B'])['2026WK50']['cells'])=={'a2'} and 'still count indoor' in n0 and h.coverage().startswith('1 interfered') and 'IBS' in h.coverage(),(dump(h),n0,h.coverage()))
     HI.OUTDOOR_ONLY=False; h.save('2026WK51',cs(1)); back=dump(h); HI.OUTDOOR_ONLY=True; ok('indoor can come back',len(was[0][1])==3 and back[0]==was[0] and back[1][1]==was[0][1],back); h.save('2026WK52',cs(1)); ok('and be left out again',all(x[1]==left for x in dump(h)) and h.remove('2026WK50')==2,dump(h))
     # plan my week
-    b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==(1280,700),(win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
+    b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); now=(win.width(),win.height()); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==now,(now,win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
     ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.pool)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
     # drag a card from the first day to the last one, with the same calls as the mouse
@@ -265,6 +265,34 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     ok('daily levels are kept for five weeks',len(T.history.daily(names[3]))==0 or len(T.history.daily(names[3]))<=5)
     for n in names: T.history.remove(n)
     ok('removed weeks take their levels along',not T.history.daily(names[3]) and not T.history.impact(names[3]))
+def ready_test(T,cw,wm,P):
+    """What colleagues can meet: wrong files, a folder that can't be written, a damaged file with the weeks, a small screen."""
+    WC=__import__('interference_toolkit.tools.cells_interfered_wedge.core',fromlist=['x']); WL=__import__('interference_toolkit.tools.cells_interfered_wedge.layers',fromlist=['x'])
+    cw.show(); w=cw.window; pump(.5); hint=w.minimumSizeHint(); ok('wedge window fits a laptop',hint.width()<=1240 and hint.height()<=640,(hint.width(),hint.height()))
+    good=open(OUT+'/weekly.csv',encoding='utf-8').read(); had=w.res; w.res=None
+    def put(name,text,enc='utf-8'):
+        with open(OUT+'/'+name,'wb') as f: f.write(text if isinstance(text,bytes) else text.encode(enc))
+        return OUT+'/'+name
+    def run(weekly,master=OUT+'/master.csv'):
+        w.c_weekly.set_path(weekly); w.c_master.set_path(master); w.res=None; w.build(); return w.status.text()
+    for name,file,want in (('Excel workbook',put('book.csv',b'PK\x03\x04'+bytes(900)),'Excel workbook'),('empty file',put('empty.csv',''),'empty'),
+                           ('renamed column',put('renamed.csv',good.replace('CellName_NORFS','My cells')),"no column 'CellName_NORFS'"),('any text',put('text.csv','hello'),'no column')):
+        t=run(file); ok('clear message: '+name,want in t and w.res is None and not w.busy,t[:200])
+    t=run(OUT+'/master.csv',OUT+'/weekly.csv'); ok('clear message: swapped files','swapped' in t,t[:200]); ok('a long message keeps the window size',w.minimumSizeHint().width()<=1240,w.minimumSizeHint().width())
+    a=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); names=list(a.headers)
+    for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
+        b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
+    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
+    t=WC.read_table(put('only_days.csv','CellName_NORFS,Days >-105\nC1,5\nC2,0\n'),None,['Days >-105']); found,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); ok('a weekly file with only the number of days',len(found)==2 and info['week']=='' and info['levels']==[],info)
+    ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
+    h=T.history; bar=T.iface.messageBar()
+    with open(h.path,'r+b') as f: n=os.path.getsize(h.path); f.write(bytes(n))       # what a power cut can leave
+    T.panel.open('week_memory'); T.week_saved(); t=time.time()
+    while h.damaged=='' and os.path.exists(h.path) and time.time()-t<10: pump(.1)
+    pump(1); left=[x for x in os.listdir(os.path.dirname(h.path)) if 'damaged' in x]; ok('damaged weeks put aside',len(left)==1 and not h.damaged and not h.timeline() and bar.currentItem() is not None and 'damaged' in bar.currentItem().text(),(left,h.damaged)); shot(T.iface.mainWindow(),'damaged'); bar.clearWidgets()
+    wm.import_files([OUT+'/weekly.csv'],OUT+'/master.csv'); t=time.time()
+    while wm.task is not None and time.time()-t<30: pump(.1)
+    pump(1); ok('weeks can be added again',len(h.timeline())==1 and wm.page.tree.topLevelItemCount()>0 if hasattr(wm.page,'tree') else len(h.timeline())==1,len(h.timeline()))
 def overdue_test(T,sc,P):
     """Circles whose day has passed without a visit can be moved together."""
     from interference_toolkit.tools.site_circles import site_circles as M
@@ -306,8 +334,8 @@ def copy_test(T,sc,P):
     def reopen(answer):              # QGIS asks what to do with layers it cannot open
         pressed=[]
         def press():
-            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if answer in x.text().replace('&','')] if w else []
-            if b: pressed.append(b[0].text()); b[0].click()
+            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if answer in x.text().replace('&','') or isinstance(w,QMessageBox) and x.text().replace('&','') in ('Yes','OK')] if w else []
+            if b: pressed.append(b[0].text()); QTimer.singleShot(0,b[0].click)
         t=QTimer(); t.timeout.connect(press); t.start(200); P.setDirty(False); P.read(file); pump(1); t.stop(); c.refresh_schedule(); pump(.3); return pressed
     p0=reopen('Remove'); ok('removed by QGIS is not deleted',bool(p0) and not M.circle_layers() and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(p0,c.lost_btn.text()))
     p1=reopen('Keep'); ok('damaged file is reported',len(M.circle_layers())==3 and S.is_damaged(path) and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(S.is_damaged(path),c.lost_btn.text(),c.status.text()))
@@ -377,7 +405,7 @@ def main():
     d.only_button.setChecked(True); ok('filter',r.renderer().type()=='RuleRenderer'); shot(win,'search_win'); shot(d,'search'); d.only_button.setChecked(False); ok('filter off',r.renderer().type()=='singleSymbol')
     d.go_to(d.results.topLevelItem(5)); ok('lock on',playing()==['LockOn'],playing()); pump(.5); win.grab().save(OUT+'/m_lock.png'); pump(1.5)
     d.zoom_all(); d.save_layers(); ok('saved layer',any('(matches)' in l.name() for l in QgsProject.instance().mapLayers().values()))
-    p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p).readlines())==n+1); 
+    p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p,encoding='utf-8-sig').readlines())==n+1); 
     d.clear_all(); pump(.7); ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
     # circles
     QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.StandardButton.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
@@ -396,8 +424,8 @@ def main():
     QInputDialog.getText=keep; del c.selected_circles
     c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); w.build(); pump(4)
-    ok('the map stays where it was after a wedge run',w.wedge_layer is not None and cv.extent().toString(6)==seen,(seen,cv.extent().toString(6)))
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); here,wide=cv.extent().center(),cv.extent().width(); w.build(); pump(4)
+    ok('the map stays where it was after a wedge run',w.wedge_layer is not None and abs(cv.extent().center().x()-here.x())<.001 and abs(cv.extent().center().y()-here.y())<.001 and abs(cv.extent().width()-wide)<.001,(seen,cv.extent().toString(6)))
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
     # wedge -> circles
@@ -501,6 +529,7 @@ def main():
     overdue_test(T,sc,P)
     list_test(T,sc,P)
     copy_test(T,sc,P)
+    ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

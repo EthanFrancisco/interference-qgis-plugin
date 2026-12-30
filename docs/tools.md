@@ -32,6 +32,11 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). **Play route** is on its toolbar and in the right-click menu. The line it draws is straight, not a road route.
 
 5. When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date.
+6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page. Sites that already have a circle stay as they are.
+
+**Safety copy.** Each change of a circle also goes to `<project>_schedule_copy.json` beside the project: place, radius, date, visit state and note. When QGIS stopped before the project was saved, a button above the schedule says how many circles differ. It opens the same list as **Edit > Bring back circles**, where you tick what to bring back. *Keep the project as it is* stops the message. Deleted circles stay in the list for a year.
+
+When `site_circles.gpkg` is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, `site_circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
 After a wedge run, the new wedges become the interference layer by themselves. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 

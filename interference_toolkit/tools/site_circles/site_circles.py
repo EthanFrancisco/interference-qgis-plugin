@@ -1673,7 +1673,13 @@ class SiteCirclesPanel(QWidget):
                     combo.addItem(pad + lyr.name(), 'l:' + lyr.id())
 
     def activate(self, tool, on):
-        if on:
+        if on and not get_click_layers():     # say it now, not after a click on the map
+            self.setup_box.setCollapsed(False)
+            self.status.setText('Choose the layer with your sites under '
+                                'Setup > Sites first.')
+            self.btn_add.setChecked(False)
+            self.btn_sel.setChecked(False)
+        elif on:
             iface.mapCanvas().setMapTool(tool)
         elif iface.mapCanvas().mapTool() == tool:
             iface.actionPan().trigger()
@@ -2559,6 +2565,7 @@ class SiteCirclesPanel(QWidget):
 
     def project_closed(self):
         self.closing = False
+        READ.clear()        # the same project has the same layer ids again
 
     def check_copy(self, circles):
         """Add circles that the copy does not have yet, and say what is lost."""

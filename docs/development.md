@@ -8,6 +8,8 @@
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
+| `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
+| `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/territory.py` | The territory choice, and how T1 to T5 are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
@@ -31,6 +33,8 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
+
+The **Windows** workflow (*Actions > Windows > Run workflow*) runs the same test in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 7 minutes, and more with *speed*.
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
@@ -56,6 +60,12 @@ One code base runs on both. In new code:
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+
+## Files of other people
+
+- Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
+- Say what the person can do in every message about a file: close it in Excel, choose another folder.
 
 ## Release
 

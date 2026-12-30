@@ -1,5 +1,6 @@
 """Map side: builds the two model outputs (table and wedge layer), saves them and adds them to the project."""
 import os
+import tempfile
 from urllib.parse import quote
 
 from qgis.core import (
@@ -87,6 +88,15 @@ def _write_gpkg(layer, path, name, first):
         layer, path, QgsProject.instance().transformContext(), opts)
     if result[0] != _ok_code():
         raise RuntimeError(str(result[1]))
+
+
+def cannot_write(folder):
+    """Why no file can be saved in this folder, or ''."""
+    try:
+        with tempfile.TemporaryFile(dir=folder):
+            return ""
+    except OSError as e:
+        return "No files can be saved in %s (%s). Choose another output folder." % (folder, e.strerror or e)
 
 
 def save_outputs(res, wl, tl, out_dir, stamp, cb):

@@ -69,6 +69,13 @@ class InterferenceToolkit:
 
     def get_ready(self):
         """Read the saved weeks in small pieces while QGIS has nothing to do, so the Weeks page opens at once."""
+        if self.history.damaged:
+            self.iface.messageBar().pushMessage(
+                NAME, "The saved weeks were damaged, so a new file was begun. Use Weeks > Add older weeks to read them again.",
+                Qgis.Warning, 0)
+            log("The damaged file is kept as %s" % self.history.damaged)
+            self.history.damaged = ""
+            self.week_saved()                 # the pages show what is left
         if not self.waiting and heavy():
             return
         more = self.history.prepare(0.015 if self.waiting else 0.006)

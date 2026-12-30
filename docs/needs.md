@@ -25,6 +25,7 @@
 | Outdoor cells only, for the time being | Done in 1.5.1 |
 | Plan my week without the likely sources, for the time being | Done in 1.5.1 |
 | Smaller points for the weeks on the map | Done in 1.5.1 |
+| Ready to share with colleagues: Windows, first install, updates, wrong files, slow computers and small screens | Done in 1.6.0, tested with made-up data |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide
@@ -35,7 +36,7 @@
 
 - Source Finder on past weeks where the real source is known. So far it was only checked on invented networks.
 - Impact and the day pattern on real weekly files: are the right Health Index columns found, and do the new spots make sense?
-- First run on a team computer with real data. So far it has only run on made-up data in QGIS 3.34 on Linux.
+- First run on a team computer with real data. The automatic tests, also the one on Windows, use made-up data.
 
 - Does more than one person edit the schedule? It is kept in one project file, and the history on one computer.
 
@@ -51,8 +52,8 @@ These came up while Site Circles was being planned.
 - ~~Flag overdue circles and move them to a new date together~~: done, in the version after 1.5.0
 - Show sources that no circle covers yet
 - Source checklist for each circle: found, not found, cleared
-- Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)
-- Back up the visit log beside the project
+- ~~Add many circles at once from a pasted list of site names~~: done, in the version after 1.6.0
+- ~~Back up the visit log beside the project~~: done, in the version after 1.6.0
 - ~~Support QGIS 4~~: done in 1.3.2
 - Publish on plugins.qgis.org (needs a contact email and a public repository)
 

@@ -69,7 +69,10 @@ class DockManager(QObject):
         """Hook every dock, so one that opens later joins the tabs instead of stacking."""
         if PANEL_MODE != 'tab' or heavy():    # a later turn will do
             return
-        for dock in self.docks():
+        docks = self.docks()
+        for dock in set(self.watched).difference(docks):    # deleted in the meantime
+            self.forget(dock)
+        for dock in docks:
             if dock in self.watched:
                 continue
 

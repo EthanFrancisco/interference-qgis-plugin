@@ -494,6 +494,7 @@ class WedgeWindow(QWidget):
         cur = self.split.sizes()
         if self._anim is not None:
             self._anim.stop()
+            self._anim.deleteLater()
         self._anim = QVariantAnimation(self)
         self._anim.setDuration(550)
         self._anim.setStartValue(float(cur[1]))
@@ -653,9 +654,13 @@ class WedgeWindow(QWidget):
             self.drawer.style().polish(self.drawer)
             self._blink.start()
         except Cancelled:
+            if sip.isdeleted(self):           # QGIS was closed, or the plugin updated, during the run
+                return
             self.stage.fail(self._cur, "Cancelled")
             self.status.setText("Cancelled.")
         except Exception as e:
+            if sip.isdeleted(self):
+                return
             text = str(e)
             if isinstance(e, PermissionError):
                 text = "%s is in use or locked. Close it in Excel and run again." % os.path.basename(str(e.filename or "A file"))
@@ -670,7 +675,8 @@ class WedgeWindow(QWidget):
                 pass
         finally:
             heavy_end()
-            self._set_busy(False)
+            if not sip.isdeleted(self):
+                self._set_busy(False)
 
     def replay(self):
         if self.busy or not self.step_log:
@@ -702,9 +708,11 @@ class WedgeWindow(QWidget):
             self.stage.celebrate()
             self.status.setText("Replay finished.")
         except Exception as e:
-            self.status.setText("Replay stopped: %s" % e)
+            if not sip.isdeleted(self):
+                self.status.setText("Replay stopped: %s" % e)
         finally:
-            self._set_busy(False)
+            if not sip.isdeleted(self):
+                self._set_busy(False)
 
     # ------------------------------------------------------------ tables
     def territory_changed(self):

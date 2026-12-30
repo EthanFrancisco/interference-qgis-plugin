@@ -3562,6 +3562,8 @@ class SiteCirclesTool:
         for tool in (self.panel.tool_add, self.panel.tool_sel):
             if canvas.mapTool() == tool:
                 canvas.unsetMapTool(tool)
+            # it belongs to the map, which would keep it and this panel
+            tool.deleteLater()
         self.panel.progress.cancel()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()

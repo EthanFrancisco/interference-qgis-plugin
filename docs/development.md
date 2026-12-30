@@ -38,6 +38,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 - `every_button`: every button, menu entry, export and message that the first test does not reach.
 - `odd_files`: weekly files, masterlists and layers that are wrong, damaged, locked or gone.
 - `random_use`: random clicks, menus and project changes. `T_SEED=5` picks another order, `T_STEPS=3000` the number. It looks for errors and for work that never ends.
+- `long_session`: the same actions up to 150 times each, as in a QGIS that stays open for days. Widgets, Qt objects, layers, Python objects and memory may not grow with each time. `T_ONLY="run"` does one of them.
 - `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
 
 `tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was.

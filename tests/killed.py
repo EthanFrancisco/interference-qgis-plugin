@@ -156,7 +156,8 @@ def work(T):
             pump(.2)
             if here():
                 P.write(OUT + "/proj.qgz")
-            board.turn(7)
+            if here():
+                board.turn(7)
     t = time.time()
     while time.time() - t < 60:               # killed or closed in here
         if not here():

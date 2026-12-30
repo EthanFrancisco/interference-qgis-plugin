@@ -39,3 +39,4 @@ if (-not $ended) {
     exit 1
 }
 if (Select-String -Path $log -Pattern "^FAIL" -Quiet) { exit 1 }
+exit 0

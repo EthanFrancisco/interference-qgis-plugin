@@ -678,6 +678,30 @@ def main():
             ok("no work left behind by " + part.__name__, not heavy() and gc.isenabled(), [x.description() for x in QgsApplication.taskManager().activeTasks()])
         except Exception:
             ok(part.__name__, False, traceback.format_exc())
+    # an update of the plugin, or closing QGIS, in the middle of a run and of a replay
+    for name in ("btn_run", "btn_replay"):
+        T = qgis.utils.plugins["interference_toolkit"]
+        T.tool("cells_interfered_wedge").show()
+        w = T.tool("cells_interfered_wedge").window
+        for chip, path in ((w.c_weekly, "/weekly.csv"), (w.c_master, "/master.csv"), (w.c_out, "")):
+            chip.set_path(OUT + path)
+        if name == "btn_replay":
+            w.pace.setCurrentIndex(w.pace.findData("Instant"))
+            w.btn_run.click()
+        w.pace.setCurrentIndex(w.pace.findData("Normal"))
+        there = []
+
+        def update():
+            there.append(w.busy)
+            qgis.utils.unloadPlugin("interference_toolkit")
+            flush()
+        QTimer.singleShot(400, update)
+        getattr(w, name).click()
+        pump(.5)
+        ok("updated in the middle of " + name, there == [True] and not heavy(), (there, heavy()))
+        qgis.utils.loadPlugin("interference_toolkit")
+        qgis.utils.startPlugin("interference_toolkit")
+        pump(.5)
     qgis.utils.unloadPlugin("interference_toolkit")
     pump(1)
     flush()

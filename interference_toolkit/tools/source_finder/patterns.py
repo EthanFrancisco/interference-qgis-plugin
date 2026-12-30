@@ -10,6 +10,7 @@ import math
 import numpy as np
 
 from ...history import MISSING
+from . import core
 from .core import BACK, BEAM, DEG_M, LIMIT_DBM, SLOPE
 
 MIN_DAYS = 14             # with fewer days too many cells look alike by accident
@@ -34,8 +35,8 @@ def join(weeks, names):
     parts = []
     for have, days, levels in weeks:
         levels = np.frombuffer(levels, "u1").reshape(-1, days)
-        at = {n: i for i, n in enumerate(have)}
-        rows = np.array([at.get(n, -1) for n in names], dtype=np.int64)
+        at = {n: i for i, n in enumerate(core.turns(have))}
+        rows = np.array([at.get(n, -1) for n in core.turns(names)], dtype=np.int64)
         part = np.full((len(names), levels.shape[1]), np.nan, "f4")
         ok = rows >= 0
         values = levels[rows[ok]].astype("f4")
@@ -50,7 +51,7 @@ class Sectors:
 
     def __init__(self, cells, daily):
         best = {}
-        for n, c in enumerate(cells):
+        for n, c in enumerate(core.turns(cells)):
             key = (round(c["lat"], 5), round(c["lon"], 5), tuple(sorted(int(round(a)) % 360 for a in c["azimuths"])))
             if key not in best or cells[best[key]]["level"] < c["level"]:
                 best[key] = n
@@ -65,7 +66,7 @@ class Sectors:
         self.lon = np.array([c["lon"] for c in self.cells])
         self.cos = np.cos(np.radians(self.lat))
         n = max(len(c["azimuths"]) for c in self.cells)
-        self.az = np.array([(list(c["azimuths"]) + [c["azimuths"][0]] * n)[:n] for c in self.cells], "f4").reshape(-1, n)
+        self.az = np.array([(list(c["azimuths"]) + [c["azimuths"][0]] * n)[:n] for c in core.turns(self.cells)], "f4").reshape(-1, n)
 
     def around(self, i):
         """(cells near cell i, the usual level there on each day, the days that count). All sectors of a mast share it."""
@@ -150,7 +151,7 @@ def find(cells, daily, tick=None):
     tick = tick or (lambda done, total: None)
     known = np.isfinite(daily).sum(1)
     bands = {}
-    for n, c in enumerate(cells):
+    for n, c in enumerate(core.turns(cells)):
         if known[n] >= max(MIN_DAYS, 0.7 * daily.shape[1]):
             bands.setdefault(c["band"] or "", []).append(n)
     todo, out = [], []

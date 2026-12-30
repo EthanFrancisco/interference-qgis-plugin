@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDockWidget, QFrame, Q
                                  QVBoxLayout, QWidget)
 from qgis.utils import iface
 
+from ..turns import goes_first
 from . import motion
 from .theme import is_dark_theme, panel_style
 from .widgets import FlowLine
@@ -190,6 +191,7 @@ class ToolkitPanel(QDockWidget):
     def in_front(self):
         return self.isVisible() and not self.visibleRegion().isEmpty()   # no region = behind another tab
 
+    @goes_first
     def go(self, key):
         page, button = self.pages[key]
         button.setChecked(True)
@@ -203,6 +205,7 @@ class ToolkitPanel(QDockWidget):
         if moving:
             Slide(self.stack, old, self.stack.grab(), self.stack.currentIndex() > before)
 
+    @goes_first
     def open(self, key):
         """Show the panel with this page in front."""
         self.go(key)

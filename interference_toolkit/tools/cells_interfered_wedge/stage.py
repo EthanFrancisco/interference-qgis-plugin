@@ -15,6 +15,7 @@ from qgis.PyQt.QtGui import (
 )
 from qgis.PyQt.QtWidgets import QSizePolicy, QToolTip, QWidget
 
+from ...turns import goes_first
 from . import core
 from .widgets import ACTIVE, DONE, ERROR, PENDING, SKIPPED, _alpha, _ease_out_back, _glyph, _Row
 
@@ -632,6 +633,7 @@ class Stage(QWidget):
             self._bg, self._bgkey = pm, key
         return self._bg
 
+    @goes_first
     def paintEvent(self, event):
         t_start = time.perf_counter()
         now = time.monotonic()

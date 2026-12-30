@@ -10,6 +10,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
 
 from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
+from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import layer as weeks_layer
@@ -168,6 +169,7 @@ class WeeksPage(QWidget):
         return page
 
     # ---------- what is shown ----------
+    @goes_first
     def showEvent(self, event):
         super().showEvent(event)
         if self.dirty:
@@ -182,6 +184,7 @@ class WeeksPage(QWidget):
         self.play.setChecked(False)
         super().hideEvent(event)
 
+    @goes_first
     def reload(self):
         """Read the history again. Waits until someone looks at the page."""
         self.dirty = True
@@ -275,6 +278,7 @@ class WeeksPage(QWidget):
             self.fill()
         self.draw(now)
 
+    @goes_first
     def fill(self, *args):
         self.late = False
         state, text = self.state.currentData(), self.search.text().strip().lower()
@@ -397,6 +401,7 @@ class WeeksPage(QWidget):
         if index == 1:
             self.fill_proof()
 
+    @goes_first
     def fill_proof(self):
         if not self.isVisible():
             return

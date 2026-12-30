@@ -6,6 +6,7 @@ T_PART=run stops after the source search, T_PART=map leaves the search out, T_PA
 and the plan board, with 12 saved weeks. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
+import faulthandler
 import json
 import math
 import os
@@ -29,6 +30,8 @@ SITES = -(-MASTER // PER_SITE)
 SOURCES, CIRCLES = 6000, 60
 DAYS = ["12/%d/2026" % d for d in range(21, 28)]
 log = open(OUT + "/speed.txt", "w")
+SLOW = 0.1                                            # seconds that a turn may take during the search
+stuck = open(OUT + "/stuck.txt", "w")
 results = []
 
 
@@ -367,16 +370,27 @@ def main():
     while sf.task is not None and time.perf_counter() - t < 300:   # QGIS is used while the search runs
         if len(clicked) < len(names) and time.perf_counter() - t > 3 * len(clicked) + 3:
             a = time.perf_counter()
+            faulthandler.dump_traceback_later(SLOW, file=stuck)
             T.show_site(names[len(clicked)])
+            faulthandler.cancel_dump_traceback_later()
             clicked.append(time.perf_counter() - a)
         a = time.perf_counter()
+        faulthandler.dump_traceback_later(SLOW, file=stuck)
         QApplication.processEvents()
+        faulthandler.cancel_dump_traceback_later()
         turns.append(time.perf_counter() - a)
+        if turns[-1] > 2 * SLOW:
+            say("    a turn of %.0f ms, %.1f s after the start" % (turns[-1] * 1000, a - t))
         time.sleep(0.002)
     results.append(("Source search in the background", (time.perf_counter() - t) * 1000, pulse.worst * 1000))
     say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
         "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
-    say("    site card during the search: longest %.0f ms" % (max(clicked) * 1000))
+    say("    site card during the search: %s ms" % ", ".join("%.0f" % (x * 1000) for x in clicked))
+    stuck.flush()
+    with open(stuck.name) as f:               # where QGIS was when a turn took long
+        for part in f.read().split("Timeout")[1:]:
+            lines = [x.strip().replace("\\", "/").rsplit("/", 1)[-1] for x in part.split("most recent call first")[-1].split("\n") if "File" in x]
+            say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     # ---- the territory buttons ----

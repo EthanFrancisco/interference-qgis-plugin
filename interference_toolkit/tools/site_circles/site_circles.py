@@ -30,6 +30,7 @@ from qgis.utils import iface
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
+from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import paste, safety
@@ -1855,6 +1856,7 @@ class SiteCirclesPanel(QWidget):
         heads, rows = table_data(table)
         return ['Sites', 'Sources'][idx], heads, rows
 
+    @goes_first
     def on_tab_changed(self, index):
         if index == 2 and self.sched_dirty:
             self.refresh_schedule()
@@ -2014,6 +2016,7 @@ class SiteCirclesPanel(QWidget):
         typed = self.radius.value()
         return max(100, typed) if typed else self.host.territory.radius(*sites)
 
+    @goes_first
     def do_add(self, layer, feat, sites=()):
         """sites: BCF names that say the territory of a place without one."""
         project = QgsProject.instance()
@@ -2130,6 +2133,7 @@ class SiteCirclesPanel(QWidget):
                                  self.list_radius)
         return dialog.new if dialog.exec() == QDialog.DialogCode.Accepted else []
 
+    @goes_first
     def add_list(self, *args):
         if not QgsProject.instance().homePath():
             QMessageBox.warning(iface.mainWindow(), 'Site circle',
@@ -2240,6 +2244,7 @@ class SiteCirclesPanel(QWidget):
         lyr.selectByIds([f.id() for f in found])
         return found
 
+    @goes_first
     def do_select(self, layer, feat):
         project = QgsProject.instance()
         name = name_of(feat)
@@ -2412,6 +2417,7 @@ class SiteCirclesPanel(QWidget):
 
     # ---- schedule tab: calculation ----
 
+    @goes_first
     def refresh_schedule(self, *args):
         if self.many:
             self.sched_dirty = True
@@ -3224,6 +3230,7 @@ class SiteCirclesTool:
         if self.is_site(layer):
             self.host.show_site(*self.names_of(feat))
 
+    @goes_first
     def show_card_by_id(self, layer, fid):
         """The same, without reading the feature again."""
         if self.is_site(layer):
@@ -3240,6 +3247,7 @@ class SiteCirclesTool:
                 self.host.show_site(*index.names[fid])
                 return
 
+    @goes_first
     def site_info(self, bcf):
         """What the site card shows, or None when the site is not in the Sites layer."""
         for lyr in get_click_layers():
@@ -3310,6 +3318,7 @@ class SiteCirclesTool:
                     out[n] = dates[name]
         return out
 
+    @goes_first
     def plan(self, bcf_names):
         """Add a circle for each site that has none, on the date in the panel."""
         panel = self.panel

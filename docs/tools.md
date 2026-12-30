@@ -60,6 +60,8 @@ Every wedge run is saved by itself. The **Weeks** page compares each site with t
 
 - Move the slider, or press **Play**, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick **Show on map** to remove it.
 - **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
+- **Remove...** beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and **Add older weeks...** or a new wedge run brings the week back.
+- Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.
 - The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.
 
 **Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
@@ -84,7 +86,7 @@ A solid card is a circle in the schedule. Dragging it changes its date at once. 
 
 1. Choose the **Weekly** CSV, the **Masterlist** CSV and an **Output** folder.
 2. Set **Min days interfered** (4 by default) and press **Run**.
-3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom.
+3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: **More > Zoom to wedges** shows them all.
 
 It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.
 

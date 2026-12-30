@@ -609,6 +609,51 @@ def again_test(T,sc,P):
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
     P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
     ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
+def next_test(T,sc,cw,wm,P):
+    """The line with the next step, suggestions that outlive QGIS, one question for many circles, and the note after an update."""
+    from interference_toolkit import plugin as PG
+    from interference_toolkit.ui import next_step as N
+    from interference_toolkit.tools.site_circles import site_circles as M
+    from qgis.core import QgsSettings
+    d=lambda day:QDate(2026,3,day); wed=d(4); go=lambda *a:N.choose(*a)[:2]          # 4 March 2026 is a Wednesday, 2026WK10
+    r=[go(wed,'',[]),go(wed,'2026WK09',[(wed,'Planned'),(d(2),'Planned')]),go(wed,'2026WK09',[(d(2),'Planned')]),go(wed,'2026WK08',[]),go(wed,'2026WK09',[]),go(wed,'2026WK09',[(d(6),'Planned'),(d(3),'Visited')]),go(wed,'2026WK09',[(d(3),'Visited')]),go(d(7),'2026WK09',[(d(3),'Visited')]),go(wed,'2026WK09',[(wed.addDays(-60),'Planned'),(d(3),'Visited')])]
+    ok('next step of the week',[x[1] for x in r]==['wedges','schedule','schedule','wedges','board','schedule','proof','board','proof'] and '1 stop' in r[1][0] and r[2][0].startswith('1 circle to mark') and '2026WK08' in r[3][0] and '2026WK10' in r[4][0] and 'Fri 6 Mar' in r[5][0] and '2026WK11' in r[7][0],r)
+    ok('week numbers around New Year',[N.week_name(QDate(*x)) for x in ((2026,12,31),(2027,1,1),(2027,1,4),(2024,12,30))]==['2026WK53','2026WK53','2027WK01','2025WK01'])
+    c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/next.qgz'); s_,r_=data(); P.write(OUT+'/next.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id())); T.panel.open('search_group'); n=T.next_step
+    c.date_edit.setDate(today); c.make_circle('SITE004',QgsPointXY(120.58,16),today,500); pump(1.2); ok('the line follows a new circle',n.isVisible() and n.text().startswith('Today: 1 stop') and 'Newest saved week' in n.toolTip(),n.text()); shot(T.panel,'next_step')
+    n.click(); pump(.3); ok('a click goes there',c.isVisible() and c.tabs.currentIndex()==2)
+    M.circle_layers()[0].setCustomProperty('visit_status','Visited'); n.soon(); pump(1); ok('and a visit',not n.text().startswith('Today'),n.text())
+    n.set_wanted(False); ok('it can be switched off',not n.isVisible()); n.set_wanted(True); pump(.8); ok('and on',n.isVisible())
+    # the date that Plan selected uses
+    far=today.addDays(9); c.date_edit.setDate(far); say='Plan on '+QLocale(QLocale.Language.English).toString(far,'ddd d MMM'); ok('the plan buttons say the date',len(T.plan_buttons)==2 and all(b.text()==say for b in T.plan_buttons),[b.text() for b in T.plan_buttons])
+    c.own_day=today.addDays(-1); T.new_day(); ok('a chosen date stays overnight',c.date_edit.date()==far); c.date_edit.setDate(today.addDays(-1)); c.own_day=today.addDays(-1); T.new_day(); ok('nobody chose: it follows the day',c.date_edit.date()==today)
+    # many at once: one question
+    names=[f['BCF Name'] for f in s_.getFeatures()][:9]; c.date_edit.setDate(far); keep=M.QMessageBox.question; asked=[]
+    try:
+        M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.No)[1]); had=len(M.circle_layers()); sc.plan(names); no=(len(asked),len(M.circle_layers())-had)
+        M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.Yes)[1]); sc.plan(names); pump(.5)
+        ok('one question for many sites',no==(1,0) and len(asked)==2 and 'daily limit is 5' in asked[1] and len(M.circle_layers())-had>5 and not c.agreed,(no,asked,len(M.circle_layers())-had,c.status.text()))
+        del asked[:]; sc.plan(names[:2]); ok('planned already: no question',not asked,asked)
+    finally: M.QMessageBox.question=keep
+    c.date_edit.setDate(today)
+    # suggestions with a day that were not saved
+    b=T.tool('week_plan').board; T.tool('week_plan').open(); b.stale=True; b.this_week(); pump(1); b.turn(7); pump(.6); i=next((k for k in b.cards if k.startswith('draft:')),None); day=b.columns[2].day
+    ok('a suggestion to try with',i is not None,list(b.cards))
+    if i:
+        b.move([i],day); pump(.5); P.write(); P.clear(); pump(.5); ok('another project has none',not b.drafts,b.drafts); P.read(OUT+'/next.qgz'); pump(1.5); b.refresh(); pump(.5)
+        ok('suggestions with a day come back',b.drafts=={i:day} and i in [x['id'] for x in b.stops.get(day,[])],(b.drafts,i,b.monday.toString(),b.kept_drafts(),b.restore,list(b.cards)[:40],b.status.text()))
+        b.clear(); pump(.4); b.refresh(); ok('cleared is cleared',not b.kept_drafts())
+    b.hide()
+    # an older week says nothing about the newest one
+    h=T.history; cell=lambda w,cov:h.save(w,[dict(cell='ODD-1',bcf='ODD',days=5,level=-90.,lat=16.,lon=120.,outdoor=None,coverage=cov)])
+    fact=lambda:h._read(lambda db:db.execute("SELECT value FROM facts WHERE name='unclear_coverage'").fetchone()); cell('2097WK02','x'); a=fact(); h.save('2097WK01',[]); ok('older week keeps the note of the newest',fact()==a,(a,fact())); h.remove('2097WK01'); h.remove('2097WK02')
+    # after an update
+    bar=T.iface.messageBar(); S=QgsSettings(); shown=[]; keep=QMessageBox.information; QMessageBox.information=staticmethod(lambda *x,**k:shown.append(x[2]))
+    try:
+        bar.clearWidgets(); S.setValue(PG.VERSION,PG.version()); T.tell_news(); ok('no news twice',bar.currentItem() is None)
+        S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); ok('no news after a first install',bar.currentItem() is None and S.value(PG.VERSION)==PG.version())
+        S.setValue(PG.VERSION,'1.0.0'); T.tell_news(); w=bar.currentItem(); ok('news after an update',w is not None and w.findChildren(QPushButton)!=[]); [x for x in w.findChildren(QPushButton) if x.text()=='What is new'][0].click(); ok('with the list',len(shown)==1 and PG.news()[0] in shown[0] and len(PG.news())<12,shown); bar.clearWidgets()
+    finally: QMessageBox.information=keep
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -801,6 +846,7 @@ def main():
     copy_test(T,sc,P)
     route_test(T,sc,P)
     weekday_test(T,sc,P)
+    next_test(T,sc,cw,wm,P)
     again_test(T,sc,P)
     roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)

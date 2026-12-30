@@ -135,6 +135,7 @@ class WeeksPage(QWidget):
         self.plan_button = QPushButton("Plan selected")
         self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
         self.plan_button.clicked.connect(self.plan)
+        self.host.plan_buttons.append(self.plan_button)
         self.add_button = QPushButton("Add older weeks...")
         self.add_button.setToolTip("Read older weekly files, so there is more to compare with. "
                                    "The masterlist of the last wedge run is used")

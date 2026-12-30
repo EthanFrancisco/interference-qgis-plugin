@@ -66,6 +66,8 @@ class CellsInterferedWedgeTool:
             week = info["week"] or core.week_name(datetime.date.today())
             problem = ""
             read.append(core.what_was_read(info))
+            if not info["week"]:
+                read.append(" The file has no dates in its headers, so it is saved as %s, the week of today." % week)
             self.host.territory.unknown = info["no_territory"]
             self.host.territory.no_province = info["no_province"]
             try:

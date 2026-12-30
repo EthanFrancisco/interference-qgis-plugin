@@ -2,6 +2,19 @@
 
 The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
+## What comes next
+
+The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:
+
+1. No week is saved yet: run the wedges.
+2. There are stops today: open the schedule.
+3. Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.
+4. The newest saved week is older than last week: run the wedges with a newer file.
+5. Nothing is planned this week (on a weekend, next week): open the plan board.
+6. Else the next stops, or Proof of fix when everything is visited.
+
+Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
+
 ## Territory, province and town
 
 The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. **Province** and **town** below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.
@@ -20,7 +33,7 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
-3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan selected sites**.
+3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. For more than 5 sites on one day it asks first.
 4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
 Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup** first. Sites that already have a circle keep their date.
@@ -104,6 +117,8 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 
 A solid card is a circle in the schedule. Dragging it changes its date at once. A site inside a planned circle is not suggested again. A visited circle that gets a date in the future starts a new visit: its earlier date and note are kept for *Proof of fix*, and the safety copy has them too. With a date up to today it stays Visited, and that is then the day of the visit. The order, km and hours of a day follow the real roads once the road file is added (see *Site Circles*). They are looked up in the background, so a new day shows an estimate first: the straight distance times 1.3.
+
+Suggestions with a day that are not saved yet are kept on this computer for each project, and come back when the project is opened again.
 
 ## Search Group (Ctrl+Alt+F)
 

@@ -85,7 +85,7 @@ Tried and dropped: telling a fault at the site from an outside source by levels 
 | Idea | State |
 |---|---|
 | Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in 1.11.0. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
-| Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Proposed to ethan, waits for which figures the lead wants |
+| Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Not needed for now: the lead asks for no weekly numbers (ethan, 2026-12-30) |
 | Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in 1.11.0 |
 
 ## Fourth round of ideas (2026-12-30)
@@ -99,10 +99,29 @@ Looked at from four sides: how field teams work, what other tools offer, the wee
 | Circles that hold the most interfered cells instead of the worst sites | Done, in 1.12.0 (`experiments/most_cells.py`) |
 | Km of road inside each circle, because a Tracking visit drives all of them. In city and town centres 42 to 124 km for 1500 m, in the country up to 19 km | Done, in 1.12.0 |
 | Circles that were missed last week show in *To plan* of the new week, to spread them instead of giving all one date | Done, in 1.12.0 |
-| Keep suggestions that are not saved yet when the project is closed | To build |
+| Keep suggestions that are not saved yet when the project is closed | Done, in 1.13.0 |
 | See the circles of colleagues through a shared folder, only in warnings and on the site card | To ask: is there such a folder, and do two people ever go to the same place? |
-| Load the track of a drive and show which roads in the circle were missed | To ask: can the phone or the drive test tool export a track? |
+| Load the track of a drive and show which roads in the circle were missed | Not possible: the drive test tool can't export its track (ethan, 2026-12-30) |
 | Say on which day the cells became quiet, next to the day of the visit | Unsure: only "quiet before the visit" was fairly safe on invented weeks |
 | How many cells outside the circles also recovered in the same weeks | Unsure: 21 to 23% on invented weeks. Look at real weeks first |
 
 Tried and dropped: sites that became interfered in the same week share a source (right for 41% of pairs), a warning before a site reaches 4 days (wrong 61% of the time), a rising level (wrong 86%), favouring sites that are bad two weeks in a row (no gain).
+
+## Fifth round of ideas (2026-12-30), the last for now
+
+ethan said this is the last list for now, because the plugin will soon be shared with colleagues. What they run into is worth more than new ideas.
+
+| Idea | State |
+|---|---|
+| A line that says what comes next in the week | Done, in 1.13.0 |
+| What is new, after an update | Done, in 1.13.0 |
+| One question about the daily limit when many sites are planned, and the date on the button | Done, in 1.13.0 |
+| Say so when a weekly file has no dates | Done, in 1.13.0 |
+
+Left for later, most useful first:
+
+1. Verification (only the source) and Tracking (with the circle) as two activities. Waits for a pick, and for the Scope Tracker in 2027.
+2. Which logged sources went quiet, to verify first. Waits for a pick.
+3. See the circles of colleagues through a shared folder. Waits for an answer whether two people ever go to the same place.
+4. After *Save as* in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Known, use another folder for a copy.
+5. Tidying of the code: issue 37.

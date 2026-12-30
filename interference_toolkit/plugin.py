@@ -6,7 +6,7 @@ import traceback
 
 import qgis.utils
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettings
-from qgis.PyQt.QtCore import QTimer
+from qgis.PyQt.QtCore import QDate, QLocale, QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
@@ -17,10 +17,12 @@ from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
 from .turns import goes_first
 from .ui import motion
+from .ui.next_step import NextStep
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
 
 NAME = "Interference Toolkit"
+VERSION = "InterferenceToolkit/version"     # the version that ran here last
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -34,6 +36,18 @@ def version():
     return cfg.get("general", "version", fallback="?")
 
 
+def news():
+    """What is new in this version, as lines, from the changelog in metadata.txt."""
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read(os.path.join(HERE, "metadata.txt"), encoding="utf-8")
+    out = []
+    for line in cfg.get("general", "changelog", fallback="").splitlines()[1:]:
+        if not line.strip().startswith("- "):
+            break                             # the version before
+        out.append(line.strip()[2:])
+    return out
+
+
 class InterferenceToolkit:
     def __init__(self, iface):
         self.iface = iface
@@ -43,6 +57,9 @@ class InterferenceToolkit:
         self.by_folder = {}
         self.shortcuts = []      # (action, default keys)
         self.message = None
+        self.used_before = False
+        self.plan_buttons = []   # they say the date of the Sites page, on which they plan
+        self.next_step = None
 
     # ---------- used by the tools ----------
     def add_action(self, action, shortcut="", toolbar=True):
@@ -155,6 +172,7 @@ class InterferenceToolkit:
     def week_saved(self):
         """A weekly run was added to the history."""
         self.idle.start(25)
+        self.next_step.soon()
         self.refresh_site()
         self.territory.remember_unknown()
         if self.when_ready("areas", self.areas_learned):
@@ -174,7 +192,9 @@ class InterferenceToolkit:
         self.docks = DockManager(self.iface)
         self.panel = ToolkitPanel(self.docks)
         self.docks.add(self.panel)
-        self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
+        path = os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite")
+        self.used_before = os.path.isfile(path)
+        self.history = History(path)
         self.territory = Territory(self.history)
         self.panel.set_territory(CHOICES, self.territory.choice, self.choose_territory)
         self.panel.place_changed = (self.choose_province, self.choose_town)
@@ -185,6 +205,8 @@ class InterferenceToolkit:
         self.idle.timeout.connect(self.get_ready)
         self.card = SiteCard(self)
         self.panel.top.insertLayout(0, self.card.framed())
+        self.next_step = NextStep(self)
+        self.panel.hints.addWidget(self.next_step)
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
 
         failed = []
@@ -211,6 +233,13 @@ class InterferenceToolkit:
         moves.setChecked(motion.enabled())
         moves.toggled.connect(motion.set_enabled)
         self.menu.addAction(moves)
+        hint = QAction("Show what comes next", self.menu)
+        hint.setToolTip("The line at the top of the side panel with the next step of the week")
+        hint.setCheckable(True)
+        hint.setChecked(NextStep.wanted())
+        hint.toggled.connect(self.next_step.set_wanted)
+        self.menu.addAction(hint)
+        self.plan_date_changed()
         about = QAction(self.icon, "About %s" % NAME, self.menu)
         about.triggered.connect(self.about)
         self.menu.addAction(about)
@@ -220,6 +249,7 @@ class InterferenceToolkit:
         self.check.setSingleShot(True)
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
+        QTimer.singleShot(1500, self.tell_news)
         self.idle.start(25)
         self.territory_changed()
 
@@ -231,6 +261,8 @@ class InterferenceToolkit:
             QgsProject.instance().readProject.disconnect(self.project_opened)
         except (TypeError, RuntimeError):
             pass
+        if self.next_step is not None:
+            self.next_step.close_down()
         if self.card is not None:
             self.iface.mapCanvas().selectionChanged.disconnect(self.card.map_selection)
         for action, _ in self.shortcuts:
@@ -254,6 +286,44 @@ class InterferenceToolkit:
             self.iface.mainWindow().removeToolBar(self.toolbar)
             self.toolbar.deleteLater()
         self.toolbar = self.menu = self.docks = self.panel = self.card = None
+
+    # ---------- the date to plan on ----------
+    def plan_date_changed(self, *args):
+        sites = self.tool("site_circles")
+        if sites is not None:
+            day = QLocale(QLocale.Language.English).toString(sites.panel.date_edit.date(), "ddd d MMM")
+            for button in self.plan_buttons:
+                button.setText("Plan on " + day)
+
+    def new_day(self):
+        """QGIS stayed open overnight: the date on the Sites page follows, unless someone chose one."""
+        sites, today = self.tool("site_circles"), QDate.currentDate()
+        if sites is not None and sites.panel.own_day != today:
+            if sites.panel.date_edit.date() == sites.panel.own_day:
+                sites.panel.date_edit.setDate(today)
+            sites.panel.own_day = today
+
+    # ---------- after an update ----------
+    def tell_news(self):
+        """Once after an update: say so, with a button for the list. Not after a first install."""
+        if self.toolbar is None:
+            return
+        now, before = version(), QgsSettings().value(VERSION, "")
+        if now == before:
+            return
+        QgsSettings().setValue(VERSION, now)
+        if not before and not self.used_before or not news():
+            return
+        bar = self.iface.messageBar()
+        message = bar.createMessage(NAME, "Updated to %s" % now)
+        button = QPushButton("What is new")
+        button.clicked.connect(self.show_news)
+        message.layout().addWidget(button)
+        bar.pushWidget(message, Qgis.Info, 30)
+
+    def show_news(self, *args):
+        QMessageBox.information(self.iface.mainWindow(), "New in %s %s" % (NAME, version()),
+                                "\n\n".join("\u2022 " + line for line in news()))
 
     # ---------- old separate plugins ----------
     def check_old_plugins(self):

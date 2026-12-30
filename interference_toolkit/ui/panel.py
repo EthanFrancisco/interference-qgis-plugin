@@ -103,6 +103,9 @@ class ToolkitPanel(QDockWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addLayout(self.nav)
+        self.hints = QHBoxLayout()            # the line that says what comes next
+        self.hints.setContentsMargins(9, 3, 9, 0)
+        layout.addLayout(self.hints)
         self.territories = QHBoxLayout()      # filled by set_territory()
         self.territories.setContentsMargins(9, 6, 9, 0)
         self.territories.setSpacing(4)

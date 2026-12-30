@@ -216,7 +216,16 @@ class History:
 
     def impact(self, week):
         """{site key: points}: how much worse the Health Index is on bad days, added over the interfered cells."""
-        return dict(self._read(lambda db: db.execute("SELECT site, points FROM impact WHERE week = ?", (week,)).fetchall()) or [])
+        # as one text: with a row for each site, a background task gets its turn between any two of them, which takes seconds
+        found = self._read(lambda db: db.execute("SELECT group_concat(site || char(31) || points, char(10)) FROM impact"
+                                                 " WHERE week = ?", (week,)).fetchone())
+        rows = (r.partition("\x1f") for r in found[0].split("\n")) if found and found[0] else ()
+        return {site: float(points) for site, _, points in rows}
+
+    def site_impact(self, week, bcf):
+        """The same for one site, or None when it is not known."""
+        found = self._read(lambda db: db.execute("SELECT points FROM impact WHERE week = ? AND site = ?", (week, key(bcf))).fetchone())
+        return found[0] if found else None
 
     def remove(self, week):
         """Forget one week: all its sites and cells. Returns how many sites it had."""

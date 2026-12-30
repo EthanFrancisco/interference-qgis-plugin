@@ -49,6 +49,7 @@ One code base runs on both. In new code:
 
 - Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
 - Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
+- Reading many rows from SQLite on a click takes seconds while a background task runs, because the task gets a turn at every row. Ask for one row, or put them together with `group_concat`.
 - Never call `findChildren` on the QGIS window without `Qt.FindDirectChildrenOnly`.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.

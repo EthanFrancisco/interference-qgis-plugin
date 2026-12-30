@@ -593,6 +593,15 @@ def add_drops(cells, values):
     return high_is_good
 
 
+def coverage_of(found, header):
+    """'outdoor', 'indoor', or whatever else the masterlist rows of a cell say. '' when they say nothing."""
+    texts = [(m.get(header) or "").strip() for m in found]
+    for kind in (OUTDOOR, "indoor"):
+        if any(kind in t.lower() for t in texts):
+            return kind
+    return next((t for t in texts if t), "")
+
+
 def cell_levels(weekly, master, cols=None):
     """Every cell of the weekly file, clean ones too, with its level and place.
 
@@ -645,7 +654,7 @@ def cell_levels(weekly, master, cols=None):
             "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
-            "daily": pack(each), "territory": code, "outdoor": first[3], "band": first[4].get(m_band, "") if m_band else "",
+            "daily": pack(each), "territory": code, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
         })
     if values:
         add_drops(cells, values)

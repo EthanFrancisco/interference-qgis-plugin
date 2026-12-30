@@ -8,7 +8,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
                                  QMenu, QPushButton, QSlider, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
 
-from ...history import STATES
+from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
@@ -241,7 +241,7 @@ class WeeksPage(QWidget):
         counts = {k: sum(1 for r in self.rows if r["state"] == k) for k in STATES}
         self.title.setText(now["week"])
         self.shell.header.set_count(sum(1 for r in self.rows if r["bad"]))
-        self.bar.set_parts([(k, counts[k], weeks_layer.COLORS[k]) for k in STATES])
+        self.bar.set_parts([(state_text(k, now["week"]), counts[k], weeks_layer.COLORS[k]) for k in STATES])
         i = self.weeks.index(now)
         if i:
             text = "Compared with %s." % self.weeks[i - 1]["week"]
@@ -252,14 +252,15 @@ class WeeksPage(QWidget):
             text += " %s site(s) are left out, because no run said their territory." % format(unknown, ",")
         if missing:
             text += " %s site(s) that were interfered before are not in this file." % format(missing, ",")
-        self.summary.setText(text)
+        note = self.host.history.coverage()
+        self.summary.setText(text + (" " + note if note else ""))
         keep = self.state.currentData()
         self.state.blockSignals(True)
         self.state.clear()
         self.state.addItem("All (%s)" % format(len(self.rows), ","), "")
         for k in STATES:
             if counts[k] or k == keep:
-                self.state.addItem("%s (%s)" % (k, format(counts[k], ",")), k)
+                self.state.addItem("%s (%s)" % (state_text(k, now["week"]), format(counts[k], ",")), k)
         self.state.setCurrentIndex(max(0, self.state.findData(keep)))
         self.state.blockSignals(False)
         self.fill()
@@ -270,15 +271,18 @@ class WeeksPage(QWidget):
         rows = [r for r in self.rows if (not state or r["state"] == state) and text in r["name"].lower()]
         self.tree.setSortingEnabled(False)
         self.tree.clear()
-        items = []
+        items, week = [], self.week()["week"] if self.weeks else ""
         for r in rows[:MAX_ROWS]:
             before = "-" if r["before"] is None else str(r["before"])
-            item = Item([r["name"], r["state"], str(r["bad"]), before, str(r["days"])])
+            item = Item([r["name"], state_text(r["state"], week), str(r["bad"]), before, str(r["days"])])
             for c, v in ((2, r["bad"]), (3, -1 if r["before"] is None else r["before"]), (4, r["days"])):
                 item.setData(c, Qt.ItemDataRole.UserRole, v)
                 item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             item.setData(0, Qt.ItemDataRole.UserRole + 1, (r["lon"], r["lat"]))
             item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(weeks_layer.COLORS[r["state"]]))
+            item.setData(1, Qt.ItemDataRole.UserRole + 1, r["state"])
+            if r["state"] == FIRST:
+                item.setToolTip(1, "The first saved week that has this site, so there is nothing to compare it with yet")
             items.append(item)
         self.tree.addTopLevelItems(items)
         self.tree.setSortingEnabled(True)
@@ -287,7 +291,7 @@ class WeeksPage(QWidget):
             text = self.tree.fontMetrics().horizontalAdvance
             for c in range(5):
                 self.tree.resizeColumnToContents(c)
-            self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), max(text(k) for k in STATES) + 40))
+            self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), max(text(state_text(k, "2026WK53")) for k in STATES) + 40))
         self.tree.headerItem().setToolTip(2, "Interfered cells in this week")
         self.tree.headerItem().setToolTip(3, "Interfered cells in the week before")
         self.tree.headerItem().setToolTip(4, "Days of the worst cell")
@@ -342,7 +346,7 @@ class WeeksPage(QWidget):
         if lat is not None:
             place = QgsPointXY(lon, lat)
             motion.zoom_to([place], 0.012)
-            motion.play(motion.LockOn(motion.to_map([place], motion.WGS)[0], weeks_layer.COLORS[item.text(1)]), 0.15)
+            motion.play(motion.LockOn(motion.to_map([place], motion.WGS)[0], weeks_layer.COLORS[item.data(1, Qt.ItemDataRole.UserRole + 1)]), 0.15)
         self.host.show_site(item.text(0))
 
     def names(self):

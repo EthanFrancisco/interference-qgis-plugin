@@ -243,6 +243,18 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     ok('daily levels are kept for five weeks',len(T.history.daily(names[3]))==0 or len(T.history.daily(names[3]))<=5)
     for n in names: T.history.remove(n)
     ok('removed weeks take their levels along',not T.history.daily(names[3]) and not T.history.impact(names[3]))
+def overdue_test(T,sc,P):
+    """Circles whose day has passed without a visit can be moved together."""
+    from interference_toolkit.tools.site_circles import site_circles as M
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); day=lambda n:QDate.currentDate().addDays(n); text=lambda n:day(n).toString(M.DATE_FORMAT)
+    P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
+    for i,n in enumerate((-9,-2,-1,0,3)): c.make_circle('LATE%d'%i,QgsPointXY(121+i*.1,17),day(n))
+    of=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    of('LATE2').setCustomProperty('visit_status','Visited'); c.refresh_schedule(); pump(.3)
+    ok('overdue circles are counted',c.overdue_btn.isVisibleTo(c) and c.overdue_btn.text().startswith('2 circles are past') and {M.circle_info(P.mapLayer(x))[0] for x in c.overdue}=={'LATE0','LATE1'},c.overdue_btn.text()); shot(T.panel,'overdue')
+    keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('',False)); c.overdue_btn.click(); ok('cancel moves nothing',len(c.overdue)==2 and M.circle_info(of('LATE0'))[1]==text(-9))
+    QInputDialog.getText=staticmethod(lambda *x,**k:(text(1),True)); c.overdue_btn.click(); pump(.5); QInputDialog.getText=keep
+    ok('overdue circles get the new date',[M.circle_info(of('LATE%d'%i))[1] for i in range(5)]==[text(1),text(1),text(-1),text(0),text(3)] and not c.overdue_btn.isVisibleTo(c),[M.circle_info(l) for l in M.circle_layers()])
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -410,6 +422,7 @@ def main():
     c=sc.panel; T.card.close_card(); weeks_test(T,wm,wp,c,win,s,M,P,Mo)
     territory_test(T,sc,cw,sf,wm,wp,P,win)
     picks_test(T,sg,cw,sf,wm,win,s,r,P)
+    overdue_test(T,sc,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))
     for i in range(2): qgis.utils.reloadPlugin('interference_toolkit'); pump(1); flush()

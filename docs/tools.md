@@ -31,6 +31,8 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
 4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). **Play route** is on its toolbar and in the right-click menu. The line it draws is straight, not a road route.
 
+5. When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date.
+
 After a wedge run, the new wedges become the interference layer by themselves. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.

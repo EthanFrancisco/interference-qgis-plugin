@@ -1369,6 +1369,13 @@ class SiteCirclesPanel(QWidget):
         cl.addWidget(bar)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)
+        self.overdue = []               # circles whose day has passed without a visit
+        self.overdue_btn = QPushButton()
+        self.overdue_btn.setToolTip('Give all of them one new date. To move only '
+                                    'some, select those and use Edit > Change date')
+        self.overdue_btn.clicked.connect(self.move_overdue)
+        self.overdue_btn.hide()
+        cl.addWidget(self.overdue_btn)
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(SCHED_HEADS)
@@ -2119,9 +2126,21 @@ class SiteCirclesPanel(QWidget):
         data = self.sched_data
         self.tree.clear()
         self.sched_flat = []
+        self.overdue = []
+        self.overdue_btn.hide()
         if data is None:
             return
         plans = data['plans']
+        now = day_key(QDate.currentDate().toString(DATE_FORMAT))
+        late = {dt for dt in plans
+                if QDate.fromString(dt, DATE_FORMAT).isValid() and day_key(dt) < now}
+        self.overdue = [r['layer'].id() for dt in late
+                        for r in plans[dt]['ordered'] if r['visit'] != 'Visited']
+        n = len(self.overdue)
+        self.overdue_btn.setText(
+            ('1 circle is' if n == 1 else str(n) + ' circles are')
+            + ' past the date and not visited. Move...')
+        self.overdue_btn.setVisible(n > 0)
         weeks = data['weeks']
         has_int = data['has_int']
         wsel = self.f_week.currentData() or ''
@@ -2326,6 +2345,16 @@ class SiteCirclesPanel(QWidget):
             self.status.setText('Select a week, day or circle in the '
                                 'Schedule tab first.')
             return
+        self.ask_date(layers)
+
+    def move_overdue(self, *args):
+        project = QgsProject.instance()
+        layers = [project.mapLayer(lid) for lid in self.overdue]
+        layers = [lyr for lyr in layers if lyr is not None]
+        if layers:
+            self.ask_date(layers)
+
+    def ask_date(self, layers):
         today = QDate.currentDate().toString(DATE_FORMAT)
         label = 'New date (' + DATE_FORMAT.upper() + '):'
         text, ok = QInputDialog.getText(

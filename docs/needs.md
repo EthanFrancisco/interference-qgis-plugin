@@ -45,7 +45,7 @@ Field kit on a phone, bearings, search from the QGIS bar, Undo instead of pop-up
 These came up while Site Circles was being planned.
 
 - Colour circles on the map by visit state
-- Flag overdue circles and move them to a new date together
+- ~~Flag overdue circles and move them to a new date together~~: done, in the version after 1.5.0
 - Show sources that no circle covers yet
 - Source checklist for each circle: found, not found, cleared
 - Add many circles at once from a pasted list of site names (from the wedge list it works since 1.1.0)

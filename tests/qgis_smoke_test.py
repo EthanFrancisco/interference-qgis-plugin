@@ -348,7 +348,11 @@ def copy_test(T,sc,P):
     P.removeMapLayer(of('KEEP0').id()); c.ask_back=tick(['KEEP0']); c.bring_back(); pump(.5); q=of('KEEP0'); s=M.circle_state(q) if q else {}
     ok('a deleted circle comes back',q is not None and s['visit']=='Visited' and s['note']=='Booster off' and s['date']==text and abs(s['radius']-1500)<=2 and abs(s['lon']-122)<1e-4 and abs(s['lat']-17)<1e-4 and seen[-1]['KEEP0'].startswith('Removed'),s)
     # the file of the circles is damaged while the project is closed
-    P.write(); path=M.circles_file(); P.clear(); pump(.5); data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100)); [os.remove(path+x) for x in ('-wal','-shm') if os.path.exists(path+x)]
+    P.write(); path=M.circles_file(); P.clear(); pump(.5); t=time.time()
+    while time.time()-t<150:         # QGIS keeps the file open for a minute, and Windows does not let go of an open file
+        try: [os.remove(path+x) for x in ('-wal','-shm') if os.path.exists(path+x)]; break
+        except PermissionError: pump(2)
+    data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100))
     from qgis.PyQt.QtWidgets import QPushButton
     def reopen(answer):              # QGIS asks what to do with layers it cannot open
         pressed=[]

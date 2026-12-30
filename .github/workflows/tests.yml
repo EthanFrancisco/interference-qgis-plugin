@@ -45,6 +45,9 @@ jobs:
       - name: Source finder on invented networks
         run: for s in 0 1 2 3; do python3 tests/source_finder_check.py 1 $s; done
 
+      - name: Routes on invented roads
+        run: python3 tests/roads_check.py
+
       - name: Use every tool in QGIS (${{ matrix.themes }})
         shell: bash
         env: { T_ZIP: /tmp/plugin.zip, QTWEBENGINE_DISABLE_SANDBOX: 1 }   # QGIS 4 runs as root here

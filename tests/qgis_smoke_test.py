@@ -546,7 +546,7 @@ def main():
     finally: M.circle_layer=save0; M.QMessageBox.warning=warn0
     ok('failed save keeps the circle',made is False and where(names[1])==[121.15] and mine(names[1])[0].customProperty('visit_note')=='keep me')
     ok('all circles in one table',all('|layername=' not in l.source() and l.source().split('|')[0]==M.circles_file() and l.featureCount()==1 for l in M.circle_layers()),[l.source() for l in M.circle_layers()])
-    # a circle from before 1.8.1 has its own table in another file: it can be read, and goes to the new file when it is made again
+    # a circle from before 1.9.1 has its own table in another file: it can be read, and goes to the new file when it is made again
     first=mine(names[0])[0]; o=M.QgsVectorFileWriter.SaveVectorOptions(); o.driverName='GPKG'; o.layerName='OLD_1'; older=OUT+'/site_circles.gpkg'; M.QgsVectorFileWriter.writeAsVectorFormatV3(first,older,QgsProject.instance().transformContext(),o)
     was=M.QgsVectorLayer(older+'|layername=OLD_1','OLD 1','ogr'); was.setCustomProperty('circle_site','OLD 1'); was.setCustomProperty('visit_note','from before'); QgsProject.instance().addMapLayer(was,False); M.file_circle(was,QDate(2026,12,30)); d0=M.circle_info(was)
     c.make_circle('OLD 1',QgsPointXY(121.4,17),QDate(2026,12,31)); now=mine('OLD 1'); ok('a circle of an older version',d0[1]=='12-30-2026' and len(now)==1 and now[0].source().startswith(M.circles_file()) and now[0].customProperty('visit_note')=='from before' and where('OLD 1')==[121.4],(d0,[l.source() for l in now])); QgsProject.instance().removeMapLayers([l.id() for l in now])

@@ -63,7 +63,7 @@ SOURCES_LAYER = 'appsheet'
 
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
-GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.8.1
+GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
 SAVED_GPKG = 'selected_sources.gpkg'
 
 # layer tree: DT Scheduling > 2026WK53 > 12-28-2026 > site circle
@@ -472,7 +472,7 @@ CIRCLE_ID = re.compile(r'"circle_id" = \'(\w+)\'')
 
 def circle_layer(path, key, name):
     """The map layer of one circle. All circles are rows of one table: with a
-    table for each, as before 1.8.1, QGIS takes 10 seconds to open a project
+    table for each, as before 1.9.1, QGIS takes 10 seconds to open a project
     with 150 circles, because it looks at every table for every layer."""
     lyr = QgsVectorLayer(path + '|subset="circle_id" = \'' + key + '\'',
                          name, 'ogr')

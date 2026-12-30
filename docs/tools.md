@@ -27,7 +27,7 @@ Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup*
 
 ## Site Circles (Ctrl+Alt+D)
 
-Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Those from before 1.8.1 stay in `site_circles.gpkg`, so keep both files.
+Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Those from before 1.9.1 stay in `site_circles.gpkg`, so keep both files.
 
 1. Open **Setup** and choose the **Sites** layer or group, the **Sources** layer or group and, if you have one, the **Interference** layer.
 2. Pick a date, click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.

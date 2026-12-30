@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.1 (2026-12-30)
+
+### Changed
+- **Projects with many circles open much quicker**, 2 s instead of 5 s with 105 circles, and the difference grows with every circle. New circles are kept together in `circles.gpkg` beside the project. The ones you have stay in `site_circles.gpkg` and work as before, so keep both files. In the *Layers* panel these circles show a filter sign: leave that filter on, it is what makes the layer show one circle.
+- A pasted list of 40 sites is added in 2 s instead of 6 s, and one circle takes about half the time.
+- *Locate* needs about 40% less time for its search and finds the same places.
+- Choosing a territory, province or town is about twice as quick, and going back to one that was chosen before does not read the map layers again.
+- QGIS no longer stops for up to half a second at a time while the wedges run and while *Locate* searches in the background. The *Wedges* page is ready when the run ends.
+
 ## 1.9.0 (2026-12-30)
 
 ### Added

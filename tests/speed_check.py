@@ -115,7 +115,7 @@ def make_data():
                 if i * PER_SITE + k >= MASTER:
                     break
                 if i * PER_SITE + k < CELLS:
-                    w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
+                    w.writerow([bcf, town, "T%d.ABC.%s.P%d.%s" % (1 + i % 5, "MGS" if i % 4 else "HUA", i % 30, town), name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
                             bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -386,6 +386,15 @@ def main():
         settle()
         act("Choose %s on the page %s" % (other, key), buttons[other].click, 0.6)
     act("Choose All again", buttons["All"].click, 0.6)
+
+    def pick(box, n):
+        box.setCurrentIndex(n)
+        box.activated.emit(n)
+    T.panel.open("cells_interfered_wedge")
+    settle()
+    act("Choose a province", lambda: pick(T.panel.province, 1), 0.6)
+    act("Choose a town", lambda: pick(T.panel.town, 1), 0.6)
+    act("Choose all provinces again", lambda: pick(T.panel.province, 0), 0.6)
     if part == "run":
         return
     act("Click a wedge in the results table", lambda: W.on_wedge_click(W.wedge_table, 100))

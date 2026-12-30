@@ -14,7 +14,7 @@ import statistics
 from collections import Counter
 
 from ...history import pack
-from ...territory import parse
+from ...territory import Area, parse, split_place
 
 DEFAULT_COLS = {
     "w_cell": "CellName_NORFS",
@@ -44,7 +44,7 @@ WIDTH_STD, WIDTH_TWIN, WIDTH_QUAD = 60.0, 35.0, 20.0     # Beam width step of th
 ATTR_HEADERS = [
     "BCF Name", "Town", "Territory", "Cell Name", "Cell name w/out 4RFS",
     "Band", "Days >-105", "Remarks", "Coverage Type", "Azimuth",
-    "Latitude", "Longitude",
+    "Latitude", "Longitude", "Vendor",
 ]
 
 BEAM_STD = "Standard"
@@ -281,12 +281,12 @@ STEP_DEFS = [
 
 
 def territory_reader(weekly, master, cols):
-    """A function that gives (code, text of the Territory column) for a weekly row and its masterlist row: 'T1' to 'T5' or ''."""
-    columns = [(weekly.col(cols[k]), master.col(cols[k])) for k in ("w_area", "w_territory")]
+    """A function that gives (Area, text of the Territory column, TERR.PROV.TOWN) for a weekly row and its masterlist row."""
+    columns = [(weekly.col(cols[k]), master.col(cols[k])) for k in ("w_area", "w_territory", "w_town")]
 
     def read(w, m):
-        area, place = ((w.get(wh, "") if wh else "") or (m.get(mh, "") if mh else "") for wh, mh in columns)
-        return parse(area, place), area
+        area, place, town = ((w.get(wh, "") if wh else "") or (m.get(mh, "") if mh else "") for wh, mh in columns)
+        return Area(parse(area, place), *split_place(place, town)), area, place
     return read
 
 
@@ -311,7 +311,7 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
 
     w_bcf, w_town, w_terr, w_rem = [weekly.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]
-    code = territory_reader(weekly, master, cols)
+    area_of = territory_reader(weekly, master, cols)
     m_bcf, m_town, m_terr, m_rem = [master.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]
     m_band = master.col(cols["m_band"])
@@ -394,19 +394,19 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
             v = m.get(mh, "")
         return v
 
-    table_codes = []                          # the territory of each table row
+    table_areas = []                          # the area of each table row
     table_rows, candidates, other, bad_coords = [], [], 0, 0
     total = len(pairs)
     for i, (w, d, m, pi) in enumerate(pairs):
         cov = (m.get(m_cov) or "").strip()
-        table_codes.append(code(w, m)[0])
+        table_areas.append(area_of(w, m)[0])
         table_rows.append([
             pick(w, m, w_bcf, m_bcf), pick(w, m, w_town, m_town),
             pick(w, m, w_terr, m_terr), m.get(key_hdr[2], "") if key_hdr[2] else "",
             w.get(w_cell, ""),
             m.get(m_band, "") if m_band else "",
             d, pick(w, m, w_rem, m_rem), cov,
-            m.get(m_az, ""), m.get(m_lat, ""), m.get(m_lon, ""),
+            m.get(m_az, ""), m.get(m_lat, ""), m.get(m_lon, ""), table_areas[-1].vendor,
         ])
         if cov.lower() not in labels:
             other += 1
@@ -444,7 +444,7 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
             "coverage_type": cov,
             "band": band, "days": d, "azimuth": az % 360, "lat": lat, "lon": lon,
             "beam_type": bt, "beam_width": widths[bt],
-            "matched_by": pi + 1, "coverage": cov, "territory": code(w, m)[0],
+            "matched_by": pi + 1, "coverage": cov, "area": area_of(w, m)[0],
         })
         if i % 60 == 0:
             cb.tick(i, total)
@@ -465,8 +465,8 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
         "lookups": lookups,
         "beam_counts": dict(beam_counts),
         "band_counts": dict(band_counts),
-        "table_rows": table_rows, "table_codes": table_codes,
-        "unmatched": unmatched, "unmatched_codes": [code(w, {})[0] for w in unmatched],
+        "table_rows": table_rows, "table_areas": table_areas,
+        "unmatched": unmatched, "unmatched_areas": [area_of(w, {})[0] for w in unmatched],
         "unmatched_cell_col": w_cell, "unmatched_bcf_col": w_bcf, "unmatched_days_col": w_days,
         "weekly_headers": weekly.headers,
         "wedges": wedges,
@@ -666,7 +666,7 @@ def cell_levels(weekly, master, cols=None):
     w_cell, w_days, w_bcf = (weekly.col(cols[k]) for k in ("w_cell", "w_days", "w_bcf"))
     m_az, m_cov, m_lat, m_lon, m_band, m_bcf = (
         master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf"))
-    read_code = territory_reader(weekly, master, cols)
+    read_area = territory_reader(weekly, master, cols)
     keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
     index = [{} for _ in keys]
     for m in master.rows:
@@ -677,6 +677,7 @@ def cell_levels(weekly, master, cols=None):
     levels = level_columns(weekly, w_days)
     health, values = health_columns(weekly, levels), {}
     cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
+    no_province, sample = 0, ""               # the same for the province
     for r in weekly.rows:
         k = make_key(r.get(w_cell))
         days = to_int(r.get(w_days))
@@ -699,17 +700,21 @@ def cell_levels(weekly, master, cols=None):
             if bad or good:
                 values[len(cells)] = (sum(bad) / len(bad) if bad else None, sum(good) / len(good) if good else None)
         first = beams[0] if beams else (None, None, None, False, found[0] if found else {})
-        code, text = read_code(r, first[4])
-        if not code:
+        area, text, place = read_area(r, first[4])
+        if not area.province:
+            no_province += 1
+            sample = sample or place
+        if not area.code:
             unknown += 1
             example = example or text
         cells.append({
             "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
-            "daily": pack(each), "territory": code, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
+            "daily": pack(each), "territory": area.code, "area": area, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
         })
     if values:
         add_drops(cells, values)
     dates = header_dates(levels)
-    return cells, {"levels": levels, "health": health if values else [], "no_territory": "%d|%s" % (unknown, example) if unknown else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}
+    return cells, {"levels": levels, "health": health if values else [], "no_territory": "%d|%s" % (unknown, example) if unknown else "",
+                   "no_province": "%d|%s" % (no_province, sample) if no_province else "", "dates": dates, "week": week_name(max(dates)) if dates else ""}

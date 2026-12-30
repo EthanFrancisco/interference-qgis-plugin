@@ -1,8 +1,12 @@
 # Changelog
 
-## Next version
+## 1.8.0 (2026-12-30)
 
 ### Added
+- **Province and town.** Two lists below the territory buttons choose one province, and one town in it. Everything that follows the territory follows them too: *Wedges*, *Locate*, *Weeks*, the suggestions of *Plan my week*, the wedge window and the toolkit's own map layers. The choice is remembered on the computer. Run the wedges once after updating, so the plugin learns the province and town of each site.
+- A line under the lists says how many cells have no province in `TERR.PROV.TOWN`, with an example, so nothing is hidden without a word.
+- **Vendor** column in the *Wedges*, *Weeks* and *Sites* tables, the wedge window, and the CSV and layers of a run.
+- The site card shows the territory, province, town and vendor of the site.
 - **The route of a day on real roads** (*Sites > Schedule > Route > Open route in Google Maps*). It opens the driving route through the circles of the day, in visiting order. *Copy the Google Maps link* is for sending it to the driver. The link holds the coordinates of the circles, and no names.
 - **Visited circles have a dashed line**, so the map shows what is done. The colour still follows the basemap. A line style you chose yourself stays.
 

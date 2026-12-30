@@ -21,6 +21,7 @@
 | Remove a saved week that was a mistake | Done in 1.3.4 |
 | Keep the map where it is after a wedge run | Done in 1.3.4 |
 | Choose a territory, T1 to T5, so each colleague sees only their own. HUA and MGS stay together | Done in 1.4.0 |
+| Choose a province and town too, and see in the tables which vendor a site has | Done in 1.8.0 |
 | Default radius by territory: 1500 m for T1, T2 and T5, 500 m for T3 and T4 | Done in 1.7.0 |
 | Impact by Health Index, sources from the day pattern, close names in Search | Done in 1.5.0 |
 | Outdoor cells only, for the time being | Done in 1.5.1 |

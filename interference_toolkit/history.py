@@ -7,7 +7,7 @@ import sqlite3
 import time
 import zlib
 
-from .territory import CHOICES
+from .territory import CHOICES, Area
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
@@ -69,7 +69,8 @@ TABLES = (
     " PRIMARY KEY (week, cell)) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS impact (week TEXT, site TEXT, points REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
-    "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;")
+    "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;")
 
 
 class History:
@@ -146,7 +147,7 @@ class History:
             return False
         if time.monotonic() < self.pause:
             return True
-        for name in ("territories", "timeline", "all_places"):
+        for name in ("areas", "timeline", "all_places"):
             if self.kept.get(name, (None,))[0] == stamp:
                 continue
             steps = self._steps(name, stamp)
@@ -214,10 +215,14 @@ class History:
                       if c.get("coverage") == INDOOR or c["cell"] in known and c["cell"] not in outside}
             cells = [c for c in cells if c["cell"] not in inside]
         unclear = [c["coverage"] for c in cells if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
-        codes, drops = {}, {}
+        codes, places, drops = {}, {}, {}
         for c in every:                       # a site with indoor cells only has a territory too
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
+            if c.get("area") and any(c["area"][1:]):
+                old = places.get(key(c["bcf"]))
+                if old is None or c["area"][1] and not old[0]:
+                    places[key(c["bcf"])] = c["area"][1:]
         for c in cells:
             if c.get("drop") is not None:
                 drops[key(c["bcf"])] = drops.get(key(c["bcf"]), 0) + c["drop"]
@@ -235,8 +240,9 @@ class History:
                 self._bring_back(db)
             db.execute("CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID")
             newest, = db.execute("SELECT MAX(week) FROM sites").fetchone()
-            db.executemany("INSERT OR %s INTO territories VALUES (?,?)"     # an older week only fills the gaps
-                           % ("IGNORE" if newest is not None and week < newest else "REPLACE"), codes.items())
+            how = "IGNORE" if newest is not None and week < newest else "REPLACE"      # an older week only fills the gaps
+            db.executemany("INSERT OR %s INTO territories VALUES (?,?)" % how, codes.items())
+            db.executemany("INSERT OR %s INTO areas VALUES (?,?,?,?)" % how, [(k,) + tuple(v) for k, v in places.items()])
             db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
             # also sites with indoor cells only. All sites in one go: one by one, SQLite reads the whole week each time
             db.execute("CREATE TEMP TABLE again (site TEXT PRIMARY KEY) WITHOUT ROWID")
@@ -522,24 +528,41 @@ class History:
                 w["cells"].update(cells)
         return dict(sorted(out.items()))
 
-    def territories(self):
-        """{site key: 'T1' to 'T5'}, for the sites of which a run said it."""
-        return self.keep("territories") or {}
+    def areas(self):
+        """{site key: Area}, for the sites of which a run said the territory, the province, the town or the vendor."""
+        return self.keep("areas") or {}
 
-    def _territories(self):
-        out, after = {}, ""
-        with self._look() as db:              # a file of an older version does not have the table yet
-            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'territories'").fetchone():
-                return out
-        while True:
-            with self._look() as db:
-                rows = db.execute("SELECT site, code FROM territories WHERE site > ? ORDER BY site LIMIT %d" % PART,
-                                  (after,)).fetchall()
-            out.update((site, code) for site, code in rows if code in CHOICES)
-            if len(rows) < PART:
-                return out
-            after = rows[-1][0]
-            yield
+    def area(self, bcf):
+        """The Area of one site, read by itself, or None."""
+        def ask(db):
+            here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            code, place = (db.execute("SELECT * FROM %s WHERE site = ?" % t, (key(bcf),)).fetchone() if t in here else None
+                           for t in ("territories", "areas"))
+            return Area(code[1] if code and code[1] in CHOICES else "", *(v or "" for v in (place or [""] * 4)[1:]))
+        return self._read(ask)
+
+    def _areas(self):
+        with self._look() as db:              # a file of an older version does not have these tables yet
+            here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        codes, out, same = {}, {}, {}
+        for table, columns in (("territories", "code"), ("areas", "province, town, vendor")):
+            after = "" if table in here else None
+            while after is not None:
+                with self._look() as db:
+                    rows = db.execute("SELECT site, %s FROM %s WHERE site > ? ORDER BY site LIMIT %d" % (columns, table, PART),
+                                      (after,)).fetchall()
+                if table == "territories":
+                    codes.update((site, code) for site, code in rows if code in CHOICES)
+                else:
+                    for site, province, town, vendor in rows:
+                        area = Area(codes.pop(site, ""), province or "", town or "", vendor or "")
+                        out[site] = same.setdefault(area, area)       # one copy of each, many sites share a town
+                after = rows[-1][0] if len(rows) == PART else None
+                yield
+        for site, code in codes.items():
+            area = Area(code, "", "", "")
+            out[site] = same.setdefault(area, area)
+        return out
 
     def all_places(self):
         """(name, lat, lon) of every site, from the newest week that has its place. From south to north."""

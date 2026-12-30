@@ -122,7 +122,8 @@ class WeeksPage(QWidget):
         self.search.setMinimumWidth(60)
         self.search.textChanged.connect(self.fill)
         lay.addLayout(row(self.state, self.search))
-        self.tree = make_tree(["Site", "State", "Cells", "Was", "Days"], 140)
+        self.tree = make_tree(["Site", "State", "Cells", "Was", "Days", "Vendor"], 140)
+        self.tree.header().moveSection(5, 1)  # beside the site, where it is seen without scrolling
         self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setSortingEnabled(True)
         self.tree.sortByColumn(2, Qt.SortOrder.DescendingOrder)
@@ -249,7 +250,7 @@ class WeeksPage(QWidget):
             text = "This is the first saved week, so there is nothing to compare it with. Add older weekly files to see changes."
         missing = len(self.host.territory.rows([{"site": k} for k in now["missing"]])[0])
         if unknown:
-            text += " %s site(s) are left out, because no run said their territory." % format(unknown, ",")
+            text += " %s site(s) are left out, because no run said where they are." % format(unknown, ",")
         if missing:
             text += " %s site(s) that were interfered before are not in this file." % format(missing, ",")
         note = self.host.history.coverage()
@@ -274,7 +275,8 @@ class WeeksPage(QWidget):
         items, week = [], self.week()["week"] if self.weeks else ""
         for r in rows[:MAX_ROWS]:
             before = "-" if r["before"] is None else str(r["before"])
-            item = Item([r["name"], state_text(r["state"], week), str(r["bad"]), before, str(r["days"])])
+            item = Item([r["name"], state_text(r["state"], week), str(r["bad"]), before, str(r["days"]),
+                         self.host.territory.area(r["name"]).vendor])
             for c, v in ((2, r["bad"]), (3, -1 if r["before"] is None else r["before"]), (4, r["days"])):
                 item.setData(c, Qt.ItemDataRole.UserRole, v)
                 item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -289,7 +291,7 @@ class WeeksPage(QWidget):
         if not self.sized and items:          # the widths stay right for every week, and measuring takes a moment
             self.sized = True
             text = self.tree.fontMetrics().horizontalAdvance
-            for c in range(5):
+            for c in range(6):
                 self.tree.resizeColumnToContents(c)
             self.tree.setColumnWidth(1, max(self.tree.columnWidth(1), max(text(state_text(k, "2026WK53")) for k in STATES) + 40))
         self.tree.headerItem().setToolTip(2, "Interfered cells in this week")

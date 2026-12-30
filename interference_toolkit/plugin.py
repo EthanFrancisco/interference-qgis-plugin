@@ -108,9 +108,18 @@ class InterferenceToolkit:
         self.territory.choose(choice)
         self.territory_changed()
 
+    def choose_province(self, province):
+        self.territory.choose_province(province)
+        self.territory_changed()
+
+    def choose_town(self, town):
+        self.territory.choose_town(town)
+        self.territory_changed()
+
     def territory_changed(self):
-        if not self.when_ready("territories", self.territory_changed):
+        if not self.when_ready("areas", self.territory_changed):
             return
+        self.territory.tidy()
         self.territory.apply()
         self.note_territory()
         for tool in self.tools:
@@ -119,7 +128,18 @@ class InterferenceToolkit:
                 call()
 
     def note_territory(self):
-        self.panel.note_territory(self.territory.message())
+        chosen = self.territory
+        self.panel.note_territory(chosen.message())
+        self.panel.set_places(chosen.provinces(), chosen.province, chosen.towns(), chosen.town)
+
+    def areas_learned(self):
+        """After a run: a province that is gone goes back to All, so the lists must follow."""
+        old = self.territory.chosen
+        self.territory.tidy()
+        if self.territory.chosen != old:
+            self.territory_changed()
+        else:
+            self.note_territory()
 
     def project_opened(self, *args):
         self.territory.apply()                # it may have been saved by someone of another territory
@@ -129,8 +149,8 @@ class InterferenceToolkit:
         self.idle.start(25)
         self.refresh_site()
         self.territory.remember_unknown()
-        if self.when_ready("territories", self.note_territory):
-            self.note_territory()
+        if self.when_ready("areas", self.areas_learned):
+            self.areas_learned()
         for folder in ("week_memory", "week_plan"):
             tool = self.tool(folder)
             if tool is not None:
@@ -149,6 +169,7 @@ class InterferenceToolkit:
         self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
         self.territory = Territory(self.history)
         self.panel.set_territory(CHOICES, self.territory.choice, self.choose_territory)
+        self.panel.place_changed = (self.choose_province, self.choose_town)
         # before the tools connect theirs, so they find the layers filtered already
         QgsProject.instance().readProject.connect(self.project_opened)
         self.waiting = {}                     # name of an answer of the history -> the calls that wait for it

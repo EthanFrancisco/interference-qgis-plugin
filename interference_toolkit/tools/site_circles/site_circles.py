@@ -1363,7 +1363,7 @@ class SiteCirclesPanel(QWidget):
         site_headers = ['Layer']
         for header, index in SITE_COLS:
             site_headers.append(header)
-        site_headers.append('Distance (m)')
+        site_headers.extend(['Vendor', 'Distance (m)'])
         src_headers = ['Layer']
         for header, index in SRC_COLS:
             src_headers.append(header)
@@ -2194,7 +2194,7 @@ class SiteCirclesPanel(QWidget):
         table = self.site_table
         table.setSortingEnabled(False)
         table.setRowCount(len(rows))
-        last = len(SITE_COLS) + 1
+        last = len(SITE_COLS) + 2
         for r, (lyr, f, dist) in enumerate(rows):
             first = QTableWidgetItem(lyr.name())
             first.setData(Qt.ItemDataRole.UserRole, lyr.id() + '|' + str(f.id()))
@@ -2202,6 +2202,8 @@ class SiteCirclesPanel(QWidget):
             vals = row_values(lyr, f, SITE_COLS)
             for c, v in enumerate(vals):
                 table.setItem(r, c + 1, QTableWidgetItem(v))
+            table.setItem(r, last - 1, QTableWidgetItem(
+                self.host.territory.area(vals[0]).vendor))
             dist_item = QTableWidgetItem()
             dist_item.setData(Qt.ItemDataRole.DisplayRole, int(round(dist)))
             table.setItem(r, last, dist_item)
@@ -2945,7 +2947,7 @@ class SiteCirclesPanel(QWidget):
         for n in names:
             uri = uri + '&field=' + n + ':string(0)'
         if is_sites:
-            uri = uri + '&field=distance_m:integer'
+            uri = uri + '&field=vendor:string(0)&field=distance_m:integer'
         temp = QgsVectorLayer(uri, 'temp', 'memory')
 
         feats = []
@@ -2955,6 +2957,7 @@ class SiteCirclesPanel(QWidget):
                 pt = wgs_point(lyr, f)
                 nf.setGeometry(QgsGeometry.fromPointXY(pt))
                 attrs = [lyr.name()] + row_values(lyr, f, cols)
+                attrs.append(self.host.territory.area(attrs[1]).vendor)
                 attrs.append(int(round(dist)))
                 nf.setAttributes(attrs)
                 feats.append(nf)

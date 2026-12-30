@@ -20,7 +20,7 @@ COLORS = {"Strong": "#ba68c8", "Fair": "#f4a261", "Weak": "#90a4ae"}
 # string(0) has no length limit. Plain "string" stops at 255 characters, and one longer list of cells makes QGIS
 # refuse all the points
 URI = ("Point?crs=EPSG:4326&field=rank:integer&field=rating:string&field=score:double&field=cells:integer"
-       "&field=sites:integer&field=bands:string(0)&field=site_list:string(0)&field=cell_list:string(0)&field=" + FIELD + ":string(0)")
+       "&field=sites:integer&field=bands:string(0)&field=site_list:string(0)&field=cell_list:string(0)&field=found_by:string(0)&field=" + FIELD + ":string(0)")
 
 
 def point_layer(found, path):
@@ -30,7 +30,7 @@ def point_layer(found, path):
         f = QgsFeature(mem.fields())
         f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(s["lon"], s["lat"])))
         f.setAttributes([i + 1, s["rating"], round(s["score"], 1), len(s["cells"]), len(s["sites"]),
-                         ", ".join(s["bands"]), "; ".join(s["sites"]), "; ".join(s["cells"]), field_value(s["territories"])])
+                         ", ".join(s["bands"]), "; ".join(s["sites"]), "; ".join(s["cells"]), s.get("found_by", "Levels"), field_value(s["territories"])])
         feats.append(f)
     if not mem.dataProvider().addFeatures(feats)[0] or mem.featureCount() != len(found):
         raise RuntimeError("QGIS did not accept the points. " + "; ".join(mem.dataProvider().errors()))
@@ -98,10 +98,12 @@ def current():
     for layer in QgsProject.instance().mapLayers().values():
         if layer.customProperty(TAG) == "1" and isinstance(layer, QgsVectorLayer) and layer.isValid():
             out = []
+            how = layer.fields().indexOf("found_by")      # not in the layers of versions before 1.5.0
             for f in layer.getFeatures():
                 p = f.geometry().asPoint()
                 out.append({"rank": f["rank"], "rating": f["rating"], "score": f["score"], "cells": f["cells"],
                             "bands": f["bands"] or "", "sites": [s for s in str(f["site_list"] or "").split("; ") if s],
+                            "found_by": str(f[how] or "") if how >= 0 else "",
                             "place": QgsPointXY(p.x(), p.y())})
             return str(layer.customProperty(WEEK) or ""), sorted(out, key=lambda s: s["rank"])
     return "", []

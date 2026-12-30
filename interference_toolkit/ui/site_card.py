@@ -163,6 +163,9 @@ class SiteCard(QWidget):
             text = "%d of %d cells, worst %d days" % (last["bad"], last["cells"], last["days"])
             if last["level"] is not None:
                 text += ", %.0f dBm" % last["level"]
+            points = self.host.history.site_impact(last["week"], self.bcf) if last["bad"] else None
+            if points is not None:
+                text += ". Impact %s" % (format(points, ",.0f") if points >= 20 else "%.1f" % points)
             self.values["Interfered"].setText(text)
         near = finder.near_site(self.bcf, self.place) if finder is not None else ""
         self.values["Likely source"].setText(near or "None found for this site")

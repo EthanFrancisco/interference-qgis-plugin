@@ -21,6 +21,7 @@
 | Remove a saved week that was a mistake | Done in 1.3.4 |
 | Keep the map where it is after a wedge run | Done in 1.3.4 |
 | Choose a territory, T1 to T5, so each colleague sees only their own. HUA and MGS stay together | Done in 1.4.0 |
+| Impact by Health Index, sources from the day pattern, close names in Search | Done in 1.5.0 |
 | Document everything in this repository | Started, kept up with each change |
 
 ## To decide
@@ -30,6 +31,7 @@
 ## To check
 
 - Source Finder on past weeks where the real source is known. So far it was only checked on invented networks.
+- Impact and the day pattern on real weekly files: are the right Health Index columns found, and do the new spots make sense?
 - First run on a team computer with real data. So far it has only run on made-up data in QGIS 3.34 on Linux.
 
 - Does more than one person edit the schedule? It is kept in one project file, and the history on one computer.
@@ -51,16 +53,20 @@ These came up while Site Circles was being planned.
 - ~~Support QGIS 4~~: done in 1.3.2
 - Publish on plugins.qgis.org (needs a contact email and a public repository)
 
-## Second round of ideas (2026-12-29), waiting for a pick
+## Second round of ideas (2026-12-29, picked 2026-12-30)
 
-Each has an issue with the [`idea` label](https://github.com/EthanFrancisco/interference-qgis-plugin/issues?q=label%3Aidea). The tries behind them are in [`experiments/`](../experiments/README.md).
+The tries behind them are in [`experiments/`](../experiments/README.md).
 
-- Separate known from new sources, with the layer of active sources (#2)
-- Use four weeks of daily levels to find sources Locate misses (#4)
-- Score Locate against the active sources (#5)
-- Rank sites by how much customers feel it (#6)
-- Say what to look for on each band (#7)
-- Use a smaller circle for Locate spots (#16)
-- Suggest close names when a search term is not found (#17)
+| Idea | Pick |
+|---|---|
+| Use four weeks of daily levels to find sources Locate misses (#4) | Done in 1.5.0 |
+| Rank sites by how much customers feel it (#6) | Done in 1.5.0 |
+| Suggest close names when a search term is not found (#17) | Done in 1.5.0 |
+| Warn about interference over a whole area (#3) | Done in 1.3.0 |
+| Score Locate against the active sources (#5), separate known from new sources (#2) | Replaced by a new idea that waits for a pick: show which logged sources went quiet, to verify first |
+| Use a smaller circle for Locate spots (#16) | Replaced by a new idea that waits for a pick: Verification and Tracking as two activities |
+| Say what to look for on each band (#7) | No |
+
+**Verification** checks the status of a known source and needs no radius. **Tracking** drives every route inside a radius and needs the circle. The layer *Appsheet* is updated when it is sent to the team, so it can hold sources that are off by now.
 
 Tried and dropped: telling a fault at the site from an outside source by levels alone.

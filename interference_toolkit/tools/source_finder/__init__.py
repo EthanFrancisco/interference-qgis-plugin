@@ -41,6 +41,28 @@ class SearchTask(QgsTask):
         self.week, self.count, self.problem = "", 0, ""
         self.facts = {}                       # what was read, for the page
         self.result, self.error = None, ""
+        self.history = None
+
+    def by_pattern(self, usable, result, tick):
+        """Sources from the day pattern of the saved weeks, added to the result. A Weak guess at the same place goes."""
+        from . import core, patterns
+        weeks = self.history.daily(self.week) if self.history is not None and self.week else []
+        days = sum(w[1] for w in weeks)
+        self.facts["pattern_weeks"] = len(weeks)
+        if days < patterns.MIN_DAYS:
+            return result
+        spots = patterns.find(usable, patterns.join(weeks, [c["cell"] for c in usable]), tick)
+
+        def same(a, b):
+            return set(a["bands"]) & set(b["bands"]) and core.distance_m(a["lat"], a["lon"], b["lat"], b["lon"]) < patterns.APART_M
+
+        sure = [s for s in result if s["rating"] != "Weak"]
+        for s in sure:
+            if any(same(s, p) for p in spots):
+                s["found_by"] = "Both"
+        new = [dict(p, rating="Fair", score=0.0, found_by="Day pattern") for p in spots if not any(same(p, s) for s in sure)]
+        self.facts["pattern_new"] = len(new)
+        return sure + new + [s for s in result if s["rating"] == "Weak" and not any(same(s, p) for p in new)]
 
     def run(self):
         from . import core
@@ -48,7 +70,7 @@ class SearchTask(QgsTask):
         def tick(n, total):
             if self.isCanceled():
                 raise Cancelled()
-            self.setProgress(10 + 90.0 * n / max(1, total))
+            self.setProgress(10 + 70.0 * n / max(1, total))
 
         try:
             cells, self.week, daily, self.problem = self.prepare()
@@ -68,6 +90,13 @@ class SearchTask(QgsTask):
                           "masts": len({(round(c["lat"], 5), round(c["lon"], 5)) for c in bad})}
             raised = []
             result = core.find_sources(usable, tick, raised=raised)
+
+            def tick_pattern(n, total):
+                if self.isCanceled():
+                    raise Cancelled()
+                self.setProgress(80 + 20.0 * n / max(1, total))
+
+            result = self.by_pattern(usable, result, tick_pattern)
             codes = {key(c["bcf"]): c["territory"] for c in cells if c.get("territory")}
             for s in result:
                 s["territories"] = {codes[key(n)] for n in s["sites"] if key(n) in codes}
@@ -94,6 +123,7 @@ class SourceFinderTool:
         self.host = host
         self.task = None
         self.job = None
+        self.saved = None
         self.best = (None, {})                # (result, site -> its best source)
         self.project = 0                      # goes up when another project is opened
 
@@ -117,12 +147,15 @@ class SourceFinderTool:
         self.host.panel.toggle("source_finder")
 
     # ---------- the search ----------
-    def start(self, prepare, folder, stamp):
-        """Search a weekly run. prepare() gives (cells, week, had dBm levels, problem) and runs in the background."""
+    def start(self, prepare, folder, stamp, saved=None):
+        """Search a weekly run. prepare() gives (cells, week, had dBm levels, problem) and runs in the background.
+        saved(week) is called when that week is in the history."""
         self.cancel()
+        self.saved = saved
         self.job = (folder, stamp, self.project)
         self.page.shell.progress.start("Reading the cells...", 100)
         self.task = SearchTask(prepare, self.finish)
+        self.task.history = self.host.history
         self.task.progressChanged.connect(self.progress)
         heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)
@@ -146,6 +179,8 @@ class SourceFinderTool:
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
         self.host.week_saved()                # also when the search was cancelled
+        if self.saved is not None and task.week and not task.problem:
+            self.saved(task.week)
         if project != self.project:
             self.page.refresh()
             self.page.status.setText("Another project was opened during the search, so the result was not added. "

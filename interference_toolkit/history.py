@@ -1,19 +1,36 @@
 """Remembers every weekly run, so weeks can be compared. One small SQLite file in the QGIS user profile."""
 import contextlib
+import datetime
 import os
 import sqlite3
 import time
+import zlib
 
 from .territory import CHOICES
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
+KEEP_DAILY = 5            # weeks of which the daily levels of every cell are kept, for the day pattern
+MISSING = 255             # in the daily levels: 0 = -140 dBm, 200 = -40 dBm
 PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
 
 
 def key(bcf):
     return " ".join(str(bcf or "").replace("_", " ").split()).lower()
+
+
+def pack(levels):
+    """Daily levels as bytes, half a dB each. None = no level that day."""
+    return bytes([MISSING if v is None else max(0, min(200, int(round((v + 140) * 2)))) for v in levels])
+
+
+def week_number(week):
+    """Weeks since some fixed one, so that weeks can be subtracted. None when it is not like 2026WK52."""
+    try:
+        return datetime.datetime.strptime(week + "-1", "%GWK%V-%u").toordinal() // 7
+    except ValueError:
+        return None
 
 
 class Week(dict):
@@ -112,6 +129,8 @@ class History:
                 "CREATE INDEX IF NOT EXISTS by_site ON sites (site, week);"
                 "CREATE TABLE IF NOT EXISTS cells (week TEXT, cell TEXT, site TEXT, days INTEGER, level REAL,"
                 " PRIMARY KEY (week, cell)) WITHOUT ROWID;"
+                "CREATE TABLE IF NOT EXISTS impact (week TEXT, site TEXT, points REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
+                "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
                 "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;")
             yield db
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
@@ -130,13 +149,15 @@ class History:
     def save(self, week, cells):
         """Keep one week: a row for each site, clean ones too, and a row for each cell with a bad day.
         Running the same week again replaces its sites, and leaves sites that only another file had."""
-        sites, codes = {}, {}
+        sites, codes, drops = {}, {}, {}
         for c in cells:
             if not key(c["bcf"]):
                 continue
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
             s = sites.setdefault(key(c["bcf"]), [str(c["bcf"]).strip(), 0, 0, 0, None, None, None])
+            if c.get("drop") is not None:
+                drops[key(c["bcf"])] = drops.get(key(c["bcf"]), 0) + c["drop"]
             s[1] += 1
             s[2] += c["days"] >= LIMIT_DAYS
             s[3] = max(s[3], c["days"])
@@ -144,6 +165,7 @@ class History:
                 s[4] = c["level"] if s[4] is None else max(s[4], c["level"])
             if s[5] is None and c["lat"] is not None:
                 s[5], s[6] = c["lat"], c["lon"]
+        daily = self._pack_daily(week, cells, sites)
         with self._open() as db:
             newest, = db.execute("SELECT MAX(week) FROM sites").fetchone()
             db.executemany("INSERT OR %s INTO territories VALUES (?,?)"     # an older week only fills the gaps
@@ -155,12 +177,62 @@ class History:
             db.executemany("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in sites.items()])
             db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
                            [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
+            db.executemany("DELETE FROM impact WHERE week = ? AND site = ?", gone)
+            db.executemany("INSERT INTO impact VALUES (?,?,?)", [(week, k, max(0.0, v)) for k, v in drops.items()])
+            if daily is not None:
+                db.execute("INSERT OR REPLACE INTO daily VALUES (?,?,?,?)", (week,) + daily)
+                db.execute("DELETE FROM daily WHERE week NOT IN (SELECT week FROM daily ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
+
+    def _pack_daily(self, week, cells, sites):
+        """(days, cells, levels) for the table, with the cells of sites that only another file of this week had."""
+        days = max((len(c.get("daily") or b"") for c in cells), default=0)
+        if not days:
+            return None
+        rows = {"%s\t%s" % (key(c["bcf"]), c["cell"]): c["daily"] for c in cells if c.get("daily") and key(c["bcf"])}
+        for name, levels in self._daily_rows(week, days).items():
+            if name.partition("\t")[0] not in sites:
+                rows[name] = levels
+        return days, zlib.compress("\n".join(rows).encode("utf-8"), 1), zlib.compress(b"".join(rows.values()), 1)
+
+    def _daily_rows(self, week, days):
+        found = self._read(lambda db: db.execute("SELECT days, cells, levels FROM daily WHERE week = ?", (week,)).fetchone())
+        if found is None or found[0] != days:
+            return {}
+        levels = zlib.decompress(found[2])
+        return {n: levels[i * days:(i + 1) * days] for i, n in enumerate(zlib.decompress(found[1]).decode("utf-8").split("\n"))}
+
+    def daily(self, week, weeks=4):
+        """The daily levels of every cell in this week and the ones just before it: [(cells, days, levels)], oldest first.
+        Weeks that are missing in between are left out."""
+        last = week_number(week)
+        found = self._read(lambda db: db.execute("SELECT week, days, cells, levels FROM daily WHERE week <= ? ORDER BY week",
+                                                 (week,)).fetchall()) or []
+        out = []
+        for name, days, cells, levels in found:
+            if last is not None and week_number(name) is not None and last - week_number(name) < weeks:
+                names = zlib.decompress(cells).decode("utf-8").split("\n")
+                out.append(([n.partition("\t")[2] for n in names], days, zlib.decompress(levels)))
+        return out
+
+    def impact(self, week):
+        """{site key: points}: how much worse the Health Index is on bad days, added over the interfered cells."""
+        # as one text: with a row for each site, a background task gets its turn between any two of them, which takes seconds
+        found = self._read(lambda db: db.execute("SELECT group_concat(site || char(31) || points, char(10)) FROM impact"
+                                                 " WHERE week = ?", (week,)).fetchone())
+        rows = (r.partition("\x1f") for r in found[0].split("\n")) if found and found[0] else ()
+        return {site: float(points) for site, _, points in rows}
+
+    def site_impact(self, week, bcf):
+        """The same for one site, or None when it is not known."""
+        found = self._read(lambda db: db.execute("SELECT points FROM impact WHERE week = ? AND site = ?", (week, key(bcf))).fetchone())
+        return found[0] if found else None
 
     def remove(self, week):
         """Forget one week: all its sites and cells. Returns how many sites it had."""
         with self._open() as db:
             count = db.execute("DELETE FROM sites WHERE week = ?", (week,)).rowcount
-            db.execute("DELETE FROM cells WHERE week = ?", (week,))
+            for table in ("cells", "impact", "daily"):
+                db.execute("DELETE FROM %s WHERE week = ?" % table, (week,))
         self.known = {}
         return count
 

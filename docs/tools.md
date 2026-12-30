@@ -49,6 +49,8 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 **What to expect.** On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.
 
+**Day pattern.** With two to four saved weeks, the finder also looks for cells on one band, on two masts or more, that go bad and recover on the same days. Cells that are only a little raised count too. What all cells around share, such as busy days, is taken out first, and days when the whole area is raised are left out. The strength differences in the group and the quiet cells around it give the place. A spot is listed only when that place is sure to about 1 km. **Found by** says *Levels*, *Day pattern* or *Both*. It helps with sources that switch off now and then, not with ones that are always on. To use it right after updating, add the files of the last three weeks on the **Weeks** page and run the newest week again.
+
 **A whole area on one band.** When most sectors around are bad on one band, there is usually no local source. Far-away stations can reach the area over the air, or a timing fault can cause it. The page then warns, and lists only spots that stand out from their surroundings within 6 km. The limits (`AROUND_*` in `source_finder/core.py`) were set on invented networks and need a look at real weeks.
 
 The file `likely_sources_*.gpkg` goes to the output folder of the run.
@@ -91,7 +93,8 @@ A solid card is a circle in the schedule. Dragging it changes its date at once. 
 1. Choose a layer group and, if you like, one field.
 2. Type or paste terms separated by commas or new lines, or load them from a CSV or TXT file under **More actions**.
 3. Press **Search** or Ctrl+Enter. Click a result to zoom to it, or right-click it for more.
-4. **Show only matches** hides everything else in the group. The project file always keeps your original styles.
+4. For a term that was not found, names close to it appear under the status: another dash, space or underscore, or one wrong letter. Click a name to use it and search again. Another number is another site, so that is never suggested. This works for the first 50 terms that were not found.
+5. **Show only matches** hides everything else in the group. The project file always keeps your original styles.
 
 ## Cells Interfered Wedge (Ctrl+Alt+W)
 
@@ -100,5 +103,7 @@ A solid card is a circle in the schedule. Dragging it changes its date at once. 
 3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: **More > Zoom to wedges** shows them all.
 
 It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.
+
+**Impact.** When the weekly file has a Health Index for the same days, the **Wedges** page shows an Impact column: how much worse the index is on the days with interference, added over the interfered cells of the site. Click the header to sort by it. The columns are found by the words *Health Index* in the header or in the line above it, or else by their place (columns 17 to 23, counting from 0). Without them the column stays hidden.
 
 All wedges have one red. To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.

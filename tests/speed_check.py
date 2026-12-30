@@ -115,7 +115,7 @@ def make_data():
                 if i * PER_SITE + k >= MASTER:
                     break
                 if i * PER_SITE + k < CELLS:
-                    w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [90] * 7)
+                    w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
                             bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -189,6 +189,23 @@ def make_history(history):
         shutil.copy(history.path, kept)
     os.makedirs(os.path.dirname(history.path), exist_ok=True)
     shutil.copy(kept, history.path)
+
+
+def make_daily(history):
+    """The daily levels of the three weeks before the run, for the day pattern."""
+    from interference_toolkit.tools.cells_interfered_wedge import core
+    cells, info = core.cell_levels(core.read_table(DATA + "/weekly.csv", None, ["Days >-105"]),
+                                   core.read_table(DATA + "/master.csv", None, ["Latitude", "Longitude"]))
+    rnd = random.Random(9)
+    for week in (49, 50, 51):
+        order = {}                            # the sites of one town go bad on the same days
+        for c in cells:
+            days = order.setdefault(c["bcf"][:17], rnd.sample(range(7), 7))
+            c["daily"] = bytes(c["daily"][d] for d in days)
+        t = time.perf_counter()
+        history.save("2026WK%d" % week, cells)
+        say("saving a week with its daily levels takes %.1f s" % (time.perf_counter() - t))
+    say("the history is %.0f MB" % (os.path.getsize(history.path) / 1e6))
 
 
 def weeks(T, sites):
@@ -328,6 +345,8 @@ def main():
         weeks(T, sites)
         return
 
+    if part != "map":
+        make_daily(T.history)
     # ---- the weekly run ----
     act("Open the block diagram", cw.show)
     W = cw.window
@@ -358,7 +377,7 @@ def main():
     say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
         "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
     say("    site card during the search: longest %.0f ms" % (max(clicked) * 1000))
-    say("    found", len(sf.page.found), sf.page.status.text()[:80])
+    say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     # ---- the territory buttons ----
     buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}

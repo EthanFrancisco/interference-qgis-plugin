@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.5.0 (2026-12-30)
+
+ethan's picks from the second round of ideas.
+
+### Added
+- **Impact** (issue 6). The *Wedges* list has a new column when the weekly file has a Health Index: how much worse it is on the days with interference, added over the interfered cells of the site. Click the header to put the sites that suffer most first. The site card shows it too.
+- **Sources from the day pattern** (issue 4). Locate now also looks for cells that go bad and recover on the same days, over the last two to four saved weeks. Cells that are only a little raised count too. These spots say *Day pattern* under the new column *Found by*, and are rated Fair.
+- **Close names in Search** (issue 17). For a term that was not found, Search suggests names that differ in a dash, space, underscore or one letter. One click puts the name in the list and searches again. A name with another number is never suggested.
+
+### Changed
+- When two columns of a weekly file have the same header, the second is kept as `header (2)`. Before, it was dropped, and the table of unmatched cells showed the first column twice.
+
+### Good to know
+- Impact compares the bad days of a cell with its own good days. A cell without a good day is compared with the clean cells on its band. The plugin reads from the file whether a high Health Index is good or bad.
+- The day pattern needs the daily levels of every cell, which are saved from this version on. To use it at once, add the files of the last three weeks with *Weeks > Add older weeks*, then run the newest week. The newest five weeks are kept.
+- On invented networks with four weeks, Locate found 71% of the sources that matter in cities (58% before) and 24% in towns (7% before). All 60 places from the day pattern were right. Sources that are on nearly every day are still missed, and rural areas gain nothing. It has not been checked on real weeks.
+- All three were only tried on invented data. At the size of a real run, the day pattern makes the search in the background about 35 s longer.
+
 ## 1.4.1 (2026-12-30)
 
 The speed test now has the size of a real run: about 225,000 cells in the weekly file and 390,000 rows in the masterlist, which is almost twice the masterlist of before. The network is invented. The plugin stayed quick, and one thing was made quicker.

@@ -10,6 +10,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtGui import QColor
 
+from ...territory import FIELD, field_value, mark
 from . import core
 
 TAG = "source_finder"
@@ -19,7 +20,7 @@ COLORS = {"Strong": "#ba68c8", "Fair": "#f4a261", "Weak": "#90a4ae"}
 # string(0) has no length limit. Plain "string" stops at 255 characters, and one longer list of cells makes QGIS
 # refuse all the points
 URI = ("Point?crs=EPSG:4326&field=rank:integer&field=rating:string&field=score:double&field=cells:integer"
-       "&field=sites:integer&field=bands:string(0)&field=site_list:string(0)&field=cell_list:string(0)")
+       "&field=sites:integer&field=bands:string(0)&field=site_list:string(0)&field=cell_list:string(0)&field=" + FIELD + ":string(0)")
 
 
 def point_layer(found, path):
@@ -29,7 +30,7 @@ def point_layer(found, path):
         f = QgsFeature(mem.fields())
         f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(s["lon"], s["lat"])))
         f.setAttributes([i + 1, s["rating"], round(s["score"], 1), len(s["cells"]), len(s["sites"]),
-                         ", ".join(s["bands"]), "; ".join(s["sites"]), "; ".join(s["cells"])])
+                         ", ".join(s["bands"]), "; ".join(s["sites"]), "; ".join(s["cells"]), field_value(s["territories"])])
         feats.append(f)
     if not mem.dataProvider().addFeatures(feats)[0] or mem.featureCount() != len(found):
         raise RuntimeError("QGIS did not accept the points. " + "; ".join(mem.dataProvider().errors()))
@@ -75,6 +76,7 @@ def add_to_map(found, week, folder, stamp):
         raise RuntimeError("Could not open " + layer.name())
     layer.setCustomProperty(TAG, "1")
     layer.setCustomProperty(WEEK, week)
+    mark(layer, {c for s in found for c in s["territories"]})
     QgsProject.instance().addMapLayer(layer, False)
     QgsProject.instance().layerTreeRoot().insertLayer(0, layer)
 

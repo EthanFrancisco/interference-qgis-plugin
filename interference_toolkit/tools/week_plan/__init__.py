@@ -58,6 +58,9 @@ class WeekPlanTool:
     def week_saved(self):
         self.board.changed()
 
+    def territory_changed(self):
+        self.board.changed()
+
     def unload(self):
         for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):
             try:

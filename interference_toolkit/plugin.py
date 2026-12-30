@@ -5,7 +5,7 @@ import os
 import traceback
 
 import qgis.utils
-from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsSettings
+from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettings
 from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
@@ -14,6 +14,7 @@ from .docks import DockManager
 from .history import History
 from .layer_cache import LAYERS, heavy
 from .registry import OLD_PLUGINS, TOOLS
+from .territory import CHOICES, Territory
 from .ui import motion
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
@@ -95,10 +96,34 @@ class InterferenceToolkit:
         self.idle.start(0)
         return False
 
+    def choose_territory(self, choice):
+        """All (''), or T1 to T5: every tool shows only the sites of it."""
+        self.territory.choose(choice)
+        self.territory_changed()
+
+    def territory_changed(self):
+        if not self.when_ready("territories", self.territory_changed):
+            return
+        self.territory.apply()
+        self.note_territory()
+        for tool in self.tools:
+            call = getattr(tool, "territory_changed", None)
+            if call is not None:
+                call()
+
+    def note_territory(self):
+        self.panel.note_territory(self.territory.message())
+
+    def project_opened(self, *args):
+        self.territory.apply()                # it may have been saved by someone of another territory
+
     def week_saved(self):
         """A weekly run was added to the history."""
         self.idle.start(25)
         self.refresh_site()
+        self.territory.remember_unknown()
+        if self.when_ready("territories", self.note_territory):
+            self.note_territory()
         for folder in ("week_memory", "week_plan"):
             tool = self.tool(folder)
             if tool is not None:
@@ -115,6 +140,10 @@ class InterferenceToolkit:
         self.panel = ToolkitPanel(self.docks)
         self.docks.add(self.panel)
         self.history = History(os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit", "history.sqlite"))
+        self.territory = Territory(self.history)
+        self.panel.set_territory(CHOICES, self.territory.choice, self.choose_territory)
+        # before the tools connect theirs, so they find the layers filtered already
+        QgsProject.instance().readProject.connect(self.project_opened)
         self.waiting = {}                     # name of an answer of the history -> the calls that wait for it
         self.idle = QTimer(self.toolbar)
         self.idle.timeout.connect(self.get_ready)
@@ -155,11 +184,16 @@ class InterferenceToolkit:
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
         self.idle.start(25)
+        self.territory_changed()
 
     def unload(self):
         self.close_message()
         self.idle.stop()
         self.waiting = {}
+        try:
+            QgsProject.instance().readProject.disconnect(self.project_opened)
+        except (TypeError, RuntimeError):
+            pass
         if self.card is not None:
             self.iface.mapCanvas().selectionChanged.disconnect(self.card.map_selection)
         for action, _ in self.shortcuts:

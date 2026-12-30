@@ -4,6 +4,8 @@ import os
 import sqlite3
 import time
 
+from .territory import CHOICES
+
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
 PART = 3000               # sites to read at a time
@@ -84,7 +86,7 @@ class History:
             return False
         if time.monotonic() < self.pause:
             return True
-        for name in ("timeline", "all_places"):
+        for name in ("territories", "timeline", "all_places"):
             if self.kept.get(name, (None,))[0] == stamp:
                 continue
             steps = self._steps(name, stamp)
@@ -109,7 +111,8 @@ class History:
                 " days INTEGER, level REAL, lat REAL, lon REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
                 "CREATE INDEX IF NOT EXISTS by_site ON sites (site, week);"
                 "CREATE TABLE IF NOT EXISTS cells (week TEXT, cell TEXT, site TEXT, days INTEGER, level REAL,"
-                " PRIMARY KEY (week, cell)) WITHOUT ROWID;")
+                " PRIMARY KEY (week, cell)) WITHOUT ROWID;"
+                "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;")
             yield db
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
         finally:
@@ -127,10 +130,12 @@ class History:
     def save(self, week, cells):
         """Keep one week: a row for each site, clean ones too, and a row for each cell with a bad day.
         Running the same week again replaces its sites, and leaves sites that only another file had."""
-        sites = {}
+        sites, codes = {}, {}
         for c in cells:
             if not key(c["bcf"]):
                 continue
+            if c.get("territory"):
+                codes.setdefault(key(c["bcf"]), c["territory"])
             s = sites.setdefault(key(c["bcf"]), [str(c["bcf"]).strip(), 0, 0, 0, None, None, None])
             s[1] += 1
             s[2] += c["days"] >= LIMIT_DAYS
@@ -140,6 +145,9 @@ class History:
             if s[5] is None and c["lat"] is not None:
                 s[5], s[6] = c["lat"], c["lon"]
         with self._open() as db:
+            newest, = db.execute("SELECT MAX(week) FROM sites").fetchone()
+            db.executemany("INSERT OR %s INTO territories VALUES (?,?)"     # an older week only fills the gaps
+                           % ("IGNORE" if newest is not None and week < newest else "REPLACE"), codes.items())
             gone = [(week, k) for k in sites]
             db.executemany("DELETE FROM sites WHERE week = ? AND site = ?", gone)
             db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
@@ -193,7 +201,7 @@ class History:
         """Every site that is interfered or has just cleared, for each of the last saved weeks.
 
         Returns [{week, sites, missing, rows}], oldest first. A site is compared with the last earlier week that
-        has it. missing = sites that were interfered then and are not in the file of this week, so nobody knows.
+        has it. missing = keys of sites that were interfered then and are not in the file of this week, so nobody knows.
         """
         return self.keep("timeline")
 
@@ -238,7 +246,7 @@ class History:
                 seen.update(now)
                 yield
             out.append(Week(found, week=week, sites=len(seen),
-                            missing=sum(1 for k, bad in last.items() if bad and k not in seen)))
+                            missing=[k for k, bad in last.items() if bad and k not in seen]))
             yield
         return out
 
@@ -276,6 +284,25 @@ class History:
                 w["sites"].add(site)
                 w["cells"].update(cells)
         return dict(sorted(out.items()))
+
+    def territories(self):
+        """{site key: 'T1' to 'T5'}, for the sites of which a run said it."""
+        return self.keep("territories") or {}
+
+    def _territories(self):
+        out, after = {}, ""
+        with self._look() as db:              # a file of an older version does not have the table yet
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'territories'").fetchone():
+                return out
+        while True:
+            with self._look() as db:
+                rows = db.execute("SELECT site, code FROM territories WHERE site > ? ORDER BY site LIMIT %d" % PART,
+                                  (after,)).fetchall()
+            out.update((site, code) for site, code in rows if code in CHOICES)
+            if len(rows) < PART:
+                return out
+            after = rows[-1][0]
+            yield
 
     def all_places(self):
         """(name, lat, lon) of every site, from the newest week that has its place. From south to north."""

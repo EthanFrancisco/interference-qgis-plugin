@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEd
 from qgis.utils import iface
 
 from ...layer_cache import LAYERS
+from ...territory import CODES
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
 from . import core, layers
@@ -112,7 +113,11 @@ class WedgePage(QWidget):
         if layer is None:
             self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
         else:
-            self.status.setText("%d sites interfered, %d planned." % (len(self.items), len(dates)))
+            choice = self.host.territory.choice if layer.customProperty(CODES) else ""
+            self.status.setText("%d sites interfered%s, %d planned." % (len(self.items), " in " + choice if choice else "", len(dates)))
+            if self.host.territory.choice and not choice:
+                self.status.setText(self.status.text() + " These wedges are from an older version, so they show every "
+                                    "territory. Run again to see only yours.")
 
     def fill(self, beams):
         chosen = {i.text(0) for i in self.tree.selectedItems()}

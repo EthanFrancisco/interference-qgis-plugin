@@ -94,7 +94,7 @@ def make_data():
             open(DATA + "/sites.csv", "w", newline="") as h:
         w, m, s = csv.writer(f), csv.writer(g), csv.writer(h)
         w.writerow(["Weekly report"])
-        w.writerow(["BCF Name", "Town", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks", "Region", "Vendor"] + DAYS + ["Avg"] + DAYS)
+        w.writerow(["BCF Name", "Town", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks", "Region", "Vendor", "Territory"] + DAYS + ["Avg"] + DAYS)
         m.writerow(["Transceiver Name", "Cell Name", "Valid Cell Name", "U2000 Cell Name w/o 4RFS", "LTE Band", "Azimuth",
                     "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor"] + extra)
         names = ["PLA ID", "Region", "Province", "BCF Name", "SITE NAME", "Town", "Latitude", "Longitude", "Vendor", "Owner",
@@ -111,7 +111,7 @@ def make_data():
                 tag = ("L", "R")[k % 2] if i % 11 == 0 else ""
                 name = "PROV_%s_%05d_%s-%s%d" % (town, i, band, tag, k + 1)
                 level = [round((-101 if x < days else -113) + rnd.gauss(0, 1), 1) for x in range(7)]
-                w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V"] + level + [-108] + [90] * 7)
+                w.writerow([bcf, town, "R.P." + town, name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [90] * 7)
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
                             bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
@@ -355,6 +355,13 @@ def main():
     say("    site card during the search: longest %.0f ms" % (max(clicked) * 1000))
     say("    found", len(sf.page.found), sf.page.status.text()[:80])
     settle()
+    # ---- the territory buttons ----
+    buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}
+    for key, other in (("cells_interfered_wedge", "T1"), ("source_finder", "T2"), ("week_memory", "T3"), ("site_circles", "T4")):
+        T.panel.open(key)
+        settle()
+        act("Choose %s on the page %s" % (other, key), buttons[other].click, 0.6)
+    act("Choose All again", buttons["All"].click, 0.6)
     if part == "run":
         return
     act("Click a wedge in the results table", lambda: W.on_wedge_click(W.wedge_table, 100))

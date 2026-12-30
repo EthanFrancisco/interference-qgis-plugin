@@ -97,8 +97,8 @@ Looked at from four sides: how field teams work, what other tools offer, the wee
 | Visit again: visited circles that are still or again interfered, with the earlier visit kept | Done, in 1.12.0 |
 | Proof of fix over every week after a visit, with *Came back* | Done, in 1.12.0 |
 | Circles that hold the most interfered cells instead of the worst sites | Done, in 1.12.0 (`experiments/most_cells.py`) |
-| Km of road inside each circle, because a Tracking visit drives all of them. In city centres 42 to 123 km for 1500 m, in the country 10 to 19 km | Next |
-| Circles that were missed last week show in *To plan* of the new week, to spread them instead of giving all one date | To build |
+| Km of road inside each circle, because a Tracking visit drives all of them. In city and town centres 42 to 124 km for 1500 m, in the country up to 19 km | Done, in 1.12.0 |
+| Circles that were missed last week show in *To plan* of the new week, to spread them instead of giving all one date | Done, in 1.12.0 |
 | Keep suggestions that are not saved yet when the project is closed | To build |
 | See the circles of colleagues through a shared folder, only in warnings and on the site card | To ask: is there such a folder, and do two people ever go to the same place? |
 | Load the track of a drive and show which roads in the circle were missed | To ask: can the phone or the drive test tool export a track? |

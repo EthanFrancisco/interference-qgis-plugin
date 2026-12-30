@@ -483,6 +483,8 @@ def roads_test(T,sc,wp,P,Mo):
     ok('km follow the roads',len(c.drives.pairs)==3 and abs(plan()['km']-guess)>.5 and os.path.isfile(c.drives.store) and len(c.selected_circles())==3 and c.status.text()=='stay',(guess,plan()['km'],plan()['hrs'],c.drives.pairs))
     legs3=[c.drives.pairs[k][1] for k in c.drives.pairs]; ok('the quickest order',abs(plan()['hrs']-(sum(legs3)-max(legs3)))<.01,(plan()['hrs'],legs3)); c.selected_circles=lambda:M.circle_layers()[:1]
     c.play_route(); wait(); ok('same km on the board and in Play route',abs(float(c.status.text().split(' km by road')[0].split()[-1])-plan()['km'])<3,(c.status.text(),plan()['km'])); from interference_toolkit.tools.site_circles.drive import Drives; other=Drives(); ok('distances are remembered',other.table([r['center'] for r in plan()['ordered']],False) is not None and not other.wanted)
+    ro=RO.Roads(c.drives.path); one=ro.inside([(120.5,16.07,1500)]); two=ro.inside([(120.5,16.07,1500)]*2); none=ro.inside([(119.0,15.0,500)]); big=ro.inside([(120.5,16.05,30000)]); own=sum(q[2] for t_ in ro.ids for q in (ro.load(t_),ro.links[t_][:ro.db.execute('SELECT roads FROM tile WHERE id=?',(t_,)).fetchone()[0]])[1] if q[4]<RO.PUBLIC)/1000; ro.close()
+    ok('km of road inside circles',one==two and none==(0.0,0.0) and 0<one[0]<big[0] and abs(big[0]-own)/own<.02,(one,big,own))
     e=Mo._item.effects[-1][1]; line=[q for leg in e.legs for part,road in leg if road for q in part]
     ok('route on the roads',len(e.legs)==2 and len(line)>30 and 'km by road' in c.status.text() and 'OpenStreetMap' in c.status.text() and 'No road' not in c.status.text(),(len(line),c.status.text()))
     box=iface.mapCanvas().extent(); ok('the whole route is on the map',all(box.contains(q) for q in line)); cost=[]; real=e.paint
@@ -491,7 +493,10 @@ def roads_test(T,sc,wp,P,Mo):
     c.play_route(); ok('played again at once',c.drives.task is None and 'km by road' in c.status.text())
     c.make_circle('FAR',QgsPointXY(119.9,15.5),day,500); c.refresh_schedule(); c.play_route(); wait(); ok('no road to a stop',"No road found for 1 of 3 parts" in c.status.text() and sum(not r for leg in Mo._item.effects[-1][1].legs for q,r in leg if len(leg)==1)==1,c.status.text()); pump(4); iface.mainWindow().grab().save(OUT+'/roads3.png')
     c.drives.known.clear(); c.play_route(); c.play_route(); wait(); ok('pressed twice',len(Mo._item.effects)==1 and 'km by road' in c.status.text(),c.status.text())
-    b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); b.show_day('2027-03-01'); wait(); ok('the board follows the roads','km by road' in b.status.text(),b.status.text()); b.hide()
+    b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); t=time.time()
+    while (c.drives.held_task is not None or c.drives.held_wanted) and time.time()-t<20: pump(.05)
+    pump(.3); ok('the board says how much road is inside','km inside' in b.heads[1].text() and 'public road' in b.heads[1].toolTip(),(b.heads[1].text(),b.heads[1].toolTip())); shot(b,'road_km')
+    b.show_day('2027-03-01'); wait(); ok('the board follows the roads','km by road' in b.status.text(),b.status.text()); b.hide()
     open(c.drives.path,'r+b').truncate(9000); c.drives.known.clear(); c.play_route(); wait(); ok('damaged roads fall back',Mo._item.effects and 'Straight lines' in c.status.text(),c.status.text())
     os.makedirs(os.path.dirname(DR.PACKED),exist_ok=True)
     if c.drives.ready(): os.remove(c.drives.path)
@@ -547,7 +552,7 @@ def again_test(T,sc,P):
     ok('each week after the visit counts',[x['verdict'] for x in r]==['Came back','Cleared','Not yet','Cleared','Waiting'] and '2026WK42 to 2026WK43' in say(r[0]) and 'Clean for 1 saved week so far' in say(r[1]) and 'first 2 weeks' in say(r[1]) and say(r[2])=='' and '2 saved weeks in a row' in say(r[3]) and say(r[4])=='',[(x['verdict'],say(x)) for x in r])
     s=lambda la,lo,n,r=1500:dict(at=(la,lo),score=float(n),radius=r,name=n); G=PL.Ground([s(16,120,6),s(16.2,120,5),s(16.21,120,4),s(16.4,120,3)]); got=lambda *a:[(c['name'],c['score'],c['covers']) for c in G.shortlist(*a)]
     ok('the circle with the most cells comes first',got([],9)==[(5,9.,2),(6,6.,1),(3,3.,1)] and got([(16.2,120,1.5)],9)==[(6,6.,1),(3,3.,1)],got([],9))
-    P.clear(); M.new_circles_file(); s_,r_=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1.2); b.refresh(); pump(.3)
+    P.clear(); P.write(OUT+'/again.qgz'); M.new_circles_file(); s_,r_=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1.2); b.refresh(); pump(.3)
     today=QDate.currentDate(); y,w=b.week_used.split('WK'); monday=QDate(dt.date.fromisocalendar(int(y),int(w),1)); before=monday.addDays(-14); card=next(x for x in b.cards.values() if x['draft'] and x['bcf']); name=card['name']; L('board',b.week_used,name,card['text'])
     one=lambda:next(l for l in M.circle_layers() if M.circle_info(l)[0]==name)
     c.make_circle(name,card['center'],before,1500); one().setCustomProperty('visit_status','Visited'); one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); one().setCustomProperty('visit_note','first')
@@ -573,6 +578,11 @@ def again_test(T,sc,P):
     c.ask_date(M.circle_layers()); ok('visited circles stay on their day',day(name)==today.toString(M.DATE_FORMAT) and day('OTHER')==far.toString(M.DATE_FORMAT) and '1 visited circle stayed' in c.status.text(),c.status.text())
     c.ask_date([one()]); ok('or get another visit when chosen',day(name)==far.toString(M.DATE_FORMAT) and len(M.earlier_visits(one()))==2 and 'another visit' in c.status.text(),c.status.text()); M.QInputDialog.getText=get
     T.panel.open('week_memory'); p=T.tool('week_memory').page; p.tabs.setCurrentIndex(1); pump(.8); ok('proof page with earlier visits',len([x for x in p.cases if x['name']==name])==2,[(x['date'],x['verdict'],V.explain(x)) for x in p.cases]); shot(T.panel,'proof_again'); p.tabs.setCurrentIndex(0)
+    # a circle that was missed comes back too, and gets the first days
+    late=today.addDays(-3); free=next(x for k,x in b.cards.items() if k.startswith('draft:')) if any(k.startswith('draft:') for k in b.cards) else None
+    c.make_circle('LATE',QgsPointXY(121.9,17.5),late,700); m='missed:LATE'; b.stale=True; b.monday=today.addDays(8-today.dayOfWeek()); T.tool('week_plan').open(); b.refresh(); pump(.6)
+    ok('a missed circle is on top',waiting()[:1]==[m] and b.cards[m]['warn'].startswith('missed') and b.cards[m]['radius']==700 and 'not marked Visited' in b.status.text(),(waiting()[:3],b.status.text())); shot(b,'missed')
+    b.fill_week(); pump(.3); ok('Fill the week gives it a day',m in b.drafts,b.drafts); b.save(); pump(.8); lay=[l for l in M.circle_layers() if M.circle_info(l)[0]=='LATE']; ok('and saving moves it',len(lay)==1 and M.circle_info(lay[0])[1]!=late.toString(M.DATE_FORMAT) and M.circle_state(lay[0])['radius']==700 and m not in b.cards and m not in b.drafts,[M.circle_info(l) for l in lay])
     # the board after some days, and a plan that can't be saved
     b.monday=before; b.opened=today.addDays(-3); b.hide(); pump(.2); T.tool('week_plan').open(); pump(.8); ok('the board opens at the week of today',b.monday>=today.addDays(-6),b.monday.toString())
     i=next((k for k,x in b.cards.items() if k.startswith('draft:')),None)
@@ -581,7 +591,7 @@ def again_test(T,sc,P):
     b.clear(); b.hide()
     # wedges of an older run step back
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
-    P.clear(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
+    P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
     ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
 def main():
     win=iface.mainWindow(); win.resize(1500,950)

@@ -14,6 +14,16 @@ def counted(number, one, more=None):
     return "%s %s" % (format(number, ","), one if number == 1 else more or one + "s")
 
 
+def km_text(km):
+    """Rounded as far as a guess allows: 'about 95 km', 'about 120 km', 'about 4 km'."""
+    return "about %s km" % format(max(1, round(km) if km < 20 else 5 * round(km / 5) if km < 100 else 10 * round(km / 10)), ",")
+
+
+def hours_text(hours):
+    return "%d minutes" % (10 * max(1, round(hours * 6))) if hours < 0.95 else "%.0f hours" % hours if hours > 9.5 else (
+        "%.1f hours" % hours).replace(".0 ", " ").replace("1 hours", "1 hour")
+
+
 def readable_on(color):
     """Black-blue or white, whichever stands out more on this background."""
     def light(c):

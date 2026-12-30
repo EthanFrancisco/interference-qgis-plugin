@@ -1535,6 +1535,7 @@ class SiteCirclesPanel(QWidget):
                                   'in visiting order')
         self.drives = DRIVES['now'] = Drives()
         self.drives.learned_more = self.roads_learned
+        self.drives.measured = self.roads_measured
         self.drives.settle()
         self.act_roads = self.make_action('Add roads...', self.add_roads)
         self.act_roads.setToolTip('Choose the file philippines.roads once. '
@@ -2553,6 +2554,13 @@ class SiteCirclesPanel(QWidget):
         board = self.host.tool('week_plan')
         if board is not None:
             board.board.roads_learned()
+
+    def roads_measured(self):
+        """The km of road inside circles are there."""
+        self.refresh_card()
+        board = self.host.tool('week_plan')
+        if board is not None:
+            board.board.show_roads()
 
     def fill_week_filter(self, weeks):
         combo = self.f_week

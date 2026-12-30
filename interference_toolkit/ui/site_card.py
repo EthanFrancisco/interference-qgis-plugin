@@ -6,7 +6,7 @@ from qgis.PyQt.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, Q
 
 from ..history import DAYS, key, weekday_text
 from . import motion
-from .widgets import row
+from .widgets import hours_text, km_text, row
 
 
 class Bars(QWidget):
@@ -65,7 +65,7 @@ class SiteCard(QWidget):
         self.grid.setVerticalSpacing(3)
         self.grid.setColumnStretch(1, 1)
         self.values, self.labels = {}, {}
-        for i, name in enumerate(("Area", "Interfered", "Weekdays", "Likely source", "Known sources", "Drive test")):
+        for i, name in enumerate(("Area", "Interfered", "Weekdays", "Likely source", "Known sources", "Roads", "Drive test")):
             label, value = QLabel(name), QLabel()
             label.setObjectName("tag")
             value.setWordWrap(True)
@@ -183,6 +183,14 @@ class SiteCard(QWidget):
         self.values["Known sources"].setText(
             "%d within %s m" % (info["sources"], format(info["radius"], ",")) if info is not None
             else "Choose your Sites layer in Sites > Setup")
+        held = sites.panel.drives.inside([(info["place"], info["radius"])]) if info is not None else None
+        self.values["Roads"].setText("" if held is None else "None known within %s m" % format(info["radius"], ",") if not held[0]
+                                     else "%s of public road within %s m" % (km_text(held[0]), format(info["radius"], ",")))
+        self.values["Roads"].setToolTip("" if not held or not held[0] else "Driving each of them once takes about %s, without "
+                                        "traffic. In practice it is about a third more, because some roads are driven twice. "
+                                        "Roads: OpenStreetMap contributors" % hours_text(held[1]))
+        for part in (self.values["Roads"], self.labels["Roads"]):
+            part.setVisible(held is not None)
         self.values["Drive test"].setText(info["plan"] or "Not planned" if info is not None else "Not known")
         self.zoom_button.setEnabled(self.place is not None)
         self.plan_button.setEnabled(info is not None and not info["plan"])

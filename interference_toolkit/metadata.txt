@@ -17,6 +17,8 @@ experimental=False
 deprecated=False
 hasProcessingProvider=no
 changelog=1.12.0
+    - How many km of public road lie inside a circle, on the site card and for each day of Plan my week
+    - Circles that were missed come back on top in Plan my week, and Fill the week gives them a new day first
     - Visit again: visited circles that are interfered later come back in Plan my week, and the earlier visit is kept
     - Proof of fix looks at every week after a visit, with Came back as a new result
     - To plan holds the circles with the most interfered cells inside, and no longer runs empty too early

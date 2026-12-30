@@ -3,6 +3,8 @@
 ## 1.12.0 (2026-12-30)
 
 ### Added
+- **How much road is inside a circle.** A Tracking visit drives every road inside the circle, and *Plan my week* only counted the driving between the circles. The site card now says "about 95 km of public road within 1,500 m", and each day of the plan board has the km inside its circles. A road in two circles counts once. The tooltips have the hours it takes to drive each road once, a guess without traffic. Driveways, parking roads and farm tracks are left out. It is only information, there is no limit. It needs the roads, and is worked out in the background, a tenth of a second for a circle in a city.
+- **Missed circles come back.** A circle whose day passed in the last four weeks without being marked Visited is on top of *To plan*, in orange with its old date. *Fill the week* spreads these over the days first. *Save plan* moves the circle, and keeps its note.
 - **Visit again.** *Plan my week* now brings back visited circles in which cells are interfered in a later week, with the day of the visit in orange. Drag one to a day to go again. *Fill the week* leaves them out, because their source may be known and waiting for its owner. The circle starts a new visit, and the earlier one is kept with its date and note: *Proof of fix* lists both, and the site card names the earlier days. On the *Schedule* tab, a date in the future does the same for a visited circle.
 - **Proof of fix looks at every week after the visit**, not only the newest. *Came back* is new: all cells were clean after the visit, and later they were interfered again. A recovery says for how many saved weeks it has held, and whether the cells stayed interfered for some weeks after the visit.
 

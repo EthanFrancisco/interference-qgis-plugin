@@ -189,7 +189,7 @@ class Stage(QWidget):
         self.timer.setInterval(33)
         self.timer.timeout.connect(self._tick)
         self.setMouseTracking(True)
-        self.setMinimumSize(640, 420)
+        self.setMinimumSize(640, 330)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.reset_visuals()
         self.set_steps(core.STEP_DEFS)

@@ -32,6 +32,8 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
 
+The **Windows** workflow (*Actions > Windows > Run workflow*) runs the same test in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 7 minutes, and more with *speed*.
+
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
 GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
@@ -56,6 +58,12 @@ One code base runs on both. In new code:
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+
+## Files of other people
+
+- Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
+- Say what the person can do in every message about a file: close it in Excel, choose another folder.
 
 ## Release
 

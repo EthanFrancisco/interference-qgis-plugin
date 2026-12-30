@@ -153,15 +153,16 @@ class ToolkitPanel(QDockWidget):
             self.territory_buttons.addButton(button)
             self.territories.addWidget(button, 1)
 
-    def set_places(self, provinces, province, towns, town):
-        """The provinces of the chosen territory and the towns of the chosen province."""
+    def set_places(self, provinces, province, towns, town, why=""):
+        """The provinces of the chosen territory and the towns of the chosen province. why = why there are none."""
         self.province.fill(provinces, province, "Show only the sites of one province" if provinces
-                           else "No provinces are known yet. A wedge run reads them from TERR.PROV.TOWN in the weekly file")
+                           else "No provinces are known. " + why if why else "No provinces are known yet. A wedge run reads them from TERR.PROV.TOWN in the weekly file")
         self.town.fill(towns, town, "Show only the sites of one town" if towns
                        else "Choose a province first" if not province else "No towns are known in this province")
 
-    def note_territory(self, text):
+    def note_territory(self, text, more=""):
         self.territory_note.setText(text)
+        self.territory_note.setToolTip(more)
         self.territory_note.setVisible(bool(text))
 
     # ---------- pages ----------

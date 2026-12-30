@@ -9,6 +9,20 @@ from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, Q
 from . import motion
 
 
+def counted(number, one, more=None):
+    """'1 circle', '3 circles', '1,204 sites'. more = the plural, when it is not just an s."""
+    return "%s %s" % (format(number, ","), one if number == 1 else more or one + "s")
+
+
+def readable_on(color):
+    """Black-blue or white, whichever stands out more on this background."""
+    def light(c):
+        parts = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in (c.redF(), c.greenF(), c.blueF())]
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2] + 0.05
+    dark, back = QColor("#10202c"), light(QColor(color))
+    return dark if back / light(dark) >= 1.05 / back else QColor("#ffffff")
+
+
 def row(*widgets):
     layout = QHBoxLayout()
     layout.setSpacing(6)
@@ -196,7 +210,7 @@ class StackBar(QWidget):
             x += w
             for text in ("%s %s" % (label, format(value, ",")), format(value, ",")):
                 if value and p.fontMetrics().horizontalAdvance(text) + 10 <= w:
-                    p.setPen(QColor("#10202c"))
+                    p.setPen(readable_on(color))
                     p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
                     break
 

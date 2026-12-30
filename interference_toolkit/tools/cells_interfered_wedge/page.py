@@ -9,7 +9,7 @@ from ...history import key
 from ...layer_cache import LAYERS
 from ...territory import CODES, has_places
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, row
+from ...ui.widgets import PanelShell, StackBar, counted, row
 from . import core, layers
 from .window import make_icon
 
@@ -94,12 +94,12 @@ class WedgePage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         plan = QPushButton("Plan selected sites")
-        plan.setToolTip("Add a circle for each selected site, on the date set in Site Circles")
+        plan.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
         plan.clicked.connect(self.plan)
         find = QPushButton("Find in Search")
         find.clicked.connect(self.find)
         lay.addLayout(row(plan, find))
-        self.shell = PanelShell(box, make_icon(), "Cells Interfered Wedge", "worst sites first, ready to plan", "wedges")
+        self.shell = PanelShell(box, make_icon(), "Wedges", "worst sites first, ready to plan", "wedges")
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.shell)
@@ -111,20 +111,20 @@ class WedgePage(QWidget):
     def refresh(self):
         layer = newest_wedges()
         recs, beams = LAYERS.get(layer, "wedges", read_wedges) if layer is not None else ({}, {})
+        self.tree.setSortingEnabled(False)    # once at the end, not after each column
         if recs is not self.recs or not recs:     # else the list is still right
             self.recs = recs
             self.fill(beams)
         sites = self.host.tool("site_circles")
         dates = sites.planned(self.recs) if sites is not None and self.recs else {}
         if dates != self.dates:
-            self.tree.setSortingEnabled(False)
             for name in set(dates) | set(self.dates):
                 if dates.get(name) != self.dates.get(name):
                     self.items[name].setText(4, dates.get(name, ""))
-            self.tree.setSortingEnabled(True)
             self.tree.resizeColumnToContents(4)
             self.dates = dates
         self.show_impact(layer)
+        self.tree.setSortingEnabled(True)
         self.read.setText(str(layer.customProperty(layers.READ) or "") if layer is not None else "")
         self.read.setVisible(bool(self.read.text()))
         if layer is None:
@@ -132,7 +132,7 @@ class WedgePage(QWidget):
         else:
             chosen, places = self.host.territory, has_places(layer)
             choice = chosen.label(places) if layer.customProperty(CODES) else chosen.label() if places else ""
-            self.status.setText("%d sites interfered%s, %d planned." % (len(self.items), " in " + choice if choice else "", len(dates)))
+            self.status.setText("%s interfered%s, %d planned." % (counted(len(self.items), "site"), " in " + choice if choice else "", len(dates)))
             if chosen.choice and not layer.customProperty(CODES) or chosen.province and not places:
                 self.status.setText(self.status.text() + " These wedges do not say the %s of their sites, so they show every "
                                     "one. Run again to see only yours." % ("province" if layer.customProperty(CODES) else "territory"))
@@ -146,11 +146,9 @@ class WedgePage(QWidget):
             return
         top = max(points.values(), default=0)
         digits = 0 if top >= 20 else 1 if top >= 2 else 2
-        self.tree.setSortingEnabled(False)
         for name, item in self.items.items():
             value = points.get(name)          # "" sorts below every number
             item.setData(3, Qt.ItemDataRole.DisplayRole, "" if value is None else round(value, digits) if digits else int(round(value)))
-        self.tree.setSortingEnabled(True)
         self.tree.resizeColumnToContents(3)
         self.points = points
 
@@ -158,25 +156,26 @@ class WedgePage(QWidget):
         chosen = {i.text(0) for i in self.tree.selectedItems()}
         self.shell.header.set_count(sum(beams.values()))
         self.bar.set_parts([(name, beams.get(name, 0), color) for name, color in BEAMS])
-        self.tree.setSortingEnabled(False)    # no sorting work while filling
         self.tree.clear()
         self.items, self.dates, self.points = {}, {}, {}
         items = []
+        number, right = Qt.ItemDataRole.DisplayRole, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         for name, recs in self.recs.items():
             item = self.items[name] = QTreeWidgetItem([name, "", "", "", "", next((str(r["vendor"]) for r in recs if r.get("vendor")), "")])
-            item.setData(1, Qt.ItemDataRole.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
-            item.setData(2, Qt.ItemDataRole.DisplayRole, max(int(r["days"] or 0) for r in recs))
+            item.setData(1, number, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
+            item.setData(2, number, max(int(r["days"] or 0) for r in recs))
             for c in (1, 2, 3):
-                item.setTextAlignment(c, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                item.setTextAlignment(c, right)
             items.append(item)
         self.tree.addTopLevelItems(items)
         for name in chosen:
             if name in self.items:
                 self.items[name].setSelected(True)
-        self.tree.setSortingEnabled(True)
+        self.tree.setColumnHidden(5, not any(i.text(5) for i in items))    # runs before 1.8.0 did not save the vendor
         for c in range(6):
             self.tree.resizeColumnToContents(c)
-        self.filter()
+        if self.search.text().strip():
+            self.filter()
 
     def filter(self, *args):
         text = self.search.text().strip().lower()
@@ -219,5 +218,5 @@ class WedgePage(QWidget):
         menu = QMenu(self)
         menu.addAction("Zoom to site", lambda: self.zoom(self.tree.itemAt(pos)))
         menu.addAction("Plan selected sites", self.plan)
-        menu.addAction("Find in Search Group", self.find)
+        menu.addAction("Find on the Search page", self.find)
         menu.exec(self.tree.viewport().mapToGlobal(pos))

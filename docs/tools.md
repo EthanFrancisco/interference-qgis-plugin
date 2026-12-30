@@ -1,6 +1,6 @@
 # How to use each tool
 
-The tools share one side panel. Switch between them with **Sites**, **Search** and **Wedges** at the top, or with the shortcuts.
+The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
 ## Territory, province and town
 
@@ -13,7 +13,7 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 - Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.HUA.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
 - The *Vendor* column (HUA or MGS) is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
 - All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.
-- Cells without a territory or province show only under **All**. A line under the choices says how many there are, with an example.
+- Cells without a territory or province show only under **All**. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.
 - Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.
 
 ## From interference to a drive-test plan
@@ -27,7 +27,7 @@ Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup*
 
 ## Site Circles (Ctrl+Alt+D)
 
-Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it.
+Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Those from before 1.9.1 stay in `site_circles.gpkg`, so keep both files.
 
 1. Open **Setup** and choose the **Sites** layer or group, the **Sources** layer or group and, if you have one, the **Interference** layer.
 2. Pick a date, click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.
@@ -36,12 +36,14 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
 4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The **Route** menu, also under the right mouse button, has **Play route**, which runs through the day on the map along the real roads and says the km and hours, and **Open route in Google Maps** for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and **Route > Add roads** takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.
 
+   Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.
+
 5. When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date.
-6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page. Sites that already have a circle stay as they are.
+6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page. Sites that already have a circle stay as they are.
 
 **Safety copy.** Each change of a circle also goes to `<project>_schedule_copy.json` beside the project: place, radius, date, visit state and note. When QGIS stopped before the project was saved, a button above the schedule says how many circles differ. It opens the same list as **Edit > Bring back circles**, where you tick what to bring back. *Keep the project as it is* stops the message. Deleted circles stay in the list for a year.
 
-When `site_circles.gpkg` is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, `site_circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
+When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as `circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
 After a wedge run, the new wedges become the interference layer by themselves. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
@@ -55,7 +57,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.
 2. Click a spot to zoom to it. The sites it explains pulse on the map.
-3. Click **Plan this source** to add a circle there, on the date set in Site Circles.
+3. Click **Plan this source** to add a circle there, on the date set on the **Sites** page.
 
 **How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
 

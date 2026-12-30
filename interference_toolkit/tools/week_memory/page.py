@@ -11,7 +11,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
 from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, compact, row
+from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import layer as weeks_layer
 from . import visits
 
@@ -44,6 +44,7 @@ class WeeksPage(QWidget):
         super().__init__()
         self.tool, self.host = tool, tool.host
         self.weeks, self.rows = [], []
+        self.late = False                     # the list waits until someone looks at the page
         self.dirty, self.layer_id, self.cases = True, "", []
         self.sized = False
         self.stay = None                      # where the slider has to stay after a week was removed
@@ -59,7 +60,7 @@ class WeeksPage(QWidget):
         self.tabs.addTab(self.proof_tab(), "Proof of fix")
         self.tabs.currentChanged.connect(self.tab_changed)
         lay.addWidget(self.tabs, 1)
-        self.shell = PanelShell(box, icon, "Week Memory", "what changed since last week", "interfered sites")
+        self.shell = PanelShell(box, icon, "Weeks", "what changed each week", "interfered sites")
         self.shell.progress.button.clicked.connect(tool.cancel)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -131,7 +132,7 @@ class WeeksPage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         self.plan_button = QPushButton("Plan selected")
-        self.plan_button.setToolTip("Add a circle for each selected site, on the date set in Site Circles")
+        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
         self.plan_button.clicked.connect(self.plan)
         self.add_button = QPushButton("Add older weeks...")
         self.add_button.setToolTip("Read older weekly files, so there is more to compare with. "
@@ -171,7 +172,10 @@ class WeeksPage(QWidget):
         super().showEvent(event)
         if self.dirty:
             self.reload()
-        elif self.tabs.currentIndex() == 1:
+            return
+        if self.late:
+            self.fill()
+        if self.tabs.currentIndex() == 1:
             self.fill_proof()                 # a visit may have been marked in Site Circles
 
     def hideEvent(self, event):
@@ -250,9 +254,11 @@ class WeeksPage(QWidget):
             text = "This is the first saved week, so there is nothing to compare it with. Add older weekly files to see changes."
         missing = len(self.host.territory.rows([{"site": k} for k in now["missing"]])[0])
         if unknown:
-            text += " %s site(s) are left out, because no run said where they are." % format(unknown, ",")
+            text += " %s left out, because no run said where %s." % (
+                counted(unknown, "site is", "sites are"), "it is" if unknown == 1 else "they are")
         if missing:
-            text += " %s site(s) that were interfered before are not in this file." % format(missing, ",")
+            text += " %s not in this file." % counted(
+                missing, "site that was interfered before is", "sites that were interfered before are")
         note = self.host.history.coverage()
         self.summary.setText(text + (" " + note if note else ""))
         keep = self.state.currentData()
@@ -264,10 +270,13 @@ class WeeksPage(QWidget):
                 self.state.addItem("%s (%s)" % (state_text(k, now["week"]), format(counts[k], ",")), k)
         self.state.setCurrentIndex(max(0, self.state.findData(keep)))
         self.state.blockSignals(False)
-        self.fill()
+        self.late = not self.isVisible()
+        if not self.late:
+            self.fill()
         self.draw(now)
 
     def fill(self, *args):
+        self.late = False
         state, text = self.state.currentData(), self.search.text().strip().lower()
         rows = [r for r in self.rows if (not state or r["state"] == state) and text in r["name"].lower()]
         self.tree.setSortingEnabled(False)
@@ -287,6 +296,10 @@ class WeeksPage(QWidget):
                 item.setToolTip(1, "The first saved week that has this site, so there is nothing to compare it with yet")
             items.append(item)
         self.tree.addTopLevelItems(items)
+        vendors = any(i.text(5) for i in items)          # runs before 1.8.0 did not save the vendor
+        if vendors == self.tree.isColumnHidden(5):
+            self.tree.setColumnHidden(5, not vendors)
+            self.tree.resizeColumnToContents(5)
         self.tree.setSortingEnabled(True)
         if not self.sized and items:          # the widths stay right for every week, and measuring takes a moment
             self.sized = True
@@ -375,7 +388,7 @@ class WeeksPage(QWidget):
         menu = QMenu(self)
         menu.addAction("Zoom to site", lambda: self.zoom(item))
         menu.addAction("Plan selected sites", self.plan)
-        menu.addAction("Find in Search Group", self.find)
+        menu.addAction("Find on the Search page", self.find)
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     # ---------- proof of fix ----------

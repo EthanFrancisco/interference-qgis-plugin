@@ -20,6 +20,14 @@ changelog=1.10.0
     - The roads can come with the plugin: with the ZIP with roads there is nothing else to set up
     - The visiting order of a day follows the real roads, on the Schedule tab and the Plan my week board
     - No daily km limit any more, the km are only information
+ 1.9.2
+    - Every page has the name of its button, shorter messages, more contrast, and all schedule buttons fit
+    - Fixed: errors with rows of removed layers and with sites without a name, notes copied over each other, and dates in another form ignored
+    - The site card follows the schedule, and moving a visited circle asks first
+ 1.9.1
+    - Projects with many circles open much quicker, and circles are added quicker, also from a pasted list
+    - New circles are kept in circles.gpkg; those in site_circles.gpkg work as before
+    - Locate needs about 40% less time, and QGIS stays smoother during a run and a search
  1.9.0
     - Play route follows the real roads, with km and driving hours, after adding the road file once. Works without internet
  1.8.0

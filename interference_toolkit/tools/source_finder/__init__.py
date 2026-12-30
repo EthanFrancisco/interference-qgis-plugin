@@ -2,7 +2,7 @@
 import traceback
 
 from qgis.core import QgsApplication, QgsPointXY, QgsProject, QgsTask
-from qgis.PyQt.QtCore import QPointF, Qt
+from qgis.PyQt.QtCore import QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
@@ -134,7 +134,7 @@ class SourceFinderTool:
         self.page = LocatePage(self, icon)
         self.host.panel.add_page("source_finder", self.page, icon, "Locate", self.name)
         self.action = QAction(icon, self.name, self.host.iface.mainWindow())
-        self.action.setToolTip("Show or hide Source Finder")
+        self.action.setToolTip("Show or hide the Locate page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
         QgsProject.instance().readProject.connect(self.project_changed)
@@ -174,14 +174,19 @@ class SourceFinderTool:
     def finish(self, task):
         if task is not self.task:
             return                            # a newer search has taken its place
-        self.task = None
         self.page.shell.progress.finish()
-        folder, stamp, project = self.job
         if task.problem:
             self.host.iface.messageBar().pushWarning(self.name, task.problem)
         self.host.week_saved()                # also when the search was cancelled
         if self.saved is not None and task.week and not task.problem:
             self.saved(task.week)
+        QTimer.singleShot(20, lambda: self.show_result(task))     # QGIS has a turn first, both parts take a moment
+
+    def show_result(self, task):
+        if task is not self.task:
+            return
+        self.task = None
+        folder, stamp, project = self.job
         if project != self.project:
             self.page.refresh()
             self.page.status.setText("Another project was opened during the search, so the result was not added. "

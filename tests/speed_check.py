@@ -325,7 +325,7 @@ def main():
         P.addMapLayer(lay[name], False)
         root.addGroup(name.title()).addLayer(lay[name])
     sites, sources = lay["sites"], lay["sources"]
-    for f in ("site_circles.gpkg", "proj.qgz"):
+    for f in ("site_circles.gpkg", "circles.gpkg", "proj.qgz"):
         if os.path.exists(OUT + "/" + f):
             os.remove(OUT + "/" + f)
     P.write(OUT + "/proj.qgz")
@@ -498,7 +498,27 @@ def main():
     box = canvas.extent()
     act("Go to the page Wedges, 60 circles", lambda: T.panel.go("site_circles") or T.panel.go("cells_interfered_wedge"))
     act("Plan three sites from Wedges", lambda: sc.plan(list(page.recs)[:3]))
+
+    # ---- a pasted list, and the safety copy of the schedule ----
+    rows = [f for n, f in enumerate(sites.getFeatures()) if n % 997 == 5]
+    lines = "\n".join("%s\t01-%02d-2027" % (f["BCF Name"], 4 + n // 5) for n, f in enumerate(rows[:40]))
+    from interference_toolkit.tools.site_circles import paste, site_circles as code
+
+    def answer(dialog):                       # in place of the person who pastes the list
+        dialog.box.setPlainText(lines)
+        a = time.perf_counter()
+        dialog.accept()
+        say("    the preview of 40 pasted sites takes %.0f ms" % ((time.perf_counter() - a) * 1000))
+        return dialog.DialogCode.Accepted
+    paste.PasteList.exec = answer
+    act("Add circles for a pasted list of 40 sites", c.add_list, 1.5)
+    say("   ", c.status.text())
+    act("Compare the schedule with its safety copy", lambda: c.check_copy(code.circle_layers()))
+    act("Add a circle, with 100 in the schedule", lambda: c.do_add(sites, rows[41]))
     act("Save the project", P.write)
+    n = len(code.circle_layers())
+    act("Open the project again, %d circles" % n, lambda: P.read(OUT + "/proj.qgz"), 2.0)
+    say("    circles that can be read: %d" % sum(1 for x in code.circle_layers() if not code.circle_shape(x).isEmpty()))
     pulse.reset()
     t = time.process_time()
     pump(5)

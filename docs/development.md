@@ -64,9 +64,20 @@ One code base runs on both. In new code:
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
-- Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+- Never give each item a table of its own in a GeoPackage. QGIS looks at every table for every layer it opens, so 160 circles took 9 seconds to open. All circles are rows of one table, and each layer has a filter on `circle_id`.
+- Read a layer that the search needs later before the search starts (`LAYERS.read()`). While a background task runs, each row that Python reads from a layer waits for its turn.
+- Write to the file of the circles only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
 
 Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
+
+## Texts and looks
+
+- Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
+- Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
+- Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
+- Give a button that is grey a tooltip that says why.
+- Open message boxes with `iface.mainWindow()` as the parent. With `None` they can hide behind QGIS.
+- Rows that keep a layer or a feature must go when `layersWillBeRemoved` names that layer. See `rows_leave()` in Site Circles.
 
 ## Files of other people
 

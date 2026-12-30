@@ -199,7 +199,7 @@ class LocatePage(QWidget):
         tool = self.host.tool("site_circles")
         if s is not None and tool is not None:
             # the place is part of the name, so the circle of another week is never replaced by accident
-            tool.plan_spot(self.spot_name(s), s["place"])
+            tool.plan_spot(self.spot_name(s), s["place"], s["sites"])
 
     def find(self, *args):
         s = self.chosen()

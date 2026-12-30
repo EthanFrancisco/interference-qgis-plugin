@@ -1,0 +1,147 @@
+"""Add circles for a pasted list of sites, with a date per line if there is one."""
+import re
+from datetime import datetime
+
+from qgis.PyQt.QtCore import QDate, Qt, QTimer
+from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtWidgets import (
+    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
+)
+
+DATES = ('%m-%d-%Y', '%m/%d/%Y', '%m/%d/%y', '%m-%d-%y', '%Y-%m-%d', '%Y/%m/%d', '%d-%b-%Y', '%d-%b-%y', '%d %b %Y')
+LOOKS_LIKE_DATE = re.compile(r'\d{1,4}[-/. ][A-Za-z\d]{1,9}[-/. ]\d{2,4}$')
+MOST = 300          # lines, a list is for some weeks and not for the whole network
+
+
+def read_date(text):
+    for form in DATES:
+        try:
+            d = datetime.strptime(text, form)
+            return QDate(d.year, d.month, d.day)
+        except ValueError:
+            pass
+    return None
+
+
+def read_list(text, find):
+    """[(text, site, date, unread)] for the sites in the list.
+
+    find(text) gives a site or None. A line is one name, or columns from Excel
+    of which one is the name, or several names with commas between them.
+    date is None when the line has none, unread is a date that can't be read."""
+    out = []
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    for line in lines[:MOST]:
+        site = find(line)
+        if site is not None:
+            out.append((line, site, None, ''))
+            continue
+        columns = '\t' in line
+        cells = [c.strip().strip('"') for c in re.split('\t' if columns else '[,;]', line)]
+        date, unread, sites, others = None, '', [], []
+        for cell in filter(None, cells):
+            site = find(cell)
+            if site is not None:
+                if site not in [s for _t, s in sites]:
+                    sites.append((cell, site))
+            elif LOOKS_LIKE_DATE.match(cell):
+                date = date or read_date(cell)
+                unread = '' if date else unread or cell
+            else:
+                others.append(cell)
+        out += [(t, s, date, unread) for t, s in sites]
+        if others and not (columns and sites):       # other columns are not sites
+            out += [(t, None, date, unread) for t in (others[:1] if columns else others)]
+    return out
+
+
+class PasteList(QDialog):
+    """The list on top, what will happen with it below."""
+
+    def __init__(self, find, planned, day, limit, date_format, parent=None, radius=None):
+        """find(text) -> site or None. planned = {site name: date text}. A site is (layer id, feature id, name).
+        radius(site) -> metres of its circle."""
+        super().__init__(parent)
+        self.setWindowTitle('Add circles from a list')
+        self.find, self.planned, self.day = find, planned, day
+        self.limit, self.form, self.radius = limit, date_format, radius
+        self.new = []           # [(site, QDate)]
+        note = QLabel('Paste site names or BCF names, one per line or as columns from Excel. Write dates like '
+                      '%s. A line without a date gets %s.' % (date_format.upper(), day.toString(date_format)))
+        note.setWordWrap(True)
+        self.box = QPlainTextEdit()
+        self.box.setPlaceholderText('SITE A\t01-05-2027\nSITE B\t01-06-2027')
+        self.table = QTableWidget(0, 3)
+        self.table.setHorizontalHeaderLabels(['Site', 'Date', 'What happens'])
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.sum = QLabel()
+        self.sum.setWordWrap(True)
+        self.buttons = QDialogButtonBox()
+        self.add = self.buttons.addButton('Add circles', QDialogButtonBox.ButtonRole.AcceptRole)
+        self.buttons.addButton('Close', QDialogButtonBox.ButtonRole.RejectRole)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout = QVBoxLayout(self)
+        for w, stretch in ((note, 0), (self.box, 1), (self.table, 2), (self.sum, 0), (self.buttons, 0)):
+            layout.addWidget(w, stretch)
+        self.wait = QTimer(self)
+        self.wait.setSingleShot(True)
+        self.wait.setInterval(200)
+        self.wait.timeout.connect(self.preview)
+        self.box.textChanged.connect(self.wait.start)
+        self.resize(520, 520)
+        self.preview()
+
+    def accept(self):
+        self.preview()          # the last letters may still be waiting
+        if self.new:
+            super().accept()
+
+    def preview(self):
+        self.wait.stop()
+        text = self.box.toPlainText()
+        self.new, rows, seen, per_day = [], [], set(), {}
+        for day in self.planned.values():
+            per_day[day] = per_day.get(day, 0) + 1
+        added = {}
+        today = QDate.currentDate()
+        for given, site, date, unread in read_list(text, self.find):
+            date = date or self.day
+            when = date.toString(self.form)
+            if site is None:
+                rows.append((given, '', 'Not in the Sites layer', True))
+            elif site[2] in seen:
+                rows.append((site[2], '', 'Twice in the list, only the first counts', False))
+            elif site[2] in self.planned:
+                rows.append((site[2], self.planned[site[2]], 'Has a circle already, stays as it is', False))
+            elif unread:
+                rows.append((site[2], unread, 'Date not understood, use ' + self.form.upper(), True))
+            else:
+                self.new.append((site, date))
+                added[when] = added.get(when, 0) + 1
+                rows.append((site[2], when + date.toString(' (ddd)'),
+                             'New circle' + (', %d m' % self.radius(site) if self.radius else '') + (', the date has passed' if date < today else ''), False))
+            if site is not None:
+                seen.add(site[2])
+        self.table.setRowCount(len(rows))
+        for i, (name, when, what, wrong) in enumerate(rows):
+            for c, t in enumerate((name, when, what)):
+                item = QTableWidgetItem(t)
+                if wrong:
+                    item.setForeground(QColor('#e53935'))
+                self.table.setItem(i, c, item)
+        self.table.resizeColumnsToContents()
+        parts = []
+        full = ['%s: %d sites' % (d, n + per_day.get(d, 0)) for d, n in added.items()
+                if self.limit and n + per_day.get(d, 0) > self.limit]
+        if full:
+            parts.append('More than %d sites a day: %s.' % (self.limit, ', '.join(full[:4]) + (' ...' if len(full) > 4 else '')))
+        if len([x for x in text.splitlines() if x.strip()]) > MOST:
+            parts.append('Only the first %d lines are read.' % MOST)
+        self.sum.setText(' '.join(parts))
+        self.sum.setVisible(bool(parts))
+        n = len(self.new)
+        self.add.setText('Add circles' if not n else 'Add 1 circle' if n == 1 else 'Add %d circles' % n)
+        self.add.setEnabled(n > 0)

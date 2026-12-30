@@ -215,9 +215,10 @@ class History:
             cells = [c for c in cells if c["cell"] not in inside]
         unclear = [c["coverage"] for c in cells if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
         codes, drops = {}, {}
-        for c in cells:
+        for c in every:                       # a site with indoor cells only has a territory too
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
+        for c in cells:
             if c.get("drop") is not None:
                 drops[key(c["bcf"])] = drops.get(key(c["bcf"]), 0) + c["drop"]
         sites = self._sum_up(cells)

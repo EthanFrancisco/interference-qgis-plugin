@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 (2026-12-30)
+
+### Added
+- **The radius follows the territory.** Choosing T1, T2 or T5 sets the radius on the *Sites* page to 1500 m, and T3 or T4 to 500 m. Under All it says *By territory*: each site gets the radius of its own territory, or 1500 m when no run has saved one. The suggestions of *Plan my week*, the site card, *Plan this source* and *Add from a list* use the same radius, and the list shows it before anything is added. You can still type another radius, which counts until you choose another territory. Circles that exist keep their radius.
+- **Safety copy of the schedule.** Visit states and notes were kept only in the QGIS project, so they were gone when QGIS stopped before a save, or when a circle was deleted. Each change now also goes to `<project>_schedule_copy.json` beside the project. When it has more than the project, a button above the schedule says so. *Edit > Bring back circles* shows the difference and brings back what you tick, also circles that were deleted in the last year, and all circles when `site_circles.gpkg` is damaged.
+- **Add circles from a list** (*Sites > Add from a list*). Paste site names or BCF names, or columns from Excel with a date. Before anything is added you see what will happen with each line: new, has a circle already, not in the Sites layer, or a date that is not understood.
+
+### Changed
+- *Plan my week* suggests a site only when it lies outside every circle, measured with the radius that circle really has. A card that has a day keeps its radius until it is saved.
+- The territory of sites that have only indoor cells is saved too, from the next wedge run.
+
+### Fixed
+- The question at *Delete* said that the data of a circle stays in the file. That was true for its place, not for its visit state and note.
+- After opening the same project again, the schedule could show the circles as they were before for up to 10 seconds.
+
 ## 1.6.0 (2026-12-30)
 
 Makes the plugin ready for more computers and more kinds of files, before it is shared with the whole team.

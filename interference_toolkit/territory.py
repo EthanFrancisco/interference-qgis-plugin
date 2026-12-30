@@ -7,6 +7,8 @@ import functools
 import re
 
 CHOICES = ("T1", "T2", "T3", "T4", "T5")
+RADIUS_M = {"T1": 1500, "T2": 1500, "T3": 500, "T4": 500, "T5": 1500}      # of a new site circle
+OTHER_RADIUS_M = 1500                         # for a site of which the territory is not known
 FIELD = "territory_code"                      # in the layers: " T1 " or, for a source with sites in two, " T1 T2 "
 CODES = "interference_toolkit_territories"    # layer property: every code that its rows have
 
@@ -69,6 +71,13 @@ class Territory:
     def sites(self):
         """{site key: code} from the saved runs."""
         return self.history.territories()
+
+    def radius(self, *sites):
+        """The radius of a new circle, from the first of these sites whose territory is known."""
+        from .history import key
+        codes = self.sites()
+        code = next((codes[key(s)] for s in sites if key(s) in codes), "")
+        return RADIUS_M.get(code, OTHER_RADIUS_M)
 
     def known(self):
         sites = self.sites()

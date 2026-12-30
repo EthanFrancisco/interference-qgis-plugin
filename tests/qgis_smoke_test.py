@@ -181,6 +181,25 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     SL.add_to_map(spots,'2027WK01',OUT,'terr'); SL.save_facts({'week':'2027WK01','found':2}); n=[]
     for x in ('T2','T3','T4','All'): press(x); n.append(len(sf.page.found)); x=='T4' and ok('empty territory is explained','in T4' in sf.page.status.text(),sf.page.status.text())
     ok('a source shows in every territory it touches',n==[2,1,0,2],n)
+    # the radius of a circle follows the territory
+    from interference_toolkit.tools.site_circles import site_circles as M
+    from interference_toolkit.tools.site_circles import paste as L_
+    from interference_toolkit.tools.week_plan import planner as PL
+    P.clear(); s,r=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')
+    f={int(x['id']):x for x in s.getFeatures()}; n=[]
+    for x in ('T1','T2','T3','T4','T5','All'): press(x); n.append(c.radius.value())
+    ok('radius of each territory',n==[1500,1500,500,500,1500,0] and c.radius.text()=='By territory',(n,c.radius.text())); shot(T.panel,'radius_all')
+    size=lambda name:[M.circle_state(l)['radius'] for l in M.circle_layers() if M.circle_info(l)[0]==name]; near=lambda got,m:len(got)==1 and abs(got[0]-m)<=2
+    c.do_add(s,f[1]); c.do_add(s,f[13]); ok('All: each site has the radius of its territory',near(size('SITE001'),1500) and near(size('SITE013'),500) and '500 m' in c.status.text(),(size('SITE001'),size('SITE013'),c.status.text()))
+    c.do_add(s,f[26]); ok('no territory: 1500 m',near(size('SITE026'),1500),size('SITE026')); ok('site card uses it too',[sc.site_info('BCF%03d'%i)['radius'] for i in (1,13,19,26)]==[1500,500,500,1500])
+    press('T3'); c.radius.setValue(800); T.territory_changed(); pump(.3); c.do_add(s,f[14]); ok('a typed radius counts',near(size('SITE014'),800) and near(size('SITE013'),500),size('SITE014')); shot(T.panel,'radius_t3')
+    press('All'); c.radius.setValue(700); ok('also under All',sc.site_info('BCF013')['radius']==700); c.radius.setValue(0)
+    d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),5,M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)
+    keep=c.ask_list; c.ask_list=lambda:d.new; c.add_list(); c.ask_list=keep; pump(.5); ok('the list uses it',near(size('SITE002'),1500) and near(size('SITE020'),500),(size('SITE002'),size('SITE020')))
+    sc.plan_spot('Spot A',QgsPointXY(120.7,16.2),['BCF019']); ok('a source uses the territory of its sites',near(size('Spot A'),500),size('Spot A'))
+    b=wp.board; wp.open(); pump(1.5); b.refresh(); pump(.3); free={x['bcf']:x['radius'] for x in b.pool}; ok('suggestions have the radius of their territory',free['BCF003']==1500 and free['BCF016']==500,free)
+    i=next(k for k,x in b.cards.items() if x['draft'] and x['bcf'] in ('BCF%03d'%j for j in range(12,24))); name=b.cards[i]['name']; b.move([i],b.columns[7].day); press('T1'); b.save(); pump(1); ok('a planned card keeps its radius',near(size(name),500),(name,size(name))); press('All'); b.hide()
+    two=lambda a,b_,used=():len(PL.shortlist([dict(score=2,at=(16,120),radius=a),dict(score=1,at=(16.009,120),radius=b_)],used,9)); ok('no centre inside another circle',(two(500,500),two(1500,500),two(500,1500),two(500,500,[(16.004,120,1.5)]))==(2,1,1,0))
 def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
     """What the mouse does: right-click menus, a click on the map with the circle tool, and the wedge diagram."""
     from qgis.PyQt.QtCore import QEvent,QPoint,QPointF
@@ -305,6 +324,68 @@ def overdue_test(T,sc,P):
     keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('',False)); c.overdue_btn.click(); ok('cancel moves nothing',len(c.overdue)==2 and M.circle_info(of('LATE0'))[1]==text(-9))
     QInputDialog.getText=staticmethod(lambda *x,**k:(text(1),True)); c.overdue_btn.click(); pump(.5); QInputDialog.getText=keep
     ok('overdue circles get the new date',[M.circle_info(of('LATE%d'%i))[1] for i in range(5)]==[text(1),text(1),text(-1),text(0),text(3)] and not c.overdue_btn.isVisibleTo(c),[M.circle_info(l) for l in M.circle_layers()])
+def copy_test(T,sc,P):
+    """The safety copy brings back circles after a crash, a delete and a damaged file."""
+    from interference_toolkit.tools.site_circles import site_circles as M, safety as S
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
+    pump(.1); gone={k:v['removed'] for k,v in S.read(S.copy_path()).items() if k.startswith('LATE')}; os.remove(S.copy_path()); c.make_circle('LATE0',QgsPointXY(121,17),QDate.currentDate()); P.removeMapLayers([l.id() for l in M.circle_layers()]); c.refresh_schedule()
+    ok('deleted circles are not reported',len(gone)==5 and all(gone.values()) and not c.lost_btn.isVisibleTo(c) and S.read(S.copy_path())['LATE0']['removed']!='',(gone,c.lost_btn.text()))
+    of=lambda n:next((l for l in M.circle_layers() if M.circle_info(l)[0]==n),None); day=QDate.currentDate().addDays(2); text=day.toString(M.DATE_FORMAT); ask=c.ask_back; sel=c.selected_circles
+    for i in range(3): c.make_circle('KEEP%d'%i,QgsPointXY(122+i*.1,17),day,1500)
+    P.write(); c.selected_circles=lambda:[of('KEEP0')]; c.set_visit('Visited')
+    keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('Booster off',True)); c.edit_note(); QInputDialog.getText=keep; c.selected_circles=sel
+    file=P.fileName(); P.setDirty(False); P.read(file); pump(1); c.refresh_schedule()      # QGIS stopped before the project was saved
+    ok('closing is not deleting',not any(S.read(S.copy_path())['KEEP%d'%i]['removed'] for i in range(3)) and not c.gone)
+    ok('lost visit is reported',of('KEEP0').customProperty('visit_status')!='Visited' and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('1 circle differs'),c.lost_btn.text()); shot(T.panel,'lost')
+    seen=[]
+    def tick(names):
+        def answer(found):
+            d=S.BringBack(found,iface.mainWindow()); seen.append({x[0]:x[2] for x in found}); d.show(); pump(.2); shot(d,'bring_back'); pre=[s for s,_ in d.ticked()]; d.close()
+            return [(x[0],x[1]) for x in found if x[0] in (pre if names is None else names)],False
+        return answer
+    c.ask_back=tick(None); c.lost_btn.click(); pump(.5); q=of('KEEP0')
+    ok('visit and note come back',(q.customProperty('visit_status'),q.customProperty('visit_note'))==('Visited','Booster off') and not c.lost_btn.isVisibleTo(c) and 'LATE0' in seen[0] and 'Brought back 1 of 1' in c.status.text(),(seen,c.status.text()))
+    P.removeMapLayer(of('KEEP0').id()); c.ask_back=tick(['KEEP0']); c.bring_back(); pump(.5); q=of('KEEP0'); s=M.circle_state(q) if q else {}
+    ok('a deleted circle comes back',q is not None and s['visit']=='Visited' and s['note']=='Booster off' and s['date']==text and abs(s['radius']-1500)<=2 and abs(s['lon']-122)<1e-4 and abs(s['lat']-17)<1e-4 and seen[-1]['KEEP0'].startswith('Removed'),s)
+    # the file of the circles is damaged while the project is closed
+    P.write(); path=M.circles_file(); P.clear(); pump(.5); data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100)); [os.remove(path+x) for x in ('-wal','-shm') if os.path.exists(path+x)]
+    from qgis.PyQt.QtWidgets import QPushButton
+    def reopen(answer):              # QGIS asks what to do with layers it cannot open
+        pressed=[]
+        def press():
+            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if answer in x.text().replace('&','') or isinstance(w,QMessageBox) and x.text().replace('&','') in ('Yes','OK')] if w else []
+            if b: pressed.append(b[0].text()); QTimer.singleShot(0,b[0].click)
+        t=QTimer(); t.timeout.connect(press); t.start(200); P.setDirty(False); P.read(file); pump(1); t.stop(); c.refresh_schedule(); pump(.3); return pressed
+    p0=reopen('Remove'); ok('removed by QGIS is not deleted',bool(p0) and not M.circle_layers() and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(p0,c.lost_btn.text()))
+    p1=reopen('Keep'); ok('damaged file is reported',len(M.circle_layers())==3 and S.is_damaged(path) and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(S.is_damaged(path),c.lost_btn.text(),c.status.text()))
+    import sqlite3
+    def says(text):
+        real=S.sqlite3.connect
+        def fail(*x,**k): raise sqlite3.OperationalError(text)
+        S.sqlite3.connect=fail
+        try: return S.is_damaged(path)
+        finally: S.sqlite3.connect=real
+    ok('busy is not damaged',[says(x) for x in ('disk I/O error','database is locked','unable to open database file')]==[True,False,False])
+    c.ask_back=tick(None); c.lost_btn.click(); pump(.5); st=M.circle_states(M.circle_layers())
+    ok('circles come back in a new file',set(st[0])=={'KEEP0','KEEP1','KEEP2'} and not st[1] and st[0]['KEEP0']['note']=='Booster off' and M.circles_file()!=path and os.path.exists(M.circles_file()) and not c.lost_btn.isVisibleTo(c),(st,M.circles_file(),c.status.text()))
+    of('KEEP1').setCustomProperty('visit_note','from elsewhere'); c.refresh_schedule(); c.ask_back=lambda found:([],True); c.lost_btn.click(); c.refresh_schedule(); ok('the project can stay as it is',not c.lost_btn.isVisibleTo(c) and of('KEEP1').customProperty('visit_note')=='from elsewhere' and S.read(S.copy_path())['KEEP1']['note']=='from elsewhere')
+    open(S.copy_path(),'w').write('{half'); c.refresh_schedule(); ok('a damaged copy starts again',set(S.read(S.copy_path()))=={'KEEP0','KEEP1','KEEP2'} and os.path.exists(S.copy_path()+'.damaged')); c.ask_back=ask
+def list_test(T,sc,P):
+    """A pasted list becomes circles, after a preview."""
+    from interference_toolkit.tools.site_circles import site_circles as M, paste as L_
+    c=sc.panel; T.panel.go('site_circles'); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
+    lyr=QgsVectorLayer('Point?crs=EPSG:4326&field='+M.NAME_FIELD+':string(0)&field=BCF Name:string(0)','pasted sites','memory'); fs=[]
+    for i in range(8): f=QgsFeature(lyr.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120.5+i*.05,16+i*.01))); f.setAttributes(['TOWN, NORTH %d'%i if i==2 else 'TOWN %d'%i,'PBCF_%d'%i]); fs.append(f)
+    lyr.dataProvider().addFeatures(fs); P.addMapLayer(lyr); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+lyr.id())); ok('sites layer for the list',M.get_click_layers()==[lyr]); idx=M.site_index(lyr); keys=[k for k in idx.by_bcf if k][:8]; names=[idx.names[idx.by_bcf[k][0]][1] for k in keys]; ok('sites to paste',len(set(names))==8 and all(names),(names,keys))
+    c.make_circle(names[0],QgsPointXY(120.5,16),QDate(2027,1,4))
+    text='Site Name\tDate\tRemark\n%s\t01/05/2027\tbooster\n%s\t2027-01-06\tx\n%s\t15/31/2027\n%s, %s; NOWHERE\n%s\n%s'%(names[1],keys[2],names[3],names[4],names[5].lower(),names[1],names[0])
+    planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),2,M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
+    d.show(); d.box.setPlainText(text); pump(.5); shot(d,'paste'); got=[tuple(d.table.item(i,k).text() for k in range(3)) for i in range(d.table.rowCount())]
+    ok('list is read',[(x[0][2],x[1].toString('yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
+    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['Not in the Sites layer','New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and '01-04-2027: 3 sites' in d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
+    new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
+    place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
+    ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -473,6 +554,8 @@ def main():
     territory_test(T,sc,cw,sf,wm,wp,P,win)
     picks_test(T,sg,cw,sf,wm,win,s,r,P)
     overdue_test(T,sc,P)
+    list_test(T,sc,P)
+    copy_test(T,sc,P)
     ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

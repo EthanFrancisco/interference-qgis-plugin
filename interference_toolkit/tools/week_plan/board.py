@@ -310,7 +310,7 @@ class Board(QDockWidget):
             shape = sc.circle_shape(layer)
             centre = shape.centroid().asPoint()
             names.add(name)
-            self.places.append((centre.y(), centre.x()))
+            self.places.append((centre.y(), centre.x(), shape.boundingBox().height() / 2 * 111.32))
             day = sc.day_key(text)
             if day in stops:
                 known = self.records.get(layer.id())
@@ -347,21 +347,24 @@ class Board(QDockWidget):
 
     def candidates(self, names):
         """The worst interfered sites that no circle covers yet, best first."""
-        radius = self.host.tool("site_circles").panel.radius.value()
+        panel = self.host.tool("site_circles").panel
+        radius = panel.radius.value()         # 0 = each site has the radius of its territory
         if self.pool is None or radius != self.radius:
             self.pool, self.radius = self.read_pool(), radius
             self.records = {k: v for k, v in self.records.items() if not k.startswith("draft:")}
-        taken = self.places + [self.cards[i]["at"] for i in self.drafts if i in self.cards]
-        out = planner.shortlist([c for c in self.pool if c["name"] not in names], taken, radius / 1000.0, SHOWN)
+            for c in self.pool:
+                c["radius"] = panel.radius_for(*([c["bcf"]] if c["bcf"] else c["sites"]))
+        taken = self.places + [(*self.cards[i]["at"], self.cards[i]["radius"] / 1000.0) for i in self.drafts if i in self.cards]
+        out = planner.shortlist([c for c in self.pool if c["name"] not in names], taken, SHOWN)
         cards = []
         for c in out:
             record = self.records.get("draft:" + c["name"])
             if record is None:
-                shape = QgsGeometry.fromPolygonXY([sc.circle_ring(c["place"], radius)])
+                shape = QgsGeometry.fromPolygonXY([sc.circle_ring(c["place"], c["radius"])])
                 record = self.records["draft:" + c["name"]] = sc.make_record(None, c["name"], "", shape, sc.WGS, self.context)
                 record["center"] = c["place"]
             text = "%s, %d src, %s" % (c["text"], len(record["src_keys"]), c["more"])
-            cards.append(self.card(record, text=text, **{k: c[k] for k in ("title", "color", "score", "bcf", "at")}))
+            cards.append(self.card(record, text=text, **{k: c[k] for k in ("title", "color", "score", "bcf", "at", "radius")}))
         return cards
 
     def read_pool(self):
@@ -387,7 +390,7 @@ class Board(QDockWidget):
                         "title": name})
         for s in finder.page.sources() if finder is not None else []:
             if s["rating"] in RATING:
-                out.append({"name": finder.page.spot_name(s), "bcf": "", "place": s["place"],
+                out.append({"name": finder.page.spot_name(s), "bcf": "", "sites": s["sites"], "place": s["place"],
                             "at": (s["place"].y(), s["place"].x()), "score": s["cells"] * RATING[s["rating"]], "color": SOURCE,
                             "title": "Source %d" % s["rank"], "text": "%d cells" % s["cells"], "more": s["rating"]})
         return out
@@ -507,7 +510,8 @@ class Board(QDockWidget):
             with sc.QuietMap():
                 for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
                     c = self.cards.get(i)
-                    if c is None or not panel.make_circle(c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd")):
+                    if c is None or not panel.make_circle(
+                            c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd"), c["radius"]):
                         break                 # make_circle has said why
                     self.drafts.pop(i, None)
                     saved += 1

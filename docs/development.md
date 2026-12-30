@@ -8,6 +8,8 @@
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
+| `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
+| `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/territory.py` | The territory choice, and how T1 to T5 are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
@@ -58,6 +60,8 @@ One code base runs on both. In new code:
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Write to `site_circles.gpkg` only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+
+Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
 
 ## Files of other people
 

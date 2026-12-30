@@ -14,7 +14,7 @@ from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
 from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar
 from qgis.PyQt.QtWidgets import QToolButton, QCalendarWidget
-from qgis.PyQt.QtWidgets import QDateEdit, QFileDialog, QFormLayout
+from qgis.PyQt.QtWidgets import QDateEdit, QDialog, QFileDialog, QFormLayout
 from qgis.PyQt.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QLineEdit
 from qgis.PyQt.QtWidgets import QMessageBox, QPushButton, QSpinBox
 from qgis.PyQt.QtWidgets import QTabWidget, QTableWidget, QTableWidgetItem
@@ -27,8 +27,10 @@ from qgis.utils import iface
 
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
+from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
+from . import paste, safety
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -57,7 +59,6 @@ SRC_COLS = [
 # was chosen. A source that is turned off disappears from it.
 SOURCES_LAYER = 'appsheet'
 
-DEFAULT_RADIUS_M = 1500
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'site_circles.gpkg'
@@ -542,6 +543,53 @@ def circle_ring(center, radius):
 
 def circle_shape(lyr):
     return QgsGeometry(read_circle(lyr)[1])
+
+
+def circle_state(lyr):
+    """What the safety copy keeps of a circle, or None when it can't be read."""
+    date_text, shape = read_circle(lyr)
+    if shape.isEmpty():
+        return None
+    center = shape.centroid().asPoint()
+    da = QgsDistanceArea()
+    da.setEllipsoid('WGS84')
+    edge = QgsPointXY(next(shape.vertices()))
+    visit = str(lyr.customProperty('visit_status') or 'Planned')
+    return {'date': date_text,
+            'visit': visit if visit in VISIT_STATES else 'Planned',
+            'logged': str(lyr.customProperty('visit_logged') or ''),
+            'note': str(lyr.customProperty('visit_note') or ''),
+            'lon': center.x(), 'lat': center.y(),
+            'radius': round(da.measureLine(center, edge))}
+
+
+def circle_states(layers):
+    """(site -> state, sites that can't be read)."""
+    states, unreadable = {}, set()
+    for lyr in layers:
+        site = str(lyr.customProperty('circle_site'))
+        state = circle_state(lyr)
+        if state is None:
+            unreadable.add(site)
+        else:
+            states[site] = state
+    return states, unreadable
+
+
+def circles_file():
+    """The file for the circles. After a damaged file it is a new one."""
+    project = QgsProject.instance()
+    name = project.readEntry(SC_SCOPE, 'circles_file', GPKG_NAME)[0]
+    return os.path.join(project.homePath(), name or GPKG_NAME)
+
+
+def new_circles_file():
+    base, n = GPKG_NAME[:-5], 2
+    home = QgsProject.instance().homePath()
+    while os.path.exists(os.path.join(home, '%s_%d.gpkg' % (base, n))):
+        n += 1
+    QgsProject.instance().writeEntry(SC_SCOPE, 'circles_file',
+                                     '%s_%d.gpkg' % (base, n))
 
 
 class QuietMap:
@@ -1223,10 +1271,18 @@ class SiteCirclesPanel(QWidget):
         cal.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.date_edit.setCalendarWidget(cal)
         self.radius = QSpinBox()
-        self.radius.setRange(100, 20000)
+        self.radius.setRange(0, 20000)
+        self.radius.setSpecialValueText('By territory')     # shown for 0
         self.radius.setSingleStep(100)
         self.radius.setSuffix(' m')
-        self.radius.setValue(DEFAULT_RADIUS_M)
+        self.radius.setToolTip(
+            'Radius of new circles. Choosing a territory above sets it: '
+            + ', '.join('%s %d m' % c for c in RADIUS_M.items())
+            + '.\nBy territory (the lowest value) gives each site the radius '
+            'of its own territory, and %d m when that is not known.\n'
+            'You can type another radius. Circles that exist keep theirs.' % OTHER_RADIUS_M)
+        self.radius_choice = None           # the territory that has set it
+        self.follow_territory()
         drow.addWidget(QLabel('Date'))
         drow.addWidget(self.date_edit, 1)
         drow.addWidget(QLabel('Radius'))
@@ -1252,7 +1308,11 @@ class SiteCirclesPanel(QWidget):
         self.btn_week.setToolTip('Open the board under the map: suggestions '
                                  'for each day, drag to adjust')
         self.btn_week.clicked.connect(self.open_board)
-        lay.addWidget(self.btn_week)
+        self.btn_list = QPushButton('Add from a list')
+        self.btn_list.setToolTip('Paste sites, with their dates if you like, '
+                                 'and add all their circles')
+        self.btn_list.clicked.connect(self.add_list)
+        lay.addLayout(row(self.btn_week, self.btn_list))
 
         self.status = QLabel()
         self.status.setWordWrap(True)
@@ -1335,6 +1395,8 @@ class SiteCirclesPanel(QWidget):
         self.act_note = self.make_action('Add note...', self.edit_note)
         self.act_date = self.make_action('Change date...', self.change_date)
         self.act_delete = self.make_action('Delete...', self.delete_circles)
+        self.act_back = self.make_action('Bring back circles...',
+                                         self.bring_back)
         self.act_route = self.make_action('Play route', self.play_route)
         self.act_route.setToolTip('Show the visiting order of the selected '
                                   'day on the map')
@@ -1360,6 +1422,8 @@ class SiteCirclesPanel(QWidget):
         edit_menu = QMenu(self)
         edit_menu.addAction(self.act_date)
         edit_menu.addAction(self.act_delete)
+        edit_menu.addSeparator()
+        edit_menu.addAction(self.act_back)
         edit_btn = QToolButton()
         edit_btn.setText('Edit')
         edit_btn.setMenu(edit_menu)
@@ -1371,6 +1435,7 @@ class SiteCirclesPanel(QWidget):
         cl.addWidget(bar)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)
+        self.gone = {}                  # circles that just left the project
         self.overdue = []               # circles whose day has passed without a visit
         self.overdue_btn = QPushButton()
         self.overdue_btn.setToolTip('Give all of them one new date. To move only '
@@ -1378,6 +1443,12 @@ class SiteCirclesPanel(QWidget):
         self.overdue_btn.clicked.connect(self.move_overdue)
         self.overdue_btn.hide()
         cl.addWidget(self.overdue_btn)
+        self.lost_btn = QPushButton()   # the safety copy has more than the project
+        self.lost_btn.setToolTip('For example after QGIS stopped before the '
+                                 'project was saved')
+        self.lost_btn.clicked.connect(self.bring_back)
+        self.lost_btn.hide()
+        cl.addWidget(self.lost_btn)
 
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(SCHED_HEADS)
@@ -1780,7 +1851,21 @@ class SiteCirclesPanel(QWidget):
                  % (len(ordered), len(keys), km, hrs))
         return flags + [total]
 
-    def do_add(self, layer, feat):
+    def follow_territory(self):
+        """Another territory was chosen: its radius. A radius that was typed
+        stays until then."""
+        choice = self.host.territory.choice
+        if choice != self.radius_choice:
+            self.radius_choice = choice
+            self.radius.setValue(RADIUS_M.get(choice, 0))
+
+    def radius_for(self, *sites):
+        """The radius of a new circle for a site (its BCF name)."""
+        typed = self.radius.value()
+        return max(100, typed) if typed else self.host.territory.radius(*sites)
+
+    def do_add(self, layer, feat, sites=()):
+        """sites: BCF names that say the territory of a place without one."""
         project = QgsProject.instance()
         name = name_of(feat)
 
@@ -1791,7 +1876,8 @@ class SiteCirclesPanel(QWidget):
 
         date = self.date_edit.date()
         text = date.toString(DATE_FORMAT)
-        radius = self.radius.value()
+        header, pos = SITE_COLS[0]
+        radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
         center = wgs_point(layer, feat)
         ring = circle_ring(center, radius)
@@ -1829,8 +1915,93 @@ class SiteCirclesPanel(QWidget):
         if quiet:
             note = '. Overlaps ' + str(quiet) + ' other circle(s), '
             note += 'no sources in the overlap'
-        self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+        self.status.setText('Added: %s (%s, %d m)%s' % (name, text, radius, note))
         self.show_card(layer, feat)
+
+    # ---- adding circles from a pasted list ----
+
+    def site_finder(self):
+        """find(text) -> (layer id, feature id, site name) or None."""
+        books = []
+        for lyr in get_click_layers():
+            index = site_index(lyr)
+            names = {}
+            for name, fid in index.by_name.items():
+                names.setdefault(norm(name), fid)
+            books.append((lyr.id(), index, names))
+
+        def find(text):
+            key = norm(text)
+            for lid, index, names in books if key else ():
+                fid = index.by_bcf[key][0] if key in index.by_bcf else names.get(key)
+                if fid is not None and index.names[fid][1]:
+                    return lid, fid, index.names[fid][1]
+            return None
+        return find
+
+    def list_radius(self, site):
+        """The radius for a (layer id, feature id, name) of the pasted list."""
+        lyr = QgsProject.instance().mapLayer(site[0])
+        names = site_index(lyr).names.get(site[1]) if lyr is not None else None
+        return self.radius_for(names[0] if names else '')
+
+    def ask_list(self):
+        planned = dict(circle_info(c) for c in circle_layers())
+        dialog = paste.PasteList(self.site_finder(), planned, self.date_edit.date(),
+                                 MAX_SITES_PER_DAY, DATE_FORMAT, iface.mainWindow(),
+                                 self.list_radius)
+        return dialog.new if dialog.exec() == QDialog.DialogCode.Accepted else []
+
+    def add_list(self, *args):
+        if not QgsProject.instance().homePath():
+            QMessageBox.warning(None, 'Site circle',
+                                'Save your QGIS project first.')
+            return
+        if not get_click_layers():
+            self.setup_box.setCollapsed(False)
+            self.status.setText('Choose your Sites layer in Setup first.')
+            return
+        new = self.ask_list()
+        if not new:
+            return
+        wanted = {}
+        for (lid, fid, _name), _date in new:
+            wanted.setdefault(lid, []).append(fid)
+        rows = {}
+        for lid, ids in wanted.items():
+            lyr = QgsProject.instance().mapLayer(lid)
+            for f in get_rows(lyr, ids) if lyr is not None else ():
+                if f.hasGeometry():
+                    rows[(lid, f.id())] = wgs_point(lyr, f)
+        done, stopped = 0, False
+        self.many = True        # one refresh at the end
+        self.busy_start(len(new), 'Adding circles...')
+        try:
+            with QuietMap():
+                for (lid, fid, name), date in new:
+                    self.busy_step()
+                    place = rows.get((lid, fid))
+                    if place is None:
+                        continue
+                    if not self.make_circle(name, place, date,
+                                            self.list_radius((lid, fid, name))):
+                        break
+                    done += 1
+        except Cancelled:
+            stopped = True
+        finally:
+            self.many = False
+            self.busy_end()
+        self.sched_dirty = True
+        self.tabs.setCurrentIndex(2)
+        if self.sched_dirty:
+            self.refresh_schedule()
+        text = 'Added %d of %d circle(s)' % (done, len(new))
+        if stopped:
+            text += ', then stopped'
+        elif done < len(new):
+            text += '. The others have no place in the Sites layer or could not be saved'
+        self.status.setText(text + '. Save the project to keep them.')
 
     def make_circle(self, name, center, date, radius=None):
         """Save a circle and put it in the schedule, without questions."""
@@ -1840,7 +2011,7 @@ class SiteCirclesPanel(QWidget):
     def write_circle(self, name, center, date, radius):
         project = QgsProject.instance()
         text = date.toString(DATE_FORMAT)
-        ring = circle_ring(center, radius or self.radius.value())
+        ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
         uri = 'Polygon?crs=EPSG:4326'
         uri = uri + '&field=site:string(0)'
@@ -1862,7 +2033,7 @@ class SiteCirclesPanel(QWidget):
                 if val:
                     keep[prop] = val
 
-        path = os.path.join(project.homePath(), GPKG_NAME)
+        path = circles_file()
         table = circle_table(name)
         writer = QgsVectorFileWriter
         opts = writer.SaveVectorOptions()
@@ -1892,6 +2063,7 @@ class SiteCirclesPanel(QWidget):
         file_circle(circle, date)
         cleanup_groups()
         update_circle_colors()
+        self.copy_circles([circle])
 
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
@@ -2072,6 +2244,9 @@ class SiteCirclesPanel(QWidget):
             recs = []
             for clyr in circles:
                 site, dt = circle_info(clyr)
+                if circle_shape(clyr).isEmpty():     # its file is damaged or gone
+                    self.busy_step()
+                    continue
                 recs.append(make_record(clyr, site, dt, circle_shape(clyr),
                                         clyr.crs(), ctx))
                 self.busy_step()
@@ -2101,6 +2276,7 @@ class SiteCirclesPanel(QWidget):
         finally:
             self.busy_end()
         self.render_schedule()
+        self.check_copy(circles)
         board = self.host.tool('week_plan')
         if board is not None:
             board.week_saved()
@@ -2389,10 +2565,113 @@ class SiteCirclesPanel(QWidget):
                     forget_circle(lyr.id())
                 file_circle(lyr, date)
             cleanup_groups()
+        self.copy_circles(layers)
         self.expanded.add('w|' + week_of(text))
         self.expanded.add('d|' + text)
         self.sched_dirty = True
         QgsProject.instance().setDirty(True)
+
+    # ---- the safety copy ----
+
+    def copy_circles(self, layers, only_new=False):
+        self.note_gone()
+        problem = safety.record(circle_states(layers)[0], only_new=only_new)
+        if problem:
+            self.status.setText('No safety copy of the schedule: ' + problem)
+
+    def circles_leave(self, ids):
+        """Circles that are deleted, here or in the Layers panel. When the
+        project closes they leave too, and that is not deleting. QGIS says
+        "cleared" right after that, so wait a moment before writing it down."""
+        project = QgsProject.instance()
+        layers = [project.mapLayer(i) for i in ids]
+        layers = [x for x in layers if x is not None
+                  and x.customProperty('circle_site')]
+        # circles of a damaged file are left as they are in the copy: QGIS
+        # offers to remove such layers, and then they have to come back
+        states = circle_states(layers)[0]
+        if states:
+            self.gone.update(states)
+            QTimer.singleShot(0, self.note_gone)
+
+    def note_gone(self):
+        gone, self.gone = self.gone, {}
+        safety.record(gone, removed=True)
+
+    def project_closed(self):
+        self.gone = {}
+        READ.clear()        # the same project has the same layer ids again
+
+    def check_copy(self, circles):
+        """Add circles that the copy does not have yet, and say what is lost."""
+        self.copy_circles(circles, only_new=True)
+        n = sum(1 for x in safety.differences(*circle_states(circles)) if x[3])
+        self.lost_btn.setText(
+            ('1 circle differs' if n == 1 else str(n) + ' circles differ')
+            + ' from the safety copy. Compare...')
+        self.lost_btn.setVisible(n > 0)
+
+    def ask_back(self, found):
+        dialog = safety.BringBack(found, iface.mainWindow())
+        done = dialog.exec() == QDialog.DialogCode.Accepted
+        return dialog.ticked() if done else [], dialog.keep
+
+    def bring_back(self, *args):
+        self.note_gone()
+        circles = circle_layers()
+        states, unreadable = circle_states(circles)
+        found = safety.differences(states, unreadable)
+        ticked, keep = self.ask_back(found)
+        if keep:
+            gone = {site: kept for site, kept, _why, lost in found
+                    if lost and site not in states}
+            problem = (safety.record(gone, removed=True)
+                       or safety.record({x[0]: states[x[0]] for x in found
+                                         if x[0] in states}))
+            if problem:
+                self.status.setText('No safety copy of the schedule: ' + problem)
+            else:
+                self.lost_btn.hide()
+            return
+        if not ticked:
+            return
+        damaged = safety.is_damaged(circles_file())
+        if damaged:
+            new_circles_file()
+        done = 0
+        with QuietMap():
+            for site, kept in ticked:
+                if self.put_back(site, kept, site in states and not damaged):
+                    done += 1
+        self.refresh_schedule()
+        self.status.setText('Brought back %d of %d circle(s). Save the project '
+                            'to keep them.' % (done, len(ticked)))
+
+    def put_back(self, site, kept, readable):
+        """Make the circle of this site as it is in the copy."""
+        date = QDate.fromString(str(kept.get('date', '')), DATE_FORMAT)
+        try:
+            center = QgsPointXY(float(kept['lon']), float(kept['lat']))
+            radius = float(kept['radius'])
+        except (KeyError, TypeError, ValueError):
+            return False
+        if not date.isValid():
+            return False
+        layers = [x for x in circle_layers()
+                  if str(x.customProperty('circle_site')) == site]
+        if readable:
+            self.move_circles(layers, date)
+        elif not self.make_circle(site, center, date, radius):
+            return False
+        layers = [x for x in circle_layers()
+                  if str(x.customProperty('circle_site')) == site]
+        for lyr in layers:
+            lyr.setCustomProperty('visit_status', kept.get('visit', 'Planned'))
+            lyr.setCustomProperty('visit_logged', kept.get('logged', ''))
+            lyr.setCustomProperty('visit_note', kept.get('note', ''))
+        self.copy_circles(layers)
+        QgsProject.instance().setDirty(True)
+        return True
 
     def delete_circles(self):
         layers = self.selected_circles()
@@ -2401,7 +2680,7 @@ class SiteCirclesPanel(QWidget):
                                 'Schedule tab first.')
             return
         msg = ('Remove ' + str(len(layers)) + ' circle layer(s) from the '
-               'project?\n(The saved data stays in ' + GPKG_NAME + '.)')
+               'project?\nEdit > Bring back circles can undo this.')
         answer = QMessageBox.question(
             None, 'Delete circles', msg,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
@@ -2428,6 +2707,7 @@ class SiteCirclesPanel(QWidget):
                 lyr.setCustomProperty('visit_logged', '')
             else:
                 lyr.setCustomProperty('visit_logged', stamp)
+        self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
         self.refresh_schedule()
         self.status.setText(str(len(layers)) + ' circle(s) marked '
@@ -2473,6 +2753,7 @@ class SiteCirclesPanel(QWidget):
             return
         for lyr in layers:
             lyr.setCustomProperty('visit_note', text)
+        self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
         self.refresh_schedule()
 
@@ -2652,6 +2933,8 @@ class SiteCirclesTool:
         self._connect(iface.mapCanvas().layersChanged, queue_color_update)
         self._connect(project.readProject, queue_color_update)
         self._connect(project.readProject, panel.restore_choices)
+        self._connect(project.layersWillBeRemoved, panel.circles_leave)
+        self._connect(project.cleared, panel.project_closed)
         panel.restore_choices()
         queue_color_update()
 
@@ -2719,7 +3002,7 @@ class SiteCirclesTool:
         geom.transform(QgsCoordinateTransform(
             lyr.crs(), WGS, QgsProject.instance()))
         place = geom.centroid().asPoint()
-        radius = self.panel.radius.value()
+        radius = self.panel.radius_for(bcf)
         shape = QgsGeometry.fromPolygonXY([circle_ring(place, radius)])
         sources = 0
         for src in get_source_layers(get_click_layers()):
@@ -2732,8 +3015,8 @@ class SiteCirclesTool:
         return {'name': name, 'place': place, 'sources': sources,
                 'radius': radius, 'plan': plan}
 
-    def plan_spot(self, name, place):
-        """Add a circle around a place that is not a site."""
+    def plan_spot(self, name, place, sites=()):
+        """Add a circle around a place that is not a site. sites = BCF names near it."""
         self.host.panel.open('site_circles')
         spot = QgsVectorLayer('Point?crs=EPSG:4326', 'spot', 'memory')
         spot.dataProvider().addAttributes([QgsField(NAME_FIELD, QVariant.String)])
@@ -2741,7 +3024,7 @@ class SiteCirclesTool:
         feat = QgsFeature(spot.fields())
         feat.setGeometry(QgsGeometry.fromPointXY(place))
         feat.setAttributes([name])
-        self.panel.do_add(spot, feat)
+        self.panel.do_add(spot, feat, sites)
         self.panel.tabs.setCurrentIndex(2)
 
     def find_sites(self, bcf_names):
@@ -2814,6 +3097,7 @@ class SiteCirclesTool:
 
     def territory_changed(self):
         """The interference layer shows other sites now, so the schedule counts other cells."""
+        self.panel.follow_territory()
         self.panel.sched_dirty = True
         if self.panel.isVisible() and self.panel.tabs.currentIndex() == 2:
             self.panel.refresh_schedule()

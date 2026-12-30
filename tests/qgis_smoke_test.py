@@ -464,11 +464,14 @@ def roads_test(T,sc,wp,P,Mo):
     def wait():
         t=time.time()
         while (c.drives.task or c.drives.setup) is not None and time.time()-t<60: pump(.05)
+    def closed():                                       # Windows does not remove a file that a task still reads
+        t=time.time(); pump(.3)
+        while (c.drives.held_task or c.drives.held_wanted or c.drives.pair_task or c.drives.wanted) and time.time()-t<60: pump(.05)
     from interference_toolkit.tools.site_circles import drive as DR,roads as RO
     ok('the installed plugin is tested',os.path.normcase(os.path.abspath(OUT)) in os.path.normcase(os.path.abspath(DR.__file__)),DR.__file__)
     if os.environ.get('T_ROADS')=='1':                 # the ZIP with roads inside
         ok('the roads came with the plugin',c.drives.ready() and not os.path.exists(DR.PACKED) and RO.check(c.drives.path).get('release','')>'2026',c.drives.path); t=time.time(); r=RO.Roads(c.drives.path); far=r.route([(120.984,14.599),(120.593,16.412)])[0]; r.close(); ok('a real route',far['road'] and 220<far['km']<280,(far['km'],far['hours'],time.time()-t))
-        os.remove(c.drives.path); c.drives.pairs=None; c.drives.wanted.clear(); c.drives.known.clear()
+        closed(); os.remove(c.drives.path); c.drives.pairs=None; c.drives.wanted.clear(); c.drives.known.clear()
     for i,(x,y) in enumerate(((120.42,16.0),(120.5,16.07),(120.58,16.02))): c.make_circle('DRIVE%d'%i,QgsPointXY(x,y),day,500)
     c.refresh_schedule(); sel=c.selected_circles; c.selected_circles=lambda:M.circle_layers()[:1]
     c.play_route(); e=Mo._item.effects[-1][1]; ok('straight without roads',not c.drives.ready() and all(len(q)==1 and len(q[0][0])==2 for q in e.legs) and 'Add roads' in c.status.text(),c.status.text())
@@ -497,14 +500,15 @@ def roads_test(T,sc,wp,P,Mo):
     while (c.drives.held_task is not None or c.drives.held_wanted) and time.time()-t<20: pump(.05)
     pump(.3); ok('the board says how much road is inside','km inside' in b.heads[1].text() and 'public road' in b.heads[1].toolTip(),(b.heads[1].text(),b.heads[1].toolTip())); shot(b,'road_km')
     b.show_day('2027-03-01'); wait(); ok('the board follows the roads','km by road' in b.status.text(),b.status.text()); b.hide()
-    open(c.drives.path,'r+b').truncate(9000); c.drives.known.clear(); c.play_route(); wait(); ok('damaged roads fall back',Mo._item.effects and 'Straight lines' in c.status.text(),c.status.text())
+    closed(); open(c.drives.path,'r+b').truncate(9000); c.drives.known.clear(); c.play_route(); wait(); ok('damaged roads fall back',Mo._item.effects and 'Straight lines' in c.status.text(),c.status.text())
     os.makedirs(os.path.dirname(DR.PACKED),exist_ok=True)
+    closed()
     if c.drives.ready(): os.remove(c.drives.path)
     def packed(release): RC.make_packed(DR.PACKED,roads,release); c.drives.settle(); was=c.drives.setup is not None; wait(); return was,RO.check(c.drives.path).get('release'),os.path.exists(DR.PACKED)
     got=[packed(x) for x in ('2026-12','2026-11','2027-01')]; ok('packed roads move in, and only newer ones',got==[(True,'2026-12',False),(False,'2026-12',False),(True,'2027-01',False)],got)
     c.play_route(); wait(); ok('route on the packed roads','km by road' in c.status.text(),c.status.text())
     open(DR.PACKED,'w').write('x'); c.drives.settle(); wait(); ok('bad packed roads are left alone',RO.check(c.drives.path)['release']=='2027-01'); os.remove(DR.PACKED)
-    os.remove(c.drives.path); c.selected_circles=sel; QFileDialog.getOpenFileName=ask; Mo.stop(); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
+    closed(); os.remove(c.drives.path); c.selected_circles=sel; QFileDialog.getOpenFileName=ask; Mo.stop(); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
 def route_test(T,sc,P):
     """The road route of a day, and visited circles on the map."""
     from interference_toolkit.tools.site_circles import site_circles as M

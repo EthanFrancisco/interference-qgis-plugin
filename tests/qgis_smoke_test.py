@@ -354,7 +354,7 @@ def main():
     c.tree.topLevelItem(0).setSelected(True); c.play_route(); ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(3); ok('idle after route',not Mo._item.timer.isActive())
     cost.sort(); L('paint ms: median %.1f, worst %.1f, frames %d'%(cost[len(cost)//2]*1e3,cost[-1]*1e3,len(cost))); ok('paint is light',cost[len(cost)//2]<.012)
     sw=[a for a in T.menu.actions() if a.text()=='Animations'][0]; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
-    p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.getsize(p)>1000,c.status.text())
+    p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.isfile(p) and os.path.getsize(p)>1000,(c.status.text(),os.path.isfile(p) and os.path.getsize(p))); open(OUT+'/cut.xlsx','wb').write(open(p,'rb').read()[:900]); ok('a cut workbook is noticed',M.broken_xlsx(p)=='' and 'not complete, 900 bytes' in M.broken_xlsx(OUT+'/cut.xlsx'),M.broken_xlsx(OUT+'/cut.xlsx'))
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
     # names that differ only in symbols or capitals keep their own circle, and a failed save keeps the old one

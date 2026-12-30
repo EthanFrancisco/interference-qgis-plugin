@@ -5,6 +5,7 @@
 ### Added
 - **Circles past their date** (*Sites > Schedule*). A button says how many circles are past their date and not marked Visited, and gives all of them one new date.
 - The *Wedges* page names the columns of the weekly file that were used for the dBm levels and the Health Index, so a wrong guess can be seen.
+- *Export table* checks a new Excel file. When it is not complete, you get a message and a CSV instead.
 
 ## 1.5.1 (2026-12-30)
 

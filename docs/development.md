@@ -7,6 +7,7 @@
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
+| `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
 | `interference_toolkit/territory.py` | The territory choice, and how T1 to T5 are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |

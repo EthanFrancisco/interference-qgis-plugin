@@ -25,6 +25,7 @@ from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
+from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
@@ -1082,7 +1083,8 @@ def write_xlsx(path, sheet, heads, rows):
             mem, path, ctx, opts)
         if result[0] != QgsVectorFileWriter.NoError:
             return False, str(result[1])
-        return True, ''
+        problem = broken_xlsx(path)
+        return not problem, problem
     except Exception as e:
         return False, str(e)
 

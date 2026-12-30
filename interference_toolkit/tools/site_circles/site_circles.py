@@ -572,6 +572,10 @@ def circle_info(lyr):
     return str(lyr.customProperty('circle_site')), read_circle(lyr)[0]
 
 
+def circle_day(lyr):
+    return QDate.fromString(circle_info(lyr)[1], DATE_FORMAT)
+
+
 def circle_ring(center, radius):
     """A true circle on the ground: corner points around a WGS 84 point."""
     da = QgsDistanceArea()
@@ -1370,6 +1374,8 @@ class SiteCirclesPanel(QWidget):
         self.rendering = False
         self.setup_opened = False    # by the plugin, not by the person
         self.many = False       # several circles are being added
+        self.agreed = False     # the question about the limits was asked once for all
+        self.overlapping = 0    # how many of them share sources with another circle
         self.uncopied = []      # those that the safety copy does not have yet
         self.memo = (None, {})  # what is inside each circle
 
@@ -1392,6 +1398,8 @@ class SiteCirclesPanel(QWidget):
         drow = QHBoxLayout()
         drow.setSpacing(6)
         self.date_edit = QDateEdit(QDate.currentDate())
+        self.own_day = QDate.currentDate()      # the date nobody chose
+        self.date_edit.dateChanged.connect(self.host.plan_date_changed)
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat(DATE_FORMAT)
         cal = QCalendarWidget()
@@ -2089,7 +2097,9 @@ class SiteCirclesPanel(QWidget):
                     if circle_info(c)[0] == name), None)
         was = circle_info(old)[1] if old is not None else ''
         seen = self.visit_text(old) if old is not None and was != text else ''
-        if lines or problems or seen:
+        if self.agreed:                       # asked once for all of them
+            self.overlapping += bool(lines)
+        elif lines or problems or seen:
             parts = []
             if seen:
                 more = ' and keeps its visit and note.'
@@ -2872,6 +2882,7 @@ class SiteCirclesPanel(QWidget):
         self.expanded.add('d|' + text)
         self.sched_dirty = True
         QgsProject.instance().setDirty(True)
+        self.host.next_step.soon()
 
     # ---- the safety copy ----
 
@@ -3017,6 +3028,7 @@ class SiteCirclesPanel(QWidget):
             show_visit(lyr)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
+        self.host.next_step.soon()
         self.keep_selection(self.refresh_schedule)
         self.status.setText(counted(len(layers), 'circle') + ' marked '
                             + status + '. Save the project to keep this.')
@@ -3435,15 +3447,38 @@ class SiteCirclesTool:
             return
         panel.fold_setup()
         already = [n for n in found if self.has_circle(found[n][1])]
+        new = [n for n in dict.fromkeys(bcf_names)
+               if n in found and n not in already]
+        date = panel.date_edit.date()
         before = len(circle_layers())
-        with panel.several(), QuietMap():
-            for name in bcf_names:
-                if name in found and name not in already:
+        if len(new) > 1:                      # one question, not one for each
+            there = sum(1 for c in circle_layers() if circle_day(c) == date)
+            if there + len(new) > MAX_SITES_PER_DAY:
+                msg = '%s on %s makes %d there. The daily limit is %d.' % (
+                    counted(len(new), 'more circle'), date.toString(DATE_FORMAT),
+                    there + len(new), MAX_SITES_PER_DAY)
+                if QMessageBox.question(
+                        iface.mainWindow(), 'Plan selected sites',
+                        msg + '\n\nAdd them anyway? Plan my week can spread '
+                        'them over the days later.', QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.No
+                        ) != QMessageBox.StandardButton.Yes:
+                    panel.status.setText('Nothing added.')
+                    return
+        panel.agreed, panel.overlapping = len(new) > 1, 0
+        try:
+            with panel.several(), QuietMap():
+                for name in new:
                     panel.do_add(*found[name])
+        finally:
+            panel.agreed = False
         if panel.sched_dirty and panel.tabs.currentIndex() == 2:
             panel.refresh_schedule()
         parts = [counted(len(circle_layers()) - before, 'circle') + ' added for '
                  + panel.date_edit.date().toString(DATE_FORMAT)]
+        if panel.overlapping:
+            parts.append(counted(panel.overlapping, 'of them overlaps', 'of them overlap')
+                         + ' a circle with the same sources')
         if already:
             parts.append(str(len(already)) + ' already planned')
         missing = [n for n in bcf_names if n not in found]

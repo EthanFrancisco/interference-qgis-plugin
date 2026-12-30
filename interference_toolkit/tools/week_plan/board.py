@@ -1,5 +1,7 @@
 """The plan board: a list "To plan" and seven days. Cards are circles; dashed cards are suggestions, not saved yet."""
-from qgis.core import QgsGeometry, QgsPointXY, QgsProject
+import json
+
+from qgis.core import QgsGeometry, QgsPointXY, QgsProject, QgsSettings
 from qgis.PyQt.QtCore import QDate, QEvent, QEventLoop, QLocale, QRectF, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QFrame, QHBoxLayout, QLabel, QListWidget,
@@ -16,6 +18,7 @@ from ..week_memory.visits import week_key
 from . import planner
 
 KEY = Qt.ItemDataRole.UserRole
+DRAFTS = "InterferenceToolkit/plan_drafts"
 SHOWN = 25                # suggestions in the list "To plan"
 AGAIN = 10                # and visited circles that still hold interfered cells
 MISSED = 15               # and circles whose day passed without a visit,
@@ -148,6 +151,8 @@ class Board(QDockWidget):
         self.host = tool.host
         self.cards = {}                       # id -> card
         self.drafts = {}                      # id -> day, for suggestions that already have a day
+        self.restore = self.kept_drafts()     # those of the last time, until the board has looked for them
+        self.home = QgsProject.instance().fileName()     # the project that the days belong to
         self.monday = None
         self.stale, self.busy, self.dark = True, False, None
         self.context = self.ground = None     # the source layers and the interfered sites, until something changes
@@ -265,9 +270,31 @@ class Board(QDockWidget):
             self.later.start(150)
 
     def project_changed(self, *args):
-        self.drafts = {}
+        self.drafts, self.restore, self.home = {}, self.kept_drafts(), QgsProject.instance().fileName()
         self.cards = {}
         self.changed()
+
+    def kept_drafts(self):
+        """{id: day} of the suggestions that had a day when this project was open last, on this computer."""
+        path = QgsProject.instance().fileName()
+        try:
+            return dict(json.loads(QgsSettings().value(DRAFTS, "") or "{}").get(path, {})) if path else {}
+        except (ValueError, TypeError, AttributeError):
+            return {}
+
+    def keep_drafts(self):
+        path = QgsProject.instance().fileName()
+        if not path or self.drafts == self.kept_drafts() or not self.drafts and path != self.home:
+            return                            # the last: a project that is still opening has no days yet
+        self.home = path
+        try:
+            every = dict(json.loads(QgsSettings().value(DRAFTS, "") or "{}"))
+        except (ValueError, TypeError):
+            every = {}
+        every.pop(path, None)
+        if self.drafts:
+            every[path] = self.drafts
+        QgsSettings().setValue(DRAFTS, json.dumps(dict(list(every.items())[-10:])))      # the last ten projects
 
     def theme_changed(self, *args):
         QTimer.singleShot(200, self.apply_theme)
@@ -361,6 +388,17 @@ class Board(QDockWidget):
             if self.drafts[i] in stops:
                 stops[self.drafts[i]].append(card)
         waiting = self.candidates(names) + self.unsolved() + self.not_visited()
+        today = today.toString("yyyy-MM-dd")
+        back = {c["id"]: self.restore[c["id"]] for c in waiting if self.restore.get(c["id"], "") >= today}
+        if waiting:
+            self.restore = {}
+        if back:                              # they had a day when this project was closed
+            self.cards.update((c["id"], c) for c in waiting if c["id"] in back)
+            self.drafts.update(back)
+            self.refresh()
+            return
+        if not self.restore:
+            self.keep_drafts()
         waiting = sorted((c for c in waiting if c["id"] not in self.drafts), key=lambda c: (not c.get("missed"), -c["score"]))
         for c in waiting:
             self.cards[c["id"]] = c

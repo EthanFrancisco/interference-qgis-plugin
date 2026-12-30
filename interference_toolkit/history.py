@@ -283,8 +283,9 @@ class History:
                 db.executemany("INSERT OR REPLACE INTO indoor_cells VALUES (?,?,?,?,?)",
                                [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in in_turns(every)
                                 if c["days"] > 0 and c["cell"] in inside])
-            db.execute("INSERT OR REPLACE INTO facts VALUES ('unclear_coverage', ?)",
-                       ("%d|%s" % (len(unclear), max(unclear)) if unclear else "",))
+            if newest is None or week >= newest:       # an older week that is added says nothing about the last run
+                db.execute("INSERT OR REPLACE INTO facts VALUES ('unclear_coverage', ?)",
+                           ("%d|%s" % (len(unclear), max(unclear)) if unclear else "",))
             db.executemany("INSERT INTO weekdays VALUES (?,?,?)", [(k, week, v) for k, v in shares.items()])
             db.execute("DELETE FROM weekdays WHERE week NOT IN (SELECT week FROM (SELECT DISTINCT week FROM weekdays)"
                        " ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))

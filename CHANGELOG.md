@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.13.0 (2026-12-30)
+
+### Added
+- **What comes next.** A green line under the page buttons says the next step of the week, and a click goes there: run the wedges with a newer weekly file, open today's schedule, mark circles whose day has passed, plan the week, or look at Proof of fix. Point at it to see where the whole week stands. The menu *Show what comes next* switches it off.
+- **Suggestions stay.** Suggestions that got a day on the plan board but were not saved are back when the project is opened again on the same computer. Days that have passed are dropped.
+- **What is new.** After an update, a message has a button with the list of changes. It shows once, and not after a first install.
+
+### Changed
+- *Plan selected sites* on the **Wedges** and **Weeks** pages is now *Plan on* with the date, such as "Plan on Mon 4 Jan". The date is the one on the **Sites** page.
+- Planning several sites at once asks one question about the daily limit instead of one for each site, and says afterwards how many circles overlap.
+- When QGIS stays open overnight, the date on the **Sites** page follows the day, unless you chose one.
+
+### Fixed
+- A weekly file without dates in its headers was saved as the week of today without a word. The **Locate** page now says so.
+- Adding an older week no longer replaces the note about unclear coverage types of the newest run.
+
 ## 1.12.0 (2026-12-30)
 
 ### Added

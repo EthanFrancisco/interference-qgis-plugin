@@ -8,6 +8,7 @@ from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
 from ...layer_cache import heavy_end, heavy_start, let_go
+from ...ui.widgets import counted
 
 SHORTCUT = "Ctrl+Alt+K"
 
@@ -118,7 +119,7 @@ class WeekMemoryTool:
         self.page = WeeksPage(self, icon)
         self.host.panel.add_page("week_memory", self.page, icon, "Weeks", self.name)
         self.action = QAction(icon, self.name, self.host.iface.mainWindow())
-        self.action.setToolTip("Show or hide Week Memory")
+        self.action.setToolTip("Show or hide the Weeks page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
         QgsProject.instance().readProject.connect(self.page.project_changed)
@@ -153,7 +154,7 @@ class WeekMemoryTool:
         if self.task is not None:
             self.busy()
             return
-        self.page.shell.progress.start("Adding %d weekly file(s). You can keep working." % len(files), 100)
+        self.page.shell.progress.start("Adding %s. You can keep working." % counted(len(files), "weekly file"), 100)
         self.task = ImportTask(files, master, self.host.history, self.import_done)
         self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
         heavy_start()                         # until the task has finished

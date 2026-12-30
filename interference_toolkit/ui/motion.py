@@ -5,8 +5,9 @@ coordinates, never layers or features, so removing a layer while one plays is sa
 """
 import math
 import time
+from bisect import bisect_right
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject, QgsRectangle, QgsSettings
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject, QgsRectangle, QgsSettings, QgsVector
 from qgis.gui import QgsMapCanvasItem
 from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QConicalGradient, QFont, QPainter, QPen, QPolygonF
@@ -139,32 +140,75 @@ class Radar:
 
 
 class Route:
-    """The stops of one day, linked in visiting order. The line is straight, not a road route."""
-    HOLD = 2.5
+    """The stops of one day, linked in visiting order.
 
-    def __init__(self, points, color=BLUE):
+    legs has one list for each pair of stops, with its parts as (points, on a road). Without legs the
+    stops are linked by straight lines."""
+
+    def __init__(self, points, color=BLUE, legs=None):
         self.points, self.color = points, color
+        self.legs = legs or [[([a, b], True)] for a, b in zip(points, points[1:])]
         self.leg = min(0.8, 6.0 / max(1, len(points)))
         self.travel = self.leg * max(0, len(points) - 1) + 0.4
-        self.seconds = self.travel + self.HOLD
+        self.seconds = self.travel + (6.0 if legs else 2.5)     # a road route is worth a longer look
+        self.view, self.lines = None, []
+
+    def on_screen(self, px):
+        """The legs in pixels: [[(points, distance along the leg at each point, on a road)]]. Made again only when
+        the map moved, and without points that fall on the same pixel, because a day can have thousands."""
+        view = [(q.x(), q.y()) for q in (px(self.points[0]), px(self.points[0] + QgsVector(1, 1)))]
+        if view != self.view:
+            self.view, self.lines = view, []
+            for leg in self.legs:
+                parts, far = [], 0.0
+                for points, road in leg:
+                    line = [px(points[0])]
+                    along = [far]
+                    for q in map(px, points[1:]):
+                        step = math.hypot(q.x() - line[-1].x(), q.y() - line[-1].y())
+                        if step >= 1.5:
+                            far += step
+                            line.append(q)
+                            along.append(far)
+                    if len(line) > 1:
+                        parts.append((line, along, road))
+                self.lines.append(parts)
+        return self.lines
 
     def paint(self, p, s, px):
         pts = [px(q) for q in self.points]
         fade = 1 - max(0.0, (s - self.seconds + 0.6) / 0.6)
         at = min(len(pts) - 1.0, max(0.0, s - 0.4) / self.leg)
         done = int(at)
-        path = pts[:done + 1]
-        if done < len(pts) - 1:
-            path = path + [pts[done] + (pts[done + 1] - pts[done]) * (at - done)]
+        head, lines = pts[done], []                   # where the dot is, and what is drawn up to there
+        for n, parts in enumerate(self.on_screen(px)[:done + 1]):
+            if n < done:
+                lines += [(line, road) for line, along, road in parts]
+                continue
+            end = (at - done) * (parts[-1][1][-1] if parts else 0)
+            for line, along, road in parts:
+                k = bisect_right(along, end)
+                if k == 0:
+                    break
+                shown = line[:k]
+                if k < len(line):
+                    t = (end - along[k - 1]) / (along[k] - along[k - 1])
+                    shown = shown + [line[k - 1] + (line[k] - line[k - 1]) * t]
+                lines.append((shown, road))
+                head = shown[-1]
         for color, width in (("#ffffff", 7), (self.color, 3.5)):
-            p.setPen(QPen(shade(color, fade * 0.9), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            p.drawPolyline(QPolygonF(path))
+            pen = QPen(shade(color, fade * 0.9), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+            dashed = QPen(pen)
+            dashed.setDashPattern([9.0 / width, 11.0 / width])
+            for line, road in lines:
+                p.setPen(pen if road else dashed)
+                p.drawPolyline(QPolygonF(line))
         if done < len(pts) - 1:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(shade(ORANGE, 0.35))
-            p.drawEllipse(path[-1], 12, 12)
+            p.drawEllipse(head, 12, 12)
             p.setBrush(shade(ORANGE, 1))
-            p.drawEllipse(path[-1], 6, 6)
+            p.drawEllipse(head, 6, 6)
         font = QFont(p.font())
         font.setBold(True)
         font.setPixelSize(13)

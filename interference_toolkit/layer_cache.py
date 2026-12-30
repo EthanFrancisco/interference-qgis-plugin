@@ -13,9 +13,13 @@ import time
 from qgis.core import QgsProject, QgsProviderRegistry
 from qgis.PyQt.QtCore import QTimer
 
+from .turns import goes_first
+
 SIGNALS = ("attributeValueChanged", "featureAdded", "featureDeleted", "geometryChanged", "dataChanged", "updatedFields",
            "subsetStringChanged", "dataSourceChanged", "afterRollBack", "afterCommitChanges")
 MAX_AGE = 60.0            # seconds, for layers without a local file: nothing tells when someone else changes those
+KEEP = ("wedges",)        # what is kept for the other filters of a layer too, so going back to one takes no time
+MOST_FILTERS = 6
 SLICE = 0.006             # seconds of work at a time while warming up
 
 
@@ -46,6 +50,7 @@ class Slices:
         self.timer.stop()
         self.steps = self.done = None
 
+    @goes_first
     def turn(self, seconds=0.01):
         steps, done, end = self.steps, self.done, time.monotonic() + seconds
         try:
@@ -63,9 +68,10 @@ class Slices:
 class Entry:
     def __init__(self, layer):
         self.version = 0
-        self.stamp = None
+        self.stamp = self.place = None
         self.read = 0.0
         self.values = {}
+        self.others = {}                      # what KEEP says, for the filters that the layer had before
         self.started = {}                     # name -> builder that is part of the way
         self.links = []
         for name in SIGNALS:
@@ -117,8 +123,18 @@ class LayerCache:
         stamp = (entry.version, layer.source(), layer.subsetString(), layer.featureCount(), files)
         old = files[0] is None and time.monotonic() - entry.read > MAX_AGE
         if stamp != entry.stamp or old:
-            entry.stamp, entry.read = stamp, time.monotonic()
-            entry.values, entry.started = {}, {}
+            if files[0] is not None and not layer.isEditable():
+                place = files, stamp[1:3]     # the same file with a filter it had before: that was read already
+                if entry.place is not None and entry.place[0] == files:
+                    entry.others[entry.place] = {k: v for k, v in entry.values.items() if k in KEEP}
+                else:
+                    entry.others = {}
+                entry.place, entry.values = place, entry.others.pop(place, {})
+                for older in list(entry.others)[:-MOST_FILTERS]:
+                    del entry.others[older]
+            else:
+                entry.place, entry.values, entry.others = None, {}, {}
+            entry.stamp, entry.read, entry.started = stamp, time.monotonic(), {}
         return entry
 
     def stamp(self, layer):
@@ -126,6 +142,7 @@ class LayerCache:
         entry = self._entry(layer)
         return layer.id(), entry.stamp, entry.read
 
+    @goes_first
     def get(self, layer, name, build):
         entry = self._entry(layer)
         if name not in entry.values:
@@ -157,6 +174,7 @@ class LayerCache:
             self.timer.timeout.connect(self._work)
         self.timer.start(25)
 
+    @goes_first
     def _work(self):
         if not self.queue:
             self.timer.stop()
@@ -224,6 +242,7 @@ def heavy_start():
     global _busy, _interval
     if not _busy:
         gc.disable()
+        gc.unfreeze()
         _interval = sys.getswitchinterval()
         sys.setswitchinterval(0.0005)
     _busy += 1
@@ -237,5 +256,6 @@ def heavy_end():
     global _busy
     _busy = max(0, _busy - 1)
     if not _busy:
+        gc.freeze()                           # else each look goes over the cells of the run that are still in memory
         gc.enable()
         sys.setswitchinterval(_interval)

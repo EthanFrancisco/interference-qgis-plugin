@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDockWidget, QFrame, Q
                                  QVBoxLayout, QWidget)
 from qgis.utils import iface
 
+from ..turns import goes_first
 from . import motion
 from .theme import is_dark_theme, panel_style
 from .widgets import FlowLine
@@ -153,15 +154,16 @@ class ToolkitPanel(QDockWidget):
             self.territory_buttons.addButton(button)
             self.territories.addWidget(button, 1)
 
-    def set_places(self, provinces, province, towns, town):
-        """The provinces of the chosen territory and the towns of the chosen province."""
+    def set_places(self, provinces, province, towns, town, why=""):
+        """The provinces of the chosen territory and the towns of the chosen province. why = why there are none."""
         self.province.fill(provinces, province, "Show only the sites of one province" if provinces
-                           else "No provinces are known yet. A wedge run reads them from TERR.PROV.TOWN in the weekly file")
+                           else "No provinces are known. " + why if why else "No provinces are known yet. A wedge run reads them from TERR.PROV.TOWN in the weekly file")
         self.town.fill(towns, town, "Show only the sites of one town" if towns
                        else "Choose a province first" if not province else "No towns are known in this province")
 
-    def note_territory(self, text):
+    def note_territory(self, text, more=""):
         self.territory_note.setText(text)
+        self.territory_note.setToolTip(more)
         self.territory_note.setVisible(bool(text))
 
     # ---------- pages ----------
@@ -189,6 +191,7 @@ class ToolkitPanel(QDockWidget):
     def in_front(self):
         return self.isVisible() and not self.visibleRegion().isEmpty()   # no region = behind another tab
 
+    @goes_first
     def go(self, key):
         page, button = self.pages[key]
         button.setChecked(True)
@@ -202,6 +205,7 @@ class ToolkitPanel(QDockWidget):
         if moving:
             Slide(self.stack, old, self.stack.grab(), self.stack.currentIndex() > before)
 
+    @goes_first
     def open(self, key):
         """Show the panel with this page in front."""
         self.go(key)

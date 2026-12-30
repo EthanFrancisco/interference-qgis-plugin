@@ -5,6 +5,7 @@ import time
 import traceback
 from html import escape
 
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import (
     QAbstractTableModel, QEvent, QModelIndex, QSortFilterProxyModel, QTimer, QUrl, Qt, QVariantAnimation,
 )
@@ -141,11 +142,13 @@ def make_table(headers, numeric=(), on_click=None):
     head.setSectionsClickable(True)
     view.sort_state = [-1, Qt.SortOrder.AscendingOrder]
 
+    # "head" must not be used in here: Python would count the header and this function as garbage that only refers to
+    # itself, and the next click on a header would crash QGIS
     def on_header(col):
         # sorting only happens when a header is clicked, never while the table is being filled
         order = Qt.SortOrder.DescendingOrder if (view.sort_state[0] == col and view.sort_state[1] == Qt.SortOrder.AscendingOrder) else Qt.SortOrder.AscendingOrder
         view.sort_state = [col, order]
-        head.setSortIndicator(col, order)
+        view.horizontalHeader().setSortIndicator(col, order)
         view.proxy.sort(col, order)
     head.sectionClicked.connect(on_header)
     if on_click:
@@ -323,7 +326,7 @@ class WedgeWindow(QWidget):
         ctl.addWidget(QLabel("Min days interfered"))
         self.min_days = QSpinBox()
         self.min_days.setRange(0, 31)
-        self.min_days.setValue(int(self.qs.value(SETTINGS_SCOPE + "min_days", 4)))
+        self.min_days.setValue(core.to_int(self.qs.value(SETTINGS_SCOPE + "min_days", 4)) or 4)
         ctl.addWidget(self.min_days)
         self.pace = QComboBox()
         for name in PACE:
@@ -345,7 +348,7 @@ class WedgeWindow(QWidget):
         menu.addAction("Plan sites in the side panel", lambda: self.on_panel())
         menu.addSeparator()
         menu.addAction("Export open table...", self.export_table)
-        menu.addAction("Zoom to wedges", lambda: layers.zoom_to(iface, self.wedge_layer))
+        menu.addAction("Zoom to wedges", self.zoom_to_wedges)
         menu.addAction("Copy open table", self.copy_table)
         menu.addAction("Open output folder", self.open_folder)
         menu.addSeparator()
@@ -491,6 +494,7 @@ class WedgeWindow(QWidget):
         cur = self.split.sizes()
         if self._anim is not None:
             self._anim.stop()
+            self._anim.deleteLater()
         self._anim = QVariantAnimation(self)
         self._anim.setDuration(550)
         self._anim.setStartValue(float(cur[1]))
@@ -570,6 +574,7 @@ class WedgeWindow(QWidget):
         self.btn_run.setObjectName("danger" if on else "primary")
         self.btn_run.setStyle(self.btn_run.style())
         self.setStyleSheet(make_style(self.dark) + arrow_style())
+        self.btn_run.setEnabled(True)         # a replay turns it off
         for w in (self.c_weekly, self.c_master, self.c_out, self.min_days, self.pace, self.btn_replay):
             w.setEnabled(not on)
 
@@ -637,6 +642,9 @@ class WedgeWindow(QWidget):
             self.status.setText("Done: %s wedges from %s weekly rows, %s cells unmatched. The map stays where it was. "
                                 "Click a wedge row to zoom to it, or choose More > Zoom to wedges."
                                 % (format(st["wedges"], ","), format(st["weekly_kept"], ","), format(st["unmatched_cells"], ",")))
+            if st["bad_coords"] and not st["wedges"]:
+                self.status.setText("Done: no wedges. The %s outdoor cells have no azimuth, or a latitude and longitude that can't be right "
+                                    "(empty, zero, swapped or in meters). Check these columns of the masterlist." % format(st["bad_coords"], ","))
             self._pump()
             self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)
             self.stage.celebrate()
@@ -646,9 +654,13 @@ class WedgeWindow(QWidget):
             self.drawer.style().polish(self.drawer)
             self._blink.start()
         except Cancelled:
+            if sip.isdeleted(self):           # QGIS was closed, or the plugin updated, during the run
+                return
             self.stage.fail(self._cur, "Cancelled")
             self.status.setText("Cancelled.")
         except Exception as e:
+            if sip.isdeleted(self):
+                return
             text = str(e)
             if isinstance(e, PermissionError):
                 text = "%s is in use or locked. Close it in Excel and run again." % os.path.basename(str(e.filename or "A file"))
@@ -663,7 +675,8 @@ class WedgeWindow(QWidget):
                 pass
         finally:
             heavy_end()
-            self._set_busy(False)
+            if not sip.isdeleted(self):
+                self._set_busy(False)
 
     def replay(self):
         if self.busy or not self.step_log:
@@ -695,9 +708,11 @@ class WedgeWindow(QWidget):
             self.stage.celebrate()
             self.status.setText("Replay finished.")
         except Exception as e:
-            self.status.setText("Replay stopped: %s" % e)
+            if not sip.isdeleted(self):
+                self.status.setText("Replay stopped: %s" % e)
         finally:
-            self._set_busy(False)
+            if not sip.isdeleted(self):
+                self._set_busy(False)
 
     # ------------------------------------------------------------ tables
     def territory_changed(self):
@@ -851,6 +866,14 @@ class WedgeWindow(QWidget):
     def open_folder(self):
         if self.c_out.path and os.path.isdir(self.c_out.path):
             QDesktopServices.openUrl(QUrl.fromLocalFile(self.c_out.path))
+
+    def zoom_to_wedges(self):
+        layer = self.wedge_layer
+        if layer is None or sip.isdeleted(layer):      # it can be removed in the Layers panel too
+            self.wedge_layer = None
+            self.status.setText("No wedge layer in the project. Press Run first.")
+            return
+        layers.zoom_to(iface, layer)
 
     def remove_layers(self):
         k = layers.remove_layers()

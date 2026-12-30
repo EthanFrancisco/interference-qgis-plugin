@@ -209,14 +209,31 @@ def wgs_point(layer, feat):
     return geom.centroid().asPoint()
 
 
+def usable(x, y, degrees=True):
+    """False for no number, 0,0 and, in degrees, what is not on the earth:
+    swapped or wrong coordinates of a masterlist."""
+    if not (math.isfinite(x) and math.isfinite(y)):
+        return False
+    return not degrees or bool(abs(x) <= 180 and abs(y) <= 90 and (x or y))
+
+
+def wgs_place(layer, feat):
+    """Like wgs_point(), or None for a row without a usable place."""
+    try:
+        place = wgs_point(layer, feat)
+    except (ValueError, QgsCsException):
+        return None
+    return place if usable(place.x(), place.y()) else None
+
+
 def row_values(lyr, feat, cols):
     vals = []
     for header, index in cols:
         v = get_col(feat, header, index)
         if v == '' and header in ('Longitude', 'Latitude'):
-            pt = wgs_point(lyr, feat)
-            num = pt.x() if header == 'Longitude' else pt.y()
-            v = '%.6f' % num
+            pt = wgs_place(lyr, feat)
+            if pt is not None:
+                v = '%.6f' % (pt.x() if header == 'Longitude' else pt.y())
         vals.append(v)
     return vals
 
@@ -346,6 +363,7 @@ def build_site_index(lyr):
     req = QgsFeatureRequest()
     req.setSubsetOfAttributes([i for i in {bi, ni} if i >= 0])
     out = SiteIndex()
+    degrees = lyr.crs().isGeographic()
     for n, f in enumerate(lyr.getFeatures(req)):
         if n % 200 == 199:
             yield
@@ -353,10 +371,12 @@ def build_site_index(lyr):
         bcf = fmt(f.attribute(bi)) if bi >= 0 else ''
         out.names[f.id()] = (bcf, name)
         out.by_name.setdefault(name, f.id())
-        if f.hasGeometry():
-            key = norm(bcf)
-            if key not in out.by_bcf:
-                out.by_bcf[key] = (f.id(), f.geometry())
+        key = norm(bcf)
+        if key not in out.by_bcf and f.hasGeometry():
+            geom = f.geometry()
+            spot = geom.boundingBox().center()
+            if not geom.isEmpty() and usable(spot.x(), spot.y(), degrees):
+                out.by_bcf[key] = (f.id(), geom)
     return out
 
 
@@ -1170,6 +1190,7 @@ def make_record(layer, site, date_text, shape, crs, ctx):
         note = layer.customProperty('visit_note') or ''
     return {
         'layer': layer,
+        'key': layer.id() if layer is not None else '',  # the layer can go
         'site': site,
         'date': date_text,
         'week': week_of(date_text),
@@ -2085,7 +2106,12 @@ class SiteCirclesPanel(QWidget):
         header, pos = SITE_COLS[0]
         radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
-        center = wgs_point(layer, feat)
+        center = wgs_place(layer, feat)
+        if center is None:
+            self.status.setText(name + ' has no usable latitude and longitude '
+                                'in the Sites layer, so it cannot get a '
+                                'circle.')
+            return
         ring = circle_ring(center, radius)
         new_geom = QgsGeometry.fromPolygonXY([ring])
 
@@ -2207,8 +2233,7 @@ class SiteCirclesPanel(QWidget):
         for lid, ids in wanted.items():
             lyr = QgsProject.instance().mapLayer(lid)
             for f in get_rows(lyr, ids) if lyr is not None else ():
-                if f.hasGeometry():
-                    rows[(lid, f.id())] = wgs_point(lyr, f)
+                rows[(lid, f.id())] = wgs_place(lyr, f)
         done, stopped = 0, False
         self.busy_start(len(new), 'Adding circles...')
         try:
@@ -2260,6 +2285,8 @@ class SiteCirclesPanel(QWidget):
 
     def write_circle(self, name, center, date, radius, again=False):
         project = QgsProject.instance()
+        if not project.homePath():            # closed while circles were added
+            return False
         text = date.toString(DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
@@ -2327,8 +2354,13 @@ class SiteCirclesPanel(QWidget):
             return
         circle = circles[0]
         shape = circle_shape(circle)
+        if shape.isEmpty():
+            self.status.setText('The circle of ' + name + ' can not be read. '
+                                'Schedule > Edit > Bring back circles can '
+                                'make it again.')
+            return
 
-        center = wgs_point(layer, feat)
+        center = wgs_place(layer, feat) or shape.centroid().asPoint()
         da = QgsDistanceArea()
         da.setSourceCrs(WGS, project.transformContext())
         da.setEllipsoid('WGS84')
@@ -2609,7 +2641,7 @@ class SiteCirclesPanel(QWidget):
         now = day_key(QDate.currentDate().toString(DATE_FORMAT))
         late = {dt for dt in plans
                 if QDate.fromString(dt, DATE_FORMAT).isValid() and day_key(dt) < now}
-        self.overdue = [r['layer'].id() for dt in late
+        self.overdue = [r['key'] for dt in late
                         for r in plans[dt]['ordered'] if r['visit'] != 'Visited']
         n = len(self.overdue)
         self.overdue_btn.setText(
@@ -2748,7 +2780,7 @@ class SiteCirclesPanel(QWidget):
                             priority_text(rc) if has_int else '',
                             r['visit'], '', r['note']]
                         citem = self.add_item(day_item, circle_texts,
-                                              'c|' + r['layer'].id())
+                                              'c|' + r['key'])
                         citem.setIcon(6, visit_icon(r['visit']))
                         citem.setForeground(
                             6, QColor(VISIT_COLORS.get(r['visit'], '#78909c')))
@@ -2903,6 +2935,8 @@ class SiteCirclesPanel(QWidget):
         # circles of a damaged file are left as they are in the copy: QGIS
         # offers to remove such layers, and then they have to come back
         states = circle_states(layers)[0]
+        if layers:
+            self.sched_dirty = True
         if states:
             self.gone.update(states)
             QTimer.singleShot(0, self.note_gone)
@@ -2910,6 +2944,10 @@ class SiteCirclesPanel(QWidget):
     def note_gone(self):
         gone, self.gone = self.gone, {}
         safety.record(gone, removed=True)
+        # deleted in the Layers panel: the list must not keep the row
+        if (gone and self.sched_dirty and self.tabs.currentIndex() == 2
+                and self.isVisible()):
+            self.refresh_schedule()
 
     def project_closed(self):
         self.gone = {}
@@ -3034,8 +3072,9 @@ class SiteCirclesPanel(QWidget):
                             + status + '. Save the project to keep this.')
         spots = []
         for lyr in layers:
-            spots += motion.to_map([circle_shape(lyr).centroid().asPoint()],
-                                   lyr.crs())
+            shape = circle_shape(lyr)
+            if not shape.isEmpty():     # else its file is damaged or gone
+                spots += motion.to_map([shape.centroid().asPoint()], lyr.crs())
         motion.play(motion.Pulses(spots, VISIT_COLORS[status], 0.3))
 
     def day_stops(self):
@@ -3523,6 +3562,8 @@ class SiteCirclesTool:
         for tool in (self.panel.tool_add, self.panel.tool_sel):
             if canvas.mapTool() == tool:
                 canvas.unsetMapTool(tool)
+            # it belongs to the map, which would keep it and this panel
+            tool.deleteLater()
         self.panel.progress.cancel()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()

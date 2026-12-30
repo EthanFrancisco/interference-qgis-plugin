@@ -6,6 +6,11 @@ on:
     paths: [interference_toolkit/**, tests/**, scripts/**, CHANGELOG.md, .github/workflows/**]
   workflow_call:
   workflow_dispatch:
+    inputs:
+      long:
+        description: Also 13 weeks of use, and QGIS killed or closed in the middle of work
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,7 +23,7 @@ jobs:
   qgis:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: ${{ inputs.long && 45 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,9 +60,26 @@ jobs:
           mkdir -p out; export TMPDIR=$PWD/out
           pids=()
           for theme in ${{ matrix.themes }}; do bash tests/run.sh $theme >out/$theme.txt 2>&1 & pids+=($!); done
+          bash tests/run.sh light every_button >out/every_button.txt 2>&1 & pids+=($!)
           failed=0
           for p in "${pids[@]}"; do wait "$p" || failed=1; done
+          pids=()
+          for test in odd_files random_use long_session; do T_STEPS=1500 bash tests/run.sh light $test >out/$test.txt 2>&1 & pids+=($!); done
+          for p in "${pids[@]}"; do wait "$p" || failed=1; done
           for f in out/*.txt; do echo "== $f"; cat "$f"; done
+          exit $failed
+
+      - name: 13 weeks of use, and QGIS killed or closed in the middle of work
+        if: inputs.long
+        shell: bash
+        env: { T_ZIP: /tmp/plugin.zip, QTWEBENGINE_DISABLE_SANDBOX: 1 }
+        run: |
+          export TMPDIR=$PWD/out
+          bash tests/run.sh light many_weeks >out/many_weeks.txt 2>&1 & weeks=$!
+          failed=0
+          bash tests/killed.sh || failed=1
+          wait $weeks || failed=1
+          cat out/many_weeks.txt
           exit $failed
 
       - name: Keep the logs and screenshots of a failed run

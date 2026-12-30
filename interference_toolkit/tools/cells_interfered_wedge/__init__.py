@@ -27,6 +27,7 @@ class CellsInterferedWedgeTool:
         action = QAction(make_icon(), self.name, self.host.iface.mainWindow())
         action.setToolTip("Open the Cells Interfered Wedge block diagram")
         action.triggered.connect(self.show)
+        QgsProject.instance().cleared.connect(self.project_closed)
         self.action = self.host.add_action(action, SHORTCUT)
 
     def show(self, *args):
@@ -103,7 +104,16 @@ class CellsInterferedWedgeTool:
         if self.window is not None:
             self.window.territory_changed()
 
+    def project_closed(self, *args):
+        """The project of a run that is still going was closed, maybe with QGIS itself. Its wedges have no place to go."""
+        if self.window is not None and self.window.busy:
+            self.window.cancel_flag = True
+
     def unload(self):
+        try:
+            QgsProject.instance().cleared.disconnect(self.project_closed)
+        except (TypeError, RuntimeError):
+            pass
         if self.window is not None:
             self.window.cancel_flag = True    # stops a run that is still going
             self.window.close()

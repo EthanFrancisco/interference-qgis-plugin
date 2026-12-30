@@ -33,17 +33,27 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `tests/run.sh` (or `tests/run.sh dark`) installs the ZIP into a throwaway QGIS profile over version 1.1.0 without a restart, uses every tool on made-up data, then reloads and unloads the plugin. It needs `qgis` and `xvfb-run`.
 
+`tests/run.sh light NAME` runs one of the longer tests the same way:
+
+- `every_button`: every button, menu entry, export and message that the first test does not reach.
+- `odd_files`: weekly files, masterlists and layers that are wrong, damaged, locked or gone.
+- `random_use`: random clicks, menus and project changes. `T_SEED=5` picks another order, `T_STEPS=3000` the number. It looks for errors and for work that never ends.
+- `long_session`: the same actions up to 150 times each, as in a QGIS that stays open for days. Widgets, Qt objects, layers, Python objects and memory may not grow with each time. `T_ONLY="run"` does one of them.
+- `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
+
+`tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was.
+
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
 `python3 tests/roads_check.py` checks the routes on invented roads (needs only NumPy).
 
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
 
-The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP with roads and runs the same test in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 7 minutes, and more with *speed*.
+The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP with roads and runs the same tests in QGIS for Windows with `tests/run_windows.ps1`, and with *speed* on it also times every action at real size. Windows minutes count double, so run it by hand before a bigger release: it takes about 15 minutes, and more with *speed*.
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-GitHub Actions runs both on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
+GitHub Actions runs all of these except the last two on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
 
 ## QGIS 3 and 4
 
@@ -53,6 +63,12 @@ One code base runs on both. In new code:
 - Use `exec()`, not `exec_()`, and `flags()` from `ui/theme.py` where Qt wants flags as a number.
 - Use `event.position()` for the wheel and `event.pos()` for the mouse. `event.x()` is gone.
 
+## Keep QGIS from crashing
+
+- A nested function that handles a signal of an object that Qt made, such as `view.horizontalHeader()`, must not use that same object as a variable. Python then sees a circle of objects that nobody else holds, cleans it up, and the next signal crashes QGIS. Ask the view for it again inside the function. `every_button` cleans up Python all the time to find these.
+- Never add a layer because the project was closed (`QgsProject.cleared`). That signal also comes when QGIS closes, and a layer that comes after it crashes QGIS on its way out. At the start, a layer in the empty project makes QGIS ask to save it.
+- A layer or widget that the person can delete may be gone at the next click: look for it by its id, or ask `sip.isdeleted()`.
+
 ## Keep it quick
 
 `tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map`, `T_PART=weeks` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
@@ -60,7 +76,7 @@ One code base runs on both. In new code:
 - Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
 - Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
 - Reading many rows from SQLite on a click takes seconds while a background task runs, because the task gets a turn at every row. Ask for one row, or put them together with `group_concat`.
-- Never call `findChildren` on the QGIS window without `Qt.FindDirectChildrenOnly`.
+- Never call `findChildren` on the QGIS window without `Qt.FindChildOption.FindDirectChildrenOnly`, given as `options=`. With `""` as the name it finds only widgets that have no name.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
@@ -84,6 +100,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 - Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
 - A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
+- Check a file with `check_files()` before anything is saved from it, and a place with `on_earth()` or `usable()`: swapped, empty and zero coordinates happen.
 - Say what the person can do in every message about a file: close it in Excel, choose another folder.
 
 ## Release

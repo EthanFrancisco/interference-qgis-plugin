@@ -19,6 +19,7 @@ KEEP_DAILY = 5            # weeks of which the daily levels of every cell are ke
 MISSING = 255             # in the daily levels: 0 = -140 dBm, 200 = -40 dBm
 OVER = 70                 # over -105 dBm in the daily levels
 QUIET = 0.3               # a weekday with a smaller share of bad cells than this is a quiet one
+WAIT = 15                 # seconds to wait for another QGIS that saves a week, only in the background
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
@@ -90,6 +91,12 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;"
     # shares: for Monday to Sunday the part of the interfered cells that was bad, 0 to 100, MISSING = not known
     "CREATE TABLE IF NOT EXISTS weekdays (site TEXT, week TEXT, shares BLOB, PRIMARY KEY (site, week)) WITHOUT ROWID;")
+
+
+def in_use(error):
+    """Says it in plain words when another program holds the file."""
+    if isinstance(error, sqlite3.OperationalError) and ("locked" in str(error) or "busy" in str(error)):
+        raise sqlite3.OperationalError("the saved weeks are in use by another QGIS. Try again when it has finished") from error
 
 
 class History:
@@ -184,11 +191,12 @@ class History:
     @contextlib.contextmanager
     def _open(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        db = sqlite3.connect(self.path, timeout=5)
+        db = sqlite3.connect(self.path, timeout=WAIT)
         try:
             db.executescript(TABLES)
         except sqlite3.DatabaseError as e:
             db.close()
+            in_use(e)
             try:
                 self._look_into(e)
             except sqlite3.OperationalError:
@@ -203,6 +211,7 @@ class History:
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
         except sqlite3.DatabaseError as e:
             db.close()
+            in_use(e)
             self._look_into(e)
             raise
         finally:

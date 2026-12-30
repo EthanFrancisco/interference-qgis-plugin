@@ -7,6 +7,7 @@ from qgis.utils import iface
 from ...history import LIMIT_DAYS
 from ...ui import motion
 from ...ui.theme import flags
+from ...ui.widgets import counted
 from . import visits
 
 WIDTH, HEIGHT = 1190.0, 1684.0      # A4 in the units used below
@@ -95,9 +96,9 @@ def draw(p, case, image, spot):
     p.setBrush(color)
     p.drawRoundedRect(QRectF(WIDTH - EDGE - size, 94, size, 46), 23, 23)
     text(WIDTH - EDGE - size, 94, size, 46, tag, 24, QColor("#ffffff") if color.lightness() < 150 else INK, True, Qt.AlignmentFlag.AlignCenter)
-    text(EDGE, 148, wide, 28, "Visited %s (%s)   |   %.4f, %.4f   |   circle of %s m, %d site(s) inside" % (
+    text(EDGE, 148, wide, 28, "Visited %s (%s)   |   %.4f, %.4f   |   circle of %s m, %s inside" % (
         case["day"].toString("d MMMM yyyy"), case["week"], case["place"].y(), case["place"].x(),
-        format(int(round(case["radius"], -1)), ","), len(case["sites"])), 19, SOFT)
+        format(int(round(case["radius"], -1)), ","), counted(len(case["sites"]), "site")), 19, SOFT)
     text(EDGE, 186, wide, 62, (visits.explain(case) + " " + visits.sources_now(case)).strip(), 21, wrap=True)
 
     # the map

@@ -9,6 +9,7 @@ from qgis.PyQt.QtWidgets import (
 )
 
 DATES = ('%m-%d-%Y', '%m/%d/%Y', '%m/%d/%y', '%m-%d-%y', '%Y-%m-%d', '%Y/%m/%d', '%d-%b-%Y', '%d-%b-%y', '%d %b %Y')
+HEADINGS = {'site', 'site name', 'sites', 'bcf', 'bcf name', 'name', 'date', 'planned date', 'drive test date'}
 LOOKS_LIKE_DATE = re.compile(r'\d{1,4}[-/. ][A-Za-z\d]{1,9}[-/. ]\d{2,4}$')
 MOST = 300          # lines, a list is for some weeks and not for the whole network
 
@@ -23,6 +24,12 @@ def read_date(text):
     return None
 
 
+def is_heading(line, find):
+    """The column names, copied from Excel together with the sites."""
+    cells = [' '.join(re.split(r'[\s_]+', c.strip(' "').lower())) for c in re.split('[\t,;]', line)]
+    return any(c in HEADINGS for c in cells) and not any(find(c) for c in re.split('[\t,;]', line) if c.strip())
+
+
 def read_list(text, find):
     """[(text, site, date, unread)] for the sites in the list.
 
@@ -31,6 +38,8 @@ def read_list(text, find):
     date is None when the line has none, unread is a date that can't be read."""
     out = []
     lines = [x.strip() for x in text.splitlines() if x.strip()]
+    if lines and is_heading(lines[0], find):
+        lines = lines[1:]
     for line in lines[:MOST]:
         site = find(line)
         if site is not None:

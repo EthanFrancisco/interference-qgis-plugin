@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.9.2 (2026-12-30)
+
+A review of the whole plugin before it is shared: every page in light and dark, the texts, and the code.
+
+### Changed
+- **The pages have the names of their buttons**: *Sites*, *Search*, *Wedges*, *Locate* and *Weeks*. Messages and tooltips use the same names. The menu, toolbar and shortcuts keep the full names, such as *Site Circles*.
+- The line under the territory buttons is short, such as "3 cells without a territory: only under All.", and shows only while a territory or province is chosen. Its tooltip has the whole story with an example. When no province is known, the tooltip of the province list says why.
+- *Schedule*: all buttons fit beside each other. *Refresh* is an icon, and *Sources* (before *Sources of selection*) is no longer hidden behind an arrow.
+- *Plan my week*: the cards show New, Still or Came back before the number of sources, because the end is cut off in a narrow column.
+- *Setup* on the *Sites* page opens by itself when the Sites layer is missing, and now also folds again after you chose one.
+- The *Vendor* column is hidden while no site in the table has a vendor.
+- The *Plan* button on the site card says why it is grey.
+- Texts say "1 circle" and "3 circles" instead of "circle(s)". Green buttons and coloured bars have more contrast, and a button that can't be used now looks like it.
+
+### Fixed
+- Tables on the *Sites* page kept the rows of a layer that was removed, or of the project before. Filtering, clicking or saving them gave an error.
+- *Add note* for several circles put the note of the first one in the box, so OK gave it to all of them. Different notes now start empty, and the box says that they will be replaced.
+- A date in another form, such as 1-5-2027 or 2027-01-05, was ignored without a word in *Change date*. It now works, and a text that is no date gets a message.
+- A site without a name gave an error after *Add circle*. It is now refused with a message.
+- *Add circle* on a site that has a circle moved that circle without saying so. The message now says from which date. When it was visited or has a note, the plugin asks first.
+- The choice of layers in *Setup* was lost when a layer had been removed and added again on another computer, although the project had the right one.
+- The site card did not follow a change in the schedule, in *Setup* or of the territory, and stayed open with a site of the project before.
+- Questions and messages of the *Sites* page could open behind the QGIS window.
+- *Add from a list* showed the headings of a pasted table as a site that is not in the Sites layer.
+
 ## 1.9.1 (2026-12-30)
 
 ### Changed

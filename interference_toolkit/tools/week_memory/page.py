@@ -12,7 +12,7 @@ from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
 from ...turns import goes_first
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, compact, row
+from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import layer as weeks_layer
 from . import visits
 
@@ -61,7 +61,7 @@ class WeeksPage(QWidget):
         self.tabs.addTab(self.proof_tab(), "Proof of fix")
         self.tabs.currentChanged.connect(self.tab_changed)
         lay.addWidget(self.tabs, 1)
-        self.shell = PanelShell(box, icon, "Week Memory", "what changed since last week", "interfered sites")
+        self.shell = PanelShell(box, icon, "Weeks", "what changed each week", "interfered sites")
         self.shell.progress.button.clicked.connect(tool.cancel)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -133,7 +133,7 @@ class WeeksPage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         self.plan_button = QPushButton("Plan selected")
-        self.plan_button.setToolTip("Add a circle for each selected site, on the date set in Site Circles")
+        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
         self.plan_button.clicked.connect(self.plan)
         self.add_button = QPushButton("Add older weeks...")
         self.add_button.setToolTip("Read older weekly files, so there is more to compare with. "
@@ -257,9 +257,11 @@ class WeeksPage(QWidget):
             text = "This is the first saved week, so there is nothing to compare it with. Add older weekly files to see changes."
         missing = len(self.host.territory.rows([{"site": k} for k in now["missing"]])[0])
         if unknown:
-            text += " %s site(s) are left out, because no run said where they are." % format(unknown, ",")
+            text += " %s left out, because no run said where %s." % (
+                counted(unknown, "site is", "sites are"), "it is" if unknown == 1 else "they are")
         if missing:
-            text += " %s site(s) that were interfered before are not in this file." % format(missing, ",")
+            text += " %s not in this file." % counted(
+                missing, "site that was interfered before is", "sites that were interfered before are")
         note = self.host.history.coverage()
         self.summary.setText(text + (" " + note if note else ""))
         keep = self.state.currentData()
@@ -298,6 +300,10 @@ class WeeksPage(QWidget):
                 item.setToolTip(1, "The first saved week that has this site, so there is nothing to compare it with yet")
             items.append(item)
         self.tree.addTopLevelItems(items)
+        vendors = any(i.text(5) for i in items)          # runs before 1.8.0 did not save the vendor
+        if vendors == self.tree.isColumnHidden(5):
+            self.tree.setColumnHidden(5, not vendors)
+            self.tree.resizeColumnToContents(5)
         self.tree.setSortingEnabled(True)
         if not self.sized and items:          # the widths stay right for every week, and measuring takes a moment
             self.sized = True
@@ -386,7 +392,7 @@ class WeeksPage(QWidget):
         menu = QMenu(self)
         menu.addAction("Zoom to site", lambda: self.zoom(item))
         menu.addAction("Plan selected sites", self.plan)
-        menu.addAction("Find in Search Group", self.find)
+        menu.addAction("Find on the Search page", self.find)
         menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     # ---------- proof of fix ----------

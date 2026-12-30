@@ -160,7 +160,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     got=[split_place(*x[:2]) for x in want_]; ok('province, town and vendor',got==[x[2:] for x in want_] and parse('','T3.ABC.MGS.NORTHLAND.HILL')=='T3',[g for g,x in zip(got,want_) if g!=x[2:]])
     ok('all by default',T.territory.choice=='' and [b.text() for b in T.panel.territory_buttons.buttons() if b.isChecked()]==['All'])
     press=lambda n:([b.click() for b in T.panel.territory_buttons.buttons() if b.text()==n],pump(.8)); note=lambda:T.panel.territory_note.text()
-    press('T2'); ok('nothing is hidden before a run with territories',not T.territory.filtering() and 'Everything is shown' in note(),note()); shot(T.panel,'territory_unknown'); press('All'); ok('All says only that no province was read',note().startswith('No province was found in TERR.PROV.TOWN, for example'),note()); T.territory.no_province=''; T.note_territory(); ok('no note for All',not T.panel.territory_note.isVisibleTo(T.panel))
+    press('T2'); ok('nothing is hidden before a run with territories',not T.territory.filtering() and 'Everything is shown' in note(),note()); shot(T.panel,'territory_unknown'); press('All'); ok('the province list says why it is empty','No province was found in TERR.PROV.TOWN, for example' in T.panel.province.toolTip() and not note(),(note(),T.panel.province.toolTip())); T.territory.no_province=''; T.note_territory(); ok('no note for All',not T.panel.territory_note.isVisibleTo(T.panel))
     area=lambda i:'' if i==26 else 'T%d'%(1+i//6)
     ok('no provinces before a run',not T.panel.province.isEnabled() and 'No provinces are known' in T.panel.province.toolTip() and T.panel.province.count()==1)
     def place(i):                             # site 7 has no province. A town and a province share a name, on purpose
@@ -175,13 +175,13 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     pump(1); wl=w.out['wedge_layer']; tl=w.out['table_layer']; out=lambda i:i%5!=0
     T.panel.open('cells_interfered_wedge'); pump(.5); g=cw.page; sites=lambda:{int(n[3:]) for n in g.recs}; want=lambda a,b:{i for i in range(a,b) if out(i)}
     rows=lambda l:sum(1 for _ in l.getFeatures()); ok('All shows everything, MGS too',sites()==want(0,30) and rows(wl)==3*len(want(0,30)) and rows(tl)==90 and not wl.subsetString(),(sorted(sites()),rows(wl),rows(tl)))
-    press('T2'); ok('only T2 in the wedges and on the map',sites()==want(6,12) and {f[FIELD] for f in wl.getFeatures()}=={' T2 '} and rows(tl)==18 and 'in T2' in g.status.text() and note().startswith('3 cells of the last run'),(sorted(sites()),wl.subsetString(),g.status.text(),note())); shot(T.panel,'territory_wedges'); shot(win,'territory_win')
+    press('T2'); ok('only T2 in the wedges and on the map',sites()==want(6,12) and {f[FIELD] for f in wl.getFeatures()}=={' T2 '} and rows(tl)==18 and 'in T2' in g.status.text() and note()=='3 cells without a territory: only under All.' and T.panel.territory_note.toolTip().startswith('3 cells of the last run'),(sorted(sites()),wl.subsetString(),g.status.text(),note())); shot(T.panel,'territory_wedges'); shot(win,'territory_win')
     ok('only T2 in the results of the diagram',w.tabs.tabText(0)=='Wedges (%d)'%(3*len(want(6,12))) and w.tabs.tabText(2)=='Table (18)',[w.tabs.tabText(n) for n in range(3)]); w.close()
     T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks, no indoor site',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12) if i%5} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
     p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12) if i%5}); shot(T.panel,'territory_weeks')
     # a province and a town in it
     pv,tn=T.panel.province,T.panel.town; ok('provinces of T2',names(pv)==['All provinces',"N'LAND",'NORTHLAND','S. COAST'] and not tn.isEnabled(),names(pv)); num=lambda *x:{'BCF%03d'%i for i in x}; pts=lambda:{f['site'] for f in WL.find().getFeatures()}
-    pick(pv,'S. COAST'); ok('one province in the weeks and on the map',pts()==num(8,11)=={r['name'] for r in p.rows} and names(tn)==['All towns','NORTHLAND','STA. ROSA'] and '3 cells of the last run have no province' in note() and '2 site(s) are left out' in p.summary.text(),(pts(),names(tn),note(),p.summary.text())); shot(T.panel,'province_weeks')
+    pick(pv,'S. COAST'); ok('one province in the weeks and on the map',pts()==num(8,11)=={r['name'] for r in p.rows} and names(tn)==['All towns','NORTHLAND','STA. ROSA'] and note()=='3 cells without a territory and 3 without a province: only under All.' and '3 cells of the last run have no province' in T.panel.territory_note.toolTip() and '2 sites are left out' in p.summary.text(),(pts(),names(tn),note(),p.summary.text())); shot(T.panel,'province_weeks')
     pick(tn,'STA. ROSA'); T.panel.go('cells_interfered_wedge'); pump(.5); ok('one town in the wedges and the table',sites()=={11} and rows(wl)==3 and rows(tl)==3 and 'in STA. ROSA, S. COAST, T2' in g.status.text(),(sites(),rows(wl),rows(tl),g.status.text())); shot(win,'province_win')
     cw.show(); pump(.5); ok('and in the results of the diagram',w.tabs.tabText(0)=='Wedges (3)' and w.tabs.tabText(2)=='Table (3)',[w.tabs.tabText(n) for n in range(3)]); w.close()
     press('T3'); ok('another territory keeps a province that it has',sites()=={17} and T.territory.chosen==('T3','S. COAST','STA. ROSA')); press('All'); ok('a province over all territories',sites()=={11,17,23,29},sites())
@@ -339,6 +339,45 @@ def ready_test(T,cw,wm,P):
     wm.import_files([OUT+'/weekly.csv'],OUT+'/master.csv'); t=time.time()
     while wm.task is not None and time.time()-t<30: pump(.1)
     pump(1); ok('weeks can be added again',len(h.timeline())==1 and wm.page.tree.topLevelItemCount()>0 if hasattr(wm.page,'tree') else len(h.timeline())==1,len(h.timeline()))
+def review_test(T,sc,P):
+    """What the review before sharing found: rows of removed layers, dates, notes, names, choices, headings."""
+    from interference_toolkit.tools.site_circles import site_circles as M, paste
+    from interference_toolkit.ui import widgets as W
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(0); keep_get=QInputDialog.getText; keep_ask=QMessageBox.question; asked=[]
+    P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups(); had=[x.currentData() for x in (c.combo,c.src_combo)]
+    def layer(name,rows,extra=''):
+        l=QgsVectorLayer('Point?crs=EPSG:4326&field=id:integer&field=a:string&field=b:string&field=SITE NAME:string&field=BCF Name:string'+extra,name,'memory')
+        for i,(n,b) in enumerate(rows):
+            f=QgsFeature(l.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(123+i*.003,15))); f.setAttributes([i,'','',n,b]); l.dataProvider().addFeatures([f])
+        l.updateExtents(); P.addMapLayer(l); return l
+    s=layer('review sites',[('REV0','RB0'),('REV1','RB1'),('','RB2')]); r=layer('review sources',[('X%d'%i,'') for i in range(3)])
+    c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); f=list(s.getFeatures())
+    c.date_edit.setDate(QDate(2027,2,1)); day=lambda n:next((M.circle_info(l)[1] for l in M.circle_layers() if M.circle_info(l)[0]==n),None); of=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    try:
+        QMessageBox.question=staticmethod(lambda *x,**k:(asked.append(x[2]),QMessageBox.StandardButton.No)[1])
+        n0=len(M.circle_layers()); c.do_add(s,f[2]); ok('a site without a name gets no circle',len(M.circle_layers())==n0 and 'no name' in c.status.text(),c.status.text())
+        T.show_site('RB0'); pump(.3); c.do_add(s,f[0]); pump(.3); ok('the card knows the new circle',T.card.values['Drive test'].text().startswith('02-01-2027') and not T.card.plan_button.isEnabled() and 'already' in T.card.plan_button.toolTip(),T.card.values['Drive test'].text())
+        c.date_edit.setDate(QDate(2027,2,2)); c.do_add(s,f[0]); ok('a planned circle moves and says so',day('REV0')=='02-02-2027' and c.status.text().startswith('Moved from 02-01-2027') and not asked,(c.status.text(),asked))
+        of('REV0').setCustomProperty('visit_note','gate locked'); c.date_edit.setDate(QDate(2027,2,3)); c.do_add(s,f[0]); ok('a circle with a note asks first',day('REV0')=='02-02-2027' and len(asked)==1 and 'gate locked' in asked[0],asked)
+        QMessageBox.question=staticmethod(lambda *x,**k:QMessageBox.StandardButton.Yes); c.do_add(s,f[1]); c.tabs.setCurrentIndex(2); c.refresh_schedule()
+        c.selected_circles=lambda:M.circle_layers(); seen=[]
+        QInputDialog.getText=staticmethod(lambda *x,**k:(seen.append((x[2],k['text'])),('',False))[1]); c.edit_note(); of('REV1').setCustomProperty('visit_note','gate locked'); c.edit_note()
+        ok('different notes are not copied over each other',seen[0][1]=='' and 'different notes' in seen[0][0] and seen[1][1]=='gate locked' and 'different' not in seen[1][0],seen)
+        QInputDialog.getText=staticmethod(lambda *x,**k:('soon',True)); c.change_date(); ok('a date that is no date is said','not a date' in c.status.text() and day('REV0')=='02-02-2027',c.status.text())
+        QInputDialog.getText=staticmethod(lambda *x,**k:('2027-2-9',True)); c.change_date(); ok('another way to write a date',day('REV0')==day('REV1')=='02-09-2027' and 'Moved 2 circles to 02-09-2027' in c.status.text(),c.status.text())
+        T.show_site('RB0'); pump(.3); ok('the card follows the schedule',T.card.values['Drive test'].text().startswith('02-09-2027'),T.card.values['Drive test'].text())
+    finally: QInputDialog.getText=keep_get; QMessageBox.question=keep_ask; c.__dict__.pop('selected_circles',None)
+    c.do_select(s,f[0]); a=(len(c.site_rows),len(c.src_rows)); shot(T.panel,'review_sites'); ok('vendor column only with vendors',c.site_table.isColumnHidden(c.site_table.columnCount()-2))
+    c.tabs.setCurrentIndex(1); P.removeMapLayer(r.id()); flush(); c.f_search.setText('x'); c.f_search.setText(''); c.save_layer(); ok('rows of a removed layer leave the tables',a==(3,3) and not c.src_rows and c.src_table.rowCount()==0 and len(c.site_rows)==3,(a,len(c.src_rows)))
+    P.removeMapLayer(s.id()); flush(); c.tabs.setCurrentIndex(0); c.save_layer(); ok('sites too',not c.site_rows and c.site_table.rowCount()==0)
+    # a layer that was added again has another id: the project knows it, the settings of this computer do not
+    c.refresh_targets(); P.writeEntry('SiteCircles','sites_key',had[0]); QgsSettings().setValue(M.settings_key('sites_key'),'l:gone'); c.restore_choices(); ok('the choice in the project counts when the other layer is gone',c.combo.currentData()==had[0]!='',(c.combo.currentData(),had))
+    for box,key in zip((c.combo,c.src_combo),had): box.setCurrentIndex(max(0,box.findData(key)))
+    c.setup_box.setCollapsed(True); chosen=M.get_click_layers; M.get_click_layers=lambda:[]; c.btn_add.setChecked(True); M.get_click_layers=chosen; opened=not c.setup_box.isCollapsed() and not c.btn_add.isChecked(); c.btn_add.setChecked(True)
+    ok('Setup folds again by itself',opened and c.setup_box.isCollapsed() and c.btn_add.isChecked(),(opened,c.status.text())); c.btn_add.setChecked(False)
+    find=lambda t:{'a':1,'b':2}.get(t.strip().lower()); ok('headings of a pasted table are skipped',[x[1] for x in paste.read_list('Site Name\tDate\nA\t01-05-2027\nB\t01-06-2027',find)]==[1,2] and [x[1] for x in paste.read_list('nowhere\nA',find)]==[None,1])
+    ok('plurals',[W.counted(1,'circle'),W.counted(0,'circle'),W.counted(1204,'match','matches')]==['1 circle','0 circles','1,204 matches'] and W.readable_on('#c62828').name()=='#ffffff' and W.readable_on('#f9a825').name()!='#ffffff')
+    P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups(); T.card.close_card(); pump(.3)
 def overdue_test(T,sc,P):
     """Circles whose day has passed without a visit can be moved together."""
     from interference_toolkit.tools.site_circles import site_circles as M
@@ -413,7 +452,7 @@ def list_test(T,sc,P):
     planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),2,M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
     d.show(); d.box.setPlainText(text); pump(.5); shot(d,'paste'); got=[tuple(d.table.item(i,k).text() for k in range(3)) for i in range(d.table.rowCount())]
     ok('list is read',[(x[0][2],x[1].toString('yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
-    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['Not in the Sites layer','New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and '01-04-2027: 3 sites' in d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
+    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and '01-04-2027: 3 sites' in d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
@@ -452,7 +491,7 @@ def route_test(T,sc,P):
     c.open_maps(); c.copy_maps(); M.QDesktopServices.openUrl=real; link=QApplication.clipboard().text()
     from urllib.parse import urlsplit,parse_qs
     q={k:v[0] for k,v in parse_qs(urlsplit(link).query).items()}; lon=lambda t:round(float(t.split(',')[1]),3)
-    ok('road route in Google Maps',opened==[link] and '|' not in link and set(q)=={'api','origin','destination','waypoints','travelmode'} and lon(q['waypoints'])==120.6 and {lon(q['origin']),lon(q['destination'])}=={120.5,120.7} and q['origin'].startswith('-16.0') and '3 circle(s)' in c.status.text(),(opened,c.status.text()))
+    ok('road route in Google Maps',opened==[link] and '|' not in link and set(q)=={'api','origin','destination','waypoints','travelmode'} and lon(q['waypoints'])==120.6 and {lon(q['origin']),lon(q['destination'])}=={120.5,120.7} and q['origin'].startswith('-16.0') and '3 circles in' in c.status.text(),(opened,c.status.text()))
     many=M.maps_link([QgsPointXY(120+i*.1,16) for i in range(14)]); one=M.maps_link([QgsPointXY(120,16)]); ok('long and short routes',many.count('%7C')==8 and len(many)<2048 and 'origin' not in one and 'destination=16.000000%2C120.000000' in one,(many,one))
     lay=M.circle_layers()[0]; pen=lambda:lay.renderer().symbol().symbolLayer(0).strokeStyle(); a=pen(); c.selected_circles=lambda:[lay]; c.set_visit('Visited'); b=pen(); c.set_visit('Ongoing'); d=pen()
     lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.DotLine); c.set_visit('Visited'); e=pen(); lay.renderer().symbol().symbolLayer(0).setStrokeStyle(Qt.PenStyle.SolidLine); c.refresh_schedule(); f=pen(); c.selected_circles=sel
@@ -641,6 +680,7 @@ def main():
     picks_test(T,sg,cw,sf,wm,win,s,r,P)
     overdue_test(T,sc,P)
     list_test(T,sc,P)
+    review_test(T,sc,P)
     copy_test(T,sc,P)
     route_test(T,sc,P)
     roads_test(T,sc,wp,P,Mo)

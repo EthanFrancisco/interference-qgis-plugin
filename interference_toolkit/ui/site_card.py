@@ -78,8 +78,7 @@ class SiteCard(QWidget):
         self.zoom_button.clicked.connect(self.zoom)
         self.plan_button.clicked.connect(self.plan)
         self.find_button.clicked.connect(self.find)
-        self.plan_button.setToolTip("Add a circle for this site, on the date set in Site Circles")
-        self.find_button.setToolTip("Search for this site in Search Group")
+        self.find_button.setToolTip("Look for this site on the Search page")
         inner = QVBoxLayout(self)
         inner.setContentsMargins(11, 8, 11, 9)
         inner.setSpacing(6)
@@ -176,10 +175,14 @@ class SiteCard(QWidget):
         self.values["Likely source"].setText(near or "None found for this site")
         self.values["Known sources"].setText(
             "%d within %s m" % (info["sources"], format(info["radius"], ",")) if info is not None
-            else "Choose the Sites layer in Site Circles")
+            else "Choose your Sites layer in Sites > Setup")
         self.values["Drive test"].setText(info["plan"] or "Not planned" if info is not None else "Not known")
         self.zoom_button.setEnabled(self.place is not None)
         self.plan_button.setEnabled(info is not None and not info["plan"])
+        self.plan_button.setToolTip(
+            "This site is not in the Sites layer. Choose the right one in Sites > Setup" if info is None
+            else "This site has a circle already. Change its date in Sites > Schedule" if info["plan"]
+            else "Add a circle for this site, on the date set on the Sites page")
 
     # ---------- what to do ----------
     def zoom(self, *args):

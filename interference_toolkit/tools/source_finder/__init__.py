@@ -138,7 +138,7 @@ class SourceFinderTool:
         self.page = LocatePage(self, icon)
         self.host.panel.add_page("source_finder", self.page, icon, "Locate", self.name)
         self.action = QAction(icon, self.name, self.host.iface.mainWindow())
-        self.action.setToolTip("Show or hide Source Finder")
+        self.action.setToolTip("Show or hide the Locate page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
         QgsProject.instance().readProject.connect(self.project_changed)

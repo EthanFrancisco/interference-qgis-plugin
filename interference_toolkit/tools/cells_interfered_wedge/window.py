@@ -19,6 +19,7 @@ from qgis.utils import iface
 from ...exports import broken_xlsx
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
+from ...ui.widgets import counted
 from . import core, layers
 from . import stage as stage_mod
 from .stage import Stage
@@ -854,4 +855,4 @@ class WedgeWindow(QWidget):
     def remove_layers(self):
         k = layers.remove_layers()
         self.wedge_layer = None
-        self.status.setText("Removed %d layer(s) from the project." % k if k else "No Cells Interfered Wedge layers in the project.")
+        self.status.setText("Removed %s from the project." % counted(k, "layer") if k else "No wedge layers in the project.")

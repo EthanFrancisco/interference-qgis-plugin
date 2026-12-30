@@ -24,6 +24,7 @@ BEAM = 65.0               # horizontal beam of a sector antenna, degrees
 ODD_DB = 15.0             # interfered cells are spread over about this many dB
 BACK = 23.0               # front to back, dB
 X_LOW, X_STEP, X_COUNT = -140.0, 0.5, 211   # levels that a source can cause, worked out ahead (dBm)
+BELOW = 90                # more steps than from the weakest to the strongest source: columns before X_LOW in that table, all the same: nothing arrives
 STRENGTHS = np.arange(-125.0, -79.0, 5.0)   # level of the source at 1 km in the middle of the beam, dBm
 COARSE = -1.0             # squares that score less in the first look are left out
 OUTLIER = 0.08            # share of cells that are bad (or good) for a reason of their own
@@ -76,7 +77,7 @@ class Band:
         self.floor = np.maximum(usual, min(quiet, -110.0))
         # where many cells are interfered, a few next to each other mean less
         self.odd = max(OUTLIER / 50.0, float((self.level >= LIMIT_DBM).mean()) / ODD_DB)
-        self.gain = np.zeros((len(self.level), X_COUNT), "f4")
+        self.gain = np.zeros((len(self.level), BELOW + X_COUNT), "f4")
         for n in range(0, len(self.level), 4000):
             self.explain(np.arange(n, min(n + 4000, len(self.level))))
 
@@ -123,7 +124,8 @@ class Band:
         bearing = np.degrees(np.arctan2(dx, dy))
         gain = np.full(r.shape, -BACK, "f4")
         for k in range(self.az.shape[1]):
-            off = np.abs((bearing - self.az[idx, k][None].astype("f4") + 180) % 360 - 180)
+            off = bearing - self.az[idx, k][None].astype("f4")
+            off = np.abs(off - 360 * np.rint(off / 360))
             gain = np.maximum(gain, -np.minimum(12 * (off / BEAM) ** 2, BACK))
         return -SLOPE * np.log10(np.maximum(r, 80.0) / 1000.0) + gain, r
 
@@ -136,22 +138,28 @@ class Band:
             self.floor[idx] = floor
         quiet, level = self.floor[idx][:, None], self.level[idx][:, None]
         want = _add_db(quiet, X_LOW + X_STEP * np.arange(X_COUNT)[None])
-        self.gain[idx] = (_log_fit(level - want, 4.0 + np.minimum(want - quiet, 8.0) * 0.5, self.odd)
-                          - _log_fit(level - quiet, 4.0, self.odd))
+        gain = (_log_fit(level - want, 4.0 + np.minimum(want - quiet, 8.0) * 0.5, self.odd)
+                - _log_fit(level - quiet, 4.0, self.odd))
+        self.gain[idx] = np.concatenate([np.repeat(gain[:, :1], BELOW, axis=1), gain], axis=1)
 
     def score(self, lat, lon, idx, strengths=STRENGTHS):
         """For each spot: how much better a source there explains the sectors, and its strength."""
         base, r = self.geometry(lat, lon, idx)
         weight = np.exp(-np.maximum(r - 2500.0, 0) / 1000.0) * (r < REACH_M)
         # only pairs that matter: near enough, and not so weak that nothing would change even at full strength
-        a, b = np.nonzero((weight > 0) & (base + strengths[-1] > X_LOW))
-        weight = weight[a, b]
-        step = np.rint((base[a, b] - X_LOW) / X_STEP).astype(np.int64)
-        table, row = self.gain, idx[b]
-        rows = np.empty((len(strengths), len(lat)))
-        for n, k in enumerate(strengths):
-            at = np.minimum(np.maximum(step + round(float(k) / X_STEP), 0), X_COUNT - 1)
-            rows[n] = np.bincount(a, table[row, at] * weight, len(lat))
+        pairs = np.flatnonzero((weight > 0) & (base + strengths[-1] > X_LOW))
+        a = pairs // len(idx)
+        weight = weight.ravel()[pairs]
+        step = np.rint((base.ravel()[pairs] - X_LOW) / X_STEP).astype(np.int64)
+        # places in the table as one long row, for the weakest source. A stronger one is the same place some steps further
+        steps = [round(float(k) / X_STEP) for k in strengths]
+        at = idx[pairs - a * len(idx)] * self.gain.shape[1] + step + BELOW + steps[0]
+        table = self.gain.ravel()
+        starts = np.flatnonzero(np.r_[True, a[1:] != a[:-1]]) if len(a) else a
+        rows = np.zeros((len(strengths), len(lat)))
+        for n, k in enumerate(steps):
+            if len(a):
+                rows[n, a[starts]] = np.add.reduceat(table[k - steps[0]:].take(at) * weight, starts)
         top = rows.max(0)
         # averaged over the strengths, so having many to choose from is no advantage
         return top + np.log(np.exp(rows - top).mean(0)), strengths[rows.argmax(0)]

@@ -2,6 +2,7 @@
 import collections
 import contextlib
 import datetime
+import functools
 import os
 import sqlite3
 import time
@@ -20,6 +21,7 @@ STATES = ("New", "Came back", "Still", "Cleared", "First week")
 FIRST = STATES[-1]
 
 
+@functools.lru_cache(maxsize=65536)           # the same names come back in every list
 def key(bcf):
     return " ".join(str(bcf or "").replace("_", " ").split()).lower()
 

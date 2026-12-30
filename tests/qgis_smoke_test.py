@@ -188,7 +188,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     pick(pv,'NORTHLAND'); ok('a town with the same name is not a province',sites()=={i for i in range(0,30,3) if out(i)} and tn.currentText()=='All towns',sites()); pick(pv,"N'LAND"); ok('a quote in a name',sites()=={i for i in range(1,30,3) if out(i) and i!=7} and rows(wl)==3*len(sites()),(sites(),wl.subsetString()))
     ok('remembered with the territory',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).chosen==('',"N'LAND",'')); T.territory.choose_province('GONE'); T.territory_changed(); pump(.5); ok('a province that is gone goes back to All',T.territory.chosen==('','','') and sites()==want(0,30) and pv.currentIndex()==0)
     vend=lambda tree,c:{tree.topLevelItem(k).text(0):tree.topLevelItem(k).text(c) for k in range(tree.topLevelItemCount())}; right=lambda d:len(d)==24 and all(v==('MGS' if int(n[3:])>=27 else 'HUA') for n,v in d.items())
-    cw.show(); pump(.8); w.close(); ok('vendor in the lists',right(vend(g.tree,5)) and right(vend(p.tree,5)) and {f['vendor'] for f in wl.getFeatures()}=={'HUA','MGS'} and [r[-1] for r in w.wedge_table.src.rows].count('MGS')==9 and tl.fields().indexOf('Vendor')>=0,(vend(g.tree,5),vend(p.tree,5))); shot(T.panel,'vendor_wedges'); T.show_site('BCF028'); pump(.3); ok('area on the site card',T.card.values['Area'].text()=="T5, N'LAND, NORTHLAND, MGS",T.card.values['Area'].text()); shot(T.panel,'vendor_card'); T.card.close_card(); T.panel.go('week_memory'); pump(.4)
+    cw.show(); pump(.8); w.close(); T.panel.go('week_memory'); pump(.3); T.panel.go('cells_interfered_wedge'); pump(.3); ok('vendor in the lists',right(vend(g.tree,5)) and right(vend(p.tree,5)) and {f['vendor'] for f in wl.getFeatures()}=={'HUA','MGS'} and [r[-1] for r in w.wedge_table.src.rows].count('MGS')==9 and tl.fields().indexOf('Vendor')>=0,(vend(g.tree,5),vend(p.tree,5))); shot(T.panel,'vendor_wedges'); T.show_site('BCF028'); pump(.3); ok('area on the site card',T.card.values['Area'].text()=="T5, N'LAND, NORTHLAND, MGS",T.card.values['Area'].text()); shot(T.panel,'vendor_card'); T.card.close_card(); T.panel.go('week_memory'); pump(.4)
     # a history file of 1.7.0 has the territories only
     import sqlite3,tempfile
     from interference_toolkit import history as HI
@@ -583,11 +583,16 @@ def main():
     ok('almost the same names',[where(n) for n in names]==[[121.0],[121.1],[121.2]],[where(n) for n in names])
     mine(names[1])[0].setCustomProperty('visit_note','keep me'); src0=mine(names[1])[0].source(); c.make_circle(names[1],QgsPointXY(121.15,17),QDate(2026,12,30))
     ok('replace keeps the table',where(names[1])==[121.15] and mine(names[1])[0].source()==src0 and mine(names[1])[0].customProperty('visit_note')=='keep me' and where(names[0])==[121.0],(where(names[1]),src0))
-    save0=M.QgsVectorFileWriter.writeAsVectorFormatV3; warn0=M.QMessageBox.warning; M.QMessageBox.warning=staticmethod(lambda *x:None)
+    save0=M.circle_layer; warn0=M.QMessageBox.warning; M.QMessageBox.warning=staticmethod(lambda *x:None)
     try:
-        M.QgsVectorFileWriter.writeAsVectorFormatV3=staticmethod(lambda *x:(2,'disk full','','')); made=c.make_circle(names[1],QgsPointXY(122,17),QDate(2026,12,30))
-    finally: M.QgsVectorFileWriter.writeAsVectorFormatV3=save0; M.QMessageBox.warning=warn0
+        M.circle_layer=lambda *x:None; made=c.make_circle(names[1],QgsPointXY(122,17),QDate(2026,12,30))
+    finally: M.circle_layer=save0; M.QMessageBox.warning=warn0
     ok('failed save keeps the circle',made is False and where(names[1])==[121.15] and mine(names[1])[0].customProperty('visit_note')=='keep me')
+    ok('all circles in one table',all('|layername=' not in l.source() and l.source().split('|')[0]==M.circles_file() and l.featureCount()==1 for l in M.circle_layers()),[l.source() for l in M.circle_layers()])
+    # a circle from before 1.9.1 has its own table in another file: it can be read, and goes to the new file when it is made again
+    first=mine(names[0])[0]; o=M.QgsVectorFileWriter.SaveVectorOptions(); o.driverName='GPKG'; o.layerName='OLD_1'; older=OUT+'/site_circles.gpkg'; M.QgsVectorFileWriter.writeAsVectorFormatV3(first,older,QgsProject.instance().transformContext(),o)
+    was=M.QgsVectorLayer(older+'|layername=OLD_1','OLD 1','ogr'); was.setCustomProperty('circle_site','OLD 1'); was.setCustomProperty('visit_note','from before'); QgsProject.instance().addMapLayer(was,False); M.file_circle(was,QDate(2026,12,30)); d0=M.circle_info(was)
+    c.make_circle('OLD 1',QgsPointXY(121.4,17),QDate(2026,12,31)); now=mine('OLD 1'); ok('a circle of an older version',d0[1]=='12-30-2026' and len(now)==1 and now[0].source().startswith(M.circles_file()) and now[0].customProperty('visit_note')=='from before' and where('OLD 1')==[121.4],(d0,[l.source() for l in now])); QgsProject.instance().removeMapLayers([l.id() for l in now])
     for n in names: QgsProject.instance().removeMapLayers([l.id() for l in mine(n)])
     M.cleanup_groups(); pump(.3)
     QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()=='Interfered Cells (Outdoor)',c.int_combo.currentText())

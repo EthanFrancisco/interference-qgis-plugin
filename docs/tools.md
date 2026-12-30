@@ -27,7 +27,7 @@ Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup*
 
 ## Site Circles (Ctrl+Alt+D)
 
-Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it.
+Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Those from before 1.9.1 stay in `site_circles.gpkg`, so keep both files.
 
 1. Open **Setup** and choose the **Sites** layer or group, the **Sources** layer or group and, if you have one, the **Interference** layer.
 2. Pick a date, click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.
@@ -43,7 +43,7 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 
 **Safety copy.** Each change of a circle also goes to `<project>_schedule_copy.json` beside the project: place, radius, date, visit state and note. When QGIS stopped before the project was saved, a button above the schedule says how many circles differ. It opens the same list as **Edit > Bring back circles**, where you tick what to bring back. *Keep the project as it is* stops the message. Deleted circles stay in the list for a year.
 
-When `site_circles.gpkg` is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, `site_circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
+When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as `circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
 After a wedge run, the new wedges become the interference layer by themselves. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 

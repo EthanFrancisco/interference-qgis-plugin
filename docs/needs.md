@@ -49,7 +49,8 @@ Field kit on a phone, bearings, search from the QGIS bar, Undo instead of pop-up
 
 These came up while Site Circles was being planned.
 
-- Colour circles on the map by visit state
+- ~~Show the visit state on the map~~: done, visited circles are dashed, in the version after 1.7.0
+- ~~The route of a day on real roads~~: done with a Google Maps link, in the version after 1.7.0
 - ~~Flag overdue circles and move them to a new date together~~: done, in the version after 1.5.0
 - Show sources that no circle covers yet
 - Source checklist for each circle: found, not found, cleared

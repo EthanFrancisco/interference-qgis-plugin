@@ -18,7 +18,7 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
 3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan selected sites**.
-4. The **Schedule** tab opens with the new circles. Select a day and use **Play route** to see the visiting order on the map.
+4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
 Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup** first. Sites that already have a circle keep their date.
 
@@ -31,7 +31,7 @@ Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it
 
    The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under **All** it says *By territory*, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings *By territory* back. The numbers are in `RADIUS_M` in `territory.py`.
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
-4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). **Play route** is on its toolbar and in the right-click menu. The line it draws is straight, not a road route.
+4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The **Route** menu, also under the right mouse button, has **Play route**, which draws straight lines, and **Open route in Google Maps** for the route on real roads. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.
 
 5. When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date.
 6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page. Sites that already have a circle stay as they are.

@@ -35,6 +35,9 @@ DEG_M = 111320.0
 DAYS_DBM = (-114.0, -110.0, -108.0, -106.5, -104.5, -103.0, -101.0, -97.0)
 
 
+turns = iter              # the plugin puts in_turns() here, so a click goes before the search
+
+
 def rating(score, sites):
     """One mast gives a direction but no crossing point, so it never rates above Weak."""
     if sites < 2:
@@ -56,7 +59,7 @@ class Band:
 
     def __init__(self, cells):
         sectors = {}
-        for c in cells:
+        for c in turns(cells):
             key = (round(c["lat"], 5), round(c["lon"], 5), tuple(sorted(int(round(a)) % 360 for a in c["azimuths"])))
             s = sectors.setdefault(key, {"level": c["level"], "cells": [], "sites": set()})
             s["level"] = max(s["level"], c["level"])
@@ -68,7 +71,7 @@ class Band:
         self.lon = np.array([k[1] for k in sectors])
         self.level = np.array([s["level"] for s in self.sectors])
         n = max([len(k[2]) for k in sectors] or [1])
-        self.az = np.array([(list(k[2]) + [k[2][0]] * n)[:n] for k in sectors], float).reshape(-1, n)
+        self.az = np.array([(list(k[2]) + [k[2][0]] * n)[:n] for k in turns(sectors)], float).reshape(-1, n)
         clean = self.level[self.level < LIMIT_DBM]
         # the quiet level of this band; the lower half, so a busy network does not hide it
         quiet = float(np.percentile(clean, 40)) if len(clean) else -115.0
@@ -78,7 +81,7 @@ class Band:
         # where many cells are interfered, a few next to each other mean less
         self.odd = max(OUTLIER / 50.0, float((self.level >= LIMIT_DBM).mean()) / ODD_DB)
         self.gain = np.zeros((len(self.level), BELOW + X_COUNT), "f4")
-        for n in range(0, len(self.level), 4000):
+        for n in turns(range(0, len(self.level), 4000)):
             self.explain(np.arange(n, min(n + 4000, len(self.level))))
 
     def around(self):
@@ -291,7 +294,7 @@ def find_sources(cells, tick=None, limit=150, raised=None):
     dlat = STEP_M / DEG_M
     dlon = STEP_M / (DEG_M * math.cos(math.radians(sum(c["lat"] for c in bad) / len(bad))))
     bands, found = {}, []
-    for c in cells:
+    for c in turns(cells):
         bands.setdefault(c["band"] or "", []).append(c)
     todo = sorted({c["band"] or "" for c in bad})
     for n, name in enumerate(todo):

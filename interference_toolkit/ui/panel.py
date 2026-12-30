@@ -90,6 +90,7 @@ class ToolkitPanel(QDockWidget):
         self.docks = docks
         self.pages = {}                       # key -> (page, button)
         self.dark = None
+        self.loading = True                   # until ready(): the colours are set once, when all pages are there
         self.body = QWidget()
         self.body.setObjectName("win")
         self.body.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -182,6 +183,11 @@ class ToolkitPanel(QDockWidget):
         self.dark = None                      # the new page needs the colours too
         self.apply_theme()
 
+    def ready(self):
+        """All pages are there."""
+        self.loading = False
+        self.apply_theme()
+
     def current(self):
         for key, (page, _) in self.pages.items():
             if page is self.stack.currentWidget():
@@ -227,6 +233,8 @@ class ToolkitPanel(QDockWidget):
         QTimer.singleShot(200, self.apply_theme)   # QGIS sets its new palette first
 
     def apply_theme(self, *args):
+        if self.loading:
+            return
         dark = is_dark_theme()
         if dark == self.dark:
             return

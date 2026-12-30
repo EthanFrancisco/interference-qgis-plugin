@@ -155,7 +155,8 @@ class LayerCache:
     def read(self, layer, name, build, tick):
         """Like get(), and calls tick() between the steps. None when tick() says False: stop."""
         if not self.has(layer, name):
-            steps = build(layer)
+            self.queue = [q for q in self.queue if q[:2] != (layer.id(), name)]
+            steps = self._entry(layer).started.pop(name, None) or build(layer)     # go on where warm() was
             while True:
                 try:
                     next(steps)

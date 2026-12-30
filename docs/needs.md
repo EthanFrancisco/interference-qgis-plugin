@@ -83,6 +83,6 @@ Tried and dropped: telling a fault at the site from an outside source by levels 
 
 | Idea | State |
 |---|---|
-| Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Tested in `experiments/visit_day.py`, next to build |
+| Best day to visit: a strip of weekdays per site, and Plan my week prefers a day on which the site is usually bad | Done, in the version after 1.9.2. Tested in `experiments/visit_day.py`. To check on real weeks: how many sites have quiet weekdays |
 | Weekly summary: one page for the lead, with this week against last week per territory, new and cleared sites, visits and what they fixed | Proposed to ethan, waits for which figures the lead wants |
-| Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Small, next to build |
+| Weeks in a row: a column on the Weeks page with how long a site has been interfered, to find the stubborn ones | Done, in the version after 1.9.2 |

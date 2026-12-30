@@ -6,7 +6,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, Q
                                  QListWidgetItem, QMenu, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
                                  QVBoxLayout, QWidget)
 
-from ...history import state_text
+from ...history import DAYS, QUIET, key, state_text
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
 from ...ui.widgets import counted
@@ -58,10 +58,15 @@ class CardDelegate(QStyledItemDelegate):
                    p.fontMetrics().elidedText(card["title"], Qt.TextElideMode.ElideRight, int(words.width())))
         font.setBold(False)
         p.setFont(font)
-        p.setPen(QColor("#8da2c0" if dark else "#5d6f86"))
+        text = card["text"]
+        if card.get("warn"):
+            text = card["warn"] + ", " + text
+            p.setPen(QColor("#ff8a65" if dark else "#b3400f"))
+        else:
+            p.setPen(QColor("#8da2c0" if dark else "#5d6f86"))
         p.drawText(QRectF(words.x(), words.y() + words.height() / 2, words.width(), words.height() / 2),
                    flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
-                   p.fontMetrics().elidedText(card["text"], Qt.TextElideMode.ElideRight, int(words.width())))
+                   p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, int(words.width())))
         p.restore()
 
 
@@ -143,6 +148,7 @@ class Board(QDockWidget):
         self.stale, self.busy, self.dark = True, False, None
         self.context = self.pool = None       # the source layers and the raw candidates, until something changes
         self.records, self.radius = {}, 0
+        self.weekdays = {}                    # BCF name -> how often each weekday is bad, or None
         self.delegate = CardDelegate(self)
         body = QWidget()
         body.setObjectName("win")
@@ -300,6 +306,7 @@ class Board(QDockWidget):
         if self.stale:
             self.context = panel.make_context()
             self.pool, self.records, self.stale = None, {}, False
+            self.weekdays = {}
         days = [self.monday.addDays(n).toString("yyyy-MM-dd") for n in range(7)]
         kept = {i: c for i, c in self.cards.items() if i in self.drafts}
         self.cards = {}
@@ -332,7 +339,26 @@ class Board(QDockWidget):
         for c in waiting:
             self.cards[c["id"]] = c
         self.stops = stops
+        self.read_weekdays(waiting + [c for each in stops.values() for c in each])
         self.draw(days, waiting)
+
+    def read_weekdays(self, cards):
+        """On which weekdays each site is usually bad."""
+        bcf = self.host.tool("site_circles").bcf_of([c["name"] for c in cards if not c["bcf"]])
+        names = {c["id"]: c["bcf"] or bcf.get(c["name"], "") for c in cards}
+        new = {n for n in names.values() if n and n not in self.weekdays}
+        if new:
+            found = self.host.history.weekdays(new)
+            self.weekdays.update({n: found.get(key(n), (None, 0))[0] for n in new})
+        for c in cards:
+            c["weekdays"] = self.weekdays.get(names[c["id"]])
+
+    @staticmethod
+    def quiet_on(card, day):
+        """What to say when the site is usually quiet on this day."""
+        n = QDate.fromString(day, "yyyy-MM-dd").dayOfWeek() - 1 if day else 0
+        share = card["weekdays"][n] if day and card.get("weekdays") and card["visit"] != "Visited" else None
+        return "quiet on " + DAYS[n] if share is not None and share < QUIET else ""
 
     def card(self, record, **more):
         """What the board needs to know about a circle or a suggestion."""
@@ -442,7 +468,9 @@ class Board(QDockWidget):
         for c in cards:
             item = QListWidgetItem()
             item.setData(KEY, c["id"])
-            item.setToolTip("%s\n%s" % (c["name"], c["text"]))
+            c["warn"] = self.quiet_on(c, day)
+            item.setToolTip("%s\n%s" % (c["name"], c["text"]) + ("\nIn the saved weeks this site was usually " + c["warn"]
+                            + ". Another day has a better chance to find the source" if c["warn"] else ""))
             column.addItem(item)
 
     @staticmethod

@@ -17,6 +17,9 @@ OUTDOOR, INDOOR = "outdoor", "indoor"
 OUTDOOR_ONLY = True       # False counts indoor cells again. The next run then brings back what was set aside
 KEEP_DAILY = 5            # weeks of which the daily levels of every cell are kept, for the day pattern
 MISSING = 255             # in the daily levels: 0 = -140 dBm, 200 = -40 dBm
+OVER = 70                 # over -105 dBm in the daily levels
+QUIET = 0.3               # a weekday with a smaller share of bad cells than this is a quiet one
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
 FIRST = STATES[-1]
@@ -37,6 +40,17 @@ def pack(levels):
     return bytes([MISSING if v is None else max(0, min(200, int(round((v + 140) * 2)))) for v in levels])
 
 
+def weekday_text(shares, weeks):
+    """In words on which weekdays a site was bad, "" when it is not known."""
+    known = [i for i in range(7) if shares and shares[i] is not None]
+    if not known:
+        return ""
+    quiet = [DAYS[i] for i in known if shares[i] < QUIET]
+    text = "Quiet on " + ", ".join(quiet) if quiet else "Bad on every day" if min(shares[i] for i in known) > 1 - QUIET \
+        else "No day was really quiet"
+    return "%s (%d week%s)" % (text, weeks, "" if weeks == 1 else "s")
+
+
 def week_number(week):
     """Weeks since some fixed one, so that weeks can be subtracted. None when it is not like 2026WK52."""
     try:
@@ -55,9 +69,9 @@ class Week(dict):
     def __missing__(self, name):
         if name != "rows":
             raise KeyError(name)
-        rows = [{"site": site, "name": label, "state": state, "cells": cells, "bad": bad, "before": before,
+        rows = [{"site": site, "name": label, "state": state, "cells": cells, "bad": bad, "before": before, "run": run,
                  "days": days, "level": level, "lat": lat, "lon": lon}
-                for (site, label, cells, bad, days, level, lat, lon), before, state in self.found]
+                for (site, label, cells, bad, days, level, lat, lon), before, state, run in self.found]
         rows.sort(key=lambda r: (-r["bad"], -(r["before"] or 0), r["name"]))
         self[name] = rows
         self.found = None
@@ -73,7 +87,9 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS impact (week TEXT, site TEXT, points REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
     "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;"
-    "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;")
+    "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;"
+    # shares: for Monday to Sunday the part of the interfered cells that was bad, 0 to 100, MISSING = not known
+    "CREATE TABLE IF NOT EXISTS weekdays (site TEXT, week TEXT, shares BLOB, PRIMARY KEY (site, week)) WITHOUT ROWID;")
 
 
 class History:
@@ -205,10 +221,11 @@ class History:
         finally:
             db.close()
 
-    def save(self, week, cells):
+    def save(self, week, cells, dates=()):
         """Keep one week: a row for each site, clean ones too, and a row for each cell with a bad day.
         Running the same week again replaces its sites, and leaves sites that only another file had.
-        Indoor cells are left out: the team does not track them. Cells without a known coverage type count."""
+        Indoor cells are left out: the team does not track them. Cells without a known coverage type count.
+        dates: of the daily levels, in their order."""
         cells = [c for c in in_turns(cells) if key(c["bcf"])]
         every, inside, outside = cells, {}, set()
         if OUTDOOR_ONLY:
@@ -233,6 +250,7 @@ class History:
         mixed = set(inside.values())
         aside = self._sum_up([c for c in in_turns(every) if key(c["bcf"]) in mixed])
         daily = self._pack_daily(week, cells, sites)
+        shares = self._weekdays(cells, dates)
         with self._open() as db:
             db.execute("CREATE TABLE IF NOT EXISTS indoor (cell TEXT PRIMARY KEY) WITHOUT ROWID")
             db.execute("CREATE TABLE IF NOT EXISTS indoor_sites (week TEXT, site TEXT, name TEXT, cells INTEGER, bad INTEGER,"
@@ -250,7 +268,7 @@ class History:
             # also sites with indoor cells only. All sites in one go: one by one, SQLite reads the whole week each time
             db.execute("CREATE TEMP TABLE again (site TEXT PRIMARY KEY) WITHOUT ROWID")
             db.executemany("INSERT INTO again VALUES (?)", [(k,) for k in {key(c["bcf"]) for c in in_turns(every)}])
-            for table in ("sites", "cells", "impact", "indoor_sites", "indoor_cells"):
+            for table in ("sites", "cells", "impact", "weekdays", "indoor_sites", "indoor_cells"):
                 db.execute("DELETE FROM %s WHERE week = ? AND site IN (SELECT site FROM again)" % table, (week,))
             db.executemany("INSERT INTO sites VALUES (?,?,?,?,?,?,?,?,?)", [[week, k] + v for k, v in sites.items()])
             db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
@@ -267,6 +285,9 @@ class History:
                                 if c["days"] > 0 and c["cell"] in inside])
             db.execute("INSERT OR REPLACE INTO facts VALUES ('unclear_coverage', ?)",
                        ("%d|%s" % (len(unclear), max(unclear)) if unclear else "",))
+            db.executemany("INSERT INTO weekdays VALUES (?,?,?)", [(k, week, v) for k, v in shares.items()])
+            db.execute("DELETE FROM weekdays WHERE week NOT IN (SELECT week FROM (SELECT DISTINCT week FROM weekdays)"
+                       " ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
             if daily is not None:
                 db.execute("INSERT OR REPLACE INTO daily VALUES (?,?,?,?)", (week,) + daily)
                 db.execute("DELETE FROM daily WHERE week NOT IN (SELECT week FROM daily ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
@@ -350,6 +371,49 @@ class History:
         return ("%s interfered cells of the last run are neither Outdoor nor Indoor in the masterlist (%s). They are counted."
                 % (format(int(number), ","), 'for example "%s"' % example[:40] if example else "no match or an empty field"))
 
+    @staticmethod
+    def _weekdays(cells, dates):
+        """{site key: 7 bytes}: on which weekdays the interfered cells of each site were bad."""
+        found = {}
+        if not dates:
+            return found
+        on = [d.weekday() for d in dates]
+        for c in in_turns(cells):
+            levels = c.get("daily") or b""
+            if c["days"] >= LIMIT_DAYS and len(levels) == len(on):
+                s = found.setdefault(key(c["bcf"]), [0] * 14)
+                for day, v in zip(on, levels):
+                    if v != MISSING:
+                        s[day] += 1
+                        s[7 + day] += v > OVER
+        return {k: bytes([round(100 * s[7 + i] / s[i]) if s[i] else MISSING for i in range(7)]) for k, s in found.items()}
+
+    def weekdays(self, names, weeks=4):
+        """{site key: (shares, weeks)} for these sites: how often each weekday from Monday to Sunday was bad, 0 to 1 or
+        None, over the newest saved weeks. Sites that are not known are left out."""
+        keys = sorted({key(n) for n in names})
+
+        def ask(db):
+            newest, = db.execute("SELECT MAX(week) FROM weekdays").fetchone()
+            rows = []
+            for i in range(0, len(keys) if newest else 0, 500):     # as one text, see impact()
+                some = keys[i:i + 500]
+                text, = db.execute("SELECT group_concat(site || char(31) || week || char(31) || hex(shares), char(10))"
+                                   " FROM weekdays WHERE site IN (%s)" % ",".join("?" * len(some)), some).fetchone()
+                rows += [r.split("\x1f") for r in text.split("\n")] if text else []
+            return newest, rows
+        newest, rows = self._read(ask) or (None, [])
+        last, found = week_number(newest or ""), {}
+        for site, week, shares in rows:
+            number = week_number(week)
+            if week == newest or None not in (last, number) and 0 <= last - number < weeks:
+                found.setdefault(site, []).append(bytes.fromhex(shares))
+        out = {}
+        for site, each in found.items():
+            days = [[b / 100 for b in day if b != MISSING] for day in zip(*each)]
+            out[site] = [sum(d) / len(d) if d else None for d in days], len(each)
+        return out
+
     def _pack_daily(self, week, cells, sites):
         """(days, cells, levels) for the table, with the cells of sites that only another file of this week had."""
         days = max((len(c.get("daily") or b"") for c in cells), default=0)
@@ -399,7 +463,7 @@ class History:
         with self._open() as db:
             count = db.execute("DELETE FROM sites WHERE week = ?", (week,)).rowcount
             here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-            for table in {"cells", "impact", "daily", "indoor_sites", "indoor_cells"} & here:
+            for table in {"cells", "impact", "daily", "weekdays", "indoor_sites", "indoor_cells"} & here:
                 db.execute("DELETE FROM %s WHERE week = ?" % table, (week,))
         self.known = {}
         return count
@@ -475,7 +539,8 @@ class History:
                 return
 
     def _timeline(self):
-        out, last, ever = [], {}, set()       # last: site -> interfered cells the last time it was seen
+        # last: site -> interfered cells the last time it was seen, run: in how many saved weeks in a row it was
+        out, last, ever, run = [], {}, set(), collections.Counter()
         for week in self._weeks()[:KEEP_WEEKS][::-1]:
             found, seen = [], set()
             for part in self._parts(week, "name, cells, bad, days, level, lat, lon"):
@@ -483,12 +548,15 @@ class History:
                     bad, before = r[3], last.get(r[0])
                     if bad:
                         found.append((r, before, FIRST if before is None else "Still" if before
-                                      else "Came back" if r[0] in ever else "New"))
+                                      else "Came back" if r[0] in ever else "New", run[r[0]] + 1))
                     elif before:
-                        found.append((r, before, "Cleared"))
+                        found.append((r, before, "Cleared", 0))
                 now = {r[0]: r[3] for r in part}
                 ever.update([k for k, bad in now.items() if bad])
                 last.update(now)
+                run.update([k for k, bad in now.items() if bad])
+                for k in [k for k, bad in now.items() if not bad]:
+                    run.pop(k, None)
                 seen.update(now)
                 yield
             out.append(Week(found, week=week, sites=len(seen),

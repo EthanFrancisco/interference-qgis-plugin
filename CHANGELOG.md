@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 (2026-12-30)
+
+### Changed
+- **Outdoor cells only.** Indoor cells no longer count in Weeks, Plan my week, Proof of fix, the impact and the site card. The first wedge run also takes them out of the weeks that were saved before. Cells with no clear coverage type still count, and the Weeks page says how many there are.
+- **Plan my week suggests sites only.** The likely sources of Locate can still be added by hand with *Plan this source*.
+- **Smaller points** for the weeks on the map. They grow a little when you zoom in, and the worst sites are drawn on top. A project that was saved with the big points gets the small ones, unless someone changed the style.
+- A site that no earlier week has shows the week itself, such as 2026WK51, instead of "First week".
+
+### Fixed
+- Saving the same week a second time took about a minute in the background with 206,700 cells. It now takes about a second.
+
 ## 1.5.0 (2026-12-30)
 
 ethan's picks from the second round of ideas.

@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, Q
                                  QListWidgetItem, QMenu, QPushButton, QScrollArea, QSizePolicy, QStyle, QStyledItemDelegate,
                                  QVBoxLayout, QWidget)
 
+from ...history import state_text
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
 from ..site_circles import site_circles as sc
@@ -14,6 +15,7 @@ from . import planner
 KEY = Qt.ItemDataRole.UserRole
 POOL = 60                 # interfered sites that are looked at for suggestions
 SHOWN = 25                # and how many of the best end up in the list
+SUGGEST_SOURCES = False   # the team adds the likely sources of Locate by hand for now, with Plan this source
 RATING = {"Strong": 1.5, "Fair": 1.2}
 SOURCE, SITE = "#ba68c8", "#e53935"
 
@@ -344,7 +346,7 @@ class Board(QDockWidget):
         return card
 
     def candidates(self, names):
-        """The likely sources and the worst interfered sites that no circle covers yet, best first."""
+        """The worst interfered sites that no circle covers yet, best first."""
         radius = self.host.tool("site_circles").panel.radius.value()
         if self.pool is None or radius != self.radius:
             self.pool, self.radius = self.read_pool(), radius
@@ -363,8 +365,9 @@ class Board(QDockWidget):
         return cards
 
     def read_pool(self):
-        """The worst sites and the likely sources, wherever they are."""
-        tool, finder = self.host.tool("site_circles"), self.host.tool("source_finder")
+        """The worst sites, wherever they are, and the likely sources when SUGGEST_SOURCES says so."""
+        tool = self.host.tool("site_circles")
+        finder = self.host.tool("source_finder") if SUGGEST_SOURCES else None
         weeks = self.host.history.timeline()
         rows = self.host.territory.rows(weeks[-1]["rows"])[0] if weeks else []
         rows = [r for r in rows if r["bad"]][:POOL]
@@ -380,7 +383,7 @@ class Board(QDockWidget):
             else:
                 continue
             out.append({"name": name, "bcf": r["name"], "place": place, "at": (place.y(), place.x()), "score": float(r["bad"]),
-                        "color": SITE, "text": "%d cell%s" % (r["bad"], "" if r["bad"] == 1 else "s"), "more": r["state"],
+                        "color": SITE, "text": "%d cell%s" % (r["bad"], "" if r["bad"] == 1 else "s"), "more": state_text(r["state"], self.week_used),
                         "title": name})
         for s in finder.page.sources() if finder is not None else []:
             if s["rating"] in RATING:
@@ -395,7 +398,7 @@ class Board(QDockWidget):
         self.week_button.setText(sc.week_of(self.monday.toString(sc.DATE_FORMAT)))
         self.fill_column(0, "", waiting)
         self.heads[0].setText("To plan (%d)" % len(waiting))
-        self.heads[0].setToolTip("Likely sources and the worst sites that no circle covers yet. Drag one to a day")
+        self.heads[0].setToolTip("The worst sites that no circle covers yet. Drag one to a day")
         for n, day in enumerate(days, 1):
             stops, km, hours, keys, flags = self.sum_up(self.stops[day])
             self.fill_column(n, day, stops)
@@ -416,7 +419,7 @@ class Board(QDockWidget):
         self.clear_button.setVisible(drafts > 0)
         self.fill_button.setEnabled(bool(waiting) and any(d >= today for d in days[:5]))
         if not self.week_used:
-            self.tell("Run the wedges first. The board then suggests the worst sites and the likely sources.")
+            self.tell("Run the wedges first. The board then suggests the worst sites.")
         elif drafts:
             self.tell("Dashed cards are suggestions. Drag them to another day, then save the plan.")
         elif not waiting:

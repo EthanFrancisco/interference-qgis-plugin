@@ -9,6 +9,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, Q
 from ...history import state_text
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
+from ...ui.widgets import counted
 from ..site_circles import site_circles as sc
 from . import planner
 
@@ -363,7 +364,7 @@ class Board(QDockWidget):
                 shape = QgsGeometry.fromPolygonXY([sc.circle_ring(c["place"], c["radius"])])
                 record = self.records["draft:" + c["name"]] = sc.make_record(None, c["name"], "", shape, sc.WGS, self.context)
                 record["center"] = c["place"]
-            text = "%s, %d src, %s" % (c["text"], len(record["src_keys"]), c["more"])
+            text = "%s, %s, %d src" % (c["text"], c["more"], len(record["src_keys"]))
             cards.append(self.card(record, text=text, **{k: c[k] for k in ("title", "color", "score", "bcf", "at", "radius")}))
         return cards
 
@@ -386,7 +387,7 @@ class Board(QDockWidget):
             else:
                 continue
             out.append({"name": name, "bcf": r["name"], "place": place, "at": (place.y(), place.x()), "score": float(r["bad"]),
-                        "color": SITE, "text": "%d cell%s" % (r["bad"], "" if r["bad"] == 1 else "s"), "more": state_text(r["state"], self.week_used),
+                        "color": SITE, "text": counted(r["bad"], "cell"), "more": state_text(r["state"], self.week_used),
                         "title": name})
         for s in finder.page.sources() if finder is not None else []:
             if s["rating"] in RATING:
@@ -521,7 +522,7 @@ class Board(QDockWidget):
         panel.sched_dirty = True
         self.refresh()
         self.host.refresh_site()
-        self.tell("%d circle(s) added to the schedule. Save the project to keep them." % saved)
+        self.tell("%s added to the schedule. Save the project to keep %s." % (counted(saved, "circle"), "it" if saved == 1 else "them"))
 
     # ---------- the map ----------
     def zoom(self, i):

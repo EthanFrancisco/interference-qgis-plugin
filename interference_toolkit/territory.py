@@ -249,10 +249,26 @@ class Territory:
         return keep, unknown
 
     # ---------- what people read ----------
-    def message(self):
-        """What to say under the buttons, or ''."""
-        text = [self._about_territory(), self._about_places()]
-        return " ".join(t for t in text if t)
+    def note(self):
+        """(one short line for under the buttons, the whole story for its tooltip). Both '' when nothing is chosen
+        or nothing is left out."""
+        if not (self.choice or self.province):
+            return "", ""
+        from .ui.widgets import counted
+        story = " ".join(t for t in (self._about_territory(), self._about_places()) if t)
+        if self.choice and not self.known():
+            return ("The last run had no T1 to T5. Everything is shown." if self.unknown
+                    else "Run the wedges once first. Everything is shown."), story
+        left = []
+        for on, text, name in ((self.choice, self.unknown, "territory"), (self.province, self.no_province, "province")):
+            number = text.partition("|")[0]
+            if on and number.isdigit():
+                left.append("%s without a %s" % (number if left else counted(int(number), "cell"), name))
+        return " and ".join(left) + (": only under All." if left else ""), story
+
+    def why_no_provinces(self):
+        """For the province list when it is empty."""
+        return self._about_places() if not self.provinces() else ""
 
     def _about_territory(self):
         if not self.choice:

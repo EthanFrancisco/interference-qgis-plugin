@@ -20,7 +20,7 @@ from qgis.utils import iface
 
 from ...layer_cache import LAYERS, Slices
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, compact, row
+from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from ..site_circles.site_circles import build_places, needs_places
 from .close_names import suggest
 
@@ -187,8 +187,8 @@ class SearchGroupPage(QWidget):
         self.results.setRootIsDecorated(False)
         self.results.setColumnWidth(0, 130)
         self.results.setMinimumHeight(150)
-        self.shell = PanelShell(box, QIcon(ICON_PATH), "Search Group",
-                                "search one layer group", "matches")
+        self.shell = PanelShell(box, QIcon(ICON_PATH), "Search",
+                                "one layer group, one term or a list", "matches")
         self.progress = self.shell.progress
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -359,7 +359,7 @@ class SearchGroupPage(QWidget):
 
         self.shell.header.set_count(len(self.matches))
         self.show_spread()
-        message = f"{len(self.matches)} match(es)"
+        message = counted(len(self.matches), "match", "matches")
         if len(self.matches) > MAX_ROWS:
             message += f" (list shows first {MAX_ROWS})"
         missing = [shown for low, shown in terms.items() if low not in found]
@@ -519,7 +519,7 @@ class SearchGroupPage(QWidget):
 
         values = list(dict.fromkeys(v.strip() for v in values if v.strip()))
         self.text_box.setPlainText("\n".join(values))
-        self.status.setText(f"Loaded {len(values)} term(s).")
+        self.status.setText(f"Loaded {counted(len(values), 'term')}.")
 
     # ---------- show only matches ----------
     def toggle_only(self, checked):
@@ -607,7 +607,7 @@ class SearchGroupPage(QWidget):
         for copy in copies:
             QgsProject.instance().addMapLayer(copy, False)
             group.addLayer(copy)
-        self.status.setText(f"Added {len(copies)} temporary layer(s) in '{name}'.")
+        self.status.setText(f"Added {counted(len(copies), 'temporary layer')} in '{name}'.")
 
     # ---------- clear and saving ----------
     def clear_all(self):
@@ -742,7 +742,7 @@ class SearchGroupPage(QWidget):
                                  "latitude", "longitude"] + attribute_names)
                 for base, attributes in rows:
                     writer.writerow(base + [attributes.get(n, "") for n in attribute_names])
-            self.status.setText(f"Exported {len(rows)} row(s) to {path}")
+            self.status.setText(f"Exported {counted(len(rows), 'row')} to {path}")
         except OSError as error:
             self.status.setText(f"Could not save (is the file open in Excel?): {error}")
 
@@ -804,7 +804,7 @@ class SearchGroupTool:
         self.page = SearchGroupPage(self.host)
         self.host.panel.add_page("search_group", self.page, QIcon(ICON_PATH), "Search", self.name)
         self.action = QAction(QIcon(ICON_PATH), self.name, iface.mainWindow())
-        self.action.setToolTip("Show or hide Search Group")
+        self.action.setToolTip("Show or hide the Search page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
 

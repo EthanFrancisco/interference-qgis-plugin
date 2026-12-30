@@ -129,8 +129,9 @@ class InterferenceToolkit:
 
     def note_territory(self):
         chosen = self.territory
-        self.panel.note_territory(chosen.message())
-        self.panel.set_places(chosen.provinces(), chosen.province, chosen.towns(), chosen.town)
+        self.panel.note_territory(*chosen.note())
+        self.panel.set_places(chosen.provinces(), chosen.province, chosen.towns(), chosen.town,
+                              chosen.why_no_provinces())
 
     def areas_learned(self):
         """After a run: a province that is gone goes back to All, so the lists must follow."""
@@ -142,6 +143,7 @@ class InterferenceToolkit:
             self.note_territory()
 
     def project_opened(self, *args):
+        self.card.close_card()                # its site belongs to the other project
         self.territory.apply()                # it may have been saved by someone of another territory
 
     def week_saved(self):

@@ -1,0 +1,674 @@
+"""Runs inside QGIS (tests/run.sh light every_button): the buttons, menus and messages that qgis_smoke_test.py does not reach."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(os.environ["T_TEST"]))
+source = open(os.path.join(HERE, "qgis_smoke_test.py"), encoding="utf-8").read()
+exec(compile(source[:source.index("def weeks_test(")], "helpers", "exec"))      # data(), csvs(), ok(), pump() and the like
+
+import gc
+
+from qgis.PyQt.QtCore import QPoint, QUrl
+from qgis.PyQt.QtGui import QDesktopServices
+
+USER = Qt.ItemDataRole.UserRole
+
+
+def pump(seconds=.5):
+    """Also cleans up like Python does now and then. A handler that only refers to itself is gone after that, and a click
+    on it crashes QGIS."""
+    gc.unfreeze()
+    gc.collect()
+    end = time.time() + seconds
+    while time.time() < end:
+        QApplication.processEvents()
+        time.sleep(.01)
+
+
+Yes, No = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+
+
+class Answers:
+    """Stands in for the person at every dialog and menu."""
+    said, asked, opened = [], [], []
+    answer, path, choice, text, seen = Yes, "", "", ("", True), []
+
+    @classmethod
+    def menu(cls, menu, *a):
+        def every(m):
+            for x in m.actions():
+                if x.menu() is not None:
+                    yield from every(x.menu())
+                elif not x.isSeparator():
+                    yield x
+        actions = list(every(menu))
+        cls.seen = [x.text() for x in actions]
+        if not cls.choice:
+            return None
+        found = next(x for x in actions if x.text().startswith(cls.choice))
+        found.trigger()
+        return found
+
+    @classmethod
+    def install(cls):
+        QMenu.exec = lambda self, *a: cls.menu(self, *a)
+        if hasattr(QMenu, "exec_"):
+            QMenu.exec_ = QMenu.exec
+        QMessageBox.question = staticmethod(lambda *a, **k: (cls.asked.append(a[2]), cls.answer)[1])
+        for name in ("warning", "information", "critical"):
+            setattr(QMessageBox, name, staticmethod(lambda *a, **k: cls.said.append(a[2])))
+        QMessageBox.about = staticmethod(lambda *a, **k: cls.said.append(a[2]))
+        QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: cls.path if isinstance(cls.path, tuple) else (cls.path, ""))
+        QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (cls.path, ""))
+        QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: (cls.path if isinstance(cls.path, list) else [], ""))
+        QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: cls.path)
+        QInputDialog.getText = staticmethod(lambda *a, **k: cls.text)
+        QInputDialog.getItem = staticmethod(lambda *a, **k: (a[3][0], cls.text[1]))
+        QDesktopServices.openUrl = staticmethod(lambda url: cls.opened.append(url.toString()) or True)
+
+
+import faulthandler
+faulthandler.enable(open(OUT + "/crash.txt", "w"))
+A = Answers
+
+
+def right_click(view, choice, row=0):
+    """The menu of a list or table, with this entry chosen."""
+    A.choice = choice
+    if isinstance(view, QTableWidget):
+        pos = view.visualItemRect(view.item(row, 0)).center()
+    else:
+        pos = view.visualItemRect(view.topLevelItem(row) if isinstance(view, QTreeWidget) else view.item(row)).center()
+    view.customContextMenuRequested.emit(pos)
+    A.choice = ""
+    pump(.3)
+    return A.seen
+
+
+def lines(path):
+    return len(open(path, encoding="utf-8-sig").read().splitlines())
+
+
+def rows_of(path):
+    layer = QgsVectorLayer(path, "x", "ogr")
+    return layer.featureCount() if layer.isValid() else -1
+
+
+def start():
+    from pyplugin_installer import instance
+    instance().installFromZipFile(os.environ["T_ZIP"])
+    T = qgis.utils.plugins["interference_toolkit"]
+    A.install()
+    s, r = data()
+    csvs()
+    iface.mapCanvas().setExtent(s.extent())
+    pump(1)
+    return T, s, r
+
+
+def sites_page(T, s, r):
+    from interference_toolkit.tools.site_circles import site_circles as M
+    c = T.tool("site_circles").panel
+    T.panel.open("site_circles")
+    c.refresh_targets()
+    c.combo.setCurrentIndex(c.combo.findData("l:" + s.id()))
+    c.src_combo.setCurrentIndex(c.src_combo.findData("l:" + r.id()))
+    feats = list(s.getFeatures())
+    P = QgsProject.instance()
+    # nothing there yet: each button says so
+    for i, name in ((0, "Sites"), (1, "Sources"), (2, "Schedule")):
+        c.tabs.setCurrentIndex(i)
+        c.btn_export.click()
+        ok("export says that %s is empty" % name, "Nothing in the" in c.status.text(), c.status.text())
+        c.btn_copy.click()
+        c.btn_layer.click()
+    for act in (c.act_plan, c.act_note, c.act_date, c.act_delete, c.act_route, c.act_maps, c.act_maps_copy, c.act_list):
+        c.status.setText("")
+        act.trigger()
+        ok("%s without a selection" % act.text(), "first" in c.status.text(), c.status.text())
+    c.date_edit.setDate(QDate.currentDate())
+    for i in (0, 1, 7):
+        c.do_add(s, feats[i])
+    c.date_edit.setDate(QDate.currentDate().addDays(1))
+    c.do_add(s, feats[14])
+    c.do_select(s, feats[7])
+    pump(.5)
+    ok("circles and lists", len(M.circle_layers()) == 4 and c.site_table.rowCount() and c.src_table.rowCount(),
+       (c.site_table.rowCount(), c.src_table.rowCount()))
+    # every tab goes to Excel, CSV and the clipboard
+    for i, name in ((0, "sites"), (1, "sources"), (2, "schedule")):
+        c.tabs.setCurrentIndex(i)
+        count = (c.site_table.rowCount(), c.src_table.rowCount(), len(c.sched_flat))[i]
+        A.path = OUT + "/%s.xlsx" % name
+        c.btn_export.click()
+        ok("%s to Excel" % name, rows_of(A.path) == count and "Saved" in c.status.text(), (rows_of(A.path), count, c.status.text()))
+        A.path = (OUT + "/%s_2" % name, "CSV file (*.csv)")
+        c.btn_export.click()
+        ok("%s to CSV, without typing .csv" % name, lines(OUT + "/%s_2.csv" % name) == count + 1, c.status.text())
+        c.btn_copy.click()
+        ok("%s copied" % name, len(QApplication.clipboard().text().split("\n")) == count + 1)
+    A.path = ""
+    c.btn_export.click()
+    A.said.clear()
+    A.path = OUT + "/no_such_folder/x.csv"
+    c.btn_export.click()
+    ok("a file that can't be written is said", len(A.said) == 1, A.said)
+    A.path = OUT + "/no_such_folder/x.xlsx"
+    c.btn_export.click()
+    ok("the same for Excel", len(A.said) == 2, A.said)
+    # a tab as a layer, twice for the same site
+    for i, count in ((0, c.site_table.rowCount()), (1, c.src_table.rowCount())):
+        c.tabs.setCurrentIndex(i)
+        for n in range(2):
+            before = len(P.mapLayers())
+            c.btn_layer.click()
+            pump(.3)
+            made = [l for l in P.mapLayers().values() if l.customProperty("sources_of")]
+            ok("tab %d as a layer, time %d" % (i, n + 1), len(P.mapLayers()) == before + (n == 0) and made and all(l.isValid() for l in made)
+               and count in [l.featureCount() for l in made], (len(made), c.status.text(), A.said[2:]))
+    # the menus of the two tables, and a click on a row
+    c.tabs.setCurrentIndex(1)
+    c.src_table.cellClicked.emit(0, 0)
+    pump(.2)
+    names = right_click(c.src_table, "Find")
+    ok("source found from the menu", T.panel.current() == "search_group" and len(T.tool("search_group").page.matches) > 0, names)
+    T.panel.open("site_circles")
+    c.tabs.setCurrentIndex(0)
+    c.site_table.cellClicked.emit(0, 0)
+    pump(.2)
+    ok("a click on a site opens its card", T.card.isVisible(), T.card.bcf)
+    right_click(c.site_table, "Find")
+    ok("site found from the menu", T.panel.current() == "search_group" and T.tool("search_group").page.matches)
+    c.table_menu(c.site_table, M.SITE_COLS[0][0], QPoint(5, 5000))
+    T.panel.open("site_circles")
+    # filters of the sources
+    c.tabs.setCurrentIndex(1)
+    every = c.src_table.rowCount()
+    c.f_search.setText("booster 1")
+    pump(.1)
+    ok("source filter", 0 < c.src_table.rowCount() < every)
+    c.f_activity.setCurrentIndex(1)
+    c.f_status.setCurrentIndex(1)
+    c.f_search.setText("")
+    c.f_activity.setCurrentIndex(0)
+    c.f_status.setCurrentIndex(0)
+    ok("source filter off", c.src_table.rowCount() == every)
+    # the schedule
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    week = c.tree.topLevelItem(0)
+    for combo in (c.f_week, c.f_visit, c.f_order):
+        for k in range(combo.count()):
+            combo.setCurrentIndex(k)
+        combo.setCurrentIndex(0)
+    week = c.tree.topLevelItem(0)
+    week.setSelected(True)
+    c.act_list.trigger()
+    pump(.3)
+    ok("sources of the selection", c.tabs.currentIndex() == 1 and c.src_table.rowCount() > 0 and "each counted once" in c.status.text(), c.status.text())
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    day = c.tree.topLevelItem(0).child(0)
+    c.tree.topLevelItem(0).setExpanded(True)
+    day.setExpanded(True)
+    day.setExpanded(False)
+    day.setExpanded(True)
+    c.tree.clearSelection()
+    one = day.child(0)
+    c.tree.itemDoubleClicked.emit(one, 0)
+    pump(.5)
+    one.setSelected(True)
+    pos = c.tree.visualItemRect(one).center()
+    A.choice = "Find"
+    c.tree_menu(pos)
+    ok("circle found from the menu", T.panel.current() == "search_group")
+    T.panel.open("site_circles")
+    for choice, answer in (("Visited", None), ("Ongoing", None), ("Planned", None), ("Add note", ("gate locked", True)), ("Add note", ("", False)),
+                           ("Play route", None), ("Open route", None), ("Copy the Google", None), ("Sources", None)):
+        c.tabs.setCurrentIndex(2)
+        A.choice, A.text = choice, answer or A.text
+        c.tree_menu(pos)
+        pump(.2)
+    A.choice = ""
+    ok("Google Maps opened and copied", any("google" in u for u in A.opened) and "google" in QApplication.clipboard().text(), A.opened)
+    ok("the note is there", any(l.customProperty("visit_note") == "gate locked" for l in M.circle_layers()))
+    # delete, and bring back
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    c.tree.topLevelItem(0).child(0).child(0).setSelected(True)
+    A.answer = No
+    c.act_delete.trigger()
+    ok("No keeps the circle", len(M.circle_layers()) == 4)
+    A.answer = Yes
+    c.act_delete.trigger()
+    pump(.5)
+    ok("Yes deletes it", len(M.circle_layers()) == 3 and "Bring back" in c.status.text(), c.status.text())
+    ask, c.ask_back = c.ask_back, lambda found: ([(x[0], x[1]) for x in found], False)
+    c.act_back.trigger()
+    c.ask_back = ask
+    pump(.5)
+    ok("it comes back", len(M.circle_layers()) == 4, (len(M.circle_layers()), c.status.text()))
+    for i in range(3):
+        c.tabs.setCurrentIndex(i)
+    c.btn_clear.click()
+    ok("deselect all", c.src_table.rowCount() == 0 and not s.selectedFeatureCount() and not r.selectedFeatureCount())
+    c.btn_week.click()
+    pump(.5)
+    ok("Plan my week opens the board", T.tool("week_plan").board.isVisible())
+    T.tool("week_plan").board.hide()
+    # circles are recoloured for the background map
+    for name, url, kind in (("OpenStreetMap", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "osm"),
+                            ("Google Satellite", "https://mt1.google.com/vt/lyrs%3Ds%26x={x}%26y={y}%26z={z}", "sat")):
+        base = QgsRasterLayer("type=xyz&url=" + url, name, "wms")
+        P.addMapLayer(base, False)
+        P.layerTreeRoot().addLayer(base)
+        pump(1)
+        M.update_circle_colors()
+        ok("colour for " + name, M.basemap_kind() == kind, (M.basemap_kind(), base.isValid(), base.source()))
+        P.removeMapLayer(base.id())
+        pump(.3)
+
+
+def search_page(T, s, r):
+    T.panel.open("search_group")
+    d = T.tool("search_group").page
+    P = QgsProject.instance()
+    d.refresh_groups()
+    d.group_box.setCurrentIndex(d.group_box.findText("Sources"))
+    d.group_box.activated.emit(d.group_box.currentIndex())
+    d.clear_all()
+    d.search()
+    ok("search without words", "Enter a search term" in d.status.text())
+    for call, text in ((d.export_csv, "Nothing to export"), (d.save_layers, "Nothing to save"), (d.zoom_all, "No mappable")):
+        call()
+        ok(text, text in d.status.text(), d.status.text())
+    d.only_button.setChecked(True)
+    ok("nothing to filter", not d.only_button.isChecked() and "Run a search" in d.status.text())
+    # words from files
+    for name, text, count in (("t.txt", "Booster 1\n\nBooster 2\nBooster 1\n", 2), ("t.csv", "Name,Other\nBooster 3,x\nBooster 4,y\n", 2), ("empty.csv", "", 0)):
+        A.path, A.text = OUT + "/" + name, ("", True)
+        open(A.path, "w", encoding="utf-8").write(text)
+        d.load_terms()
+        ok("words from " + name, "%d terms" % count in d.status.text() if count else "empty" in d.status.text(), d.status.text())
+    open(OUT + "/old.txt", "wb").write("Peñablanca\n".encode("cp1252"))
+    A.path = OUT + "/old.txt"
+    d.load_terms()
+    ok("words from an old Windows file", d.text_box.toPlainText() == "Peñablanca", d.text_box.toPlainText())
+    for name, data, words, said in (("excel.txt", "Booster 1\tx\r\nBooster 2\ty\r\n".encode("utf-16"), "Booster 1\tx\nBooster 2\ty", "2 terms"),
+                                    ("book.xlsx", b"PK\x03\x04\0\0", "before", "not a text"), ("odd.txt", b"\x81\x8d A\xf1o\n", None, "1 term")):
+        d.text_box.setPlainText("before")
+        open(OUT + "/" + name, "wb").write(data)
+        A.path = OUT + "/" + name
+        d.load_terms()
+        ok("words from " + name, said in d.status.text() and words in (None, d.text_box.toPlainText()), (d.status.text(), d.text_box.toPlainText()))
+    A.path = OUT + "/gone.txt"
+    d.load_terms()
+    ok("a file that is gone", "Could not open" in d.status.text(), d.status.text())
+    d.text_box.setPlainText("Booster 1")
+    d.exact.setChecked(True)
+    d.search()
+    ok("exact search", len(d.matches) == 1, len(d.matches))
+    d.exact.setChecked(False)
+    d.search()
+    n = len(d.matches)
+    A.path = OUT + "/found.csv"
+    d.export_csv()
+    ok("results to CSV", lines(A.path) == n + 1, d.status.text())
+    A.path = OUT + "/no_such_folder/x.csv"
+    d.export_csv()
+    ok("results to a folder that is gone", "Could not save" in d.status.text(), d.status.text())
+    names = right_click(d.results, "Copy value")
+    ok("copy value", QApplication.clipboard().text().startswith("Booster"), names)
+    right_click(d.results, "Copy coordinates")
+    ok("copy coordinates", QApplication.clipboard().text().count(",") == 1, QApplication.clipboard().text())
+    right_click(d.results, "Open in Google Maps")
+    right_click(d.results, "Zoom to feature")
+    right_click(d.results, "Open attribute form")
+    for w in QApplication.topLevelWidgets():
+        if isinstance(w, QDialog) and w.isVisible():
+            w.reject()
+    # save the project while only matches are shown: the file keeps the real style
+    d.only_button.setChecked(True)
+    ok("only matches", r.renderer().type() == "RuleRenderer")
+    P.write()
+    import re
+    import zipfile
+    book = zipfile.ZipFile(P.fileName())
+    text = book.read(next(n for n in book.namelist() if n.endswith(".qgs"))).decode("utf-8")
+    kinds = [re.search('renderer-v2[^>]* type="([^"]+)"', x).group(1) for x in re.findall("<maplayer .*?</maplayer>", text, re.S) if ">sources<" in x]
+    ok("the saved project has the real style", kinds == ["singleSymbol"], kinds)
+    d.only_button.setChecked(False)
+    d.group_box.setCurrentIndex(d.group_box.findText("Sites"))
+    d.refresh_fields()
+    d.history_box.setCurrentIndex(1)
+    d.history_box.activated.emit(1)
+    ok("earlier search from the list", bool(d.text_box.toPlainText()))
+
+
+def wedge_window(T, s, r):
+    from interference_toolkit.tools.cells_interfered_wedge import layers as WL
+    P = QgsProject.instance()
+    cw = T.tool("cells_interfered_wedge")
+    cw.show()
+    w = cw.window
+    for c in (w.c_weekly, w.c_master, w.c_out):
+        c.set_path("")
+    w.btn_run.click()
+    ok("run without files", "Choose both" in w.status.text(), w.status.text())
+    w.btn_replay.click()
+    ok("replay without a run", "Nothing to replay" in w.status.text())
+    menu = {a.text(): a for a in next(b for b in w.findChildren(QToolButton) if b.menu()).menu().actions() if a.text()}
+    A.path = ""
+    for text, a in menu.items():
+        a.trigger()
+    ok("the More menu before a run", True, w.status.text())
+    for chip, path in ((w.c_weekly, OUT + "/weekly.csv"), (w.c_master, OUT + "/master.csv"), (w.c_out, OUT)):
+        A.path = path
+        chip.click()
+    ok("files chosen by hand", w.c_weekly.path.endswith("weekly.csv") and w.c_out.path == OUT)
+    w.pace.setCurrentIndex(w.pace.findData("Instant"))
+    w.btn_run.click()
+    pump(1)
+    ok("run", w.status.text().startswith("Done"), w.status.text())
+    w.drawer.click()
+    pump(.8)
+    # every table: search, sort, copy, export
+    for i, (name, view) in enumerate((("wedges", w.wedge_table), ("unmatched", w.unm_table), ("table", w.attr_table))):
+        w.tabs.setCurrentIndex(i)
+        n = view.proxy.rowCount()
+        for col in range(view.src.columnCount()):
+            view.horizontalHeader().sectionClicked.emit(col)
+        view.horizontalHeader().sectionClicked.emit(0)
+        view.horizontalHeader().sectionClicked.emit(0)
+        A.path = OUT + "/w_%s.xlsx" % name
+        menu["Export open table..."].trigger()
+        ok("%s to Excel" % name, rows_of(A.path) == n > 0, (rows_of(A.path), n, w.status.text()))
+        A.path = (OUT + "/w_%s_2" % name, "CSV file (*.csv)")
+        menu["Export open table..."].trigger()
+        ok("%s to CSV" % name, lines(OUT + "/w_%s_2.csv" % name) == n + 1)
+        menu["Copy open table"].trigger()
+        ok("%s copied" % name, len(QApplication.clipboard().text().split("\n")) == n + 1)
+    w.tabs.setCurrentIndex(3)
+    menu["Export open table..."].trigger()
+    menu["Copy open table"].trigger()
+    ok("the summary is no table", "first" in w.status.text() or "Open the" in w.status.text(), w.status.text())
+    w.unm_table.search_box.setText("NOPE")
+    w.unm_table.search_box.setText("nothing like this")
+    w.unm_table.search_box.setText("")
+    w.f_search.setText("CELL0")
+    w.f_search.setText("")
+    w.tabs.setCurrentIndex(0)
+    w.on_wedge_click(w.wedge_table, 0)
+    w.on_map_pick(0)
+    w.on_map_pick(10 ** 6)
+    menu["Open output folder"].trigger()
+    menu["Zoom to wedges"].trigger()
+    menu["Plan sites in the side panel"].trigger()
+    pump(.3)
+    ok("to the side panel", T.panel.current() == "cells_interfered_wedge")
+    # the side panel
+    p = cw.page
+    p.names()
+    names = right_click(p.tree, "Zoom to site")
+    ok("wedge zoom from the menu", T.card.isVisible(), names)
+    p.search.setText("bcf00")
+    ok("wedge filter", 0 < sum(not p.tree.topLevelItem(i).isHidden() for i in range(p.tree.topLevelItemCount())) < p.tree.topLevelItemCount())
+    p.search.setText("")
+    p.tree.clearSelection()
+    p.tree.topLevelItem(0).setSelected(True)
+    right_click(p.tree, "Find")
+    ok("wedge site found", T.panel.current() == "search_group" and T.tool("search_group").page.matches)
+    T.panel.open("cells_interfered_wedge")
+    p.tree.topLevelItem(1).setSelected(True)
+    before = len(T.tool("site_circles").panel.sched_flat)
+    right_click(p.tree, "Plan")
+    ok("planned from the wedges", T.panel.current() == "site_circles", T.tool("site_circles").panel.status.text())
+    # the wedge layer is deleted by hand in the Layers panel, then the window is used again
+    P.removeMapLayer(w.wedge_layer.id())
+    pump(.3)
+    for text in ("Zoom to wedges", "Copy open table"):
+        menu[text].trigger()
+    w.on_wedge_click(w.wedge_table, 0)
+    w.on_map_pick(0)
+    ok("the window works without its layer", True, w.status.text())
+    T.panel.open("cells_interfered_wedge")
+    pump(.3)
+    # cancel in the middle, then replay and run again
+    w.pace.setCurrentIndex(w.pace.findData("Normal"))
+    QTimer.singleShot(400, w.btn_run.click)
+    w.btn_run.click()
+    ok("cancelled", w.status.text() == "Cancelled." and not w.busy, w.status.text())
+    w.pace.setCurrentIndex(w.pace.findData("Instant"))
+    w.btn_run.click()
+    pump(.5)
+    ok("run after a cancel", w.status.text().startswith("Done"), w.status.text())
+    w.btn_replay.click()
+    ok("replay", "Replay finished" in w.status.text() and w.btn_run.isEnabled(), (w.status.text(), w.btn_run.isEnabled()))
+    menu["Remove wedge layers from project"].trigger()
+    ok("wedge layers removed", "Removed" in w.status.text() and not [l for l in P.mapLayers().values() if l.customProperty(WL.TAG) == "1"], w.status.text())
+    menu["Remove wedge layers from project"].trigger()
+    menu["Zoom to wedges"].trigger()
+    w.min_days.setValue(31)
+    w.btn_run.click()
+    pump(.5)
+    ok("a run that finds nothing", w.status.text().startswith("Done: 0"), w.status.text())
+    menu["Zoom to wedges"].trigger()
+    T.panel.open("cells_interfered_wedge")
+    w.min_days.setValue(4)
+    w.btn_run.click()
+    pump(1)
+    w.close()
+
+
+def weeks_page(T, s, r):
+    T.panel.open("week_memory")
+    pump(.5)
+    p = T.tool("week_memory").page
+    P = QgsProject.instance()
+    ok("a saved week", len(p.weeks) == 1, len(p.weeks))
+    p.names()
+    names = right_click(p.tree, "Zoom to site")
+    p.tree.clearSelection()
+    p.tree.topLevelItem(0).setSelected(True)
+    right_click(p.tree, "Find")
+    ok("site of a week found", T.panel.current() == "search_group", names)
+    T.panel.open("week_memory")
+    p.tree.topLevelItem(2).setSelected(True)
+    p.plan_button.click()
+    pump(.5)
+    ok("planned from the weeks", T.panel.current() == "site_circles", T.tool("site_circles").panel.status.text())
+    T.panel.open("week_memory")
+    import datetime
+    def dates(*monday):
+        return [(datetime.date(*monday) + datetime.timedelta(x)).strftime("%m/%d/%Y") for x in range(7)]
+    A.path = []
+    p.add_button.click()
+    A.path = [weekly_file("w51.csv", dates(2026, 12, 14), lambda i, k: 6 if i in (2, 3, 8) else 0),
+              weekly_file("w53.csv", dates(2026, 12, 28), lambda i, k: 5 if i in (3, 9) else 0)]
+    p.add_button.click()
+    ok("nothing else on the page while weeks are added", not p.add_button.isEnabled() and not p.remove_button.isEnabled())
+    T.tool("week_memory").import_files(A.path, OUT + "/master.csv")
+    T.tool("week_memory").remove_week()
+    ok("asks to wait", "Please wait" in p.note.text(), p.note.text())
+    t = time.time()
+    while T.tool("week_memory").task is not None and time.time() - t < 30:
+        pump(.1)
+    pump(.5)
+    ok("older weeks added by the button", len(p.weeks) == 3, p.note.text())
+    p.add_button.click()
+    p.shell.progress.button.click()           # cancel
+    t = time.time()
+    while T.tool("week_memory").task is not None and time.time() - t < 30:
+        pump(.1)
+    ok("cancelling keeps the weeks", len(p.weeks) == 3, p.note.text())
+    c = T.tool("site_circles").panel
+    from interference_toolkit.tools.site_circles import site_circles as M
+    c.make_circle("SITE003", QgsPointXY(120.56, 16), QDate(2026, 12, 22), 1500, False)
+    q = next(l for l in M.circle_layers() if l.customProperty("circle_site") == "SITE003")
+    q.setCustomProperty("visit_status", "Visited")
+    T.panel.open("week_memory")
+    p.tabs.setCurrentIndex(1)
+    pump(.6)
+    ok("a case to prove", bool(p.cases), len(p.cases))
+    if p.cases:
+        p.proof_tree.itemClicked.emit(p.proof_tree.topLevelItem(0), 0)
+        A.path = ""
+        p.pdf_button.click()
+        A.path = OUT + "/report"
+        p.pdf_button.click()
+        ok("report saved, without typing .pdf", os.path.getsize(OUT + "/report.pdf") > 10000)
+        A.path = OUT + "/no_such_folder/report.pdf"
+        p.pdf_button.click()
+        ok("report in a folder that is gone", "Could not save" in p.case_text.text() and p.pdf_button.isEnabled(), p.case_text.text())
+    p.tabs.setCurrentIndex(0)
+    p.play.click()
+    pump(1.5)
+    p.play.click()
+
+
+def card_and_board(T, s, r):
+    from interference_toolkit.tools.site_circles import site_circles as M
+    T.show_site("BCF020")
+    pump(.3)
+    T.card.zoom_button.click()
+    before = len(M.circle_layers())
+    if T.card.plan_button.isEnabled():
+        T.card.plan_button.click()
+        pump(.5)
+        ok("planned from the card", len(M.circle_layers()) == before + 1, T.tool("site_circles").panel.status.text())
+    T.card.find()
+    ok("found from the card", T.panel.current() == "search_group")
+    T.show_site("NOT A SITE")
+    T.card.zoom()
+    T.card.find()
+    T.show_site("")
+    ok("no card for no site", not T.card.isVisible())
+    b = T.tool("week_plan").board
+    T.tool("week_plan").open()
+    pump(1)
+    b.clear()
+    pump(.3)
+    first = b.columns[0]
+    ok("cards to plan", first.count() > 1, first.count())
+    names = right_click(first, "Zoom to it") if first.item(0).setSelected(True) is None else ()
+    day = next(x for x in b.columns[1:] if x.day)
+    first.item(0).setSelected(True)
+    key = first.item(0).data(USER)
+    title = b.day_title(day.day)
+    right_click(first, title)
+    ok("moved to a day by the menu", b.drafts.get(key) == day.day, (names, title))
+    day.item(0).setSelected(True)
+    ids = [day.item(i).data(USER) for i in range(day.count())]
+    row = ids.index(key)
+    day.clearSelection()
+    day.item(row).setSelected(True)
+    right_click(day, "Back to the list", row)
+    ok("back to the list by the menu", key not in b.drafts)
+    b.zoom("not there")
+    for i in range(first.count()):
+        first.itemClicked.emit(first.item(i))
+    b.fill_button.click()
+    pump(.5)
+    b.save_button.click()
+    pump(1)
+    ok("the week is saved", not b.drafts, b.status.text())
+    for x in b.columns[1:]:
+        if x.count():
+            x.item(0).setSelected(True)
+            right_click(x, "Zoom to it")
+            b.show_day(x.day)
+            pump(.5)
+            b.show_day("")
+            break
+    b.hide()
+
+
+def locate_page(T):
+    T.panel.open("source_finder")
+    p = T.tool("source_finder").page
+    p.tree.clearSelection()
+    p.tree.setCurrentItem(None)
+    for call in (p.zoom, p.plan, p.find):
+        call()
+    network()
+    cw = T.tool("cells_interfered_wedge")
+    cw.show()
+    w = cw.window
+    w.c_weekly.set_path(OUT + "/weekly2.csv")
+    w.c_master.set_path(OUT + "/master2.csv")
+    w.btn_run.click()
+    t = time.time()
+    f = T.tool("source_finder")
+    while f.task is not None and time.time() - t < 90:
+        pump(.1)
+    pump(.5)
+    w.close()
+    T.panel.open("source_finder")
+    ok("sources listed", p.tree.topLevelItemCount() > 0, p.status.text())
+    if p.tree.topLevelItemCount():
+        names = right_click(p.tree, "Zoom to source")
+        right_click(p.tree, "Plan this source")
+        ok("source planned", T.panel.current() == "site_circles", names)
+        T.panel.open("source_finder")
+        right_click(p.tree, "Find its sites")
+        ok("sites of the source", T.panel.current() == "search_group")
+        T.panel.open("source_finder")
+        p.weak.click()
+        p.weak.click()
+    p.open_wedges()
+    ok("diagram from Locate", w.isVisible())
+    w.close()
+
+
+def toolkit(T):
+    for a in T.menu.actions():
+        if a.text().startswith("About"):
+            a.trigger()
+    ok("About", any("Interference Toolkit" in x for x in A.said[-1:]))
+    main = iface.mainWindow()
+    # a dock that opens on the right joins the tabs of the panel
+    other = QDockWidget("Another plugin", main)
+    other.setObjectName("AnotherPlugin")
+    T.docks.watch()
+    main.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, other)
+    T.docks.watch()
+    pump(.3)
+    other.hide()
+    pump(.3)
+    other.show()
+    pump(.8)
+    L("docks", T.panel.isVisible(), T.panel.isFloating(), other.isVisible(), other in T.docks.watched, T.docks.on_right(other))
+    ok("a new dock shares the tabs", other in main.tabifiedDockWidgets(T.panel) or T.panel in main.tabifiedDockWidgets(other),
+       [d.windowTitle() for d in main.tabifiedDockWidgets(T.panel)])
+    main.removeDockWidget(other)
+    other.deleteLater()
+    flush()
+    for a in T.toolbar.actions():
+        a.trigger()
+        pump(.2)
+        a.trigger()
+        pump(.2)
+    for w in QApplication.topLevelWidgets():
+        if w.objectName() == "win" and w.isVisible():
+            w.close()
+
+
+def main():
+    T, s, r = start()
+    from interference_toolkit.layer_cache import heavy
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, toolkit):
+        try:
+            part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
+            t = time.time()
+            while heavy() and time.time() - t < 20:
+                pump(.2)
+            ok("no work left behind by " + part.__name__, not heavy() and gc.isenabled(), [x.description() for x in QgsApplication.taskManager().activeTasks()])
+        except Exception:
+            ok(part.__name__, False, traceback.format_exc())
+    qgis.utils.unloadPlugin("interference_toolkit")
+    pump(1)
+    flush()
+    ok("unload", not iface.mainWindow().findChildren(QDockWidget, "InterferenceToolkitPanel"))
+
+
+exec(compile(source[source.index("def go():"):], "end", "exec"))

@@ -204,6 +204,11 @@ def to_float(v):
     return f
 
 
+def on_earth(lat, lon):
+    """False when a place is missing, is 0,0 or can't be: swapped latitude and longitude, or meters."""
+    return lat is not None and lon is not None and abs(lat) <= 90 and abs(lon) <= 180 and bool(lat or lon)
+
+
 def to_int(v):
     f = to_float(v)
     return int(f) if f is not None else None
@@ -291,9 +296,9 @@ def territory_reader(weekly, master, cols):
     return read
 
 
-def run_pipeline(weekly, master, cols, settings, cb=None):
-    cb = cb or NullCB()
-
+def check_files(weekly, master, cols):
+    """Stops with a clear message when a file is not what it should be, before anything is saved. Gives the headers of
+    the cell, the days, the azimuth, the coverage type, the latitude and the longitude."""
     def need(table, key, label):
         h = table.col(cols[key])
         if h is None:
@@ -303,12 +308,20 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
                              % (label, cols[key], ", ".join(table.headers[:30])))
         return h
 
-    w_cell = need(weekly, "w_cell", "weekly file")
-    w_days = need(weekly, "w_days", "weekly file")
-    m_az = need(master, "m_azimuth", "masterlist")
-    m_cov = need(master, "m_coverage", "masterlist")
-    m_lat = need(master, "m_lat", "masterlist")
-    m_lon = need(master, "m_lon", "masterlist")
+    found = [need(weekly, k, "weekly file") for k in ("w_cell", "w_days")]
+    found += [need(master, k, "masterlist") for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon")]
+    if not any(master.col(cols["m_key%d" % pos]) for pos in (1, 2, 3, 4)):
+        raise ValueError("None of the masterlist lookup columns were found: %s."
+                         % ", ".join(cols["m_key%d" % pos] for pos in (1, 2, 3, 4)))
+    for table, label in ((weekly, "weekly file"), (master, "masterlist")):
+        if not table.rows:
+            raise ValueError("The %s has column names but no rows below them." % label)
+    return found
+
+
+def run_pipeline(weekly, master, cols, settings, cb=None):
+    cb = cb or NullCB()
+    w_cell, w_days, m_az, m_cov, m_lat, m_lon = check_files(weekly, master, cols)
 
     w_bcf, w_town, w_terr, w_rem = [weekly.col(cols[k]) for k in
                                     ("w_bcf", "w_town", "w_territory", "w_remarks")]
@@ -319,8 +332,6 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
     m_u2000 = master.col(cols["m_key4"])
     m_first = master.col(cols["m_key1"])
     key_hdr = {pos: master.col(cols["m_key%d" % pos]) for pos in (1, 2, 3, 4)}
-    if not any(key_hdr.values()):
-        raise ValueError("None of the masterlist lookup columns were found.")
 
     # 1) days filter
     cb.begin("days")
@@ -413,7 +424,7 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
             other += 1
         else:
             az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
-            if az is None or lat is None or lon is None:
+            if az is None or not on_earth(lat, lon):
                 bad_coords += 1
             else:
                 candidates.append((w, d, m, pi, cov, az, lat, lon))
@@ -688,7 +699,7 @@ def cell_levels(weekly, master, cols=None):
         beams = []
         for m in found:
             az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
-            if None not in (az, lat, lon) and abs(lat) <= 90 and abs(lon) <= 180 and (lat or lon):
+            if az is not None and on_earth(lat, lon):
                 beams.append((az, lat, lon, (m.get(m_cov) or "").strip().lower() == OUTDOOR, m))
         each = [v if v is not None and -140 <= v <= -40 else None for v in (to_float(r.get(h)) for h in levels)]
         day = sorted(v for v in each if v is not None)

@@ -55,11 +55,12 @@ class ImportTask(QgsTask):
                 name = os.path.basename(path)
                 try:
                     weekly = core.read_table(path, None, [col["w_cell"], col["w_days"]], tick)
+                    core.check_files(weekly, master, col)
                     cells, info = core.cell_levels(weekly, master)
                 except Cancelled:
                     raise
                 except Exception as e:        # one wrong file must not stop the others
-                    self.skipped.append("%s (%s)" % (name, e))
+                    self.skipped.append("%s (%s)" % (name, str(e).rstrip(".")))
                     continue
                 let_go(weekly.rows)
                 tick()
@@ -122,8 +123,11 @@ class WeekMemoryTool:
         self.action.setToolTip("Show or hide the Weeks page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)
-        QgsProject.instance().readProject.connect(self.page.project_changed)
-        QgsProject.instance().cleared.connect(self.page.project_changed)
+        project = QgsProject.instance()
+        self.links = [(project.readProject, self.page.project_changed), (project.cleared, self.page.project_closed),
+                      (project.layersAdded, self.page.layers_added)]
+        for signal, slot in self.links:
+            signal.connect(slot)
 
     def toggle(self, *args):
         self.host.panel.toggle("week_memory")
@@ -218,7 +222,7 @@ class WeekMemoryTool:
             parts.append("Left out: " + "; ".join(task.skipped))
         if task.error:
             parts.append("Stopped: " + task.error)
-        self.page.note.setText(". ".join(parts) + ".")
+        self.page.note.setText(" ".join(p if p.endswith(".") else p + "." for p in parts))
         self.page.note.show()
 
     def unload(self):
@@ -227,9 +231,9 @@ class WeekMemoryTool:
         self.page.timer.stop()
         self.page.points.stop()
         self.page.proof.stop()
-        for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):
+        for signal, slot in self.links:
             try:
-                signal.disconnect(self.page.project_changed)
+                signal.disconnect(slot)
             except (TypeError, RuntimeError):
                 pass
         self.action.deleteLater()

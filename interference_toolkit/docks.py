@@ -41,8 +41,9 @@ class DockManager(QObject):
     # ---------- placement ----------
     def docks(self):
         """Every dock of the main window. Without FindDirectChildrenOnly Qt looks through all of QGIS, thousands of
-        widgets, and while a background task runs that stops QGIS for seconds."""
-        return self.main.findChildren(QDockWidget, "", Qt.FindChildOption.FindDirectChildrenOnly)
+        widgets, and while a background task runs that stops QGIS for seconds. A name of "" would find only docks
+        that have no name."""
+        return self.main.findChildren(QDockWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
 
     def on_right(self, dock):
         return (not dock.isFloating()

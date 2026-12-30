@@ -1,7 +1,7 @@
 """The Weeks page of the side panel: what changed from week to week, and proof of fix."""
 import re
 
-from qgis.core import QgsPointXY
+from qgis.core import QgsPointXY, QgsProject
 from qgis.PyQt.QtCore import QSettings, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
@@ -69,6 +69,9 @@ class WeeksPage(QWidget):
         self.timer = QTimer(self)             # Play
         self.timer.setInterval(1100)
         self.timer.timeout.connect(self.next_week)
+        # True while the project has no layers: no points then. At the start, a layer in the empty project makes QGIS ask
+        # to save it. While QGIS closes, a layer that comes after the project was closed makes QGIS crash
+        self.empty = not QgsProject.instance().mapLayers()
         self.points = Slices(self)            # fills the map layer
         self.proof = Slices(self)             # looks up what became of the visits
         self.wait = QTimer(self)              # while the slider moves, draw only the week it rests on
@@ -208,7 +211,22 @@ class WeeksPage(QWidget):
         if self.tabs.currentIndex() == 1:
             self.fill_proof()
 
+    def project_closed(self, *args):
+        """The points come back with the next project, the first other layer, or a click on this page."""
+        self.empty = True
+        self.follow_project()
+
+    def layers_added(self, *args):
+        if self.empty:
+            self.empty = False
+            if self.isVisible():
+                self.wait.start()
+
     def project_changed(self, *args):
+        self.empty = False
+        self.follow_project()
+
+    def follow_project(self):
         found = weeks_layer.find()
         self.layer_id = found.id() if found is not None else ""
         self.dirty = True
@@ -231,6 +249,7 @@ class WeeksPage(QWidget):
         return self.weeks[min(self.slider.value(), len(self.weeks) - 1)] if self.weeks else None
 
     def slid(self, *args):
+        self.empty = False
         self.title.setText(self.weeks[self.slider.value()]["week"] if self.weeks else "")
         self.wait.start()
 
@@ -328,6 +347,8 @@ class WeeksPage(QWidget):
             self.on_map.setChecked(False)
         if not self.on_map.isChecked():
             return
+        if layer is None and self.empty:
+            return
         if layer is None:
             layer = weeks_layer.create()
         self.layer_id = layer.id()
@@ -338,6 +359,7 @@ class WeeksPage(QWidget):
             motion.play(motion.Pulses(motion.to_map(fresh, motion.WGS), weeks_layer.COLORS["New"], 0.1))
 
     def map_toggled(self, on):
+        self.empty = False
         QSettings().setValue(SHOW_KEY, on)
         if on:
             self.show_week()

@@ -1,6 +1,7 @@
 import csv
 import html
 import json
+import math
 import os
 import re
 from datetime import datetime
@@ -59,6 +60,20 @@ def _read_blocks(layer):
             ids, rows = [], []
     if ids:
         yield ids, rows
+
+
+def read_words(path):
+    """The text of a file, in the ways that Excel and Notepad save it. None when it is no text."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):     # "Unicode text" of Excel
+        return data.decode("utf-16", "replace")
+    if b"\0" in data[:4096] or data[:2] == b"PK":   # an Excel workbook, for example
+        return None
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace")
 
 
 def text_blocks(layer, tick):
@@ -512,14 +527,12 @@ class SearchGroupPage(QWidget):
         if not path:
             return
         try:
-            try:
-                with open(path, newline="", encoding="utf-8-sig") as f:
-                    content = f.read()
-            except UnicodeDecodeError:
-                with open(path, newline="", encoding="cp1252") as f:
-                    content = f.read()
+            content = read_words(path)
         except OSError as error:
             self.status.setText(f"Could not open file: {error}")
+            return
+        if content is None:
+            self.status.setText("This is not a text or CSV file. In Excel, use Save As > CSV and choose that file.")
             return
 
         if path.lower().endswith(".csv"):
@@ -667,8 +680,13 @@ class SearchGroupPage(QWidget):
         transform = QgsCoordinateTransform(
             layer.crs(), QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance())
         geometry = feature.geometry().pointOnSurface()
-        geometry.transform(transform)
-        point = geometry.asPoint()
+        try:
+            geometry.transform(transform)
+            point = geometry.asPoint()
+        except (ValueError, QgsCsException):
+            return None                       # an empty or impossible place
+        if not (math.isfinite(point.x()) and math.isfinite(point.y())):
+            return None
         return round(point.y(), 6), round(point.x(), 6)
 
     # ---------- map actions ----------
@@ -677,7 +695,7 @@ class SearchGroupPage(QWidget):
         layer, feature = self.lookup(item.data(0, Qt.ItemDataRole.UserRole))
         if feature is not None and layer.isSpatial():
             zoom_to_feature(layer, feature)
-            if motion.enabled() and feature.hasGeometry():
+            if motion.enabled() and self.lat_lon(layer, feature) is not None:
                 spot = feature.geometry().pointOnSurface().asPoint()
                 motion.play(motion.LockOn(motion.to_map([spot], layer.crs())[0]), 0.15)
             else:

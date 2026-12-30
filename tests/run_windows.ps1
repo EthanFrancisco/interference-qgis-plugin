@@ -1,11 +1,12 @@
-# Usage: tests/run_windows.ps1 ZIP [light|dark] [-First]     -First: no older version is there, as on the computer of a new colleague. Runs the smoke test in the installed QGIS for Windows, started the way people start it.
+# Usage: tests/run_windows.ps1 ZIP [light|dark] [-First] [-Test every_button]     Runs a test in the installed QGIS for Windows, started the way people start it.
+#        -First: no older version is there, as on the computer of a new colleague.
 #        tests/run_windows.ps1 -Speed               Times every action on a network of real size, see speed_check.py.
-param([string]$Zip, [string]$Theme = "light", [switch]$Speed, [switch]$First)
+param([string]$Zip, [string]$Theme = "light", [switch]$Speed, [switch]$First, [string]$Test = "qgis_smoke_test")
 $root = Split-Path $PSScriptRoot
 $qgis = Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat" | Where-Object { $_.Name -in "qgis-ltr.bat", "qgis.bat" } | Select-Object -First 1
 if (-not $qgis) { throw "QGIS is not installed" }
 # a folder name with a space and letters that are not English, like the ones people have
-$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme)
+$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme + $Test.Substring(0, 2))
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:T_OUT = $out
 if ($Speed) {
@@ -13,7 +14,7 @@ if ($Speed) {
     $env:T_PKG = $root; $env:T_DATA = Join-Path $root "out\data"
     New-Item -ItemType Directory -Force $env:T_DATA | Out-Null
 } else {
-    $script = "qgis_smoke_test.py"; $log = "$out\log.txt"; $minutes = 12; $more = @()
+    $script = "$Test.py"; $log = "$out\log.txt"; $minutes = 12; $more = @()
     $env:T_ZIP = (Resolve-Path $Zip).Path
 }
 $env:T_PREV = if ($First) { "" } else { Join-Path $root "releases\interference_toolkit-1.1.0.zip" }

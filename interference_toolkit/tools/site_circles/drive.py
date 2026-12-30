@@ -37,7 +37,8 @@ class RoadTask(QgsTask):
     """Runs work(task) away from the main thread, then done(task) on it."""
 
     def __init__(self, title, work, done):
-        super().__init__(title, QgsTask.CanCancel)
+        # QGIS asks before it closes while a task is going on. Roads can be measured again, so no question for them
+        super().__init__(title, QgsTask.CanCancel | getattr(QgsTask, "CancelWithoutPrompt", QgsTask.CanCancel))
         self.work, self.done = work, done
         self.result, self.problem = None, ""
 

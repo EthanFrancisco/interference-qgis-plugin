@@ -30,7 +30,7 @@ jobs:
     if: ${{ !cancelled() && needs.roads.result != 'failure' }}
     name: QGIS LTR on Windows
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -62,6 +62,18 @@ jobs:
         run: |
           if ("${{ inputs.roads }}" -eq "true") { $env:T_ROADS = "1" }
           tests/run_windows.ps1 $env:zip dark -First
+
+      - name: Every button, odd files and random clicks
+        if: always() && env.zip
+        shell: pwsh
+        run: |
+          $bad = 0
+          foreach ($test in "every_button", "odd_files", "random_use") {
+            Write-Host "== $test"
+            tests/run_windows.ps1 $env:zip light -First -Test $test
+            if ($LASTEXITCODE) { $bad = 1 }
+          }
+          exit $bad
 
       - name: Time every action on a network of real size
         if: always() && inputs.speed

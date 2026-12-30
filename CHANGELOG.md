@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.13.1 (2026-12-31)
+
+The version to share. Every button, menu and page was tested with good, odd and broken files, with tens of thousands of random clicks, over 13 made-up weeks of use, and with QGIS closed or killed in the middle of work.
+
+### Fixed
+- **QGIS no longer crashes when it is closed** with the **Weeks** page open. The points of the page came back after the project was closed. For the same reason, QGIS asked to save an empty project at each start.
+- A click on a column header in the results of the block diagram closed QGIS.
+- **A wrong or empty masterlist can no longer replace a good saved week.** *Add older weeks* now says what is wrong with a file, like a run does, and saves nothing.
+- Swapped latitude and longitude, zeros or meters in the masterlist drew wedges outside the world. These cells are now left out, and when no cell is left the message says why.
+- A site without a usable place in the Sites layer gave an error. Now a message says so, and the lists leave it out.
+- When QGIS stayed open into the next week, *Plan my week* stayed on the old week and had nothing to fill.
+- *Plan my week* gave an error when the file of a circle was missing, and when *Fill the week* was pressed right after another project was opened.
+- *Run* stayed grey after *Replay*, and *Zoom to wedges* gave an error when the wedge layer was deleted in the Layers panel.
+- A run that is still going stops when its project or QGIS is closed, instead of putting its wedges in the next project.
+- An Excel file or a file with other letters as a list of search words gave an error.
+- The side panel shares its place with other panels as tabs again.
+- When a second QGIS is saving a week, the message says so in plain words, and QGIS no longer asks about road measuring when it closes.
+
 ## 1.13.0 (2026-12-30)
 
 ### Added

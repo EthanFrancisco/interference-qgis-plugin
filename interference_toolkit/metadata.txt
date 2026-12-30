@@ -4,7 +4,7 @@ qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=The interference team's QGIS tools in one plugin: Site Circles, Search Group, Cells Interfered Wedge and Source Finder
 about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Source Finder shows where the interference probably comes from. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
-version=1.13.0
+version=1.13.1
 author=RFI Drive Test Team
 email=
 homepage=
@@ -16,7 +16,13 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.13.0
+changelog=1.13.1
+    - QGIS no longer crashes when it is closed with the Weeks page open, and no longer asks to save an empty project when it starts
+    - A click on a column header in the block diagram's results no longer closes QGIS
+    - A wrong masterlist can no longer replace a good saved week, and wrong coordinates are left out with a clear message
+    - Plan my week goes along to the new week when QGIS stays open
+    - Many small errors fixed, found by testing every button, odd files, random clicks and 13 weeks of use
+ 1.13.0
     - A line at the top of the side panel says what comes next in the week, and a click goes there
     - Suggestions of Plan my week that have a day but are not saved are still there when the project is opened again
     - Planning many sites at once asks once about the daily limit, and the buttons say the date they plan on

@@ -2,6 +2,7 @@
 import json
 
 from qgis.core import QgsGeometry, QgsPointXY, QgsProject, QgsSettings
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import QDate, QEvent, QEventLoop, QLocale, QRectF, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, QFrame, QHBoxLayout, QLabel, QListWidget,
@@ -312,10 +313,14 @@ class Board(QDockWidget):
                 """ % (back, "#2c3f63" if dark else "#c3cfdd", line, line))
 
     # ---------- weeks and days ----------
-    def this_week(self):
+    @staticmethod
+    def week_to_plan(today):
         """This week, or next week on a weekend: a week without working days left needs no plan."""
-        today = self.opened = QDate.currentDate()
-        self.monday = today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+        return today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+
+    def this_week(self):
+        self.opened = QDate.currentDate()
+        self.monday = self.week_to_plan(self.opened)
         self.stale = True
         self.refresh()
 
@@ -336,6 +341,11 @@ class Board(QDockWidget):
         if self.monday is None:
             self.this_week()
             return
+        today = QDate.currentDate()
+        if self.opened != today:              # QGIS stayed open since then: go along, unless someone looks at another week
+            if self.monday == self.week_to_plan(self.opened):
+                self.monday = self.week_to_plan(today)
+            self.opened = today
         if self.stale and not all(self.host.when_ready(name, self.refresh) for name in ("timeline", "areas")):
             self.tell("Reading the saved weeks...")
             return
@@ -358,6 +368,9 @@ class Board(QDockWidget):
         for layer in sc.circle_layers():
             name, text = sc.circle_info(layer)
             shape = sc.circle_shape(layer)
+            if shape.isEmpty():               # its file is damaged or gone. The Schedule tab says so
+                names.add(name)
+                continue
             centre = shape.centroid().asPoint()
             planned = QDate.fromString(text, sc.DATE_FORMAT)
             place = (centre.y(), centre.x(), shape.boundingBox().height() / 2 * 111.32)
@@ -646,10 +659,12 @@ class Board(QDockWidget):
 
     # ---------- planning ----------
     def fill_week(self, *args):
+        if self.stale:                        # another project was opened a moment ago, and the lists still show the old one
+            self.refresh()
         today = QDate.currentDate().toString("yyyy-MM-dd")
         days = {c.day: self.stops[c.day] for c in self.columns[1:6] if c.day >= today}
-        waiting = [self.cards[self.columns[0].item(i).data(KEY)] for i in range(self.columns[0].count())]
-        waiting = [c for c in waiting if not c.get("again")]           # its source may be known and waiting for the owner
+        waiting = [self.cards.get(self.columns[0].item(i).data(KEY)) for i in range(self.columns[0].count())]
+        waiting = [c for c in waiting if c is not None and not c.get("again")]           # its source may be known and waiting for the owner
         fits = lambda stops: not self.sum_up(stops, False)[4]
         plan = planner.spread([c for c in waiting if c.get("missed")], days, fits)         # these were chosen before
         more = planner.spread([c for c in waiting if not c.get("missed")], {d: days[d] + plan[d] for d in days}, fits)
@@ -669,6 +684,7 @@ class Board(QDockWidget):
     def move(self, ids, day):
         """Cards were dropped on a day, or on the list for an empty day."""
         cards = [self.cards[i] for i in ids if i in self.cards]
+        cards = [c for c in cards if c["draft"] or not sip.isdeleted(c["layer"])]      # its circle was removed a moment ago
         fixed = [c["layer"] for c in cards if not c["draft"]]
         done = [c for c in cards if not c["draft"] and c["visit"] == "Visited"]
         note = ""

@@ -38,6 +38,8 @@ def visited():
         if not visits:
             continue
         shape = sc.circle_shape(layer)
+        if shape.isEmpty():                   # its file is damaged or gone. The Schedule tab says so
+            continue
         half = shape.boundingBox().height() / 2.0
         place = shape.centroid().asPoint()
         until = ""                            # the week of the next visit

@@ -11,6 +11,7 @@ from qgis.PyQt.QtCore import QStandardPaths, QTimer
 from qgis.PyQt.QtWidgets import QFileDialog
 
 from ...layer_cache import heavy_end, heavy_start
+from ...turns import give_way
 from ...ui import motion
 from .roads import BadFile, Roads, Stopped, about, check, install
 
@@ -39,6 +40,11 @@ class RoadTask(QgsTask):
         super().__init__(title, QgsTask.CanCancel)
         self.work, self.done = work, done
         self.result, self.problem = None, ""
+
+    def stopped(self):
+        """Asked every few milliseconds of work: lets a click go first, then says if the task must stop."""
+        give_way()
+        return self.isCanceled()
 
     def run(self):
         try:
@@ -160,7 +166,7 @@ class Drives:
         batch = list(self.wanted)[:BATCH]
 
         def work(task):
-            roads = Roads(self.path, task.isCanceled)
+            roads = Roads(self.path, task.stopped)
             out = {}
             try:
                 for a, b in batch:
@@ -234,7 +240,7 @@ class Drives:
             tell(title + ". Looking for the way...")
 
             def work(task):
-                roads = Roads(self.path, task.isCanceled)
+                roads = Roads(self.path, task.stopped)
                 try:
                     return roads.route(spots)
                 finally:
@@ -305,7 +311,7 @@ class Drives:
             self.learned_more()               # the lists ask for the distances
             tell("The roads were not added. " + task.problem if task.problem else
                  "The roads were not added." if task.isCanceled() else ADDED)
-        self.setup = RoadTask("Adding the roads", lambda task: install(source, self.path, task.isCanceled), done)
+        self.setup = RoadTask("Adding the roads", lambda task: install(source, self.path, task.stopped), done)
         heavy_start()
         QgsApplication.taskManager().addTask(self.setup)
 

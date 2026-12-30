@@ -341,7 +341,7 @@ class Roads:
             if place in done:
                 continue
             done.add(place)
-            if len(done) % 2000 == 0 and self.stopped():
+            if len(done) % 500 == 0 and self.stopped():
                 raise Stopped()
             if len(done) > most:
                 break

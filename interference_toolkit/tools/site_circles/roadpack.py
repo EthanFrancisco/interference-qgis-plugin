@@ -158,7 +158,7 @@ def write_tiles(target, info, x, y, start, kind, way, net, stopped=lambda: False
         db.execute("CREATE TABLE tile (id INTEGER PRIMARY KEY, node INTEGER, nodes INTEGER, road INTEGER, roads INTEGER, "
                    "more INTEGER, links BLOB, lines BLOB)")
         for i, t in enumerate(tiles.tolist()):
-            if i % 50 == 0 and stopped():
+            if i % 10 == 0 and stopped():
                 return False
             more = crossing[c0[i]:c1[i]]
             rows = np.concatenate((order[r0[i]:r1[i]], order[more]))      # its own roads, then those that come in

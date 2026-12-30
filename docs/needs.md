@@ -21,6 +21,7 @@
 | Remove a saved week that was a mistake | Done in 1.3.4 |
 | Keep the map where it is after a wedge run | Done in 1.3.4 |
 | Choose a territory, T1 to T5, so each colleague sees only their own. HUA and MGS stay together | Done in 1.4.0 |
+| Default radius by territory: 1500 m for T1, T2 and T5, 500 m for T3 and T4 | Done in 1.7.0 |
 | Impact by Health Index, sources from the day pattern, close names in Search | Done in 1.5.0 |
 | Outdoor cells only, for the time being | Done in 1.5.1 |
 | Plan my week without the likely sources, for the time being | Done in 1.5.1 |
@@ -52,7 +53,7 @@ These came up while Site Circles was being planned.
 - ~~Flag overdue circles and move them to a new date together~~: done, in the version after 1.5.0
 - Show sources that no circle covers yet
 - Source checklist for each circle: found, not found, cleared
-- ~~Add many circles at once from a pasted list of site names~~: done, in the version after 1.6.0
+- ~~Add many circles at once from a pasted list of site names~~: done, in 1.7.0
 - ~~Back up the visit log beside the project~~: done, in the version after 1.6.0
 - ~~Support QGIS 4~~: done in 1.3.2
 - Publish on plugins.qgis.org (needs a contact email and a public repository)

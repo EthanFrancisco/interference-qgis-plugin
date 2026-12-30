@@ -181,6 +181,25 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     SL.add_to_map(spots,'2027WK01',OUT,'terr'); SL.save_facts({'week':'2027WK01','found':2}); n=[]
     for x in ('T2','T3','T4','All'): press(x); n.append(len(sf.page.found)); x=='T4' and ok('empty territory is explained','in T4' in sf.page.status.text(),sf.page.status.text())
     ok('a source shows in every territory it touches',n==[2,1,0,2],n)
+    # the radius of a circle follows the territory
+    from interference_toolkit.tools.site_circles import site_circles as M
+    from interference_toolkit.tools.site_circles import paste as L_
+    from interference_toolkit.tools.week_plan import planner as PL
+    P.clear(); s,r=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')
+    f={int(x['id']):x for x in s.getFeatures()}; n=[]
+    for x in ('T1','T2','T3','T4','T5','All'): press(x); n.append(c.radius.value())
+    ok('radius of each territory',n==[1500,1500,500,500,1500,0] and c.radius.text()=='By territory',(n,c.radius.text())); shot(T.panel,'radius_all')
+    size=lambda name:[M.circle_state(l)['radius'] for l in M.circle_layers() if M.circle_info(l)[0]==name]; near=lambda got,m:len(got)==1 and abs(got[0]-m)<=2
+    c.do_add(s,f[1]); c.do_add(s,f[13]); ok('All: each site has the radius of its territory',near(size('SITE001'),1500) and near(size('SITE013'),500) and '500 m' in c.status.text(),(size('SITE001'),size('SITE013'),c.status.text()))
+    c.do_add(s,f[26]); ok('no territory: 1500 m',near(size('SITE026'),1500),size('SITE026')); ok('site card uses it too',[sc.site_info('BCF%03d'%i)['radius'] for i in (1,13,19,26)]==[1500,500,500,1500])
+    press('T3'); c.radius.setValue(800); T.territory_changed(); pump(.3); c.do_add(s,f[14]); ok('a typed radius counts',near(size('SITE014'),800) and near(size('SITE013'),500),size('SITE014')); shot(T.panel,'radius_t3')
+    press('All'); c.radius.setValue(700); ok('also under All',sc.site_info('BCF013')['radius']==700); c.radius.setValue(0)
+    d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),5,M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)
+    keep=c.ask_list; c.ask_list=lambda:d.new; c.add_list(); c.ask_list=keep; pump(.5); ok('the list uses it',near(size('SITE002'),1500) and near(size('SITE020'),500),(size('SITE002'),size('SITE020')))
+    sc.plan_spot('Spot A',QgsPointXY(120.7,16.2),['BCF019']); ok('a source uses the territory of its sites',near(size('Spot A'),500),size('Spot A'))
+    b=wp.board; wp.open(); pump(1.5); b.refresh(); pump(.3); free={x['bcf']:x['radius'] for x in b.pool}; ok('suggestions have the radius of their territory',free['BCF003']==1500 and free['BCF016']==500,free)
+    i=next(k for k,x in b.cards.items() if x['draft'] and x['bcf'] in ('BCF%03d'%j for j in range(12,24))); name=b.cards[i]['name']; b.move([i],b.columns[7].day); press('T1'); b.save(); pump(1); ok('a planned card keeps its radius',near(size(name),500),(name,size(name))); press('All'); b.hide()
+    two=lambda a,b_,used=():len(PL.shortlist([dict(score=2,at=(16,120),radius=a),dict(score=1,at=(16.009,120),radius=b_)],used,9)); ok('no centre inside another circle',(two(500,500),two(1500,500),two(500,1500),two(500,500,[(16.004,120,1.5)]))==(2,1,1,0))
 def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
     """What the mouse does: right-click menus, a click on the map with the circle tool, and the wedge diagram."""
     from qgis.PyQt.QtCore import QEvent,QPoint,QPointF

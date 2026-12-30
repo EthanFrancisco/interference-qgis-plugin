@@ -58,12 +58,13 @@ def read_list(text, find):
 class PasteList(QDialog):
     """The list on top, what will happen with it below."""
 
-    def __init__(self, find, planned, day, limit, date_format, parent=None):
-        """find(text) -> site or None. planned = {site name: date text}. A site is (layer id, feature id, name)."""
+    def __init__(self, find, planned, day, limit, date_format, parent=None, radius=None):
+        """find(text) -> site or None. planned = {site name: date text}. A site is (layer id, feature id, name).
+        radius(site) -> metres of its circle."""
         super().__init__(parent)
         self.setWindowTitle('Add circles from a list')
         self.find, self.planned, self.day = find, planned, day
-        self.limit, self.form = limit, date_format
+        self.limit, self.form, self.radius = limit, date_format, radius
         self.new = []           # [(site, QDate)]
         note = QLabel('Paste site names or BCF names, one per line or as columns from Excel. Write dates like '
                       '%s. A line without a date gets %s.' % (date_format.upper(), day.toString(date_format)))
@@ -121,7 +122,7 @@ class PasteList(QDialog):
                 self.new.append((site, date))
                 added[when] = added.get(when, 0) + 1
                 rows.append((site[2], when + date.toString(' (ddd)'),
-                             'New circle' + (', the date has passed' if date < today else ''), False))
+                             'New circle' + (', %d m' % self.radius(site) if self.radius else '') + (', the date has passed' if date < today else ''), False))
             if site is not None:
                 seen.add(site[2])
         self.table.setRowCount(len(rows))

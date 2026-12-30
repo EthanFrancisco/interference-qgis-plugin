@@ -27,6 +27,7 @@ from qgis.utils import iface
 
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
+from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, row
 from . import paste, safety
@@ -58,7 +59,6 @@ SRC_COLS = [
 # was chosen. A source that is turned off disappears from it.
 SOURCES_LAYER = 'appsheet'
 
-DEFAULT_RADIUS_M = 1500
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'site_circles.gpkg'
@@ -1271,10 +1271,18 @@ class SiteCirclesPanel(QWidget):
         cal.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         self.date_edit.setCalendarWidget(cal)
         self.radius = QSpinBox()
-        self.radius.setRange(100, 20000)
+        self.radius.setRange(0, 20000)
+        self.radius.setSpecialValueText('By territory')     # shown for 0
         self.radius.setSingleStep(100)
         self.radius.setSuffix(' m')
-        self.radius.setValue(DEFAULT_RADIUS_M)
+        self.radius.setToolTip(
+            'Radius of new circles. Choosing a territory above sets it: '
+            + ', '.join('%s %d m' % c for c in RADIUS_M.items())
+            + '.\nBy territory (the lowest value) gives each site the radius '
+            'of its own territory, and %d m when that is not known.\n'
+            'You can type another radius. Circles that exist keep theirs.' % OTHER_RADIUS_M)
+        self.radius_choice = None           # the territory that has set it
+        self.follow_territory()
         drow.addWidget(QLabel('Date'))
         drow.addWidget(self.date_edit, 1)
         drow.addWidget(QLabel('Radius'))
@@ -1843,7 +1851,21 @@ class SiteCirclesPanel(QWidget):
                  % (len(ordered), len(keys), km, hrs))
         return flags + [total]
 
-    def do_add(self, layer, feat):
+    def follow_territory(self):
+        """Another territory was chosen: its radius. A radius that was typed
+        stays until then."""
+        choice = self.host.territory.choice
+        if choice != self.radius_choice:
+            self.radius_choice = choice
+            self.radius.setValue(RADIUS_M.get(choice, 0))
+
+    def radius_for(self, *sites):
+        """The radius of a new circle for a site (its BCF name)."""
+        typed = self.radius.value()
+        return max(100, typed) if typed else self.host.territory.radius(*sites)
+
+    def do_add(self, layer, feat, sites=()):
+        """sites: BCF names that say the territory of a place without one."""
         project = QgsProject.instance()
         name = name_of(feat)
 
@@ -1854,7 +1876,8 @@ class SiteCirclesPanel(QWidget):
 
         date = self.date_edit.date()
         text = date.toString(DATE_FORMAT)
-        radius = self.radius.value()
+        header, pos = SITE_COLS[0]
+        radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
         center = wgs_point(layer, feat)
         ring = circle_ring(center, radius)
@@ -1892,7 +1915,7 @@ class SiteCirclesPanel(QWidget):
         if quiet:
             note = '. Overlaps ' + str(quiet) + ' other circle(s), '
             note += 'no sources in the overlap'
-        self.status.setText('Added: ' + name + ' (' + text + ')' + note)
+        self.status.setText('Added: %s (%s, %d m)%s' % (name, text, radius, note))
         self.show_card(layer, feat)
 
     # ---- adding circles from a pasted list ----
@@ -1916,10 +1939,17 @@ class SiteCirclesPanel(QWidget):
             return None
         return find
 
+    def list_radius(self, site):
+        """The radius for a (layer id, feature id, name) of the pasted list."""
+        lyr = QgsProject.instance().mapLayer(site[0])
+        names = site_index(lyr).names.get(site[1]) if lyr is not None else None
+        return self.radius_for(names[0] if names else '')
+
     def ask_list(self):
         planned = dict(circle_info(c) for c in circle_layers())
         dialog = paste.PasteList(self.site_finder(), planned, self.date_edit.date(),
-                                 MAX_SITES_PER_DAY, DATE_FORMAT, iface.mainWindow())
+                                 MAX_SITES_PER_DAY, DATE_FORMAT, iface.mainWindow(),
+                                 self.list_radius)
         return dialog.new if dialog.exec() == QDialog.DialogCode.Accepted else []
 
     def add_list(self, *args):
@@ -1953,7 +1983,8 @@ class SiteCirclesPanel(QWidget):
                     place = rows.get((lid, fid))
                     if place is None:
                         continue
-                    if not self.make_circle(name, place, date):
+                    if not self.make_circle(name, place, date,
+                                            self.list_radius((lid, fid, name))):
                         break
                     done += 1
         except Cancelled:
@@ -1980,7 +2011,7 @@ class SiteCirclesPanel(QWidget):
     def write_circle(self, name, center, date, radius):
         project = QgsProject.instance()
         text = date.toString(DATE_FORMAT)
-        ring = circle_ring(center, radius or self.radius.value())
+        ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
         uri = 'Polygon?crs=EPSG:4326'
         uri = uri + '&field=site:string(0)'
@@ -2971,7 +3002,7 @@ class SiteCirclesTool:
         geom.transform(QgsCoordinateTransform(
             lyr.crs(), WGS, QgsProject.instance()))
         place = geom.centroid().asPoint()
-        radius = self.panel.radius.value()
+        radius = self.panel.radius_for(bcf)
         shape = QgsGeometry.fromPolygonXY([circle_ring(place, radius)])
         sources = 0
         for src in get_source_layers(get_click_layers()):
@@ -2984,8 +3015,8 @@ class SiteCirclesTool:
         return {'name': name, 'place': place, 'sources': sources,
                 'radius': radius, 'plan': plan}
 
-    def plan_spot(self, name, place):
-        """Add a circle around a place that is not a site."""
+    def plan_spot(self, name, place, sites=()):
+        """Add a circle around a place that is not a site. sites = BCF names near it."""
         self.host.panel.open('site_circles')
         spot = QgsVectorLayer('Point?crs=EPSG:4326', 'spot', 'memory')
         spot.dataProvider().addAttributes([QgsField(NAME_FIELD, QVariant.String)])
@@ -2993,7 +3024,7 @@ class SiteCirclesTool:
         feat = QgsFeature(spot.fields())
         feat.setGeometry(QgsGeometry.fromPointXY(place))
         feat.setAttributes([name])
-        self.panel.do_add(spot, feat)
+        self.panel.do_add(spot, feat, sites)
         self.panel.tabs.setCurrentIndex(2)
 
     def find_sites(self, bcf_names):
@@ -3066,6 +3097,7 @@ class SiteCirclesTool:
 
     def territory_changed(self):
         """The interference layer shows other sites now, so the schedule counts other cells."""
+        self.panel.follow_territory()
         self.panel.sched_dirty = True
         if self.panel.isVisible() and self.panel.tabs.currentIndex() == 2:
             self.panel.refresh_schedule()

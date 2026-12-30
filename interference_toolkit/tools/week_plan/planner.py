@@ -8,19 +8,20 @@ def km(a, b):
     return math.hypot((a[0] - b[0]) * 111.32, (a[1] - b[1]) * 111.32 * cos)
 
 
-def shortlist(cands, taken, radius_km, count):
+def shortlist(cands, taken, count):
     """The best candidates that don't look at the same ground twice.
 
-    cands = [{"score", "at": (lat, lon), ...}]. taken = places that already have a circle. The centre of a
-    circle must lie outside every other circle.
+    cands = [{"score", "at": (lat, lon), "radius": metres, ...}]. taken = (lat, lon, radius in km) of the circles that
+    are there already. The centre of a circle must lie outside every other circle.
     """
     out, used = [], list(taken)
     for c in sorted(cands, key=lambda c: -c["score"]):
         if len(out) >= count:
             break
-        if all(km(c["at"], u) >= radius_km for u in used):
+        radius = c["radius"] / 1000.0
+        if all(km(c["at"], u) >= max(radius, u[2]) for u in used):
             out.append(c)
-            used.append(c["at"])
+            used.append((*c["at"], radius))
     return out
 
 

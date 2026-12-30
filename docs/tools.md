@@ -27,7 +27,9 @@ Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup*
 Save the QGIS project first. Circles are stored in `site_circles.gpkg` beside it.
 
 1. Open **Setup** and choose the **Sites** layer or group, the **Sources** layer or group and, if you have one, the **Interference** layer.
-2. Pick a date and radius (1500 m by default), click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.
+2. Pick a date, click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.
+
+   The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under **All** it says *By territory*, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings *By territory* back. The numbers are in `RADIUS_M` in `territory.py`.
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
 4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). **Play route** is on its toolbar and in the right-click menu. The line it draws is straight, not a road route.
 

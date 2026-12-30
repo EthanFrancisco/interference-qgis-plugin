@@ -540,7 +540,5 @@ class Board(QDockWidget):
         stops = self.sum_up(self.stops.get(day, []))[0] if day else []
         if not stops:
             return
-        points = [c["center"] for c in stops]
-        motion.zoom_to(points, 0.02)
-        motion.stop()
-        motion.play(motion.Route(motion.to_map(points, motion.WGS)), 0.4, always=True)
+        self.host.tool("site_circles").panel.drives.play(
+            self.day_title(day), [c["center"] for c in stops], self.tell)

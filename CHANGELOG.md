@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.2 (2026-12-30)
+## 1.11.0 (2026-12-30)
 
 A review of the whole plugin before it is shared: every page in light and dark, the texts, and the code.
 
@@ -24,6 +24,16 @@ A review of the whole plugin before it is shared: every page in light and dark, 
 - The site card did not follow a change in the schedule, in *Setup* or of the territory, and stayed open with a site of the project before.
 - Questions and messages of the *Sites* page could open behind the QGIS window.
 - *Add from a list* showed the headings of a pasted table as a site that is not in the Sites layer.
+
+## 1.9.0 (2026-12-30)
+
+### Added
+- **Play route follows the roads**, on the *Schedule* tab and on the *Plan my week* board. The line under the list says how many km it is by road and about how many hours of driving. It needs the file `philippines.roads` (57 MB, the whole country), which is separate from the ZIP: choose it once with *Route > Add roads*. It is kept in the QGIS profile, so updates of the plugin leave it alone.
+- The route is found on the computer itself, so no place of a site is sent anywhere and it works without internet. A normal day takes under half a second, in the background.
+- A part without a road, for example over water, is a dashed straight line. Without the road file, *Play route* draws straight lines as before.
+- `scripts/build_roads.py` makes a newer road file from open map data (OpenStreetMap, published by the Overture Maps Foundation).
+
+The visiting order and the daily km on the board are still estimates from straight distances.
 
 ## 1.8.0 (2026-12-30)
 

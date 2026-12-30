@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 1.11.0 (2026-12-30)
 
 ### Added
 - **The best day to visit.** Some sources are off on certain weekdays, and then a drive test finds nothing. The site card now says on which weekdays a site was quiet in the last four saved weeks. *Fill the week* in *Plan my week* gives such a site a day on which it is usually bad, and a card on a quiet day says so in orange. It needs a weekly file with dates in its headers, and starts with the next wedge run. Older weeks join in with *Add older weeks*.

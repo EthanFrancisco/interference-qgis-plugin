@@ -688,25 +688,26 @@ class WedgeWindow(QWidget):
     def territory_changed(self):
         """Also called when the window opens: a closed window does not make the click wait."""
         if self.res and not self.busy and self.isVisible() and self.filled != self.territory.choice:
-            self.fill_tables(self.res)
+            self.fill_tables(self.res, fit=False)
 
-    def fill_tables(self, res):
+    def fill_tables(self, res, fit=True):
+        """fit=False: the same run with other rows, so the columns keep their widths."""
         self.filled = self.territory.choice if self.territory is not None else ""
         codes = self.codes = set(res["table_codes"]) | set(res["unmatched_codes"])
         for v in (self.unm_table, self.attr_table):
             v.search_box.clear()
-        self.show_wedges(None)
+        self.show_wedges(None, fit)
         rows = [(r.get(res["unmatched_cell_col"], ""), r.get(res["unmatched_bcf_col"], "") if res["unmatched_bcf_col"] else "",
                  r.get(res["unmatched_days_col"], ""))
                 for r, code in zip(res["unmatched"], res["unmatched_codes"]) if self.shown(codes, code)]
-        set_table(self.unm_table, rows)
+        set_table(self.unm_table, rows, fit=fit)
         self.tabs.setTabText(1, "Unmatched (%d)" % len(rows))
         self._pump()
         rows = [r for r, code in zip(res["table_rows"], res["table_codes"]) if self.shown(codes, code)]
-        set_table(self.attr_table, rows)
+        set_table(self.attr_table, rows, fit=fit)
         self.tabs.setTabText(2, "Table (%d)" % len(rows))
 
-    def show_wedges(self, text=None):
+    def show_wedges(self, text=None, fit=True):
         if not self.res:
             return
         q = self.f_search.text().strip().lower()
@@ -719,7 +720,7 @@ class WedgeWindow(QWidget):
             rows.append((w["cell"], w["bcf"], w["band"], "%.0f" % w["azimuth"], w["beam_type"],
                          "%g" % w["beam_width"], w["matched_by"], w["days"]))
             payload.append(i)
-        set_table(self.wedge_table, rows, payload, fit=text is None)
+        set_table(self.wedge_table, rows, payload, fit=fit and text is None)
         self.tabs.setTabText(0, "Wedges (%d)" % len(rows))
 
     def site_wedges(self, i):

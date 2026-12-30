@@ -3,8 +3,11 @@ name: Windows
 
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-pltgg2]
+    inputs:
+      speed:
+        description: Also time every action on a network of real size
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,27 +33,14 @@ jobs:
       - name: Use every tool in QGIS
         shell: pwsh
         run: |
-          python scripts/build_zip.py
-          $zip = Get-ChildItem releases\*.zip | Sort-Object LastWriteTime | Select-Object -Last 1
+          $zip = python scripts/build_zip.py
           try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "The screen keeps its size: $_" }
-          tests/run_windows.ps1 $zip.FullName
+          tests/run_windows.ps1 $zip
 
       - name: Time every action on a network of real size
-        if: always()
+        if: always() && inputs.speed
         shell: pwsh
         run: tests/run_windows.ps1 -Speed
-
-      - name: Show some screenshots in the log
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($n in "sites_win", "damaged", "locate") {
-            $p = Get-ChildItem out -Recurse -Filter "$n.png" | Select-Object -First 1
-            if (-not $p) { continue }
-            $i = [System.Drawing.Image]::FromFile($p.FullName); $i.Save("$n.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-            "JPG $n " + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$n.jpg"))
-          }
 
       - name: Keep the logs and screenshots
         if: always()

@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0 (2026-12-30)
+
+Makes the plugin ready for more computers and more kinds of files, before it is shared with the whole team.
+
+### Added
+- **Circles past their date** (*Sites > Schedule*). A button says how many circles are past their date and not marked Visited, and gives all of them one new date.
+- The *Wedges* page names the columns of the weekly file that were used for the dBm levels and the Health Index, so a wrong guess can be seen.
+- *Export table* checks a new Excel file. When it is not complete, you get a message and a CSV instead.
+
+### Changed
+- **Less memory.** From the masterlist only the columns that are used are kept. A run with a masterlist of 390,000 rows and 63 columns took 3.9 GB of memory, now 1.5 GB.
+- **The wedge window fits a laptop screen.** It was 1560 x 900 and could not be made lower than 752, which is too tall for a screen of 1366 x 768. Now it opens inside the screen and can be made as small as about 820 x 500.
+- **Clear messages for a wrong file.** The wedge window says so when a file is an Excel workbook, is empty, is open in Excel, misses a column, or when the weekly file and the masterlist are swapped. It checks before a run that the output folder can be written, not after it.
+- Column names are found when only spaces, capitals or signs differ, such as `Days > -105`. Files that Excel saved as *Unicode Text* can be read too.
+- The name of the chosen page is no longer cut off on Windows.
+- *Add circle* and *Select inside* say at once that no Sites layer was chosen, and open *Setup*.
+
+### Fixed
+- With a weekly file that has only the number of days and no daily levels, Locate stopped with an error and the week was not saved.
+- A damaged file with the saved weeks, for example after a power cut, gave an error again and again. It is now put aside with a message, and a new one is begun. The other tools keep working.
+
+### Good to know
+- For the first time tested on **Windows**: every tool works in QGIS 3.44 for Windows, also in a folder with a space and a letter like ñ in its name. A run with 225,000 cells takes 9.5 s there, and a click on a site under 0.02 s, the same as on Linux.
+- On a third of one processor core, to imitate a slow computer, a weekly run took 30 s and Locate about 4 minutes in the background. QGIS stopped for 1.5 s at most.
+- Updating keeps the saved weeks of 1.3.0, 1.3.2 and 1.5.0.
+
 ## 1.5.1 (2026-12-30)
 
 ### Changed
@@ -27,7 +53,7 @@ ethan's picks from the second round of ideas.
 - Impact compares the bad days of a cell with its own good days. A cell without a good day is compared with the clean cells on its band. The plugin reads from the file whether a high Health Index is good or bad.
 - The day pattern needs the daily levels of every cell, which are saved from this version on. To use it at once, add the files of the last three weeks with *Weeks > Add older weeks*, then run the newest week. The newest five weeks are kept.
 - On invented networks with four weeks, Locate found 71% of the sources that matter in cities (58% before) and 24% in towns (7% before). All 60 places from the day pattern were right. Sources that are on nearly every day are still missed, and rural areas gain nothing. It has not been checked on real weeks.
-- All three were only tried on invented data. At the size of a real run, the day pattern makes the search in the background about 35 s longer.
+- All three were only tried on invented data. At the size of a real run, the day pattern makes the search in the background 35 to 45 s longer.
 
 ## 1.4.1 (2026-12-30)
 

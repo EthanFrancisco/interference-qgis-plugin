@@ -237,7 +237,7 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     while sf.task is not None and time.time()-t<30: pump(.2)
     w.close(); pump(1)
     ok('impact shown',not g.tree.isColumnHidden(3) and len(g.points)==len(g.recs)>0 and all(v>=0 for v in g.points.values()) and max(g.points.values())>0,(len(g.points),len(g.recs),list(g.points.items())[:3]))
-    g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
+    g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('columns used are named','7 days (12/21/2026 to 12/27/2026), Health Index of 7 days (12/21/2026 (2)' in g.read.text(),g.read.text()); ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
     [T.history.remove(x['week']) for x in T.history.timeline() if x['week']>'2026WK52']; T.show_site(g.tree.topLevelItem(0).text(0)); ok('impact on the card','Impact' in T.card.values['Interfered'].text(),T.card.values['Interfered'].text()); T.card.close_card(); g.tree.sortByColumn(1,Qt.SortOrder.DescendingOrder)
     # close names
     T.panel.go('search_group'); d=sg.page; s,r=data(); d.refresh_groups(); d.group_box.setCurrentIndex(d.group_box.findText(next(k for k,v in d.groups.items() if v.findLayer(s.id())))); d.refresh_fields(); d.field_box.setCurrentIndex(0)
@@ -267,7 +267,6 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     ok('removed weeks take their levels along',not T.history.daily(names[3]) and not T.history.impact(names[3]))
 def ready_test(T,cw,wm,P):
     """What colleagues can meet: wrong files, a folder that can't be written, a damaged file with the weeks, a small screen."""
-    from qgis.PyQt.QtWidgets import QMessageBox
     WC=__import__('interference_toolkit.tools.cells_interfered_wedge.core',fromlist=['x']); WL=__import__('interference_toolkit.tools.cells_interfered_wedge.layers',fromlist=['x'])
     cw.show(); w=cw.window; pump(.5); hint=w.minimumSizeHint(); ok('wedge window fits a laptop',hint.width()<=1240 and hint.height()<=640,(hint.width(),hint.height()))
     good=open(OUT+'/weekly.csv',encoding='utf-8').read(); had=w.res; w.res=None
@@ -279,21 +278,33 @@ def ready_test(T,cw,wm,P):
     for name,file,want in (('Excel workbook',put('book.csv',b'PK\x03\x04'+bytes(900)),'Excel workbook'),('empty file',put('empty.csv',''),'empty'),
                            ('renamed column',put('renamed.csv',good.replace('CellName_NORFS','My cells')),"no column 'CellName_NORFS'"),('any text',put('text.csv','hello'),'no column')):
         t=run(file); ok('clear message: '+name,want in t and w.res is None and not w.busy,t[:200])
-    t=run(OUT+'/master.csv',OUT+'/weekly.csv'); ok('clear message: swapped files','swapped' in t,t[:200]); size=w.width(); ok('a long message keeps the window size',w.minimumSizeHint().width()<=1240,w.minimumSizeHint().width())
+    t=run(OUT+'/master.csv',OUT+'/weekly.csv'); ok('clear message: swapped files','swapped' in t,t[:200]); ok('a long message keeps the window size',w.minimumSizeHint().width()<=1240,w.minimumSizeHint().width())
     a=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); names=list(a.headers)
     for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
         b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
     b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
     t=WC.read_table(put('only_days.csv','CellName_NORFS,Days >-105\nC1,5\nC2,0\n'),None,['Days >-105']); found,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); ok('a weekly file with only the number of days',len(found)==2 and info['week']=='' and info['levels']==[],info)
     ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
-    h=T.history; told=[]; bar=T.iface.messageBar(); old=type(bar).pushMessage
+    h=T.history; bar=T.iface.messageBar()
     with open(h.path,'r+b') as f: n=os.path.getsize(h.path); f.write(bytes(n))       # what a power cut can leave
     T.panel.open('week_memory'); T.week_saved(); t=time.time()
     while h.damaged=='' and os.path.exists(h.path) and time.time()-t<10: pump(.1)
     pump(1); left=[x for x in os.listdir(os.path.dirname(h.path)) if 'damaged' in x]; ok('damaged weeks put aside',len(left)==1 and not h.damaged and not h.timeline() and bar.currentItem() is not None and 'damaged' in bar.currentItem().text(),(left,h.damaged)); shot(T.iface.mainWindow(),'damaged'); bar.clearWidgets()
-    MB=QMessageBox; wm.import_files([OUT+'/weekly.csv'],OUT+'/master.csv'); t=time.time()
+    wm.import_files([OUT+'/weekly.csv'],OUT+'/master.csv'); t=time.time()
     while wm.task is not None and time.time()-t<30: pump(.1)
     pump(1); ok('weeks can be added again',len(h.timeline())==1 and wm.page.tree.topLevelItemCount()>0 if hasattr(wm.page,'tree') else len(h.timeline())==1,len(h.timeline()))
+def overdue_test(T,sc,P):
+    """Circles whose day has passed without a visit can be moved together."""
+    from interference_toolkit.tools.site_circles import site_circles as M
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); day=lambda n:QDate.currentDate().addDays(n); text=lambda n:day(n).toString(M.DATE_FORMAT)
+    P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
+    for i,n in enumerate((-9,-2,-1,0,3)): c.make_circle('LATE%d'%i,QgsPointXY(121+i*.1,17),day(n))
+    of=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    of('LATE2').setCustomProperty('visit_status','Visited'); c.refresh_schedule(); pump(.3)
+    ok('overdue circles are counted',c.overdue_btn.isVisibleTo(c) and c.overdue_btn.text().startswith('2 circles are past') and {M.circle_info(P.mapLayer(x))[0] for x in c.overdue}=={'LATE0','LATE1'},c.overdue_btn.text()); shot(T.panel,'overdue')
+    keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('',False)); c.overdue_btn.click(); ok('cancel moves nothing',len(c.overdue)==2 and M.circle_info(of('LATE0'))[1]==text(-9))
+    QInputDialog.getText=staticmethod(lambda *x,**k:(text(1),True)); c.overdue_btn.click(); pump(.5); QInputDialog.getText=keep
+    ok('overdue circles get the new date',[M.circle_info(of('LATE%d'%i))[1] for i in range(5)]==[text(1),text(1),text(-1),text(0),text(3)] and not c.overdue_btn.isVisibleTo(c),[M.circle_info(l) for l in M.circle_layers()])
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -371,7 +382,7 @@ def main():
     c.tree.topLevelItem(0).setSelected(True); c.play_route(); ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(3); ok('idle after route',not Mo._item.timer.isActive())
     cost.sort(); L('paint ms: median %.1f, worst %.1f, frames %d'%(cost[len(cost)//2]*1e3,cost[-1]*1e3,len(cost))); ok('paint is light',cost[len(cost)//2]<.012)
     sw=[a for a in T.menu.actions() if a.text()=='Animations'][0]; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
-    p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.getsize(p)>1000,c.status.text())
+    p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.isfile(p) and os.path.getsize(p)>1000,(c.status.text(),os.path.isfile(p) and os.path.getsize(p))); open(OUT+'/cut.xlsx','wb').write(open(p,'rb').read()[:900]); ok('a cut workbook is noticed',M.broken_xlsx(p)=='' and 'not complete, 900 bytes' in M.broken_xlsx(OUT+'/cut.xlsx'),M.broken_xlsx(OUT+'/cut.xlsx'))
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
     # names that differ only in symbols or capitals keep their own circle, and a failed save keeps the old one
@@ -461,6 +472,7 @@ def main():
     c=sc.panel; T.card.close_card(); weeks_test(T,wm,wp,c,win,s,M,P,Mo)
     territory_test(T,sc,cw,sf,wm,wp,P,win)
     picks_test(T,sg,cw,sf,wm,win,s,r,P)
+    overdue_test(T,sc,P)
     ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

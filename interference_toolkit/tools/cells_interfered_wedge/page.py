@@ -64,6 +64,10 @@ class WedgePage(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.read = QLabel()                  # the columns of the weekly file that were used
+        self.read.setObjectName("hint")
+        self.read.setWordWrap(True)
+        lay.addWidget(self.read)
         self.bar = StackBar()                 # wedges by beam type
         lay.addWidget(self.bar)
         self.search = QLineEdit()
@@ -118,6 +122,8 @@ class WedgePage(QWidget):
             self.tree.resizeColumnToContents(4)
             self.dates = dates
         self.show_impact(layer)
+        self.read.setText(str(layer.customProperty(layers.READ) or "") if layer is not None else "")
+        self.read.setVisible(bool(self.read.text()))
         if layer is None:
             self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
         else:

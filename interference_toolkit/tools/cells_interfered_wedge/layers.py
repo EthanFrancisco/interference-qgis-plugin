@@ -14,6 +14,7 @@ from . import core
 
 TAG = "cells_interfered_wedge"
 STAMP = TAG + "_run"
+READ = TAG + "_read"        # which columns of the weekly file were used
 WEEK = TAG + "_week"        # the saved week of this run, for the impact of its sites
 WEDGE_LAYER = "Interfered Cells (Outdoor)"
 TABLE_LAYER = "Interfered Cells"

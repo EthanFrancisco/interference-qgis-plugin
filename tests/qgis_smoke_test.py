@@ -413,6 +413,32 @@ def list_test(T,sc,P):
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
+def roads_test(T,sc,wp,P,Mo):
+    """Play route on the roads of a road file, in Site Circles and on the plan board."""
+    import importlib.util; from interference_toolkit.tools.site_circles import site_circles as M
+    spec=importlib.util.spec_from_file_location('roads_check',os.path.join(os.path.dirname(os.environ['T_TEST']),'roads_check.py')); RC=importlib.util.module_from_spec(spec); spec.loader.exec_module(RC)
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups(); day=QDate(2027,3,1)
+    def wait():
+        t=time.time()
+        while c.drives.task is not None and time.time()-t<20: pump(.05)
+    legs=lambda:[[r for q,r in parts if len(q)>2 or not r] for parts in Mo._item.effects[-1][1].legs] if Mo._item and Mo._item.effects else None
+    for i,(x,y) in enumerate(((120.42,16.0),(120.5,16.07),(120.58,16.02))): c.make_circle('DRIVE%d'%i,QgsPointXY(x,y),day,500)
+    c.refresh_schedule(); sel=c.selected_circles; c.selected_circles=lambda:M.circle_layers()[:1]
+    c.play_route(); e=Mo._item.effects[-1][1]; ok('straight without roads',not c.drives.ready() and all(len(q)==1 and len(q[0][0])==2 for q in e.legs) and 'Add roads' in c.status.text(),c.status.text())
+    spot,roads=RC.make(OUT+'/invented.roads'); open(OUT+'/wrong.roads','w').write('x'); ask=QFileDialog.getOpenFileName
+    QFileDialog.getOpenFileName=lambda *a:(OUT+'/wrong.roads',''); c.act_roads.trigger(); wait(); ok('a wrong road file is refused',not c.drives.ready() and 'not a road file' in c.status.text(),c.status.text())
+    QFileDialog.getOpenFileName=lambda *a:(OUT+'/invented.roads',''); c.act_roads.trigger(); wait(); ok('roads added',c.drives.ready() and 'are added' in c.status.text(),(c.status.text(),c.drives.path))
+    c.play_route(); wait(); e=Mo._item.effects[-1][1]; line=[q for leg in e.legs for part,road in leg if road for q in part]
+    ok('route on the roads',len(e.legs)==2 and len(line)>30 and 'km by road' in c.status.text() and 'OpenStreetMap' in c.status.text() and 'No road' not in c.status.text(),(len(line),c.status.text()))
+    box=iface.mapCanvas().extent(); ok('the whole route is on the map',all(box.contains(q) for q in line)); cost=[]; real=e.paint
+    def timed(p,s,px): t=time.perf_counter(); real(p,s,px); cost.append(time.perf_counter()-t)
+    e.paint=timed; pump(1.2); iface.mainWindow().grab().save(OUT+'/roads1.png'); pump(3); iface.mainWindow().grab().save(OUT+'/roads2.png'); cost.sort(); ok('road route is light to draw',cost and cost[len(cost)//2]<.012,(len(cost),cost[len(cost)//2]*1e3 if cost else None))
+    c.play_route(); ok('played again at once',c.drives.task is None and 'km by road' in c.status.text())
+    c.make_circle('FAR',QgsPointXY(119.9,15.5),day,500); c.refresh_schedule(); c.play_route(); wait(); ok('no road to a stop',"No road found for 1 of 3 parts" in c.status.text() and sum(not r for leg in Mo._item.effects[-1][1].legs for q,r in leg if len(leg)==1)==1,c.status.text()); pump(4); iface.mainWindow().grab().save(OUT+'/roads3.png')
+    c.drives.known.clear(); c.play_route(); c.play_route(); wait(); ok('pressed twice',len(Mo._item.effects)==1 and 'km by road' in c.status.text(),c.status.text())
+    b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); b.show_day('2027-03-01'); wait(); ok('the board follows the roads','km by road' in b.status.text(),b.status.text()); b.hide()
+    open(c.drives.path,'r+b').truncate(9000); c.drives.known.clear(); c.play_route(); wait(); ok('damaged roads fall back',Mo._item.effects and 'Straight lines' in c.status.text(),c.status.text())
+    os.remove(c.drives.path); c.selected_circles=sel; QFileDialog.getOpenFileName=ask; Mo.stop(); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
 def route_test(T,sc,P):
     """The road route of a day, and visited circles on the map."""
     from interference_toolkit.tools.site_circles import site_circles as M
@@ -598,6 +624,7 @@ def main():
     list_test(T,sc,P)
     copy_test(T,sc,P)
     route_test(T,sc,P)
+    roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)
     # reload twice
     flush(); before=len(win.findChildren(QDockWidget))

@@ -10,6 +10,8 @@
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
+| `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |
+| `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
@@ -31,6 +33,8 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 `tests/run.sh` (or `tests/run.sh dark`) installs the ZIP into a throwaway QGIS profile over version 1.1.0 without a restart, uses every tool on made-up data, then reloads and unloads the plugin. It needs `qgis` and `xvfb-run`.
 
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
+
+`python3 tests/roads_check.py` checks the routes on invented roads (needs only NumPy).
 
 `history.py` and `tools/week_plan/planner.py` do not need QGIS, so they can be tried in plain Python.
 
@@ -75,6 +79,10 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 2. Run the tests in light and dark.
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
 4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.
+
+## Road file
+
+`philippines.roads` is not in the repository or the ZIP, because of its size. Make a newer one with `python3 scripts/build_roads.py RELEASE philippines.roads` (the top of the script says how; it takes about 2 minutes) and share it with the team. The data is from OpenStreetMap contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/), so keep that name where the route is shown. `VERSION` in the script and in `roads.py` must be the same.
 
 ## Issues
 

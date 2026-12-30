@@ -169,7 +169,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None):
             places = [i for i, h in enumerate(headers) if h in kept]
         names = [headers[i] for i in places]
         try:
-            for n, r in enumerate(reader):
+            for n, r in enumerate(in_turns(reader)):
                 if tick is not None and n % 1500 == 0:
                     tick(n, max(total - start, n + 1))
                 if len(r) < len(headers):

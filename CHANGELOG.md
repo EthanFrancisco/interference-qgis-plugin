@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.1 (2026-12-30)
+
+### Changed
+- Choosing a territory, province or town takes about a third less time. The panel answers first, and the tables of the wedge window follow a moment later.
+- Adding older weeks in the background (*Weeks > Add older weeks*) no longer stops QGIS for up to half a second now and then.
+- A pasted list, *Plan* for several sites and *Save plan* add their circles quicker: the safety copy and the colours are done once at the end, and not after each circle.
+
 ## 1.11.0 (2026-12-30)
 
 ### Added

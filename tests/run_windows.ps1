@@ -1,6 +1,6 @@
-# Usage: tests/run_windows.ps1 ZIP [light|dark]     Runs the smoke test in the installed QGIS for Windows, started the way people start it.
+# Usage: tests/run_windows.ps1 ZIP [light|dark] [-First]     -First: no older version is there, as on the computer of a new colleague. Runs the smoke test in the installed QGIS for Windows, started the way people start it.
 #        tests/run_windows.ps1 -Speed               Times every action on a network of real size, see speed_check.py.
-param([string]$Zip, [string]$Theme = "light", [switch]$Speed)
+param([string]$Zip, [string]$Theme = "light", [switch]$Speed, [switch]$First)
 $root = Split-Path $PSScriptRoot
 $qgis = Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat" | Where-Object { $_.Name -in "qgis-ltr.bat", "qgis.bat" } | Select-Object -First 1
 if (-not $qgis) { throw "QGIS is not installed" }
@@ -16,7 +16,7 @@ if ($Speed) {
     $script = "qgis_smoke_test.py"; $log = "$out\log.txt"; $minutes = 12; $more = @()
     $env:T_ZIP = (Resolve-Path $Zip).Path
 }
-$env:T_PREV = Join-Path $root "releases\interference_toolkit-1.1.0.zip"
+$env:T_PREV = if ($First) { "" } else { Join-Path $root "releases\interference_toolkit-1.1.0.zip" }
 $env:T_TEST = Join-Path $root "tests\$script"
 $env:T_DARK = if ($Theme -eq "dark") { "1" } else { "0" }
 Set-Location $out        # from the repository QGIS would load the plugin of the repository, not the installed ZIP

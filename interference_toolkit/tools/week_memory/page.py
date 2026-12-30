@@ -423,7 +423,7 @@ class WeeksPage(QWidget):
             item.setData(0, Qt.ItemDataRole.UserRole, n)
             item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(visits.COLORS[c["verdict"]]))
             self.proof_tree.addTopLevelItem(item)
-            if chosen is not None and c["name"] == chosen["name"]:
+            if chosen is not None and (c["name"], c["date"]) == (chosen["name"], chosen["date"]):
                 self.proof_tree.setCurrentItem(item)
         for c in range(4):
             self.proof_tree.resizeColumnToContents(c)

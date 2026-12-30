@@ -1,5 +1,6 @@
 """Spreads circles over the days of a week. Plain Python, so it can be tested outside QGIS."""
 import datetime
+import heapq
 import math
 
 
@@ -9,21 +10,92 @@ def km(a, b):
     return math.hypot((a[0] - b[0]) * 111.32, (a[1] - b[1]) * 111.32 * cos)
 
 
-def shortlist(cands, taken, count):
-    """The best candidates that don't look at the same ground twice.
+class Ground:
+    """The interfered sites in squares of about 1 km, to find those inside a circle without looking at all of them."""
+    STEP = 0.01
 
-    cands = [{"score", "at": (lat, lon), "radius": metres, ...}]. taken = (lat, lon, radius in km) of the circles that
-    are there already. The centre of a circle must lie outside every other circle.
-    """
-    out, used = [], list(taken)
-    for c in sorted(cands, key=lambda c: -c["score"]):
-        if len(out) >= count:
-            break
-        radius = c["radius"] / 1000.0
-        if all(km(c["at"], u) >= max(radius, u[2]) for u in used):
-            out.append(c)
-            used.append((*c["at"], radius))
-    return out
+    def __init__(self, sites):
+        """sites = [{"at": (lat, lon), "score": interfered cells, "radius": metres, ...}]"""
+        self.sites = sites
+        self.squares, self.cells = {}, {}
+        for n, s in enumerate(sites):
+            at = self.square(*s["at"])
+            self.squares.setdefault(at, []).append(n)
+            self.cells[at] = self.cells.get(at, 0) + s["score"]
+        self.around = {}                      # what each circle holds, worked out once
+        self.most = {}                        # and what the circles of one square can hold at most
+
+    def square(self, lat, lon):
+        return math.floor(lat / self.STEP), math.floor(lon / self.STEP)
+
+    def limit(self, at, radius):
+        """No circle with its centre in the square of this place holds more cells than this. Much quicker than counting."""
+        key = self.square(*at) + (radius,)
+        if key not in self.most:
+            dlat = radius / 111.0
+            dlon = dlat / max(0.05, math.cos(math.radians(abs(at[0]) + self.STEP + dlat)))
+            up, side = math.ceil(dlat / self.STEP), math.ceil(dlon / self.STEP)
+            self.most[key] = sum(self.cells.get((y, x), 0) for y in range(key[0] - up, key[0] + up + 1)
+                                 for x in range(key[1] - side, key[1] + side + 1))
+        return self.most[key]
+
+    def inside(self, at, radius):
+        """Numbers of the sites within this many km."""
+        dlat = radius / 111.0
+        dlon = dlat / max(0.05, math.cos(math.radians(abs(at[0]) + dlat)))
+        y0, x0 = self.square(at[0] - dlat, at[1] - dlon)
+        y1, x1 = self.square(at[0] + dlat, at[1] + dlon)
+        return [n for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) for n in self.squares.get((y, x), ())
+                if km(at, self.sites[n]["at"]) <= radius]
+
+    def shortlist(self, taken, count):
+        """See steps()."""
+        steps = self.steps(taken, count)
+        while True:
+            try:
+                next(steps)
+            except StopIteration as last:
+                return last.value
+
+    def steps(self, taken, count):
+        """The circles that together hold the most interfered cells, best first.
+
+        taken = (lat, lon, radius in km) of the circles that are there already. What they or a better circle hold does
+        not count again, and the centre of a circle lies outside every other circle.
+        Returns copies of the sites, with the cells and sites that are new in their circle as score and covers.
+        """
+        gone = set()
+        for t in taken:
+            gone.update(self.inside(t[:2], t[2]))
+        out, used, queue, tried = [], [], [], 0
+        for n, s in enumerate(self.sites):
+            if n in gone:
+                continue
+            known = self.around.get(n)
+            queue.append((-(known[1] if known else self.limit(s["at"], s["radius"] / 1000.0)), -s["score"], n))
+        heapq.heapify(queue)                  # by the most a circle can add. That only shrinks when others are chosen
+        while queue and len(out) < count:
+            most, own, n = heapq.heappop(queue)
+            tried += 1
+            if not tried % 50:                # the first time takes a moment, so a click can come in between
+                yield
+            s = self.sites[n]
+            radius = s["radius"] / 1000.0
+            if n in gone or any(km(s["at"], u) < max(radius, u[2]) for u in used) \
+                    or any(km(s["at"], t) < radius for t in taken):
+                continue
+            if n not in self.around:
+                members = self.inside(s["at"], radius)
+                self.around[n] = (members, sum(self.sites[m]["score"] for m in members))
+            new = [m for m in self.around[n][0] if m not in gone]
+            score = sum(self.sites[m]["score"] for m in new)
+            if queue and (-score, own, n) > queue[0]:
+                heapq.heappush(queue, (-score, own, n))
+                continue
+            out.append(dict(s, score=score, covers=len(new)))
+            used.append((*s["at"], radius))
+            gone.update(new)
+        return out
 
 
 def good_day(c, day, later):

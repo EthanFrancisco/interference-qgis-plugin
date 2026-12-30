@@ -188,7 +188,7 @@ class SiteCard(QWidget):
         self.plan_button.setEnabled(info is not None and not info["plan"])
         self.plan_button.setToolTip(
             "This site is not in the Sites layer. Choose the right one in Sites > Setup" if info is None
-            else "This site has a circle already. Change its date in Sites > Schedule" if info["plan"]
+            else "This site has a circle already. Give it another date in Sites > Schedule. After a visit, a later date plans a new one" if info["plan"]
             else "Add a circle for this site, on the date set on the Sites page")
 
     # ---------- what to do ----------

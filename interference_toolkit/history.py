@@ -650,36 +650,48 @@ class History:
         return sorted(found.values(), key=lambda p: p[1])
 
 
-def proof(weeks, visit_week):
+def _compare(was, now, limit):
+    """(recovered, not in the file, verdict) for the cells that were interfered, in one later week."""
+    unknown = sum(1 for c, v in was.items() if v[0] not in now["sites"])
+    cleared = sum(1 for c, v in was.items() if v[0] in now["sites"] and now["cells"].get(c, (v[0], 0, None))[1] < limit)
+    known = len(was) - unknown
+    share = cleared / known if known else 0
+    verdict = "Not in the file" if not known else "Cleared" if share == 1 else "Better" if share >= 0.5 else "Not yet"
+    if verdict == "Cleared" and unknown:
+        verdict = "Better"                    # some of its cells can't be checked, so don't claim all
+    return cleared, unknown, verdict
+
+
+def proof(weeks, visit_week, last_week=""):
     """Did the cells recover after a visit? weeks is what weeks_of() returns.
 
     Compares the last saved week before the week of the visit with the newest one after it. The week of the visit
-    has days from both sides, so it does not count. Returns a dict with verdict, before, after, cells and trend.
+    has days from both sides, so it does not count. last_week: when it isn't sure on which of two days the visit was,
+    the week of the later one. Returns a dict with verdict, before, after, cells, trend and results, the verdict of
+    each week after the visit.
     """
     limit = LIMIT_DAYS
     before = max((w for w in weeks if w < visit_week), default="")
-    after = max((w for w in weeks if w > visit_week), default="")
+    later = sorted(w for w in weeks if w > max(visit_week, last_week))
+    after = later[-1] if later else ""
     trend = [(w, sum(1 for c in v["cells"].values() if c[1] >= limit)) for w, v in weeks.items()]
-    out = {"before": before, "after": after, "cells": [], "trend": trend, "unknown": 0, "new": 0, "bad": 0, "cleared": 0}
+    out = {"before": before, "after": after, "cells": [], "trend": trend, "unknown": 0, "new": 0, "bad": 0, "cleared": 0,
+           "results": []}
     if not before:
         return dict(out, verdict="No week before")
     was = {c: v for c, v in weeks[before]["cells"].items() if v[1] >= limit}
     out["bad"] = len(was)
     now = weeks[after] if after else {"sites": set(), "cells": {}}
     for cell, (site, days, level) in sorted(was.items(), key=lambda i: (-i[1][1], i[0])):
-        known = site in now["sites"]
-        then = now["cells"].get(cell, (site, 0, None)) if known else (site, None, None)
+        then = now["cells"].get(cell, (site, 0, None)) if site in now["sites"] else (site, None, None)
         out["cells"].append({"cell": cell, "site": site, "days": days, "level": level, "after": then[1], "after_level": then[2]})
-        out["unknown"] += after != "" and not known
-        out["cleared"] += known and then[1] < limit
     if not was:
         return dict(out, verdict="Was clean")
     if not after:
         return dict(out, verdict="Waiting")
+    out["results"] = [(w, _compare(was, weeks[w], limit)[2]) for w in later]
+    out["cleared"], out["unknown"], verdict = _compare(was, now, limit)
     out["new"] = sum(1 for c, v in now["cells"].items() if v[1] >= limit and c not in was)
-    known = out["bad"] - out["unknown"]
-    share = out["cleared"] / known if known else 0
-    verdict = "Not in the file" if not known else "Cleared" if share == 1 else "Better" if share >= 0.5 else "Not yet"
-    if verdict == "Cleared" and out["unknown"]:
-        verdict = "Better"                    # some of its cells can't be checked, so don't claim all
+    if verdict == "Not yet" and any(v == "Cleared" for _, v in out["results"]):
+        verdict = "Came back"
     return dict(out, verdict=verdict)

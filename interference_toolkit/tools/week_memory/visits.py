@@ -9,8 +9,8 @@ from qgis.PyQt.QtCore import QDate
 from ...history import key, proof
 from ...layer_cache import finish
 
-COLORS = {"Cleared": "#43a047", "Better": "#c0ca33", "Not yet": "#e53935", "Waiting": "#fb8c00", "Was clean": "#90a4ae",
-          "Not in the file": "#b0bec5", "No week before": "#b0bec5"}
+COLORS = {"Cleared": "#43a047", "Better": "#c0ca33", "Not yet": "#e53935", "Came back": "#ad1457", "Waiting": "#fb8c00",
+          "Was clean": "#90a4ae", "Not in the file": "#b0bec5", "No week before": "#b0bec5", "No week after": "#b0bec5"}
 DEG_M = 111320.0
 
 
@@ -21,25 +21,35 @@ def ground(place, dlat):
     return area.measureLine(place, QgsPointXY(place.x(), place.y() + dlat))
 
 
+def week_key(day):
+    week, year = day.weekNumber()
+    return "%dWK%02d" % (year, week)
+
+
 def visited():
-    """[{name, date, place, radius, note}] for each circle marked Visited in this project."""
+    """[{name, date, place, radius, note}] for each visit in this project, also the earlier ones of a circle."""
     from ..site_circles import site_circles as sc
     out = []
     for layer in sc.circle_layers():
-        if layer.customProperty("visit_status") != "Visited":
-            continue
         name, planned = sc.circle_info(layer)
-        days = [d for d in (QDate.fromString(str(t or ""), sc.DATE_FORMAT)
-                            for t in (planned, layer.customProperty("visit_logged"))) if d.isValid()]
-        if not days:
+        visits = [(v.get("date"), v.get("logged"), v.get("note")) for v in sc.earlier_visits(layer)]
+        if layer.customProperty("visit_status") == "Visited":
+            visits.append((planned, layer.customProperty("visit_logged"), layer.customProperty("visit_note")))
+        if not visits:
             continue
-        # planned for one day and marked on another: the earlier one, as marking is often done later
-        day = min(days)
         shape = sc.circle_shape(layer)
-        box = shape.boundingBox()
-        out.append({"name": name, "day": day, "date": day.toString(sc.DATE_FORMAT), "place": shape.centroid().asPoint(),
-                    "dlat": box.height() / 2.0,
-                    "radius": round(ground(shape.centroid().asPoint(), box.height() / 2.0), -1), "note": str(layer.customProperty("visit_note") or "")})
+        half = shape.boundingBox().height() / 2.0
+        place = shape.centroid().asPoint()
+        until = ""                            # the week of the next visit
+        for planned, logged, note in reversed(visits):
+            days = sc.visit_days(planned, logged)
+            if not days:
+                continue
+            # planned for one day and marked on another: it was on one of them, or in between
+            day, last = min(days), max(days)
+            out.append({"name": name, "day": day, "last": last, "date": day.toString(sc.DATE_FORMAT), "place": place, "dlat": half,
+                        "radius": round(ground(place, half), -1), "note": str(note or ""), "until": until})
+            until = week_key(day)
     return sorted(out, key=lambda c: c["day"].toJulianDay(), reverse=True)
 
 
@@ -79,9 +89,13 @@ def _cases(history):
     for c, near in found:
         yield
         inside = [p[0] for p in near]
-        week, year = c["day"].weekNumber()
-        case = dict(c, sites=inside, week="%dWK%02d" % (year, week))
-        case.update(proof(history.weeks_of(inside), case["week"]))
+        case = dict(c, sites=inside, week=week_key(c["day"]), last_week=week_key(c["last"]))
+        weeks = history.weeks_of(inside)
+        if c["until"]:                        # what came after the next visit says nothing about this one
+            weeks = {w: v for w, v in weeks.items() if w < c["until"]}
+        case.update(proof(weeks, case["week"], case["last_week"]))
+        if c["until"] and case["verdict"] == "Waiting":
+            case["verdict"] = "No week after"
         case["spots"] = [(QgsPointXY(o, a), key(n)) for n, a, o in near]
         out.append(case)
     return out
@@ -108,7 +122,14 @@ def explain(c):
     if v == "Was clean":
         return "In %s, before the visit, no cell inside this circle was interfered." % c["before"]
     if v == "Waiting":
-        return "%d cells were interfered in %s. The result shows once a week after %s is saved." % (c["bad"], c["before"], c["week"])
+        text = "%s interfered in %s. The result shows once a week after %s is saved." % (
+            "1 cell was" if c["bad"] == 1 else "%d cells were" % c["bad"], c["before"], c["last_week"])
+        if c["last_week"] != c["week"]:
+            text += (" It was planned for %s and marked on %s, so only later weeks count. Were you there earlier? Use Edit > "
+                     "Change date on the Sites page." % (c["date"], c["last"].toString("MM-dd-yyyy")))
+        return text
+    if v == "No week after":
+        return "No full week is saved between this visit and the next one, so it has no result of its own."
     if v == "Not in the file":
         return "The sites of this circle are not in the newest weekly file, so there is no result."
     text = "%d of %d cells recovered, comparing %s." % (c["cleared"], c["bad"], weeks)
@@ -116,6 +137,29 @@ def explain(c):
         text += " %d can't be checked: their site is not in the newer file." % c["unknown"]
     if c["new"]:
         text += " %d other cells in the circle are interfered now." % c["new"]
+    return text + since(c["results"])
+
+
+def since(results):
+    """What the weeks between the visit and now add to it."""
+    clean = [v == "Cleared" for _, v in results]
+    if not any(clean):
+        return ""
+    if not clean[-1]:
+        if results[-1][1] != "Not yet":
+            return ""
+        last = max(n for n, v in enumerate(clean) if v)
+        first = last
+        while first and clean[first - 1]:
+            first -= 1
+        span = results[first][0] + (" to " + results[last][0] if last > first else "")
+        return " The visit seemed to work: all were clean in %s. Then it came back." % span
+    run = len(clean) - (max((n for n, v in enumerate(clean) if not v), default=-1) + 1)
+    text = " Clean for 1 saved week so far." if run == 1 else " Clean for %d saved weeks in a row." % run
+    bad = sum(1 for _, v in results[:len(clean) - run] if v == "Not yet")
+    if bad and not any(clean[:len(clean) - run]):
+        text += " Still interfered in the first %s after the visit, so something else may have ended it." % (
+            "week" if bad == 1 else "%d weeks" % bad)
     return text
 
 

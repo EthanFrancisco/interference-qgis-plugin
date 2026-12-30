@@ -1,6 +1,6 @@
 """Runs inside QGIS (see run.sh): installs the ZIP, uses every tool on made-up data, reloads and unloads."""
 import os,sys,traceback,csv,random,time
-from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings
+from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale
 from qgis.PyQt.QtWidgets import *
 from qgis.PyQt.QtGui import QPalette,QColor
 from qgis.core import *
@@ -123,7 +123,7 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     # plan my week
     b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); now=(win.width(),win.height()); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==now,(now,win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
-    ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.pool)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
+    ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.ground.sites)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
     # drag a card from the first day to the last one, with the same calls as the mouse
     a=b.columns[1]; z=b.columns[7]; a.setCurrentRow(0); i=a.item(0).data(Qt.ItemDataRole.UserRole); a.item(0).setSelected(True)
     class Drop:
@@ -194,7 +194,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     from interference_toolkit import history as HI
     h=HI.History(tempfile.mkdtemp()+'/h.sqlite'); cell=lambda b,a:dict(cell=b+'1',bcf=b,days=5,level=-100.,lat=1.,lon=2.,territory=a[0],area=a); h.save('2026WK50',[cell('A',Area('T1','','',''))]); db=sqlite3.connect(h.path); db.execute('DROP TABLE areas'); db.commit(); db.close(); n0=h.areas(); h.save('2026WK51',[cell('A',Area('T1','P','X','HUA'))]); h.save('2026WK49',[cell('A',Area('T2','OLD','X','HUA')),cell('B',Area('T2','OLD','X','HUA'))])
     ok('areas from an older file, and an older week fills gaps only',n0=={'a':('T1','','','')} and h.areas()=={'a':('T1','P','X','HUA'),'b':('T2','OLD','X','HUA')} and [h.area(x) for x in 'AB']==list(h.areas().values()) and not any(h.area('C')),(n0,h.areas()))
-    press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18) if i%5}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.pool if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18) if i%5},pool()); wp.board.hide()
+    press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18) if i%5}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.ground.sites if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18) if i%5},pool()); wp.board.hide()
     T.panel.go('source_finder'); ok('locate page works in a territory',bool(sf.page.status.text())); L('locate',sf.page.status.text())
     ok('remembered on this computer',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).choice=='T3')
     P.write(); T.territory.choose('T4'); P.read(P.fileName()); pump(1); wl=[l for l in P.mapLayers().values() if l.customProperty('cells_interfered_wedge')=='1' and l.isSpatial() and l.customProperty('interference_toolkit_territories')][0]
@@ -224,9 +224,9 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),5,M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)
     keep=c.ask_list; c.ask_list=lambda:d.new; c.add_list(); c.ask_list=keep; pump(.5); ok('the list uses it',near(size('SITE002'),1500) and near(size('SITE020'),500),(size('SITE002'),size('SITE020')))
     sc.plan_spot('Spot A',QgsPointXY(120.7,16.2),['BCF019']); ok('a source uses the territory of its sites',near(size('Spot A'),500),size('Spot A'))
-    b=wp.board; wp.open(); pump(1.5); b.refresh(); pump(.3); free={x['bcf']:x['radius'] for x in b.pool}; ok('suggestions have the radius of their territory',free['BCF003']==1500 and free['BCF016']==500,free)
+    b=wp.board; wp.open(); pump(1.5); b.refresh(); pump(.3); free={x['bcf']:x['radius'] for x in b.ground.sites}; ok('suggestions have the radius of their territory',free['BCF003']==1500 and free['BCF016']==500,free)
     i=next(k for k,x in b.cards.items() if x['draft'] and x['bcf'] in ('BCF%03d'%j for j in range(12,24))); name=b.cards[i]['name']; b.move([i],b.columns[7].day); press('T1'); b.save(); pump(1); ok('a planned card keeps its radius',near(size(name),500),(name,size(name))); press('All'); b.hide()
-    two=lambda a,b_,used=():len(PL.shortlist([dict(score=2,at=(16,120),radius=a),dict(score=1,at=(16.009,120),radius=b_)],used,9)); ok('no centre inside another circle',(two(500,500),two(1500,500),two(500,1500),two(500,500,[(16.004,120,1.5)]))==(2,1,1,0))
+    two=lambda a,b_,used=():len(PL.Ground([dict(score=2,at=(16,120),radius=a),dict(score=1,at=(16.009,120),radius=b_)]).shortlist(used,9)); ok('no centre inside another circle',(two(500,500),two(1500,500),two(500,1500),two(500,500,[(16.004,120,1.5)]))==(2,1,1,0))
 def mouse_test(T,sc,sg,cw,sf,wm,s,r,P):
     """What the mouse does: right-click menus, a click on the map with the circle tool, and the wedge diagram."""
     from qgis.PyQt.QtCore import QEvent,QPoint,QPointF
@@ -534,6 +534,55 @@ def weekday_test(T,sc,P):
     if card: b.weekdays[card['bcf']]=[0.,1.,1.,1.,1.,0.,0.]; b.drafts[card['id']]=day; b.refresh(); pump(.4); c=b.cards[card['id']]; ok('quiet day is marked',c['warn']=='quiet on Mon' and 'better chance' in b.columns[1].item(0).toolTip(),(c['warn'],c['weekdays'])); shot(b,'quiet_day'); b.clear()
     else: ok('quiet day is marked',False,'no suggestion on the board')
     b.hide()
+def again_test(T,sc,P):
+    """After a visit: every later week counts, a second visit keeps the first, and visited circles that are still bad come back."""
+    import datetime as dt
+    from interference_toolkit.history import proof
+    from interference_toolkit.tools.site_circles import site_circles as M
+    from interference_toolkit.tools.week_memory import visits as V
+    from interference_toolkit.tools.week_plan import planner as PL
+    wk=lambda days:{'sites':{'a'},'cells':{'c%d'%i:('a',d,-90.) for i,d in enumerate(days) if d}}; B,C=(7,6),(1,0)
+    look=lambda *w,**k:proof({'2026WK%02d'%(40+i):wk(x) for i,x in enumerate(w) if x},'2026WK41',**k); say=lambda r:V.since(r['results'])
+    r=[look(B,None,C,C,B),look(B,None,B,B,C),look(B,None,B,B),look(B,None,C,C),look(B,B,(7,0),C,last_week='2026WK43')]
+    ok('each week after the visit counts',[x['verdict'] for x in r]==['Came back','Cleared','Not yet','Cleared','Waiting'] and '2026WK42 to 2026WK43' in say(r[0]) and 'Clean for 1 saved week so far' in say(r[1]) and 'first 2 weeks' in say(r[1]) and say(r[2])=='' and '2 saved weeks in a row' in say(r[3]) and say(r[4])=='',[(x['verdict'],say(x)) for x in r])
+    s=lambda la,lo,n,r=1500:dict(at=(la,lo),score=float(n),radius=r,name=n); G=PL.Ground([s(16,120,6),s(16.2,120,5),s(16.21,120,4),s(16.4,120,3)]); got=lambda *a:[(c['name'],c['score'],c['covers']) for c in G.shortlist(*a)]
+    ok('the circle with the most cells comes first',got([],9)==[(5,9.,2),(6,6.,1),(3,3.,1)] and got([(16.2,120,1.5)],9)==[(6,6.,1),(3,3.,1)],got([],9))
+    P.clear(); M.new_circles_file(); s_,r_=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1.2); b.refresh(); pump(.3)
+    today=QDate.currentDate(); y,w=b.week_used.split('WK'); monday=QDate(dt.date.fromisocalendar(int(y),int(w),1)); before=monday.addDays(-14); card=next(x for x in b.cards.values() if x['draft'] and x['bcf']); name=card['name']; L('board',b.week_used,name,card['text'])
+    one=lambda:next(l for l in M.circle_layers() if M.circle_info(l)[0]==name)
+    c.make_circle(name,card['center'],before,1500); one().setCustomProperty('visit_status','Visited'); one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); one().setCustomProperty('visit_note','first')
+    b.stale=True; b.refresh(); pump(.4); i='again:'+name; x=b.cards.get(i); waiting=lambda:[b.columns[0].item(k).data(Qt.ItemDataRole.UserRole) for k in range(b.columns[0].count())]
+    ok('a visited circle that is still bad comes back',x is not None and i in waiting() and 'draft:'+name not in b.cards and x['warn']=='visited '+QLocale(QLocale.Language.English).toString(before,'d MMM') and 'keeps the earlier' in b.columns[0].item(waiting().index(i)).toolTip() and x['radius']==1500 and 'In orange' in b.status.text(),(x and (x['warn'],x['text'],x['radius']),b.status.text())); shot(b,'again')
+    b.monday=today.addDays(8-today.dayOfWeek()); b.refresh(); b.fill_week(); pump(.3); ok('Fill the week leaves it',i not in b.drafts and i in waiting()); b.clear()
+    b.move([i],b.columns[1].day); pump(.2); b.save(); pump(1); was=M.earlier_visits(one()); ok('a new visit keeps the first',one().customProperty('visit_status')=='Planned' and not one().customProperty('visit_note') and [v['note'] for v in was]==['first'] and was[0]['date']==before.toString(M.DATE_FORMAT) and M.day_key(M.circle_info(one())[1])==b.columns[1].day and i not in b.cards and not b.drafts,(was,b.status.text()))
+    c.make_circle('SITE004',QgsPointXY(120.58,16),today,500); x4=next(l for l in M.circle_layers() if M.circle_info(l)[0]=='SITE004'); x4.setCustomProperty('visits_before','[{"date": "12-01-2026"}]'); ok('the site card tells of it','Visited before on 12-01-2026' in sc.site_info('BCF004')['plan'],sc.site_info('BCF004')['plan']); P.removeMapLayer(x4.id())
+    ok('Proof of fix still has it',[(v['name'],v['note'],v['until']) for v in V.visited() if v['name']==name]==[(name,'first','')],V.visited())
+    # the safety copy
+    st=M.circle_state(one()); ok('safety copy has the earlier visit','first' in st['earlier'] and not [d for d in M.safety.differences(*M.circle_states(M.circle_layers())) if d[0]==name and d[3]])
+    # marking keeps the selection, a second click keeps the day, and a corrected date counts for the mark too
+    c.refresh_schedule(); T.panel.go('site_circles'); it=M.QTreeWidgetItemIterator(c.tree)
+    while it.value():
+        if M.tree_tag(it.value())=='c|'+one().id(): it.value().setSelected(True)
+        it+=1
+    c.set_visit('Visited'); ok('marking keeps the selection',[M.circle_info(l)[0] for l in c.selected_circles()]==[name],c.status.text())
+    one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); c.set_visit('Visited'); ok('marked twice, the first day counts',one().customProperty('visit_logged')==before.toString(M.DATE_FORMAT))
+    c.move_circles([one()],today); ok('a date up to today corrects the visit',one().customProperty('visit_status')=='Visited' and one().customProperty('visit_logged')==today.toString(M.DATE_FORMAT) and len(M.earlier_visits(one()))==1)
+    v=[x for x in V.visited() if x['name']==name]; ok('both visits in Proof of fix',[x['until'] for x in v]==['',V.week_key(today)] and [x['note'] for x in v]==['','first'],[(x['date'],x['until']) for x in v])
+    # a whole day to the future: visited circles stay
+    c.make_circle('OTHER',QgsPointXY(121.5,17),today,500); get=M.QInputDialog.getText; far=today.addDays(9); M.QInputDialog.getText=staticmethod(lambda *a,**k:(far.toString(M.DATE_FORMAT),True)); day=lambda n:next(M.circle_info(l)[1] for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    c.ask_date(M.circle_layers()); ok('visited circles stay on their day',day(name)==today.toString(M.DATE_FORMAT) and day('OTHER')==far.toString(M.DATE_FORMAT) and '1 visited circle stayed' in c.status.text(),c.status.text())
+    c.ask_date([one()]); ok('or get another visit when chosen',day(name)==far.toString(M.DATE_FORMAT) and len(M.earlier_visits(one()))==2 and 'another visit' in c.status.text(),c.status.text()); M.QInputDialog.getText=get
+    T.panel.open('week_memory'); p=T.tool('week_memory').page; p.tabs.setCurrentIndex(1); pump(.8); ok('proof page with earlier visits',len([x for x in p.cases if x['name']==name])==2,[(x['date'],x['verdict'],V.explain(x)) for x in p.cases]); shot(T.panel,'proof_again'); p.tabs.setCurrentIndex(0)
+    # the board after some days, and a plan that can't be saved
+    b.monday=before; b.opened=today.addDays(-3); b.hide(); pump(.2); T.tool('week_plan').open(); pump(.8); ok('the board opens at the week of today',b.monday>=today.addDays(-6),b.monday.toString())
+    i=next((k for k,x in b.cards.items() if k.startswith('draft:')),None)
+    if i:
+        b.drafts[i]=b.columns[1].day; b.refresh(); keep=c.make_circle; c.make_circle=lambda *a:False; b.save(); c.make_circle=keep; ok('a plan that fails says so',b.status.text().startswith('Not everything') and i in b.drafts,b.status.text())
+    b.clear(); b.hide()
+    # wedges of an older run step back
+    from interference_toolkit.tools.cells_interfered_wedge import layers as WL
+    P.clear(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
+    ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
 def main():
     win=iface.mainWindow(); win.resize(1500,950)
     if DARK:
@@ -726,6 +775,7 @@ def main():
     copy_test(T,sc,P)
     route_test(T,sc,P)
     weekday_test(T,sc,P)
+    again_test(T,sc,P)
     roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)
     # reload twice

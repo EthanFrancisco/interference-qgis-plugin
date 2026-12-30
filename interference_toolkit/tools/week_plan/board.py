@@ -7,15 +7,17 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDockWidget, Q
                                  QVBoxLayout, QWidget)
 
 from ...history import DAYS, QUIET, key, state_text
+from ...layer_cache import Slices
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
 from ...ui.widgets import counted
 from ..site_circles import site_circles as sc
+from ..week_memory.visits import week_key
 from . import planner
 
 KEY = Qt.ItemDataRole.UserRole
-POOL = 60                 # interfered sites that are looked at for suggestions
-SHOWN = 25                # and how many of the best end up in the list
+SHOWN = 25                # suggestions in the list "To plan"
+AGAIN = 10                # and visited circles that still hold interfered cells
 SUGGEST_SOURCES = False   # the team adds the likely sources of Locate by hand for now, with Plan this source
 RATING = {"Strong": 1.5, "Fair": 1.2}
 SOURCE, SITE = "#ba68c8", "#e53935"
@@ -146,8 +148,9 @@ class Board(QDockWidget):
         self.drafts = {}                      # id -> day, for suggestions that already have a day
         self.monday = None
         self.stale, self.busy, self.dark = True, False, None
-        self.context = self.pool = None       # the source layers and the raw candidates, until something changes
-        self.records, self.radius = {}, 0
+        self.context = self.ground = None     # the source layers and the interfered sites, until something changes
+        self.records, self.names, self.opened, self.read_from = {}, {}, None, ()
+        self.ground_ready = self.reading = False
         self.weekdays = {}                    # BCF name -> how often each weekday is bad, or None
         self.delegate = CardDelegate(self)
         body = QWidget()
@@ -219,6 +222,7 @@ class Board(QDockWidget):
         self.host.iface.currentThemeChanged.connect(self.theme_changed)
         QgsProject.instance().layersRemoved.connect(self.changed)
         QgsProject.instance().layersAdded.connect(self.changed)
+        self.first = Slices(self)             # looks for the best circles
         self.later = QTimer(self)
         self.later.setSingleShot(True)
         self.later.setInterval(150)
@@ -230,6 +234,7 @@ class Board(QDockWidget):
     # ---------- when to draw ----------
     def close_down(self):
         self.later.stop()
+        self.first.stop()
         for signal, slot in ((QgsProject.instance().layersRemoved, self.changed),
                              (QgsProject.instance().layersAdded, self.changed),
                              (self.host.iface.currentThemeChanged, self.theme_changed)):
@@ -241,6 +246,8 @@ class Board(QDockWidget):
     def shown(self, on):
         if on:
             self.apply_theme()
+            if self.monday is not None and self.opened != QDate.currentDate():
+                self.monday = None            # QGIS stayed open since then: start at the week of today
             self.later.start(0)
 
     def event(self, event):
@@ -277,7 +284,7 @@ class Board(QDockWidget):
     # ---------- weeks and days ----------
     def this_week(self):
         """This week, or next week on a weekend: a week without working days left needs no plan."""
-        today = QDate.currentDate()
+        today = self.opened = QDate.currentDate()
         self.monday = today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
         self.stale = True
         self.refresh()
@@ -299,26 +306,35 @@ class Board(QDockWidget):
         if self.monday is None:
             self.this_week()
             return
-        if self.stale and not self.host.when_ready("timeline", self.refresh):
+        if self.stale and not all(self.host.when_ready(name, self.refresh) for name in ("timeline", "areas")):
             self.tell("Reading the saved weeks...")
+            return
+        if not self.read_ground():
+            self.tell("Looking for the best circles...")
             return
         panel = self.host.tool("site_circles").panel
         if self.stale:
             self.context = panel.make_context()
-            self.pool, self.records, self.stale = None, {}, False
+            self.records, self.names, self.stale = {}, {}, False      # names: BCF name -> (name, place) in the Sites layer
             self.weekdays = {}
         days = [self.monday.addDays(n).toString("yyyy-MM-dd") for n in range(7)]
         kept = {i: c for i, c in self.cards.items() if i in self.drafts}
         self.cards = {}
         self.places = []                      # of every circle in the project, any week
+        self.done = []                        # visited circles of which a later week is saved: (layer, name, place, last day)
         names = set()
         stops = {d: [] for d in days}
         for layer in sc.circle_layers():
             name, text = sc.circle_info(layer)
             shape = sc.circle_shape(layer)
             centre = shape.centroid().asPoint()
-            names.add(name)
-            self.places.append((centre.y(), centre.x(), shape.boundingBox().height() / 2 * 111.32))
+            place = (centre.y(), centre.x(), shape.boundingBox().height() / 2 * 111.32)
+            visited = sc.visit_days(text, layer.customProperty("visit_logged")) if layer.customProperty("visit_status") == "Visited" else []
+            if visited and week_key(max(visited)) < self.week_used:
+                self.done.append((layer, name, place, max(visited)))
+            else:
+                names.add(name)
+                self.places.append(place)
             day = sc.day_key(text)
             if day in stops:
                 known = self.records.get(layer.id())
@@ -335,7 +351,8 @@ class Board(QDockWidget):
             self.cards[i] = card
             if self.drafts[i] in stops:
                 stops[self.drafts[i]].append(card)
-        waiting = [c for c in self.candidates(names) if c["id"] not in self.drafts]
+        waiting = [c for c in self.candidates(names) + self.unsolved() if c["id"] not in self.drafts]
+        waiting.sort(key=lambda c: -c["score"])
         for c in waiting:
             self.cards[c["id"]] = c
         self.stops = stops
@@ -380,16 +397,13 @@ class Board(QDockWidget):
         return card
 
     def candidates(self, names):
-        """The worst interfered sites that no circle covers yet, best first."""
-        panel = self.host.tool("site_circles").panel
-        radius = panel.radius.value()         # 0 = each site has the radius of its territory
-        if self.pool is None or radius != self.radius:
-            self.pool, self.radius = self.read_pool(), radius
-            self.records = {k: v for k, v in self.records.items() if not k.startswith("draft:")}
-            for c in self.pool:
-                c["radius"] = panel.radius_for(*([c["bcf"]] if c["bcf"] else c["sites"]))
-        taken = self.places + [(*self.cards[i]["at"], self.cards[i]["radius"] / 1000.0) for i in self.drafts if i in self.cards]
-        out = planner.shortlist([c for c in self.pool if c["name"] not in names], taken, SHOWN)
+        """Circles around interfered sites that no circle covers yet, those with the most interfered cells first."""
+        taken = self.places + [d[2] for d in self.done]
+        taken += [(*self.cards[i]["at"], self.cards[i]["radius"] / 1000.0) for i in self.drafts if i in self.cards]
+        # a site can have a circle while the masterlist has it elsewhere, so ask for some more than are shown
+        out = self.ground.shortlist(taken, SHOWN + 10)
+        self.look_up(out)
+        out = [c for c in out if c["name"] not in names][:SHOWN]
         cards = []
         for c in out:
             record = self.records.get("draft:" + c["name"])
@@ -397,36 +411,92 @@ class Board(QDockWidget):
                 shape = QgsGeometry.fromPolygonXY([sc.circle_ring(c["place"], c["radius"])])
                 record = self.records["draft:" + c["name"]] = sc.make_record(None, c["name"], "", shape, sc.WGS, self.context)
                 record["center"] = c["place"]
-            text = "%s, %s, %d src" % (c["text"], c["more"], len(record["src_keys"]))
+            cells = counted(int(c["score"]), "cell") + (" at %d sites" % c["covers"] if c["covers"] > 1 else "")
+            text = "%s, %s, %d src" % (cells, c["more"], len(record["src_keys"]))
             cards.append(self.card(record, text=text, **{k: c[k] for k in ("title", "color", "score", "bcf", "at", "radius")}))
         return cards
 
-    def read_pool(self):
-        """The worst sites, wherever they are, and the likely sources when SUGGEST_SOURCES says so."""
+    def unsolved(self):
+        """Visited circles in which cells are still interfered, a full week or more after the visit."""
+        cards = []
+        planned = {self.cards[i]["name"] for i in self.drafts if i in self.cards}
+        for layer, name, place, day in self.done:
+            sites = [self.ground.sites[n] for n in self.ground.inside(place[:2], place[2])]
+            cells = int(sum(s["score"] for s in sites))
+            if cells and name not in planned:
+                cards.append((cells, len(sites), layer, name, day))
+        out = []
+        for cells, sites, layer, name, day in sorted(cards, key=lambda c: -c[0])[:AGAIN]:
+            record = self.records.get("again:" + name)
+            if record is None:
+                record = self.records["again:" + name] = sc.make_record(
+                    None, name, "", sc.circle_shape(layer), layer.crs(), self.context)
+                record["radius"] = (sc.circle_state(layer) or {}).get("radius") or 1500
+            out.append(self.card(record, id="again:" + name, title=name, color=SITE, score=float(cells), again=True,
+                                 radius=record["radius"], since="visited " + QLocale(QLocale.Language.English).toString(day, "d MMM"),
+                                 text="%s%s, %d src" % (counted(cells, "cell"), " at %d sites" % sites if sites > 1 else "",
+                                                        len(record["src_keys"]))))
+        return out
+
+    def look_up(self, cands):
+        """Give them the name and the place that the Sites layer has. The masterlist only has a place."""
+        new = [c["bcf"] for c in cands if c["bcf"] and c["bcf"] not in self.names]
+        found = self.host.tool("site_circles").find_sites(new) if new else {}
+        self.names.update({n: (sc.name_of(found[n][1]), sc.wgs_point(*found[n])) if n in found else None for n in new})
+        for c in cands:
+            c["place"] = QgsPointXY(c["at"][1], c["at"][0])
+            c["more"] = c.get("more") or state_text(c["state"], self.week_used)
+            if self.names.get(c["bcf"]):
+                name, place = self.names[c["bcf"]]
+                c.update(name=name, title=name, place=place, at=(place.y(), place.x()))
+
+    def read_ground(self):
+        """Every interfered site of the newest week, and the likely sources when SUGGEST_SOURCES says so. True when it is
+        there. If not, the board is drawn as soon as it is."""
+        weeks = self.host.history.timeline()
+        radius = self.host.tool("site_circles").panel.radius.value()      # 0 = each site has the radius of its territory
+        layers = [layer.id() for layer in sc.get_click_layers()]
+        # most changes in the project leave this as it is, and it takes a moment
+        if self.ground is not None and self.read_from[0] is weeks and self.read_from[1:] == (self.host.territory.chosen, radius, layers):
+            return self.ground_ready
+        self.read_from = (weeks, self.host.territory.chosen, radius, layers)
+        self.records = {k: v for k, v in self.records.items() if not k.startswith("draft:")}
+        self.ground = planner.Ground(self.read_pool(weeks, radius))
+        self.ground_ready, self.reading = False, True
+        self.first.start(self.ground.steps((), SHOWN + 10), self.ground_done)
+        self.reading = False
+        return self.ground_ready
+
+    def ground_done(self, *args):
+        self.ground_ready = True
+        if not self.reading:
+            self.refresh()
+
+    def read_pool(self, weeks, radius):
         tool = self.host.tool("site_circles")
         finder = self.host.tool("source_finder") if SUGGEST_SOURCES else None
-        weeks = self.host.history.timeline()
         rows = self.host.territory.rows(weeks[-1]["rows"])[0] if weeks else []
-        rows = [r for r in rows if r["bad"]][:POOL]
+        rows = [r for r in rows if r["bad"]]
+        radii = [max(100, radius)] * len(rows) if radius else self.host.territory.radii([r["site"] for r in rows])
         self.week_used = weeks[-1]["week"] if weeks else ""
-        found = tool.find_sites([r["name"] for r in rows]) if rows else {}
+        nowhere = [r["name"] for r in rows if r["lat"] is None]        # not in the masterlist: maybe in the Sites layer
+        found = tool.find_sites(nowhere) if nowhere else {}
         out = []
-        for r in rows:
-            if r["name"] in found:
-                layer, feature = found[r["name"]]
-                name, place = sc.name_of(feature), sc.wgs_point(layer, feature)
-            elif r["lat"] is not None:        # not in the Sites layer: the masterlist has a place too
-                name, place = r["name"], QgsPointXY(r["lon"], r["lat"])
-            else:
-                continue
-            out.append({"name": name, "bcf": r["name"], "place": place, "at": (place.y(), place.x()), "score": float(r["bad"]),
-                        "color": SITE, "text": counted(r["bad"], "cell"), "more": state_text(r["state"], self.week_used),
-                        "title": name})
+        for r, reach in zip(rows, radii):
+            name, at = r["name"], (r["lat"], r["lon"])
+            if at[0] is None:
+                if name not in found:
+                    continue
+                place = sc.wgs_point(*found[name])
+                at = (place.y(), place.x())
+            out.append({"name": name, "bcf": name, "title": name, "at": at, "score": r["bad"], "color": SITE, "state": r["state"],
+                        "radius": reach})
         for s in finder.page.sources() if finder is not None else []:
             if s["rating"] in RATING:
                 out.append({"name": finder.page.spot_name(s), "bcf": "", "sites": s["sites"], "place": s["place"],
                             "at": (s["place"].y(), s["place"].x()), "score": s["cells"] * RATING[s["rating"]], "color": SOURCE,
-                            "title": "Source %d" % s["rank"], "text": "%d cells" % s["cells"], "more": s["rating"]})
+                            "title": "Source %d" % s["rank"], "more": s["rating"],
+                            "radius": tool.panel.radius_for(*s["sites"])})
         return out
 
     # ---------- drawing ----------
@@ -435,7 +505,8 @@ class Board(QDockWidget):
         self.week_button.setText(sc.week_of(self.monday.toString(sc.DATE_FORMAT)))
         self.fill_column(0, "", waiting)
         self.heads[0].setText("To plan (%d)" % len(waiting))
-        self.heads[0].setToolTip("The worst sites that no circle covers yet. Drag one to a day")
+        self.heads[0].setToolTip("Circles that hold the most interfered cells and are not planned yet. Orange: visited, but still "
+                                 "interfered in a later week. Drag one to a day")
         for n, day in enumerate(days, 1):
             stops, km, hours, keys, flags = self.sum_up(self.stops[day])
             self.fill_column(n, day, stops)
@@ -454,11 +525,15 @@ class Board(QDockWidget):
         self.save_button.setText("Save plan (%d)" % drafts)
         self.save_button.setVisible(drafts > 0)
         self.clear_button.setVisible(drafts > 0)
-        self.fill_button.setEnabled(bool(waiting) and any(d >= today for d in days[:5]))
+        again = sum(1 for c in waiting if c.get("again"))
+        self.fill_button.setEnabled(len(waiting) > again and any(d >= today for d in days[:5]))
         if not self.week_used:
             self.tell("Run the wedges first. The board then suggests the worst sites.")
         elif drafts:
             self.tell("Dashed cards are suggestions. Drag them to another day, then save the plan.")
+        elif again:
+            self.tell("Suggestions come from %s. In orange: %s with interfered cells now. Drag one to a day to go again."
+                      % (self.week_used, counted(again, "visited circle")))
         elif not waiting:
             self.tell("Every interfered site of %s that can be planned has a circle." % self.week_used)
         else:
@@ -475,9 +550,12 @@ class Board(QDockWidget):
         for c in cards:
             item = QListWidgetItem()
             item.setData(KEY, c["id"])
-            c["warn"] = self.quiet_on(c, day)
-            item.setToolTip("%s\n%s" % (c["name"], c["text"]) + ("\nIn the saved weeks this site was usually " + c["warn"]
-                            + ". Another day has a better chance to find the source" if c["warn"] else ""))
+            quiet = self.quiet_on(c, day)
+            c["warn"] = quiet or c.get("since", "")
+            item.setToolTip("%s\n%s" % (c["name"], c["text"]) + ("\nIn the saved weeks this site was usually " + quiet
+                            + ". Another day has a better chance to find the source" if quiet else "")
+                            + ("\n%s, interfered in %s. Fill the week leaves it out. A new visit keeps the earlier one for Proof of fix"
+                               % (c["since"][0].upper() + c["since"][1:], self.week_used) if c.get("again") else ""))
             column.addItem(item)
 
     @staticmethod
@@ -493,6 +571,7 @@ class Board(QDockWidget):
         today = QDate.currentDate().toString("yyyy-MM-dd")
         days = {c.day: self.stops[c.day] for c in self.columns[1:6] if c.day >= today}
         waiting = [self.cards[self.columns[0].item(i).data(KEY)] for i in range(self.columns[0].count())]
+        waiting = [c for c in waiting if not c.get("again")]           # its source may be known and waiting for the owner
         plan = planner.spread(waiting, days, lambda stops: not self.sum_up(stops, False)[4])
         spots = []
         for day, cards in plan.items():
@@ -510,6 +589,7 @@ class Board(QDockWidget):
         """Cards were dropped on a day, or on the list for an empty day."""
         cards = [self.cards[i] for i in ids if i in self.cards]
         fixed = [c["layer"] for c in cards if not c["draft"]]
+        done = [c for c in cards if not c["draft"] and c["visit"] == "Visited"]
         note = ""
         for c in cards:
             if c["draft"] and day:
@@ -524,6 +604,9 @@ class Board(QDockWidget):
             finally:
                 self.busy = False
             self.host.refresh_site()
+            if done and QDate.fromString(day, "yyyy-MM-dd") > QDate.currentDate():
+                note = "Planned another visit for %s. The earlier one is kept for Proof of fix." % (
+                    done[0]["title"] if len(done) == 1 else counted(len(done), "circle"))
         elif fixed:
             note = "Saved circles stay in the schedule. Delete them on the Sites page."
         self.refresh()
@@ -541,14 +624,15 @@ class Board(QDockWidget):
             self.host.iface.messageBar().pushWarning("Plan my week", "Save your QGIS project first.")
             return
         panel = self.host.tool("site_circles").panel
-        saved, self.busy = 0, True
+        saved, failed, self.busy = 0, False, True
         try:
             with sc.QuietMap():
                 for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
                     c = self.cards.get(i)
                     if c is None or not panel.make_circle(
-                            c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd"), c["radius"]):
-                        break                 # make_circle has said why
+                            c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd"), c["radius"], bool(c.get("again"))):
+                        failed = True         # make_circle has said why
+                        break
                     self.drafts.pop(i, None)
                     saved += 1
                     QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)    # they appear one by one
@@ -557,7 +641,10 @@ class Board(QDockWidget):
         panel.sched_dirty = True
         self.refresh()
         self.host.refresh_site()
-        self.tell("%s added to the schedule. Save the project to keep %s." % (counted(saved, "circle"), "it" if saved == 1 else "them"))
+        text = "%s added to the schedule. Save the project to keep %s." % (counted(saved, "circle"), "it" if saved == 1 else "them")
+        if failed:
+            text = "Not everything could be saved. " + (text if saved else "The suggestions are still here.")
+        self.tell(text)
 
     # ---------- the map ----------
     def zoom(self, i):

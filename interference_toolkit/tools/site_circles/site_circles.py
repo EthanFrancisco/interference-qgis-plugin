@@ -1,5 +1,6 @@
 import csv
 import itertools
+import json
 import math
 import os
 import re
@@ -107,6 +108,8 @@ HIGH_CELLS = 10                  # interfered cells for a High priority
 MED_CELLS = 3                    # interfered cells for a Medium priority
 
 VISIT_STATES = ['Planned', 'Ongoing', 'Visited']
+# what a circle knows of its visits. visits_before: the earlier ones, as JSON
+VISIT_PROPS = ('visit_status', 'visit_logged', 'visit_note', 'visits_before')
 VISIT_COLORS = {'Planned': '#78909c', 'Ongoing': '#f9a825',
                 'Visited': '#43a047'}
 
@@ -580,6 +583,40 @@ def circle_shape(lyr):
     return QgsGeometry(read_circle(lyr)[1])
 
 
+def visit_days(planned, logged):
+    """The day a visit was planned for and the day it was marked, as dates."""
+    days = [QDate.fromString(str(t or ''), DATE_FORMAT) for t in (planned, logged)]
+    return [d for d in days if d.isValid()]
+
+
+def earlier_visits(lyr):
+    """[{date, logged, note}] of the visits before the present one."""
+    try:
+        found = json.loads(str(lyr.customProperty('visits_before') or '[]'))
+        return [v for v in found if isinstance(v, dict)]
+    except (ValueError, TypeError):
+        return []
+
+
+def visit_on(lyr, date, again=False):
+    """The visit properties of a circle that gets this date.
+
+    A visited circle that gets a date in the future is going to be visited
+    again. The visit that was is kept for Proof of fix. A date up to today
+    corrects the day of the visit. again: a new visit, whatever the date."""
+    props = {p: str(lyr.customProperty(p) or '') for p in VISIT_PROPS}
+    if props['visit_status'] != 'Visited':
+        return props
+    if not again and date <= QDate.currentDate():
+        props['visit_logged'] = date.toString(DATE_FORMAT)
+        return props
+    was = {'date': circle_info(lyr)[1], 'logged': props['visit_logged'],
+           'note': props['visit_note']}
+    return {'visit_status': 'Planned', 'visit_logged': '', 'visit_note': '',
+            'visits_before': json.dumps(earlier_visits(lyr) + [was],
+                                        ensure_ascii=False)}
+
+
 def circle_state(lyr):
     """What the safety copy keeps of a circle, or None when it can't be read."""
     date_text, shape = read_circle(lyr)
@@ -594,6 +631,7 @@ def circle_state(lyr):
             'visit': visit if visit in VISIT_STATES else 'Planned',
             'logged': str(lyr.customProperty('visit_logged') or ''),
             'note': str(lyr.customProperty('visit_note') or ''),
+            'earlier': str(lyr.customProperty('visits_before') or ''),
             'lon': center.x(), 'lat': center.y(),
             'radius': round(da.measureLine(center, edge))}
 
@@ -2185,12 +2223,13 @@ class SiteCirclesPanel(QWidget):
             text += '. The others have no place in the Sites layer or could not be saved'
         self.status.setText(text + '. Save the project to keep them.')
 
-    def make_circle(self, name, center, date, radius=None):
-        """Save a circle and put it in the schedule, without questions."""
+    def make_circle(self, name, center, date, radius=None, again=False):
+        """Save a circle and put it in the schedule, without questions.
+        again: for a new visit, see visit_on()."""
         with QuietMap():
-            return self.write_circle(name, center, date, radius)
+            return self.write_circle(name, center, date, radius, again)
 
-    def write_circle(self, name, center, date, radius):
+    def write_circle(self, name, center, date, radius, again=False):
         project = QgsProject.instance()
         text = date.toString(DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
@@ -2201,10 +2240,7 @@ class SiteCirclesPanel(QWidget):
         old = [lyr for lyr in project.mapLayers().values()
                if lyr.customProperty('circle_site') == name]
         for lyr in old:
-            for prop in ('visit_status', 'visit_note', 'visit_logged'):
-                val = lyr.customProperty(prop)
-                if val:
-                    keep[prop] = val
+            keep.update({p: v for p, v in visit_on(lyr, date, again).items() if v})
 
         try:
             circle = save_circle(name, text, new_geom, old)
@@ -2469,6 +2505,18 @@ class SiteCirclesPanel(QWidget):
         if board is not None:
             board.week_saved()
 
+    def keep_selection(self, draw):
+        """Draw the schedule again. What is selected stays selected."""
+        tags = {tree_tag(i) for i in self.tree.selectedItems()}
+        place = self.tree.verticalScrollBar().value()
+        draw()
+        walk = QTreeWidgetItemIterator(self.tree)
+        while walk.value():
+            if tree_tag(walk.value()) in tags:
+                walk.value().setSelected(True)
+            walk += 1
+        self.tree.verticalScrollBar().setValue(place)
+
     def roads_learned(self):
         """The distances by road are there: new order, km and limits, from
         what was read already. What is selected stays selected."""
@@ -2478,16 +2526,8 @@ class SiteCirclesPanel(QWidget):
                 p['ordered'], p['km'], p['hrs'] = plan_day(p['ordered'])
                 p['flags'] = limit_flags(len(p['ordered']), len(p['keys']),
                                          p['km'], p['hrs'])
-            tags = {tree_tag(i) for i in self.tree.selectedItems()}
             text = self.status.text()
-            place = self.tree.verticalScrollBar().value()
-            self.render_schedule()
-            walk = QTreeWidgetItemIterator(self.tree)
-            while walk.value():
-                if tree_tag(walk.value()) in tags:
-                    walk.value().setSelected(True)
-                walk += 1
-            self.tree.verticalScrollBar().setValue(place)
+            self.keep_selection(self.render_schedule)
             self.status.setText(text)
         board = self.host.tool('week_plan')
         if board is not None:
@@ -2763,10 +2803,21 @@ class SiteCirclesPanel(QWidget):
             self.status.setText('Nothing moved: "' + text.strip()[:40] + '" is '
                                 'not a date. Write it like ' + today + '.')
             return
+        done = [lyr for lyr in layers
+                if lyr.customProperty('visit_status') == 'Visited']
+        note = ''
+        if date > QDate.currentDate() and done:
+            if len(done) < len(layers):
+                # a whole day or week was selected: what is visited stays there
+                layers = [lyr for lyr in layers if lyr not in done]
+                note = ('. ' + counted(len(done), 'visited circle')
+                        + ' stayed. Select only those to visit them again')
+            else:
+                note = ', for another visit. The earlier one is kept'
         self.move_circles(layers, date)
-        self.refresh_schedule()
+        self.keep_selection(self.refresh_schedule)
         self.status.setText('Moved ' + counted(len(layers), 'circle') + ' to '
-                            + date.toString(DATE_FORMAT)
+                            + date.toString(DATE_FORMAT) + note
                             + '. Save the project to keep this.')
 
     def move_circles(self, layers, date):
@@ -2774,6 +2825,10 @@ class SiteCirclesPanel(QWidget):
         text = date.toString(DATE_FORMAT)
         with QuietMap():
             for lyr in layers:
+                if lyr.customProperty('visit_status') == 'Visited':
+                    for prop, val in visit_on(lyr, date).items():
+                        lyr.setCustomProperty(prop, val)
+                    show_visit(lyr)
                 idx = lyr.fields().indexOf('date')
                 if idx >= 0:
                     changes = {}
@@ -2888,6 +2943,7 @@ class SiteCirclesPanel(QWidget):
             lyr.setCustomProperty('visit_status', kept.get('visit', 'Planned'))
             lyr.setCustomProperty('visit_logged', kept.get('logged', ''))
             lyr.setCustomProperty('visit_note', kept.get('note', ''))
+            lyr.setCustomProperty('visits_before', kept.get('earlier', ''))
             show_visit(lyr)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
@@ -2923,15 +2979,16 @@ class SiteCirclesPanel(QWidget):
             return
         stamp = QDate.currentDate().toString(DATE_FORMAT)
         for lyr in layers:
+            same = lyr.customProperty('visit_status') == status
             lyr.setCustomProperty('visit_status', status)
             if status == 'Planned':
                 lyr.setCustomProperty('visit_logged', '')
-            else:
+            elif not same:        # marked twice: the first time counts
                 lyr.setCustomProperty('visit_logged', stamp)
             show_visit(lyr)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
-        self.refresh_schedule()
+        self.keep_selection(self.refresh_schedule)
         self.status.setText(counted(len(layers), 'circle') + ' marked '
                             + status + '. Save the project to keep this.')
         spots = []
@@ -3011,7 +3068,7 @@ class SiteCirclesPanel(QWidget):
             lyr.setCustomProperty('visit_note', text)
         self.copy_circles(layers)
         QgsProject.instance().setDirty(True)
-        self.refresh_schedule()
+        self.keep_selection(self.refresh_schedule)
 
     # ---- list the sources of the selection ----
 
@@ -3283,6 +3340,10 @@ class SiteCirclesTool:
             if circle.customProperty('circle_site') == name:
                 plan = (circle_info(circle)[1] + ', '
                         + (circle.customProperty('visit_status') or 'Planned'))
+                before = earlier_visits(circle)
+                if before:
+                    plan += '. Visited before on ' + ', '.join(
+                        str(v.get('date', '')) for v in before[-3:])
         return {'name': name, 'place': place, 'sources': sources,
                 'radius': radius, 'plan': plan}
 

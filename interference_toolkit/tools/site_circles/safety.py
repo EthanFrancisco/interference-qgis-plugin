@@ -19,7 +19,7 @@ from qgis.PyQt.QtWidgets import (
 
 SUFFIX = '_schedule_copy.json'
 KEEP_DAYS = 365
-COMPARED = ('date', 'visit', 'note')
+COMPARED = ('date', 'visit', 'note', 'earlier')
 
 
 def copy_path():
@@ -89,7 +89,8 @@ def differences(states, unreadable):
         elif now is None:
             found.append((site, kept, 'Removed ' + removed if removed else 'Not in the project', not removed))
         elif any(now[k] != kept.get(k, '') for k in COMPARED):
-            was = [str(now[k] or 'no note') for k in COMPARED if now[k] != kept.get(k, '')]
+            was = ['other earlier visits' if k == 'earlier' else str(now[k] or 'no note')
+                   for k in COMPARED if now[k] != kept.get(k, '')]
             found.append((site, kept, 'Now: ' + ', '.join(was), True))
     found.sort(key=lambda x: x[0])
     found.sort(key=lambda x: x[1].get('removed') or '', reverse=True)     # the last ones removed first

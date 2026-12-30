@@ -230,6 +230,6 @@ history.sqlite
 *-with-roads.zip
 
 # circles hold real site names
-circles*.gpkg
-site_circles.gpkg
+circles*.gpkg*
+site_circles.gpkg*
 *_schedule_copy.json*

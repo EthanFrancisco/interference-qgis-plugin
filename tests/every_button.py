@@ -267,6 +267,19 @@ def sites_page(T, s, r):
         ok("colour for " + name, M.basemap_kind() == kind, (M.basemap_kind(), base.isValid(), base.source()))
         P.removeMapLayer(base.id())
         pump(.3)
+    # a circle is deleted in the Layers panel, and the list is used at once
+    T.panel.open("site_circles")
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    c.f_week.setCurrentIndex(0)
+    c.f_visit.setCurrentIndex(0)
+    layer = M.circle_layers()[-1]
+    site, count = layer.customProperty("circle_site"), len(c.sched_flat)
+    P.removeMapLayer(layer.id())
+    c.render_schedule()
+    pump(.4)
+    ok("the schedule follows the Layers panel", len(c.sched_flat) == count - 1 and site not in [x[3] for x in c.sched_flat], (site, count, len(c.sched_flat)))
+    c.do_add(s, next(f for f in feats if f["SITE NAME"] == site))
 
 
 def search_page(T, s, r):

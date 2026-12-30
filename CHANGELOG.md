@@ -12,6 +12,7 @@ The version to share. Every button, menu and page was tested with good, odd and 
 - A site without a usable place in the Sites layer gave an error. Now a message says so, and the lists leave it out.
 - When QGIS stayed open into the next week, *Plan my week* stayed on the old week and had nothing to fill.
 - *Plan my week* gave an error when the file of a circle was missing, and when *Fill the week* was pressed right after another project was opened.
+- A circle that is deleted in the Layers panel also leaves the schedule and the plan board at once. Using its row gave an error.
 - *Run* stayed grey after *Replay*, and *Zoom to wedges* gave an error when the wedge layer was deleted in the Layers panel.
 - A run that is still going stops when its project or QGIS is closed, instead of putting its wedges in the next project.
 - An Excel file or a file with other letters as a list of search words gave an error.

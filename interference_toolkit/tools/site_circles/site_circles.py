@@ -1190,6 +1190,7 @@ def make_record(layer, site, date_text, shape, crs, ctx):
         note = layer.customProperty('visit_note') or ''
     return {
         'layer': layer,
+        'key': layer.id() if layer is not None else '',  # the layer can go
         'site': site,
         'date': date_text,
         'week': week_of(date_text),
@@ -2284,6 +2285,8 @@ class SiteCirclesPanel(QWidget):
 
     def write_circle(self, name, center, date, radius, again=False):
         project = QgsProject.instance()
+        if not project.homePath():            # closed while circles were added
+            return False
         text = date.toString(DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
@@ -2638,7 +2641,7 @@ class SiteCirclesPanel(QWidget):
         now = day_key(QDate.currentDate().toString(DATE_FORMAT))
         late = {dt for dt in plans
                 if QDate.fromString(dt, DATE_FORMAT).isValid() and day_key(dt) < now}
-        self.overdue = [r['layer'].id() for dt in late
+        self.overdue = [r['key'] for dt in late
                         for r in plans[dt]['ordered'] if r['visit'] != 'Visited']
         n = len(self.overdue)
         self.overdue_btn.setText(
@@ -2777,7 +2780,7 @@ class SiteCirclesPanel(QWidget):
                             priority_text(rc) if has_int else '',
                             r['visit'], '', r['note']]
                         citem = self.add_item(day_item, circle_texts,
-                                              'c|' + r['layer'].id())
+                                              'c|' + r['key'])
                         citem.setIcon(6, visit_icon(r['visit']))
                         citem.setForeground(
                             6, QColor(VISIT_COLORS.get(r['visit'], '#78909c')))
@@ -2932,6 +2935,8 @@ class SiteCirclesPanel(QWidget):
         # circles of a damaged file are left as they are in the copy: QGIS
         # offers to remove such layers, and then they have to come back
         states = circle_states(layers)[0]
+        if layers:
+            self.sched_dirty = True
         if states:
             self.gone.update(states)
             QTimer.singleShot(0, self.note_gone)
@@ -2939,6 +2944,10 @@ class SiteCirclesPanel(QWidget):
     def note_gone(self):
         gone, self.gone = self.gone, {}
         safety.record(gone, removed=True)
+        # deleted in the Layers panel: the list must not keep the row
+        if (gone and self.sched_dirty and self.tabs.currentIndex() == 2
+                and self.isVisible()):
+            self.refresh_schedule()
 
     def project_closed(self):
         self.gone = {}

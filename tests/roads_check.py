@@ -1,4 +1,5 @@
 """Checks the road router on invented roads: python3 tests/roads_check.py (needs only NumPy).
+With the real road file, python3 tests/roads_check.py philippines.roads, it also looks at some known drives.
 
 The roads are a grid with one-way streets, a missing corner, a long bend and an island, so the right answer can be
 worked out by looking at every road. qgis_smoke_test.py uses make() too.
@@ -9,6 +10,7 @@ import random
 import sqlite3
 import sys
 import tempfile
+import time
 import zlib
 
 import numpy as np
@@ -72,6 +74,30 @@ def make(path, seed=1):
     return spot, roads
 
 
+def make_packed(path, roads, release="2026-12"):
+    """The same roads as the packed file that comes with the plugin."""
+    try:
+        from interference_toolkit.tools.site_circles import roadpack as P
+    except ImportError:
+        import roadpack as P
+    lines, kind, way, net, back, last = [], [], [], [], [], (0, 0)
+    ends = {}                               # where a road ended -> its number, to begin there without a move
+    for a, b, m, n, k, w, line in roads:
+        if line[0] in ends:
+            back.append(len(lines) - 1 - ends[line[0]])
+        else:
+            # in two steps, because one step has a limit
+            lines.append([last, ((last[0] + line[0][0]) // 2, (last[1] + line[0][1]) // 2), line[0]])
+            kind.append(P.MOVE), way.append(0), net.append(0), back.append(0), back.append(0)
+        ends[line[-1]] = len(lines)
+        lines.append(line)
+        kind.append(k), way.append(w), net.append(n)
+        last = line[-1]
+    xy = np.array([q for line in lines for q in line])
+    P.pack(path, xy[:, 0], xy[:, 1], np.array([len(q) for q in lines]), np.array(kind), np.array(way), np.array(net),
+           np.array(back), 1, {"release": release, "source": "invented"})
+
+
 def quickest(roads, speed, start):
     """Seconds from one junction to all others, the plain way."""
     go = {}
@@ -89,6 +115,22 @@ def quickest(roads, speed, start):
             for to, more in go.get(n, ()):
                 heapq.heappush(heap, (s + more, to))
     return best
+
+
+def known(path):
+    """Long drives whose length is about known, and one over water."""
+    import roads as R
+    start, copy = time.time(), os.path.join(tempfile.mkdtemp(), "philippines.roads")
+    R.install(path, copy)
+    print("%.1f MB, in use %.1f MB, put in place in %.1f s" % (os.path.getsize(path) / 1e6, os.path.getsize(copy) / 1e6, time.time() - start))
+    r = R.Roads(copy)
+    places = {"Manila": (120.984, 14.599), "Baguio": (120.593, 16.412), "Davao": (125.6, 7.07), "General Santos": (125.17, 6.11),
+              "Cebu": (123.9, 10.31)}
+    for a, b, least, most in (("Manila", "Baguio", 220, 280), ("Davao", "General Santos", 130, 170), ("Manila", "Cebu", None, None)):
+        leg = r.route([places[a], places[b]])[0]
+        print("%s to %s: %.0f km, on roads: %s" % (a, b, leg["km"], leg["road"]))
+        assert leg["road"] == (least is not None) and (least is None or least < leg["km"] < most)
+    r.close()
 
 
 def main():
@@ -146,6 +188,33 @@ def main():
         else:
             raise AssertionError(name)
     assert R.check(copy)["version"] == "1" and os.listdir(os.path.dirname(copy)) == ["philippines.roads"]
+    # the packed file gives the same routes
+    packed = os.path.join(folder, "packed.roads")
+    make_packed(packed, roads)
+    R.install(packed, copy)
+    one, two = R.Roads(path), R.Roads(copy)
+    assert R.check(copy)["release"] == "2026-12" and R.about(packed)[1] and not R.about(copy)[1]
+    for n in range(60):
+        a, b = [(rnd.randrange(SIZE), rnd.randrange(SIZE)) for _ in range(2)]
+        p, q = one.route([place(a), place(b)])[0], two.route([place(a), place(b)])[0]
+        assert p["road"] == q["road"] and abs(p["km"] - q["km"]) < .02 + .002 * p["km"], (a, b, p["km"], q["km"])
+    one.close(), two.close()
+    data = open(packed, "rb").read()
+    for name, content in (("cut packed", data[:-50]), ("damaged packed", data[:len(data) // 2] + b"xxxxxxxx" + data[len(data) // 2 + 8:])):
+        wrong = os.path.join(folder, name)
+        with open(wrong, "wb") as f:
+            f.write(content)
+        try:
+            R.install(wrong, copy)
+        except R.BadFile as e:
+            print("ok", name, "->", e)
+        else:
+            raise AssertionError(name)
+    try:
+        R.install(packed, copy, lambda: True)
+    except R.Stopped:
+        pass
+    assert R.check(copy)["version"] == "1" and os.listdir(os.path.dirname(copy)) == ["philippines.roads"]
     r = R.Roads(copy, lambda: True)
     try:
         r.route([place((1, 1)), place((9, 9))])
@@ -158,3 +227,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if len(sys.argv) > 1:
+        known(sys.argv[1])

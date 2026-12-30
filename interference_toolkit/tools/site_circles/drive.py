@@ -1,19 +1,35 @@
 """Play the route of a day over the map: on the roads of the road file, or in straight lines without one.
 
-The route is found in a background task. Nothing about a site leaves the computer.
+Distances by road between the circles of a day are looked up here too. Routes are found in a background task. Nothing about a site leaves the computer.
 """
+import json
 import os
 import traceback
 
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsPointXY, QgsTask
-from qgis.PyQt.QtCore import QStandardPaths
+from qgis.PyQt.QtCore import QStandardPaths, QTimer
 from qgis.PyQt.QtWidgets import QFileDialog
 
 from ...layer_cache import heavy_end, heavy_start
 from ...ui import motion
-from .roads import BadFile, Roads, Stopped, install
+from .roads import BadFile, Roads, Stopped, about, check, install
 
 FILE = "philippines.roads"
+# the ZIP with roads brings the file here. It is unpacked to the QGIS profile, because an update empties this folder
+PACKED = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "roads", FILE)
+ADDED = "The roads are added. Play route follows them now."
+MOST_STOPS = 12              # a day with more circles keeps the estimate: every pair of them needs a route
+BATCH = 60                   # pairs for one task
+MOST_PAIRS = 30000           # kept in the file
+
+
+def spot(p):
+    """A point as a pair of numbers, about a metre exact."""
+    return round(p.x(), 5), round(p.y(), 5)
+
+
+def both(a, b):
+    return (a, b) if a <= b else (b, a)
 
 
 class RoadTask(QgsTask):
@@ -47,8 +63,141 @@ class Drives:
         folder = folder or os.path.join(QgsApplication.qgisSettingsDirPath(), "interference_toolkit")
         self.path = os.path.join(folder, FILE)
         self.task = None
+        self.setup = None                     # the task that puts a road file in its place
         self.known = {}                       # stops -> their legs
+        self.store = os.path.join(folder, "road_distances.json")
+        self.pairs = None                     # (spot, spot) -> (km, hours), or None when there is no road
+        self.stamp = None                     # the road file they belong to
+        self.wanted = {}                      # pairs to look up, in this order
+        self.learned_more = lambda: None      # called when distances were added
+        self.pair_task = None
+        self.timer = QTimer()
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.next_pairs)
 
+    def settle(self, packed=PACKED):
+        """Take the roads that came with the plugin, unless the ones that are here are as new."""
+        if not os.path.isfile(packed):
+            return
+        try:
+            new = about(packed)[0].get("release", "")
+            try:
+                old = check(self.path).get("release", "") if self.ready() else None
+            except BadFile:
+                old = None
+            if old is None or old < new:
+                self.take(packed, self.settled)
+            else:
+                os.remove(packed)             # it is in the way of nothing, but takes space
+        except (BadFile, OSError) as e:
+            self.settled("%s: %s" % (packed, e))
+
+    def settled(self, text):
+        QgsMessageLog.logMessage(text, "Interference Toolkit", Qgis.Info)
+        if text == ADDED:
+            try:
+                os.remove(PACKED)
+            except OSError:
+                pass                          # the next start tries again
+
+    # ---------- distances by road ----------
+    def file_stamp(self):
+        try:
+            info = os.stat(self.path)
+            return [info.st_size, int(info.st_mtime)]
+        except OSError:
+            return None
+
+    def read_pairs(self):
+        self.pairs, self.stamp = {}, self.file_stamp()
+        if self.stamp is None:
+            return
+        try:
+            with open(self.store, encoding="utf-8") as f:
+                saved = json.load(f)
+            if saved["roads"] == self.stamp:
+                self.pairs = {((a, b), (c, d)): tuple(way) if way else None for a, b, c, d, way in saved["pairs"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.pairs = {}                   # not there, or damaged: they are looked up again
+
+    def save_pairs(self):
+        last = list(self.pairs.items())[-MOST_PAIRS:]
+        try:
+            with open(self.store + ".part", "w", encoding="utf-8") as f:
+                json.dump({"roads": self.stamp, "pairs": [[*a, *b, way] for (a, b), way in last]}, f)
+            os.replace(self.store + ".part", self.store)
+        except OSError:
+            pass                              # only costs time at the next start
+
+    def table(self, points, ask=True):
+        """way(p, q) -> (km, hours) by road or None, for these points. None while a pair is not looked up yet:
+        ask puts it in the queue, and learned_more() is called when it is there."""
+        if not 1 < len(points) <= MOST_STOPS or not self.ready():
+            return None
+        if self.pairs is None:
+            self.read_pairs()
+        spots = sorted({spot(p) for p in points})
+        missing = [(a, b) for i, a in enumerate(spots) for b in spots[i + 1:] if (a, b) not in self.pairs]
+        if missing:
+            if ask:
+                self.want(missing)
+            return None
+
+        def way(p, q):
+            a, b = spot(p), spot(q)
+            return (0.0, 0.0) if a == b else self.pairs[both(a, b)]
+        return way
+
+    def want(self, pairs):
+        for pair in pairs:
+            self.wanted.setdefault(pair)
+        if self.wanted and self.pair_task is None:
+            self.timer.start(200)
+
+    def next_pairs(self):
+        if self.pair_task is not None or not self.wanted:
+            return
+        batch = list(self.wanted)[:BATCH]
+
+        def work(task):
+            roads = Roads(self.path, task.isCanceled)
+            out = {}
+            try:
+                for a, b in batch:
+                    leg = roads.route((a, b))[0]
+                    out[a, b] = (round(leg["km"], 2), round(leg["hours"], 3)) if leg["road"] else None
+            finally:
+                roads.close()
+            return out
+
+        def done(task):
+            if task is not self.pair_task:
+                return
+            self.pair_task = None
+            if task.result is None:           # the file can't be read. Play route says so, the estimates stay
+                self.wanted.clear()
+                return
+            self.pairs.update(task.result)
+            for pair in batch:
+                self.wanted.pop(pair, None)
+            if self.wanted:
+                self.timer.start(0)
+            else:                             # once for all of them, so the lists don't keep changing
+                self.save_pairs()
+                self.learned_more()
+        self.pair_task = RoadTask("Looking up road distances", work, done)
+        heavy_start()
+        QgsApplication.taskManager().addTask(self.pair_task)
+
+    def forget_pairs(self):
+        """Stop looking up, for example because the road file changes."""
+        self.timer.stop()
+        self.wanted.clear()
+        task, self.pair_task = self.pair_task, None
+        if task is not None:
+            task.cancel()
+
+    # ---------- the route on the map ----------
     def ready(self):
         return os.path.isfile(self.path)
 
@@ -75,6 +224,7 @@ class Drives:
         spots = tuple((p.x(), p.y()) for p in stops)
         if len(spots) < 2 or not self.ready():
             hint = "" if self.ready() or len(spots) < 2 else \
+                ". Straight lines: the roads are being prepared, try again in a moment" if self.setup is not None else \
                 ". Straight lines: use Route > Add roads on the Sites page to follow the roads"
             self.show(spots, None)
             tell(title + hint)
@@ -142,10 +292,24 @@ class Drives:
             self.take(source, tell)
 
     def take(self, source, tell):
-        tell("Adding the roads...")
+        tell("Adding the roads, this takes a moment...")
+        self.stop_setup()
+        self.forget_pairs()
 
         def done(task):
+            if task is not self.setup:
+                return
+            self.setup = None
             self.known.clear()
+            self.pairs = None
+            self.learned_more()               # the lists ask for the distances
             tell("The roads were not added. " + task.problem if task.problem else
-                 "The roads are added. Play route follows them now.")
-        self.start("Adding the roads", lambda task: install(source, self.path), done)
+                 "The roads were not added." if task.isCanceled() else ADDED)
+        self.setup = RoadTask("Adding the roads", lambda task: install(source, self.path, task.isCanceled), done)
+        heavy_start()
+        QgsApplication.taskManager().addTask(self.setup)
+
+    def stop_setup(self):
+        task, self.setup = self.setup, None
+        if task is not None:
+            task.cancel()

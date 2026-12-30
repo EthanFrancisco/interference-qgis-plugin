@@ -283,4 +283,5 @@ class InterferenceToolkit:
         QMessageBox.about(
             self.iface.mainWindow(), NAME,
             "<h3>%s %s</h3><p>One plugin for the interference team's QGIS tools.</p><ul>%s</ul>"
+            "<p>Roads: OpenStreetMap contributors (openstreetmap.org/copyright), by Overture Maps Foundation.</p>"
             % (NAME, version(), "".join("<li>%s</li>" % t.name for t in self.tools)))

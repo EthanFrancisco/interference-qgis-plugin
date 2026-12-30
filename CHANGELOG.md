@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.0 (2026-12-30)
+
+### Added
+- **The roads can come with the plugin.** There are two ZIPs now. `interference_toolkit-1.10.0-with-roads.zip` (about 10 MB) has the roads inside and needs no other step: use it for a first install. The small ZIP is for updates. At the first start the plugin unpacks them in the background, a few seconds, to the QGIS profile (50 MB there). So an update never loses them, and newer roads in a later ZIP replace older ones. *Route > Add roads* stays for a file of your own.
+- **The road file is 10 MB instead of 57**, with the same roads. Only bends smaller than about 9 m are left out: on 250 invented trips the km changed by 0.4% in the middle and 4% at most.
+- **The visiting order of a day follows the real roads**, on the *Schedule* tab and the *Plan my week* board. The order is the quickest one, not the shortest, and the km and hours beside it are by road too. Distances are looked up in the background and remembered, so a new day shows the estimate first (straight distance x 1.3). The estimate stays without roads, on a day with more than 12 circles, and where no road is found.
+
+### Changed
+- **No daily km limit.** Driving far no longer marks a day as over the limit or keeps a site out of *Fill the week*. The km are only information. The limits of 5 sites and 40 sources a day stay. `MAX_KM_PER_DAY` in `site_circles.py` brings a km limit back.
+
 ## 1.9.0 (2026-12-30)
 
 ### Added

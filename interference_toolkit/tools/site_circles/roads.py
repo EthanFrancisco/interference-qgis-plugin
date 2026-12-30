@@ -1,6 +1,6 @@
 """Driving routes from the road file (philippines.roads), without internet and without QGIS.
 
-The file is made by scripts/build_roads.py. It holds the roads in small tiles, so a route reads only
+The file is made by roadpack.py from the packed one. It holds the roads in small tiles, so a route reads only
 the tiles it passes. A Roads object belongs to the thread that made it.
 """
 import heapq
@@ -13,6 +13,11 @@ import zlib
 from bisect import bisect_right
 
 import numpy as np
+
+try:
+    from . import roadpack
+except ImportError:              # used without the plugin, by the tests
+    import roadpack
 
 VERSION = "1"
 GRID = 1e5                       # coordinates in the file are whole numbers of 0.00001 degree
@@ -60,15 +65,33 @@ def _quoted(path):
     return ("//" if path.startswith("//") else "" if path.startswith("/") else "/") + quote(path, safe="/:")
 
 
-def install(source, target):
-    """Copy a road file to its place. The old one stays until the new one is complete."""
-    check(source)
+def about(path):
+    """(info, packed) of a road file in either form. Raises BadFile."""
+    try:
+        return roadpack.head(path), True
+    except roadpack.NotPacked as e:
+        if str(e) == "cut":
+            raise BadFile("This road file is not complete. Download it again.")
+    return check(path), False
+
+
+def install(source, target, stopped=lambda: False):
+    """Put a road file in its place, unpacked. The old one stays until the new one is complete."""
+    packed = about(source)[1]
     if os.path.exists(target) and os.path.samefile(source, target):
         return
     os.makedirs(os.path.dirname(target), exist_ok=True)
     part = target + ".part"
     try:
-        shutil.copyfile(source, part)
+        if packed:
+            try:
+                whole = roadpack.unpack(source, part, stopped)
+            except (ValueError, IndexError, EOFError, zlib.error, ImportError) + roadpack.damage() as e:
+                raise BadFile("This road file could not be unpacked (%s). Download it again." % e)
+            if not whole:
+                raise Stopped()
+        else:
+            shutil.copyfile(source, part)
         check(part)
         for wait in (0.2, 0.5, 1, 2, None):
             try:
@@ -112,6 +135,7 @@ class Roads:
         self.next = {}           # place -> [(place, seconds, metres, class, road)]
         self.spots = {}          # place -> (x, y)
         self.links = {}          # tile -> its roads, for finding the nearest one
+        self.near = {}           # point -> the roads around it
         self.shapes = {}         # tile -> (start of each line, x, y)
 
     def close(self):
@@ -188,6 +212,11 @@ class Roads:
     # ---------- the nearest road ----------
     def nearest(self, point):
         """{road network: Spot} for the roads around a (lon, lat)."""
+        if point not in self.near:
+            self.near[point] = self.look_around(point)
+        return self.near[point]
+
+    def look_around(self, point):
         px, py = point[0] * GRID, point[1] * GRID
         k = math.cos(math.radians(point[1]))
         tx, ty = int(px // self.cell), int(py // self.cell)

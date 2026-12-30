@@ -420,15 +420,26 @@ def roads_test(T,sc,wp,P,Mo):
     c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups(); day=QDate(2027,3,1)
     def wait():
         t=time.time()
-        while c.drives.task is not None and time.time()-t<20: pump(.05)
-    legs=lambda:[[r for q,r in parts if len(q)>2 or not r] for parts in Mo._item.effects[-1][1].legs] if Mo._item and Mo._item.effects else None
+        while (c.drives.task or c.drives.setup) is not None and time.time()-t<60: pump(.05)
+    from interference_toolkit.tools.site_circles import drive as DR,roads as RO
+    if os.environ.get('T_ROADS')=='1':                 # the ZIP with roads inside
+        ok('the roads came with the plugin',c.drives.ready() and not os.path.exists(DR.PACKED) and RO.check(c.drives.path).get('release','')>'2026',c.drives.path); t=time.time(); r=RO.Roads(c.drives.path); far=r.route([(120.984,14.599),(120.593,16.412)])[0]; r.close(); ok('a real route',far['road'] and 220<far['km']<280,(far['km'],far['hours'],time.time()-t))
+        os.remove(c.drives.path); c.drives.pairs=None; c.drives.wanted.clear(); c.drives.known.clear()
     for i,(x,y) in enumerate(((120.42,16.0),(120.5,16.07),(120.58,16.02))): c.make_circle('DRIVE%d'%i,QgsPointXY(x,y),day,500)
     c.refresh_schedule(); sel=c.selected_circles; c.selected_circles=lambda:M.circle_layers()[:1]
     c.play_route(); e=Mo._item.effects[-1][1]; ok('straight without roads',not c.drives.ready() and all(len(q)==1 and len(q[0][0])==2 for q in e.legs) and 'Add roads' in c.status.text(),c.status.text())
     spot,roads=RC.make(OUT+'/invented.roads'); open(OUT+'/wrong.roads','w').write('x'); ask=QFileDialog.getOpenFileName
     QFileDialog.getOpenFileName=lambda *a:(OUT+'/wrong.roads',''); c.act_roads.trigger(); wait(); ok('a wrong road file is refused',not c.drives.ready() and 'not a road file' in c.status.text(),c.status.text())
+    plan=lambda:c.sched_data['plans']['03-01-2027']; hav=lambda:sum(M.hav_km(a['center'],b['center']) for a,b in zip(plan()['ordered'],plan()['ordered'][1:])); ok('km are estimates without roads',abs(plan()['km']-1.3*hav())<.01 and not c.drives.wanted,plan()['km']); guess=plan()['km']
     QFileDialog.getOpenFileName=lambda *a:(OUT+'/invented.roads',''); c.act_roads.trigger(); wait(); ok('roads added',c.drives.ready() and 'are added' in c.status.text(),(c.status.text(),c.drives.path))
-    c.play_route(); wait(); e=Mo._item.effects[-1][1]; line=[q for leg in e.legs for part,road in leg if road for q in part]
+    def pairs():
+        t=time.time()
+        while (c.drives.pair_task is not None or c.drives.wanted) and time.time()-t<20: pump(.05)
+    c.selected_circles=sel; c.refresh_schedule(); top=c.tree.topLevelItem(0); top.child(0).setSelected(True); c.status.setText('stay'); pairs()
+    ok('km follow the roads',len(c.drives.pairs)==3 and abs(plan()['km']-guess)>.5 and os.path.isfile(c.drives.store) and len(c.selected_circles())==3 and c.status.text()=='stay',(guess,plan()['km'],plan()['hrs'],c.drives.pairs))
+    legs3=[c.drives.pairs[k][1] for k in c.drives.pairs]; ok('the quickest order',abs(plan()['hrs']-(sum(legs3)-max(legs3)))<.01,(plan()['hrs'],legs3)); c.selected_circles=lambda:M.circle_layers()[:1]
+    c.play_route(); wait(); ok('same km on the board and in Play route',abs(float(c.status.text().split(' km by road')[0].split()[-1])-plan()['km'])<3,(c.status.text(),plan()['km'])); from interference_toolkit.tools.site_circles.drive import Drives; other=Drives(); ok('distances are remembered',other.table([r['center'] for r in plan()['ordered']],False) is not None and not other.wanted)
+    e=Mo._item.effects[-1][1]; line=[q for leg in e.legs for part,road in leg if road for q in part]
     ok('route on the roads',len(e.legs)==2 and len(line)>30 and 'km by road' in c.status.text() and 'OpenStreetMap' in c.status.text() and 'No road' not in c.status.text(),(len(line),c.status.text()))
     box=iface.mapCanvas().extent(); ok('the whole route is on the map',all(box.contains(q) for q in line)); cost=[]; real=e.paint
     def timed(p,s,px): t=time.perf_counter(); real(p,s,px); cost.append(time.perf_counter()-t)
@@ -438,6 +449,12 @@ def roads_test(T,sc,wp,P,Mo):
     c.drives.known.clear(); c.play_route(); c.play_route(); wait(); ok('pressed twice',len(Mo._item.effects)==1 and 'km by road' in c.status.text(),c.status.text())
     b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); b.show_day('2027-03-01'); wait(); ok('the board follows the roads','km by road' in b.status.text(),b.status.text()); b.hide()
     open(c.drives.path,'r+b').truncate(9000); c.drives.known.clear(); c.play_route(); wait(); ok('damaged roads fall back',Mo._item.effects and 'Straight lines' in c.status.text(),c.status.text())
+    os.makedirs(os.path.dirname(DR.PACKED),exist_ok=True)
+    if c.drives.ready(): os.remove(c.drives.path)
+    def packed(release): RC.make_packed(DR.PACKED,roads,release); c.drives.settle(); was=c.drives.setup is not None; wait(); return was,RO.check(c.drives.path).get('release'),os.path.exists(DR.PACKED)
+    got=[packed(x) for x in ('2026-12','2026-11','2027-01')]; ok('packed roads move in, and only newer ones',got==[(True,'2026-12',False),(False,'2026-12',False),(True,'2027-01',False)],got)
+    c.play_route(); wait(); ok('route on the packed roads','km by road' in c.status.text(),c.status.text())
+    open(DR.PACKED,'w').write('x'); c.drives.settle(); wait(); ok('bad packed roads are left alone',RO.check(c.drives.path)['release']=='2027-01'); os.remove(DR.PACKED)
     os.remove(c.drives.path); c.selected_circles=sel; QFileDialog.getOpenFileName=ask; Mo.stop(); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
 def route_test(T,sc,P):
     """The road route of a day, and visited circles on the map."""
@@ -527,7 +544,11 @@ def main():
     ok('new wedges picked by themselves',c.int_combo.currentData()=='l:'+wl.id()); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
     c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); pump(1); shot(c,'schedule')
     ok('4 days counts',M.INT_MIN_DAYS==4); ok('visit bar',[p[1] for p in c.visit_bar.parts]==[0,4,0],c.visit_bar.parts)
-    c.tree.topLevelItem(0).setSelected(True); c.play_route(); ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(3); ok('idle after route',not Mo._item.timer.isActive())
+    c.tree.topLevelItem(0).setSelected(True); t=time.time()
+    while c.drives.setup is not None and time.time()-t<90: pump(.1)
+    c.play_route(); t=time.time()
+    while c.drives.task is not None and time.time()-t<20: pump(.05)
+    ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(8 if c.drives.ready() else 3); ok('idle after route',not Mo._item.timer.isActive())
     cost.sort(); L('paint ms: median %.1f, worst %.1f, frames %d'%(cost[len(cost)//2]*1e3,cost[-1]*1e3,len(cost))); ok('paint is light',cost[len(cost)//2]<.012)
     sw=[a for a in T.menu.actions() if a.text()=='Animations'][0]; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
     p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.isfile(p) and os.path.getsize(p)>1000,(c.status.text(),os.path.isfile(p) and os.path.getsize(p))); open(OUT+'/cut.xlsx','wb').write(open(p,'rb').read()[:900]); ok('a cut workbook is noticed',M.broken_xlsx(p)=='' and 'not complete, 900 bytes' in M.broken_xlsx(OUT+'/cut.xlsx'),M.broken_xlsx(OUT+'/cut.xlsx'))

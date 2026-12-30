@@ -7,7 +7,7 @@ from qgis.utils import iface
 
 from ...history import key
 from ...layer_cache import LAYERS
-from ...territory import CODES
+from ...territory import CODES, has_places
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
 from . import core, layers
@@ -30,18 +30,20 @@ def newest_wedges():
 
 def read_wedges(layer):
     """({BCF name: its wedges}, {beam type: number of wedges})"""
-    columns = ("bcf_name", "weekly_cell", "days", "longitude", "latitude", "azimuth", "beam_width", "beam_type")
-    keys = ("bcf", "cell", "days", "lon", "lat", "azimuth", "beam_width")
+    columns = ("bcf_name", "weekly_cell", "days", "longitude", "latitude", "azimuth", "beam_width", "beam_type", "vendor")
+    keys = ("bcf", "cell", "days", "lon", "lat", "azimuth", "beam_width", None, "vendor")
     at = [layer.fields().indexOf(n) for n in columns]
+    if at[-1] < 0:                            # a run from before 1.8.0
+        at, keys = at[:-1], keys[:-1]
     request = QgsFeatureRequest().setFlags(QgsFeatureRequest.NoGeometry).setSubsetOfAttributes(at)
     recs, beams = {}, {}
     for n, f in enumerate(layer.getFeatures(request)):
         if n % 200 == 199:
             yield
         row = f.attributes()
-        rec = {k: row[i] for k, i in zip(keys, at)}
+        rec = {k: row[i] for k, i in zip(keys, at) if k}
         recs.setdefault(str(rec["bcf"] or "(no BCF name)"), []).append(rec)
-        beams[row[at[-1]]] = beams.get(row[at[-1]], 0) + 1
+        beams[row[at[7]]] = beams.get(row[at[7]], 0) + 1
     return recs, beams
 
 
@@ -76,7 +78,8 @@ class WedgePage(QWidget):
         self.search.textChanged.connect(self.filter)
         lay.addWidget(self.search)
         self.tree = QTreeWidget()
-        self.tree.setHeaderLabels(["Site", "Cells", "Max days", "Impact", "Planned"])
+        self.tree.setHeaderLabels(["Site", "Cells", "Max days", "Impact", "Planned", "Vendor"])
+        self.tree.header().moveSection(5, 1)  # beside the site, where it is seen without scrolling
         self.tree.headerItem().setToolTip(3, IMPACT_TIP)
         self.tree.setColumnHidden(3, True)    # until a run with a Health Index
         self.tree.setRootIsDecorated(False)
@@ -127,11 +130,12 @@ class WedgePage(QWidget):
         if layer is None:
             self.status.setText("No wedges in this project yet. Open the block diagram and press Run.")
         else:
-            choice = self.host.territory.choice if layer.customProperty(CODES) else ""
+            chosen, places = self.host.territory, has_places(layer)
+            choice = chosen.label(places) if layer.customProperty(CODES) else chosen.label() if places else ""
             self.status.setText("%d sites interfered%s, %d planned." % (len(self.items), " in " + choice if choice else "", len(dates)))
-            if self.host.territory.choice and not choice:
-                self.status.setText(self.status.text() + " These wedges are from an older version, so they show every "
-                                    "territory. Run again to see only yours.")
+            if chosen.choice and not layer.customProperty(CODES) or chosen.province and not places:
+                self.status.setText(self.status.text() + " These wedges do not say the %s of their sites, so they show every "
+                                    "one. Run again to see only yours." % ("province" if layer.customProperty(CODES) else "territory"))
 
     def show_impact(self, layer):
         week = str(layer.customProperty(layers.WEEK) or "") if layer is not None else ""
@@ -159,7 +163,7 @@ class WedgePage(QWidget):
         self.items, self.dates, self.points = {}, {}, {}
         items = []
         for name, recs in self.recs.items():
-            item = self.items[name] = QTreeWidgetItem([name, "", "", "", ""])
+            item = self.items[name] = QTreeWidgetItem([name, "", "", "", "", next((str(r["vendor"]) for r in recs if r.get("vendor")), "")])
             item.setData(1, Qt.ItemDataRole.DisplayRole, len({str(r["cell"]) for r in recs}))      # numbers, so they sort as numbers
             item.setData(2, Qt.ItemDataRole.DisplayRole, max(int(r["days"] or 0) for r in recs))
             for c in (1, 2, 3):
@@ -170,7 +174,7 @@ class WedgePage(QWidget):
             if name in self.items:
                 self.items[name].setSelected(True)
         self.tree.setSortingEnabled(True)
-        for c in range(5):
+        for c in range(6):
             self.tree.resizeColumnToContents(c)
         self.filter()
 

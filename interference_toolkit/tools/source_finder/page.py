@@ -4,7 +4,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QMenu, QPushButton, QTreeWidget,
                                  QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from ...territory import shown
+from ...territory import fits
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
 from . import layers
@@ -121,7 +121,7 @@ class LocatePage(QWidget):
         done = "%s: the search is done and found no likely source. " % (facts.get("week") or "Last run")
         if facts.get("found"):                # the list is empty only because of the territory
             return ("%s: none of the %d likely sources has sites in %s. Choose All above to see the others."
-                    % (facts.get("week") or "Last run", facts["found"], self.host.territory.choice))
+                    % (facts.get("week") or "Last run", facts["found"], self.host.territory.label()))
         if not facts.get("placed"):
             return done + "None of the cells has a place in the masterlist. Check that both files belong together."
         if not facts.get("used"):
@@ -144,9 +144,14 @@ class LocatePage(QWidget):
             for a in self.raised(facts))
 
     def raised(self, facts):
-        """The wide areas of the chosen territory, and those of which the territory is not known."""
-        choice, known = self.host.territory.choice, facts.get("codes") or []
-        return [a for a in facts.get("raised") or [] if not a.get("territory") or shown(a["territory"], choice, known)]
+        """The wide areas in the chosen territory, province and town, and those of which it is not known where they are."""
+        chosen, out = self.host.territory.chosen, []
+        for a in facts.get("raised") or []:
+            code, province, town = a.get("area") or (a.get("territory", ""), "", "")      # 1.7.0 saved only the territory
+            if fits((code or chosen[0], province or chosen[1], town or chosen[2]), chosen,
+                    bool(facts.get("codes")), bool(facts.get("provinces"))):
+                out.append(a)
+        return out
 
     def what_was_read(self, facts):
         if not facts:

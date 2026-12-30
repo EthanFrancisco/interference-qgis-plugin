@@ -151,17 +151,25 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); b.hide()
 def territory_test(T,sc,cw,sf,wm,wp,P,win):
     """T1 to T5 above the pages: a run with sites of five territories, marked HUA or MGS, and without any."""
-    from interference_toolkit.territory import parse,FIELD
+    from interference_toolkit.territory import parse,split_place,Area,FIELD
     from interference_toolkit.tools.week_memory import layer as WL
     ok('territory texts',[parse(x) for x in ('HUA T1.BULACAN.MALOLOS','HUA-T2.X','HUAT3.X','T4.CEBU.HUANG','5.X.Y','MGS T1.X','MGST2.X','T10.X','NCR.MANILA','',None)]==['T1','T2','T3','T4','T5','T1','T2','','','',''] and [parse(*x) for x in (('T3','HUA.PROV.TOWN'),('t 3','hua-prov-town'),('3','HUA'),('T3','MGS.PROV.TOWN'),('','HUA T2.X'),('NORTH','HUA.X'))]==['T3','T3','T3','T3','T2',''])
+    want_=[('T1.ABC.HUA.NORTHLAND.LAKE CITY','','NORTHLAND','LAKE CITY','HUA'),('t2.abc.mgs.northland.sta.rosa','Sta. Rosa','NORTHLAND','STA. ROSA','MGS'),('T2.ABC.MGS.N. SHORE.STA. ROSA','','N. SHORE','STA. ROSA','MGS'),
+        ('T1.ABC.HUA.NORTHLAND.SAN X. (POB.)','','NORTHLAND','SAN X. (POB.)','HUA'),('T1.ABC.NORTHLAND.HILL','','NORTHLAND','HILL',''),('HUA.NORTHLAND.HILL','','NORTHLAND','HILL','HUA'),('T1_ABC_HUA_NORTH LAND_HILL','','NORTH LAND','HILL','HUA'),
+        ('T1.ABC.HUA.NORTHLAND','Hill','NORTHLAND','HILL','HUA'),('T1.ABC.HUA.N/A.N/A','','','','HUA'),('HUA','','','','HUA'),('','Hill','','HILL',''),('T1.ABC.HUA','','','','HUA'),('T1.ABC','','','',''),(None,None,'','','')]
+    got=[split_place(*x[:2]) for x in want_]; ok('province, town and vendor',got==[x[2:] for x in want_] and parse('','T3.ABC.MGS.NORTHLAND.HILL')=='T3',[g for g,x in zip(got,want_) if g!=x[2:]])
     ok('all by default',T.territory.choice=='' and [b.text() for b in T.panel.territory_buttons.buttons() if b.isChecked()]==['All'])
     press=lambda n:([b.click() for b in T.panel.territory_buttons.buttons() if b.text()==n],pump(.8)); note=lambda:T.panel.territory_note.text()
-    press('T2'); ok('nothing is hidden before a run with territories',not T.territory.filtering() and 'Everything is shown' in note(),note()); shot(T.panel,'territory_unknown'); press('All'); ok('no note for All',not T.panel.territory_note.isVisibleTo(T.panel))
+    press('T2'); ok('nothing is hidden before a run with territories',not T.territory.filtering() and 'Everything is shown' in note(),note()); shot(T.panel,'territory_unknown'); press('All'); ok('All says only that no province was read',note().startswith('No province was found in TERR.PROV.TOWN, for example'),note()); T.territory.no_province=''; T.note_territory(); ok('no note for All',not T.panel.territory_note.isVisibleTo(T.panel))
     area=lambda i:'' if i==26 else 'T%d'%(1+i//6)
+    ok('no provinces before a run',not T.panel.province.isEnabled() and 'No provinces are known' in T.panel.province.toolTip() and T.panel.province.count()==1)
+    def place(i):                             # site 7 has no province. A town and a province share a name, on purpose
+        return '.'.join([area(i) or 'X9','ABC','MGS' if i>=27 else 'HUA']+([] if i==7 else [('NORTHLAND',"N'LAND",'S. COAST')[i%3],'STA. ROSA' if i%2 else 'NORTHLAND']))
+    pick=lambda box,n:(box.setCurrentIndex(box.findText(n)),box.activated.emit(box.currentIndex()),pump(.8)); names=lambda box:[box.itemText(k) for k in range(box.count())]
     with open(OUT+'/weekly3.csv','w',newline='') as f:
         w=csv.writer(f); w.writerow(['BCF Name','Town','Territory','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+['01/%02d/2027'%d for d in range(4,11)])
         for i in range(30):
-            for k in range(3): w.writerow(['BCF%03d'%i,'T',area(i),'MGS.PROV.TOWN' if i>=27 else 'HUA.PROV.TOWN','CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),6,'']+[-100.5]*6+[-113.2])
+            for k in range(3): w.writerow(['BCF%03d'%i,'T',area(i),place(i),'CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),6,'']+[-100.5]*6+[-113.2])
     cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
     while sf.task is not None and time.time()-t<30: pump(.2)
     pump(1); wl=w.out['wedge_layer']; tl=w.out['table_layer']; out=lambda i:i%5!=0
@@ -171,16 +179,34 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     ok('only T2 in the results of the diagram',w.tabs.tabText(0)=='Wedges (%d)'%(3*len(want(6,12))) and w.tabs.tabText(2)=='Table (18)',[w.tabs.tabText(n) for n in range(3)]); w.close()
     T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks, no indoor site',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12) if i%5} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
     p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12) if i%5}); shot(T.panel,'territory_weeks')
+    # a province and a town in it
+    pv,tn=T.panel.province,T.panel.town; ok('provinces of T2',names(pv)==['All provinces',"N'LAND",'NORTHLAND','S. COAST'] and not tn.isEnabled(),names(pv)); num=lambda *x:{'BCF%03d'%i for i in x}; pts=lambda:{f['site'] for f in WL.find().getFeatures()}
+    pick(pv,'S. COAST'); ok('one province in the weeks and on the map',pts()==num(8,11)=={r['name'] for r in p.rows} and names(tn)==['All towns','NORTHLAND','STA. ROSA'] and '3 cells of the last run have no province' in note() and '2 site(s) are left out' in p.summary.text(),(pts(),names(tn),note(),p.summary.text())); shot(T.panel,'province_weeks')
+    pick(tn,'STA. ROSA'); T.panel.go('cells_interfered_wedge'); pump(.5); ok('one town in the wedges and the table',sites()=={11} and rows(wl)==3 and rows(tl)==3 and 'in STA. ROSA, S. COAST, T2' in g.status.text(),(sites(),rows(wl),rows(tl),g.status.text())); shot(win,'province_win')
+    cw.show(); pump(.5); ok('and in the results of the diagram',w.tabs.tabText(0)=='Wedges (3)' and w.tabs.tabText(2)=='Table (3)',[w.tabs.tabText(n) for n in range(3)]); w.close()
+    press('T3'); ok('another territory keeps a province that it has',sites()=={17} and T.territory.chosen==('T3','S. COAST','STA. ROSA')); press('All'); ok('a province over all territories',sites()=={11,17,23,29},sites())
+    pick(pv,'NORTHLAND'); ok('a town with the same name is not a province',sites()=={i for i in range(0,30,3) if out(i)} and tn.currentText()=='All towns',sites()); pick(pv,"N'LAND"); ok('a quote in a name',sites()=={i for i in range(1,30,3) if out(i) and i!=7} and rows(wl)==3*len(sites()),(sites(),wl.subsetString()))
+    ok('remembered with the territory',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).chosen==('',"N'LAND",'')); T.territory.choose_province('GONE'); T.territory_changed(); pump(.5); ok('a province that is gone goes back to All',T.territory.chosen==('','','') and sites()==want(0,30) and pv.currentIndex()==0)
+    vend=lambda tree,c:{tree.topLevelItem(k).text(0):tree.topLevelItem(k).text(c) for k in range(tree.topLevelItemCount())}; right=lambda d:len(d)==24 and all(v==('MGS' if int(n[3:])>=27 else 'HUA') for n,v in d.items())
+    cw.show(); pump(.8); w.close(); ok('vendor in the lists',right(vend(g.tree,5)) and right(vend(p.tree,5)) and {f['vendor'] for f in wl.getFeatures()}=={'HUA','MGS'} and [r[-1] for r in w.wedge_table.src.rows].count('MGS')==9 and tl.fields().indexOf('Vendor')>=0,(vend(g.tree,5),vend(p.tree,5))); shot(T.panel,'vendor_wedges'); T.show_site('BCF028'); pump(.3); ok('area on the site card',T.card.values['Area'].text()=="T5, N'LAND, NORTHLAND, MGS",T.card.values['Area'].text()); shot(T.panel,'vendor_card'); T.card.close_card(); T.panel.go('week_memory'); pump(.4)
+    # a history file of 1.7.0 has the territories only
+    import sqlite3,tempfile
+    from interference_toolkit import history as HI
+    h=HI.History(tempfile.mkdtemp()+'/h.sqlite'); cell=lambda b,a:dict(cell=b+'1',bcf=b,days=5,level=-100.,lat=1.,lon=2.,territory=a[0],area=a); h.save('2026WK50',[cell('A',Area('T1','','',''))]); db=sqlite3.connect(h.path); db.execute('DROP TABLE areas'); db.commit(); db.close(); n0=h.areas(); h.save('2026WK51',[cell('A',Area('T1','P','X','HUA'))]); h.save('2026WK49',[cell('A',Area('T2','OLD','X','HUA')),cell('B',Area('T2','OLD','X','HUA'))])
+    ok('areas from an older file, and an older week fills gaps only',n0=={'a':('T1','','','')} and h.areas()=={'a':('T1','P','X','HUA'),'b':('T2','OLD','X','HUA')} and [h.area(x) for x in 'AB']==list(h.areas().values()) and not any(h.area('C')),(n0,h.areas()))
     press('T3'); ok('the weeks follow',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(12,18) if i%5}); wp.open(); pump(1); pool=lambda:{c['bcf'] for c in wp.board.pool if c['bcf']}; ok('only T3 is suggested',pool()=={'BCF%03d'%i for i in range(12,18) if i%5},pool()); wp.board.hide()
     T.panel.go('source_finder'); ok('locate page works in a territory',bool(sf.page.status.text())); L('locate',sf.page.status.text())
     ok('remembered on this computer',__import__('interference_toolkit.territory',fromlist=['x']).Territory(T.history).choice=='T3')
     P.write(); T.territory.choose('T4'); P.read(P.fileName()); pump(1); wl=[l for l in P.mapLayers().values() if l.customProperty('cells_interfered_wedge')=='1' and l.isSpatial() and l.customProperty('interference_toolkit_territories')][0]
     ok('a project of a colleague opens in my territory',{f[FIELD] for f in wl.getFeatures()}=={' T4 '},wl.subsetString()); wl.setSubsetString('"days" > 6'); press('T1'); ok('a filter set by hand stays',wl.subsetString()=='"days" > 6'); wl.setSubsetString('')
-    spots=[dict(rank=n,rating='Strong',score=9.,cells=['a'],sites=['BCF007','BCF013'][:n],bands=['L'],lat=16.,lon=120.5+n*.01,territories={'T2','T3'} if n==2 else {'T2'}) for n in (1,2)]
+    spots=[dict(rank=n,rating='Strong',score=9.,cells=['a'],sites=['BCF007','BCF013'][:n],bands=['L'],lat=16.,lon=120.5+n*.01,areas={Area('T2','P','X','HUA'),Area('T3','Q','X','HUA')} if n==2 else {Area('T2','P','X','HUA')}) for n in (1,2)]
     from interference_toolkit.tools.source_finder import layers as SL
     SL.add_to_map(spots,'2027WK01',OUT,'terr'); SL.save_facts({'week':'2027WK01','found':2}); n=[]
     for x in ('T2','T3','T4','All'): press(x); n.append(len(sf.page.found)); x=='T4' and ok('empty territory is explained','in T4' in sf.page.status.text(),sf.page.status.text())
     ok('a source shows in every territory it touches',n==[2,1,0,2],n)
+    n=[]; lay=SL.current; T.territory.tidy=lambda:None
+    for x in (('T2','P',''),('T3','P',''),('','Q','X'),('','P','')): T.territory.choice,T.territory.province,T.territory.town=x; T.territory.apply(); n.append(len(lay()[1]))
+    del T.territory.tidy; T.territory.choose_province(''); press('All'); ok('territory and province count for the same site of a source',n==[2,0,1,2],n)
     # the radius of a circle follows the territory
     from interference_toolkit.tools.site_circles import site_circles as M
     from interference_toolkit.tools.site_circles import paste as L_
@@ -192,6 +218,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     size=lambda name:[M.circle_state(l)['radius'] for l in M.circle_layers() if M.circle_info(l)[0]==name]; near=lambda got,m:len(got)==1 and abs(got[0]-m)<=2
     c.do_add(s,f[1]); c.do_add(s,f[13]); ok('All: each site has the radius of its territory',near(size('SITE001'),1500) and near(size('SITE013'),500) and '500 m' in c.status.text(),(size('SITE001'),size('SITE013'),c.status.text()))
     c.do_add(s,f[26]); ok('no territory: 1500 m',near(size('SITE026'),1500),size('SITE026')); ok('site card uses it too',[sc.site_info('BCF%03d'%i)['radius'] for i in (1,13,19,26)]==[1500,500,500,1500])
+    c.fill_sites([(s,f[1],0.),(s,f[28],5.)]); hd=[c.site_table.horizontalHeaderItem(k).text() for k in range(c.site_table.columnCount())]; ok('vendor in the Sites table',[c.site_table.item(k,hd.index('Vendor')).text() for k in (0,1)]==['HUA','MGS'] and c.site_table.item(1,hd.index('Distance (m)')).text()=='5',hd); c.fill_sites([])
     press('T3'); c.radius.setValue(800); T.territory_changed(); pump(.3); c.do_add(s,f[14]); ok('a typed radius counts',near(size('SITE014'),800) and near(size('SITE013'),500),size('SITE014')); shot(T.panel,'radius_t3')
     press('All'); c.radius.setValue(700); ok('also under All',sc.site_info('BCF013')['radius']==700); c.radius.setValue(0)
     d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),5,M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)

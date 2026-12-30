@@ -2,7 +2,7 @@
 from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QEasingCurve, QSize, Qt, QTimer, QVariantAnimation
 from qgis.PyQt.QtGui import QPainter
-from qgis.PyQt.QtWidgets import (QButtonGroup, QDockWidget, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget,
+from qgis.PyQt.QtWidgets import (QButtonGroup, QComboBox, QDockWidget, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QSizePolicy, QStackedWidget,
                                  QVBoxLayout, QWidget)
 from qgis.utils import iface
 
@@ -57,6 +57,31 @@ class PageScroll(QScrollArea):
         return QSize(width + self.verticalScrollBar().sizeHint().width(), 160)
 
 
+class PlaceBox(QComboBox):
+    """A list of places that starts with All. It never makes the panel wider, and scrolling over it changes nothing."""
+
+    def __init__(self, everything):
+        super().__init__()
+        self.everything, self.names = everything, None
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.setMinimumWidth(90)
+        self.setMaxVisibleItems(18)
+
+    def fill(self, names, chosen, tip):
+        if names != self.names:
+            self.names = names
+            self.clear()
+            self.addItem(self.everything, "")
+            for name in names:
+                self.addItem(name, name)
+        self.setCurrentIndex(max(0, self.findData(chosen)))
+        self.setEnabled(bool(names))
+        self.setToolTip(tip)
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
 class ToolkitPanel(QDockWidget):
     def __init__(self, docks):
         super().__init__("Interference Toolkit", iface.mainWindow())
@@ -80,6 +105,16 @@ class ToolkitPanel(QDockWidget):
         self.territories.setContentsMargins(9, 6, 9, 0)
         self.territories.setSpacing(4)
         layout.addLayout(self.territories)
+        places = QHBoxLayout()                # filled by set_places()
+        places.setContentsMargins(9, 5, 9, 0)
+        places.setSpacing(4)
+        self.place_changed = (None, None)     # what to call for a click on a province, and on a town
+        self.province, self.town = PlaceBox("All provinces"), PlaceBox("All towns")
+        for n, box in enumerate((self.province, self.town)):
+            box.activated.connect(lambda i, n=n, box=box: self.place_changed[n](box.itemData(i) or ""))
+            places.addWidget(box, 1)
+        layout.addLayout(places)
+        self.set_places([], "", [], "")
         self.territory_note = QLabel()
         self.territory_note.setWordWrap(True)
         self.territory_note.setTextFormat(Qt.TextFormat.PlainText)
@@ -117,6 +152,13 @@ class ToolkitPanel(QDockWidget):
             button.clicked.connect(lambda checked=False, c=choice: changed(c))
             self.territory_buttons.addButton(button)
             self.territories.addWidget(button, 1)
+
+    def set_places(self, provinces, province, towns, town):
+        """The provinces of the chosen territory and the towns of the chosen province."""
+        self.province.fill(provinces, province, "Show only the sites of one province" if provinces
+                           else "No provinces are known yet. A wedge run reads them from TERR.PROV.TOWN in the weekly file")
+        self.town.fill(towns, town, "Show only the sites of one town" if towns
+                       else "Choose a province first" if not province else "No towns are known in this province")
 
     def note_territory(self, text):
         self.territory_note.setText(text)

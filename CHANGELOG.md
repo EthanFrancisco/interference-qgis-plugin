@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.4 (2026-12-30)
+
+### Added
+- **Remove a saved week.** *Remove...* beside the week on the *Weeks* page takes that week out of the memory, after a question. The other weeks are then compared without it. Weekly files, wedge layers and circles are not touched, and adding the weekly file again brings the week back.
+
+### Changed
+- After a wedge run the map stays where you are looking. It no longer zooms out to all wedges, which was slow on some computers. *More > Zoom to wedges* in the wedge window still does that.
+
 ## 1.3.3 (2026-12-30)
 
 Quicker searching. The results are the same as in 1.3.2. Measured in QGIS 3.34 on Linux with an invented network.

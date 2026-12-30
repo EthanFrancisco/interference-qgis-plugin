@@ -148,6 +148,14 @@ class History:
             db.executemany("INSERT OR REPLACE INTO cells VALUES (?,?,?,?,?)",
                            [(week, c["cell"], key(c["bcf"]), c["days"], c["level"]) for c in cells if c["days"] > 0])
 
+    def remove(self, week):
+        """Forget one week: all its sites and cells. Returns how many sites it had."""
+        with self._open() as db:
+            count = db.execute("DELETE FROM sites WHERE week = ?", (week,)).rowcount
+            db.execute("DELETE FROM cells WHERE week = ?", (week,))
+        self.known = {}
+        return count
+
     def _read(self, ask):
         """The answer of ask(db), or None when there is no file yet or a week is being saved right now.
         A click must never wait for that: the site card is read again when the search is done."""

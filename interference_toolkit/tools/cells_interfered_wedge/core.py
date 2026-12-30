@@ -226,7 +226,7 @@ STEP_DEFS = [
     ("beams", "Detect beam types", "Standard, twin (L/R) or quad (LC/RC)"),
     ("wedges", "Build wedge shapes", "Draw each sector as a polygon"),
     ("save", "Save files", "CSV tables and GeoPackage"),
-    ("layers", "Add to map", "Group, style and zoom"),
+    ("layers", "Add to map", "Group and style"),
 ]
 
 

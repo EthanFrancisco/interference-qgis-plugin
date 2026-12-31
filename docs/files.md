@@ -41,8 +41,31 @@ An Excel workbook, CSV or TXT file.
 
 | Layer | Needed | Columns |
 |---|---|---|
-| Sites, points | For circles | `SITE NAME` and `BCF Name` |
+| Sites, points | For circles. Without it, the places come from the masterlist of the last runs | `SITE NAME` and `BCF Name` |
 | Sources, points | No | Such as `Source Number`, `Source Name`, `Activity`, `Status`. Found by itself when it is named `Appsheet` |
+
+</details>
+
+### Put in a newer file
+
+All three files have a button in the block diagram (**Ctrl+Alt+W**). Choose the newer file there.
+
+| File | What happens | Then |
+|---|---|---|
+| **Weekly** | A week is added. The earlier weeks stay | Press **Run** |
+| **Masterlist** | Takes the place of the old one | Press **Run** |
+| **Appsheet** | Takes the place of the old one. The old one is not counted any more | Nothing, it is done |
+
+<details>
+<summary><b>What the plugin says about the new file</b></summary>
+
+- **Weekly**: as which week it was saved, or that it replaces a week that was saved before. An older week does not take the place of the newest one in the lists.
+- **Masterlist**: how many sites are new, and which sites have another place now (more than about 200 m). Look at the circles of those.
+- **Appsheet**: how many sources are new, how many are not in it any more, and their names. **Put the old one back** undoes it.
+
+The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the *Layers* panel. The same button is under **Sites > Setup** as **New file...**.
+
+When you add a newer Appsheet with QGIS itself, a message offers to use it instead of the old one.
 
 </details>
 
@@ -55,10 +78,11 @@ An Excel workbook, CSV or TXT file.
 |---|---|
 | Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv`, `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
 | Circles, with their dates, visits and notes | `circles.gpkg` beside the project, and the project file. Circles from before 1.9.1 are in `site_circles.gpkg` |
+| The Appsheet that you put in | `appsheet_<date>.gpkg` beside the project. Older ones stay there, and may be deleted |
 | Safety copy of the schedule | `<project>_schedule_copy.json` beside the project |
 | Saved weeks | `interference_toolkit/history.sqlite` in the QGIS profile folder |
 | Roads | `interference_toolkit/philippines.roads` in the QGIS profile folder |
-| Territory, file names and other choices | The QGIS settings of this computer |
+| Territory, days off, file names and other choices | The QGIS settings of this computer |
 
 </details>
 
@@ -76,7 +100,7 @@ To find the profile folder, choose **Settings > User Profiles > Open Active Prof
 ### Keep it private
 
 - All of these files hold real site data. Keep them out of this repository, its issues and its screenshots.
-- The plugin works offline. Only **Open route in Google Maps** sends something: the coordinates of the circles, without names, and only when you click it. **Copy the Google Maps link** puts the same coordinates in a link, so think about who you send it to.
+- The plugin works offline. Only **Open route in Google Maps** sends something: the coordinates of the circles, without names, and only when you click it. **Copy the Google Maps link** puts the same coordinates in a link, so think about who you send it to. **Copy the day plan** also has the names of the sites and sources, for your own group only.
 
 <br>
 

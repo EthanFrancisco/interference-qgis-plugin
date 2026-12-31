@@ -10,6 +10,10 @@ Sites, known sources and the background look as in your own project. Circles are
 
 - **Interfered**: a cell with 4 days or more above -105 dBm in the weekly file
 - **Source**: what causes the interference. *Known* sources are in the Sources layer, *likely* ones come from Locate
+- **Tracking**: a stop where every road inside a circle is driven
+- **Verification**: a stop that only checks if a known source is still active. A purple pin on the map, green once visited
+- **Appsheet**: the team's list of known sources
+- **DTE**: the drive test engineer
 - **Territory**: T1 to T5, the areas of the team
 - **BCF Name**: the name that ties the cells, the site and its circle together
 - **Weekly file**: the weekly assessment: one row for each cell, with the levels of seven days

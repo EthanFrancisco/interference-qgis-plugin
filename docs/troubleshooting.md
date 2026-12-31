@@ -254,7 +254,21 @@ QGIS stopped before the project was saved. Click it and tick what to bring back
 <details>
 <summary>A day is full, or red on the plan board</summary>
 
-A day takes 5 sites at most. Take the next day that the plugin offers, or move a site to another day
+A full day is 5 trackings or 7 verifications, or a mix. Take the next day that the plugin offers, or move a stop to another day
+
+</details>
+
+<details>
+<summary>Nothing can be planned on a day, or it says "day off"</summary>
+
+It is a holiday, or marked as a day off. Press **Days off** on the plan board and untick it to work on that day
+
+</details>
+
+<details>
+<summary>A new Appsheet could not be used</summary>
+
+It needs a column with the latitude and one with the longitude. The weekly file and the masterlist have their own buttons in the block diagram
 
 </details>
 

@@ -106,7 +106,7 @@ def _cases(history):
 def sources_now(c):
     """How many known sources are inside the circle now, in words. The team's layer holds active sources only."""
     from ..site_circles import site_circles as sc
-    layers = sc.get_source_layers(sc.get_click_layers())
+    layers = sc.source_layers()
     if not layers:
         return ""
     shape = QgsGeometry.fromPolygonXY([sc.circle_ring(c["place"], c["radius"])])

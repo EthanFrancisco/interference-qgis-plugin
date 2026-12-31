@@ -14,6 +14,7 @@ from ...layer_cache import Slices
 from ...ui import motion
 from ...ui.theme import flags, is_dark_theme, panel_style
 from ...ui.widgets import counted, hours_text, km_text
+from ..site_circles import days as day_rule
 from ..site_circles import site_circles as sc
 from ..week_memory.visits import week_key
 from . import planner
@@ -137,9 +138,12 @@ class Cards(QListWidget):
         menu = QMenu(self)
         menu.addAction("Zoom to it", lambda: self.board.zoom(ids[0]))
         days = menu.addMenu("Move to")
+        counts = self.board.counts(ids)
         for column in self.board.columns:
             if column.day and column.day != self.day:
-                days.addAction(self.board.day_title(column.day), lambda d=column.day: self.board.move(ids, d))
+                full = not day_rule.room(counts, QDate.fromString(column.day, "yyyy-MM-dd"))
+                days.addAction(self.board.day_title(column.day) + (" (full)" if full else ""),
+                               lambda d=column.day: self.board.move(ids, d))
         if self.day and any(self.board.cards[i]["draft"] for i in ids if i in self.board.cards):
             menu.addAction("Back to the list", lambda: self.board.move(ids, ""))
         menu.exec(self.viewport().mapToGlobal(pos))
@@ -365,9 +369,12 @@ class Board(QDockWidget):
         self.missed = []                      # the same for circles whose day has passed without a visit
         names, today = set(), QDate.currentDate()
         stops = {d: [] for d in days}
+        counts = {}                           # circles on each day, any week
         for layer in sc.circle_layers():
             name, text = sc.circle_info(layer)
             shape = sc.circle_shape(layer)
+            day = sc.day_key(text)
+            counts[day] = counts.get(day, 0) + 1
             if shape.isEmpty():               # its file is damaged or gone. The Schedule tab says so
                 names.add(name)
                 continue
@@ -383,7 +390,6 @@ class Board(QDockWidget):
             else:
                 names.add(name)
                 self.places.append(place)
-            day = sc.day_key(text)
             if day in stops:
                 known = self.records.get(layer.id())
                 if known is None:
@@ -400,6 +406,7 @@ class Board(QDockWidget):
             self.cards[i] = card
             if self.drafts[i] in stops:
                 stops[self.drafts[i]].append(card)
+        too_many = self.keep_to_limit(counts, stops)
         waiting = self.candidates(names) + self.unsolved() + self.not_visited()
         today = today.toString("yyyy-MM-dd")
         back = {c["id"]: self.restore[c["id"]] for c in waiting if self.restore.get(c["id"], "") >= today}
@@ -418,6 +425,30 @@ class Board(QDockWidget):
         self.stops = stops
         self.read_weekdays(waiting + [c for each in stops.values() for c in each])
         self.draw(days, waiting)
+        if too_many:
+            self.tell("%s went back to the list. %s." % (counted(too_many, "suggestion"), day_rule.RULE))
+
+    def keep_to_limit(self, counts, stops):
+        """Suggestions on a day that got full meanwhile go back to the list, the smallest first. Returns how many."""
+        gone = 0
+        for day in set(self.drafts.values()):
+            here = [i for i, d in self.drafts.items() if d == day and i in self.cards]
+            here.sort(key=lambda i: (not self.cards[i].get("missed"), -self.cards[i]["score"]))
+            for i in here[max(0, day_rule.MAX_SITES - counts.get(day, 0)):]:
+                self.drafts.pop(i)
+                card = self.cards.pop(i)
+                if day in stops:
+                    stops[day].remove(card)
+                gone += 1
+        return gone
+
+    def counts(self, leave=()):
+        """{day: circles and suggestions on it}, without these cards."""
+        counts = sc.day_counts(leave)
+        for i, day in self.drafts.items():
+            if i not in leave:
+                counts[day] = counts.get(day, 0) + 1
+        return counts
 
     def read_weekdays(self, cards):
         """On which weekdays each site is usually bad."""
@@ -679,12 +710,27 @@ class Board(QDockWidget):
             motion.zoom_to(spots, 0.02)
             motion.play(motion.Pulses(motion.to_map(spots, motion.WGS), motion.ORANGE), 0.3)
         else:
-            self.tell("The days that are left are full. Drag a card to go over the limit on purpose.")
+            self.tell("The days that are left are full. Plan the rest in the next week.")
 
     def move(self, ids, day):
         """Cards were dropped on a day, or on the list for an empty day."""
         cards = [self.cards[i] for i in ids if i in self.cards]
         cards = [c for c in cards if c["draft"] or not sip.isdeleted(c["layer"])]      # its circle was removed a moment ago
+        full = ""
+        if day:
+            date = QDate.fromString(day, "yyyy-MM-dd")
+            # what is on that day already, and visits that were on that day, always go
+            free = [c for c in cards if self.day_of(c) == day or not c["draft"] and sc.is_record(c["layer"], date)]
+            coming = [c for c in cards if c not in free]
+            counts = self.counts([c["id"] for c in cards])
+            counts[day] = counts.get(day, 0) + len(free)
+            stay = coming[day_rule.room(counts, date):]
+            if stay:
+                cards = [c for c in cards if c not in stay]
+                counts[day] += len(coming) - len(stay)
+                full = "%s is full (%d sites). %s has room.%s" % (
+                    self.day_title(day), counts[day], day_rule.title(day_rule.next_with_room(counts, date)),
+                    " %s stayed." % counted(len(stay), "card") if len(coming) > len(stay) else "")
         fixed = [c["layer"] for c in cards if not c["draft"]]
         done = [c for c in cards if not c["draft"] and c["visit"] == "Visited"]
         note = ""
@@ -707,8 +753,11 @@ class Board(QDockWidget):
         elif fixed:
             note = "Saved circles stay in the schedule. Delete them on the Sites page."
         self.refresh()
-        if note:
-            self.tell(note)
+        if full or note:
+            self.tell(" ".join(filter(None, (full, note))))
+
+    def day_of(self, card):
+        return self.drafts.get(card["id"], "") if card["draft"] else sc.day_key(card["date"])
 
     def clear(self, *args):
         self.drafts = {}
@@ -722,15 +771,19 @@ class Board(QDockWidget):
             return
         panel = self.host.tool("site_circles").panel
         saved, failed, self.busy = 0, False, True
+        counts = sc.day_counts()
         try:
             with panel.several(), sc.QuietMap():
                 for i, day in sorted(self.drafts.items(), key=lambda d: d[1]):
+                    if counts.get(day, 0) >= day_rule.MAX_SITES:
+                        continue              # it got full meanwhile: refresh() puts the card back in the list
                     c = self.cards.get(i)
                     if c is None or not panel.make_circle(
                             c["name"], c["center"], QDate.fromString(day, "yyyy-MM-dd"), c["radius"], bool(c.get("again"))):
                         failed = True         # make_circle has said why
                         break
                     self.drafts.pop(i, None)
+                    counts[day] = counts.get(day, 0) + 1
                     saved += 1
                     QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)    # they appear one by one
         finally:

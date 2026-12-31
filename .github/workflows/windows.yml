@@ -72,7 +72,7 @@ jobs:
         shell: pwsh
         run: |
           $bad = 0; $here = (Get-Location).Path; $full = (Resolve-Path $env:zip).Path
-          foreach ($test in "every_button", "odd_files", "random_use", "long_session") {
+          foreach ($test in "every_button", "odd_files", "random_use", "long_session", "circle_storm") {
             Write-Host "== $test"
             & "$here/tests/run_windows.ps1" $full light -First -Test $test
             if ($LASTEXITCODE) { $bad = 1 }

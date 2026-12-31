@@ -610,7 +610,7 @@ def save_circle(site, date_text, geom, old):
     if circle is None:
         raise OSError('Could not open ' + path)
     data = circle.dataProvider()
-    rows = [] if fresh else [f.id() for f in circle.getFeatures()]
+    rows = [] if fresh else [f.id() for f in circle_rows(circle)]
     f = QgsFeature(circle.fields())
     f.setGeometry(geom)
     f['circle_id'], f['site'], f['date'] = key, site, date_text
@@ -639,6 +639,19 @@ CIRCLE_SIGNALS = ('attributeValueChanged', 'featureAdded', 'featureDeleted',
                   'afterCommitChanges')
 
 
+def circle_rows(lyr):
+    """The rows of a circle layer. While QGIS writes to the circles file, the
+    file is in another mode (WAL), and layers that had it open read nothing
+    from it, without an error. Opening it again helps."""
+    rows = list(lyr.getFeatures())
+    if not rows and lyr.isValid():
+        lyr.dataProvider().reloadData()
+        rows = list(lyr.getFeatures())
+        if rows:
+            lyr.triggerRepaint()        # the map could not read it either
+    return rows
+
+
 def forget_circle(key):
     if key in READ:
         READ[key] = None
@@ -651,7 +664,7 @@ def read_circle(lyr):
     known = READ.get(key)
     if known is not None and time.monotonic() - known[0] < READ_AGE:
         return known[1:]
-    feats = list(lyr.getFeatures())
+    feats = circle_rows(lyr)
     date_text = ''
     if feats and 'date' in feats[0].fields().names():
         date_text = fmt(feats[0]['date'])
@@ -3138,7 +3151,7 @@ class SiteCirclesPanel(QWidget):
                 idx = lyr.fields().indexOf('date')
                 if idx >= 0:
                     changes = {}
-                    for f in lyr.getFeatures():
+                    for f in circle_rows(lyr):
                         changes[f.id()] = {idx: text}
                     lyr.dataProvider().changeAttributeValues(changes)
                     forget_circle(lyr.id())

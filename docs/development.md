@@ -95,6 +95,7 @@ One code base runs on both. In new code:
 - Python runs one thread at a time, and on Windows a click waits up to 15 ms for each row it reads while a background task computes. So put `@goes_first` from `turns.py` on what a click calls, and loop over long lists in the background with `in_turns()`. To see this on Linux, set the time in `heavy_start()` to 0.015.
 - Read a layer that the search needs later before the search starts (`LAYERS.read()`). While a background task runs, each row that Python reads from a layer waits for its turn.
 - Write to the file of the circles only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+- Read the rows of a circle with `circle_rows(layer)`, not with `getFeatures()`. While QGIS writes to the circles file it puts the file in another mode (WAL), and a layer that already had it open then reads nothing, without an error.
 
 Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
 

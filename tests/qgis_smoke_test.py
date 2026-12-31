@@ -895,6 +895,12 @@ def main():
     c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('the Sites layer is found although another one is selected','already planned' in c.status.text(),(c.status.text(),[(x.name(),x.featureCount()) for x in M.own_site_layers()]))
     M.READ.clear(); bad=[(x.name(),x.isValid(),x.featureCount(),x.subsetString(),x.source().split('|')[0],os.path.exists(x.source().split('|')[0]),[f.attributes() for f in x.getFeatures()],x.dataProvider().error().message()) for x in M.circle_layers() if not M.circle_info(x)[1]]
     ok('every circle has a date',not bad,(len(M.circle_layers()),bad))
+    # the circles file goes to WAL mode while a layer has it open: then the layer reads nothing until it is opened again
+    import shutil, sqlite3; one=M.circle_layers()[0]; wal=OUT+'/wal.gpkg'; shutil.copy(one.source().split('|')[0],wal); key=M.CIRCLE_ID.search(one.subsetString())
+    if key:
+        lw=M.circle_layer(wal,key.group(1),'wal'); had=[f['date'] for f in lw.getFeatures()]; other=sqlite3.connect(wal); mode=other.execute('PRAGMA journal_mode=WAL').fetchone()[0]; other.execute('CREATE TABLE other_row(a)'); other.commit()
+        plain=len(list(lw.getFeatures())); ok('a circle is read while its file is written',len(had)==1 and [f['date'] for f in M.circle_rows(lw)]==had,(mode,had,'rows without opening again: %d'%plain)); other.close(); del lw
+    else: ok('a circle is read while its file is written',False,one.source())
     # a circle that can't be read has no date: that must not stop the pages
     circle_was=M.circle_info; M.circle_info=lambda x: (circle_was(x)[0],''); ok('circles without a date',set(sc.planned(cw.page.recs).values())=={''},sc.planned(cw.page.recs)); M.circle_info=circle_was
     # a small screen: the card must not make the window grow

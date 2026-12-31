@@ -8,6 +8,11 @@ Sites, known sources and the background look as in your own project. Circles are
 
 ### Words
 
+<img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words.png#gh-light-mode-only"><img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words-dark.png#gh-dark-mode-only">
+
+<details>
+<summary><b>The same as text</b></summary>
+
 - **Interfered**: a cell with 4 days or more above -105 dBm in the weekly file
 - **Source**: what causes the interference. *Known* sources are in the Sources layer, *likely* ones come from Locate
 - **Territory**: T1 to T5, the areas of the team
@@ -21,6 +26,8 @@ Sites, known sources and the background look as in your own project. Circles are
 - **Tracking**: driving every road inside a circle to find a source
 - **Verification**: checking whether a known source is still there. It needs no circle
 - **DTE**: Drive Test Engineer
+
+</details>
 
 <!-- github only -->
 <br>

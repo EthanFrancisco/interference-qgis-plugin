@@ -155,6 +155,8 @@ The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance th
 <a href="tools.md#gh-light-mode-only"><img alt="Tools" src="images/go-tools.png#gh-light-mode-only"></a><a href="tools.md#gh-dark-mode-only"><img alt="Tools" src="images/go-tools-dark.png#gh-dark-mode-only"></a>
 ```
 
+A picture that jumps to a heading of the same page can't have an ending too. Such a picture has one version that fits both, like the coloured buttons in `troubleshooting.md` (`fix-...` in `pictures.html`). That page has a heading for each group and a fold for each problem, and the answer begins with **Fix:** and what to do. The cards in `words.md` say the same as the text below them, so change both.
+
 The ends are not in GitHub's documentation any more, and work only with paths inside the repository, not with full web addresses. If a page ever shows both versions of a picture, GitHub has stopped supporting them: then keep only one version.
 
 The figures with `moves` in `pictures.html` also become a moving GIF. GitHub stops those for people who turned motion off. Each one begins with the complete picture, so it is also clear when it stands still. Don't put pictures in a table, because GitHub draws lines around every cell. Use tables only for data. The pages end with links to the page before and after them.
@@ -170,7 +172,7 @@ Colleagues can not open this repository, so the plugin has these pages too, exce
 python3 scripts/guide.py          # needs pillow and imagequant, but only for pictures that changed
 ```
 
-It writes `interference_toolkit/guide/`: the text, and still copies of the pictures, 900 points wide with 32 colors. Commit that folder with the page. The tests stop when it was forgotten. The script also stops at a link that leads nowhere, and at Markdown it does not know.
+It writes `interference_toolkit/guide/`: the text, and still copies of the pictures, 900 points wide with 32 colors. Commit that folder with the page. The tests stop when it was forgotten. The rows that open, the numbers and the points are drawn by `ui/rich.py`, for the help too. The script also stops at a link that leads nowhere, and at Markdown it does not know.
 
 Put what is only for GitHub, such as names of code files or a link to the issues, between `<!-- github only -->` and `<!-- end -->`. GitHub does not show these marks, and the plugin leaves out what is between them. Do not begin a line with one when text follows on it, because GitHub then shows the Markdown of that line as it is typed.
 

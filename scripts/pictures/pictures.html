@@ -33,6 +33,7 @@ ol{list-style:none;padding:16px;background:var(--tile);border-radius:12px;displa
 .menu{position:relative}
 small{font-size:12.5px;color:var(--soft)}small.credit{grid-column:1/-1;text-align:right;font-size:11.5px}
 .nav{width:420px;padding:16px;border-radius:14px;background:var(--tile);grid-template-columns:64px 1fr;align-items:center;gap:14px}
+.fix{width:300px;height:64px;padding:0 16px;border-radius:12px;color:#fff;font-size:17px;grid-template-columns:28px 1fr;align-items:center;gap:12px}.fix svg{width:28px;height:28px;fill:none;stroke:#fff;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
 .nav svg{width:64px;height:64px}.nav strong{font-size:20px;display:block;line-height:1.2}.nav span{color:var(--soft)}
 table{border-collapse:collapse;font-size:13px;width:100%}
 td,th{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left;white-space:nowrap;font-weight:400}
@@ -203,6 +204,20 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
 <figure id="go-files" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#6a3fa0"/><path d="M19 12h18l9 9v31H19z" fill="#fff"/><path d="M25 30h15M25 37h15M25 44h9" stroke="#6a3fa0" stroke-width="3"/></svg><div><strong>Files and data</strong><span>What goes in, and what is saved</span></div></figure>
 <figure id="go-problems" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#d84a00"/><path d="M32 15v22M32 45v5" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg><div><strong>Problems and fixes</strong><span>When something does not work</span></div></figure>
 <figure id="go-words" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#00796b"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="5" fill="#fff"/></svg><div><strong>Words and the map</strong><span>What the signs and words mean</span></div></figure>
+<!-- the same words as in words.md -->
+<figure id="words" class="three" style="align-items:start">
+ <div class="tile"><h2><i class="n" style="background:#c62828">&nbsp;</i>Interference</h2><p><b>Interfered</b><br>A cell with 4 days or more above -105 dBm</p><p><b>Impact</b><br>How much worse the Health Index was on those days</p><p><b>Source</b><br>What causes it. Known, or likely from Locate</p><p><b>Territory</b><br>T1 to T5, the areas of the team</p><p><b>BCF Name</b><br>Ties the cells, the site and its circle together</p></div>
+ <div class="tile"><h2><i class="n" style="background:#1565c0">&nbsp;</i>Files</h2><p><b>Weekly file</b><br>One row for each cell, with the levels of seven days</p><p><b>Masterlist</b><br>All cells with place, direction and coverage type</p><p><b>Saved week</b><br>A run that is remembered here, such as 2026WK51</p></div>
+ <div class="tile"><h2><i class="n" style="background:#00796b">&nbsp;</i>Visits</h2><p><b>Planned, Ongoing, Visited</b><br>The visit state of a circle</p><p><b>Missed</b><br>Its day has passed, and it is not marked Visited</p><p><b>Tracking</b><br>Driving every road inside a circle to find a source</p><p><b>Verification</b><br>Checking if a known source is still there. No circle</p><p><b>DTE</b><br>Drive Test Engineer</p></div>
+</figure>
+
+<!-- these look the same in light and dark, because GitHub can not switch a picture that jumps to a heading -->
+<figure id="fix-install" class="fix" style="background:#4a7c23"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><b>Installing</b></figure>
+<figure id="fix-run" class="fix" style="background:#c62828"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg><b>Running the wedges</b></figure>
+<figure id="fix-empty" class="fix" style="background:#1565c0"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h8"/></svg><b>Empty lists</b></figure>
+<figure id="fix-circles" class="fix" style="background:#00796b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.500"/></svg><b>Circles and the schedule</b></figure>
+<figure id="fix-weeks" class="fix" style="background:#6a3fa0"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 11h16M9 3v5M15 3v5"/></svg><b>Saved weeks</b></figure>
+<figure id="fix-slow" class="fix" style="background:#b34700"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><b>It feels slow</b></figure>
 <script>
 const wrong = [];
 // some places are easier to name here than in QGIS

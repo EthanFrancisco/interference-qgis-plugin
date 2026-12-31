@@ -5,7 +5,8 @@ after every change of these pages or their pictures. New pictures need the Pytho
 python3 scripts/guide.py --check only says if that was forgotten.
 
 What is between <!-- github only --> and <!-- end --> on a page stays out of the plugin. The Markdown may have what the
-pages use: headings, paragraphs, lists, tables, folds (<details>), pictures in a light and a dark version, and links.
+pages use: headings, paragraphs, lists, tables, folds (<details>), pictures in a light and a dark version, links, and
+rows of picture buttons that lead to a heading of the page.
 Anything else stops the script.
 """
 import hashlib
@@ -81,7 +82,8 @@ def table(lines, page):
 
 
 def parse(lines, page):
-    """Blocks: ["h", level, text, name] ["p", html] ["list", numbered, lines] ["table", rows] ["img", name, what it shows] ["fold", title, blocks]"""
+    """Blocks: ["h", level, text, name] ["p", html] ["list", numbered, lines] ["table", rows] ["img", name, what it shows] ["fold", title, blocks]
+    ["buttons", [[heading, text, picture without a dark version]]]"""
     out, i = [], 0
     while i < len(lines):
         line = lines[i].strip()
@@ -95,6 +97,17 @@ def parse(lines, page):
                 i += 1
             title = re.fullmatch(r"<summary>(.+)</summary>", lines[begin].strip())
             out.append(["fold", re.sub(r"</?b>", "", title[1]), parse(lines[begin + 1:i - 1], page)])
+        elif line == '<p align="center">':
+            end = lines.index("</p>", i)
+            row = [re.fullmatch(r'<a href="#([\w-]+)"><img alt="([^"]*)" src="images/([\w-]+)\.(png)" width="\d+%"></a>', x.strip())
+                   for x in lines[i:end]]
+            if None in row:
+                raise SystemExit("%s.md: the guide only knows rows of picture buttons that lead to a heading of the page" % page)
+            for m in row:
+                links.append((page, page, m[1]))
+                pictures[m[3]] = "%s.%s" % (m[3], m[4])
+            out.append(["buttons", [[m[1], html.unescape(m[2]), m[3]] for m in row]])
+            i = end + 1
         elif line.startswith("#"):
             marks, title = line.split(" ", 1)
             out.append(["h", len(marks), inline(title, page), slug(title)])

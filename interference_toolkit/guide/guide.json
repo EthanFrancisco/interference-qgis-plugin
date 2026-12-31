@@ -860,19 +860,60 @@ false,
 ],
 [
 "p",
-"<p>Open the group that fits, then click the message or what you see.</p>"
+"<p>Choose what it is about, then click what you see.</p>"
+],
+[
+"buttons",
+[
+[
+"installing",
+"Installing",
+"fix-install"
+],
+[
+"running-the-wedges",
+"Running the wedges",
+"fix-run"
+],
+[
+"empty-lists",
+"Empty lists",
+"fix-empty"
+],
+[
+"circles-and-the-schedule",
+"Circles and the schedule",
+"fix-circles"
+],
+[
+"saved-weeks",
+"Saved weeks",
+"fix-weeks"
+],
+[
+"it-feels-slow",
+"It feels slow",
+"fix-slow"
+]
+]
+],
+[
+"h",
+3,
+"Installing",
+"installing"
 ],
 [
 "fold",
-"Installing",
-[
-[
-"fold",
-"<i>Old copies still on</i>",
+"“Old copies still on”",
 [
 [
 "p",
-"<p>Click <b>Turn them off</b>. The separate plugins and the toolkit use the same shortcuts</p>"
+"<p><b>Fix:</b> click <b>Turn them off</b>.</p>"
+],
+[
+"p",
+"<p>The old separate plugins use the same shortcuts as the toolkit.</p>"
 ]
 ]
 ],
@@ -882,17 +923,25 @@ false,
 [
 [
 "p",
-"<p>Install the ZIP as it is, not unpacked. Your QGIS must be 3.22 or later</p>"
+"<p><b>Fix:</b> install the ZIP as it is, not unpacked.</p>"
+],
+[
+"p",
+"<p>QGIS must be version 3.22 or later.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>Could not start: ...</i>",
+"“Could not start”",
 [
 [
 "p",
-"<p>Restart QGIS. If it stays, look under <b>View > Panels > Log Messages > Interference Toolkit</b> and report it</p>"
+"<p><b>Fix:</b> restart QGIS.</p>"
+],
+[
+"p",
+"<p>If the message stays, open <b>View > Panels > Log Messages > Interference Toolkit</b> and <a href=\"page:troubleshooting#report-a-problem\">report it</a>.</p>"
 ]
 ]
 ],
@@ -902,123 +951,129 @@ false,
 [
 [
 "p",
-"<p>Press <b>Ctrl+Alt+D</b></p>"
-]
-]
+"<p><b>Fix:</b> press <b>Ctrl+Alt+D</b>.</p>"
 ]
 ]
 ],
 [
-"fold",
+"h",
+3,
 "Running the wedges",
-[
+"running-the-wedges"
+],
 [
 "fold",
-"<i>... is damaged or was not copied completely</i>",
+"“The two files are swapped”",
 [
 [
 "p",
-"<p>Copy or download the file again. Or open it in Excel and save it again</p>"
+"<p><b>Fix:</b> choose the weekly file under <b>Weekly</b> and the masterlist under <b>Masterlist</b>.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... is in the old Excel format (.xls)</i>, or <i>... is an Excel Binary Workbook (.xlsb)</i>",
+"“No sheet has the columns” or “has no column”",
 [
 [
 "p",
-"<p>Open it in Excel and use <b>Save As</b> with the type Excel Workbook (<code>.xlsx</code>)</p>"
+"<p><b>Fix:</b> check that it is the right file, and that no column was renamed.</p>"
+],
+[
+"p",
+"<p>The message lists what it found. Compare it with <a href=\"page:files#files-you-need\">Files and data</a>.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... is protected with a password or a label</i>",
+"“is in use or locked”",
 [
 [
 "p",
-"<p>Open it in Excel and save a copy without the protection. If your company does not allow that, ask who made the file</p>"
+"<p><b>Fix:</b> close the file in Excel and run again.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>No sheet of ... has the columns ...</i>",
+"“is damaged or was not copied completely”",
 [
 [
 "p",
-"<p>It is the wrong file, or a column was renamed. The message lists the sheets it found. Compare the columns with <a href=\"page:files#files-you-need\">Files and data</a></p>"
+"<p><b>Fix:</b> copy or download the file again. Or open it in Excel and save it again.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... has formulas without results</i>",
+"“is in the old Excel format” or “is an Excel Binary Workbook”",
 [
 [
 "p",
-"<p>Open the file in Excel, save it and try again</p>"
+"<p><b>Fix:</b> open it in Excel and use <b>Save As</b> with the type Excel Workbook (<code>.xlsx</code>).</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>The two files are swapped</i>",
+"“is protected with a password or a label”",
 [
 [
 "p",
-"<p>Choose the weekly file under <b>Weekly</b> and the masterlist under <b>Masterlist</b></p>"
+"<p><b>Fix:</b> open it in Excel and save a copy without the protection.</p>"
+],
+[
+"p",
+"<p>If your company does not allow that, ask who made the file.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... has no column ...</i>",
+"“has formulas without results”",
 [
 [
 "p",
-"<p>It is the wrong file, or the column was renamed. The message lists the columns it found. Compare them with <a href=\"page:files#files-you-need\">Files and data</a></p>"
+"<p><b>Fix:</b> open the file in Excel, save it and run again.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... is in use or locked</i>",
+"“No files can be saved”",
 [
 [
 "p",
-"<p>Close the file in Excel and run again</p>"
+"<p><b>Fix:</b> choose another output folder.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>No files can be saved in ...</i>",
+"“Done: no wedges”",
 [
 [
 "p",
-"<p>Choose another output folder</p>"
+"<p><b>Fix:</b> check the latitude, longitude and azimuth in the masterlist.</p>"
+],
+[
+"p",
+"<p>They are empty, swapped or in meters.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>Done: no wedges ...</i>",
+"Many cells are unmatched",
 [
 [
 "p",
-"<p>Latitude and longitude in the masterlist are empty, swapped or in meters, or the azimuth is missing</p>"
-]
-]
+"<p><b>Fix:</b> use a recent masterlist.</p>"
 ],
 [
-"fold",
-"Many cells are <i>unmatched</i>",
-[
-[
 "p",
-"<p>Their names are not in the masterlist. Check that the masterlist is a recent one. The <b>Unmatched</b> tab lists them</p>"
+"<p>The names of these cells are not in it. The <b>Unmatched</b> tab lists them.</p>"
 ]
 ]
 ],
@@ -1028,113 +1083,41 @@ false,
 [
 [
 "p",
-"<p>The map does not move after a run. Use <b>More > Zoom to wedges</b></p>"
+"<p><b>Fix:</b> choose <b>More > Zoom to wedges</b>.</p>"
+],
+[
+"p",
+"<p>The map does not move after a run.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>This computer has not enough free memory</i>",
+"“This computer has not enough free memory”",
 [
 [
 "p",
-"<p>Close other programs and run again</p>"
-]
-]
+"<p><b>Fix:</b> close other programs and run again.</p>"
 ]
 ]
 ],
 [
-"fold",
+"h",
+3,
 "Empty lists",
-[
+"empty-lists"
+],
 [
 "fold",
 "Sites are missing on Wedges, Locate or Weeks",
 [
 [
 "p",
-"<p>Look at the territory, province and town above the pages. <b>All</b> shows everything</p>"
-]
-]
+"<p><b>Fix:</b> press <b>All</b> above the pages.</p>"
 ],
 [
-"fold",
-"The province list is empty",
-[
-[
 "p",
-"<p>Run the wedges once. If it stays empty, the files have no <code>TERR.PROV.TOWN</code></p>"
-]
-]
-],
-[
-"fold",
-"Locate finds no likely source",
-[
-[
-"p",
-"<p>This is often right: the cells do not point to one place. The text on the page says why</p>"
-]
-]
-],
-[
-"fold",
-"Locate says that no daily dBm levels were found",
-[
-[
-"p",
-"<p>The file has only the number of days. The search still works, but finds fewer sources</p>"
-]
-]
-],
-[
-"fold",
-"Weeks has nothing to compare",
-[
-[
-"p",
-"<p>Only one week is saved. Use <b>Add older weeks...</b></p>"
-]
-]
-],
-[
-"fold",
-"An older week is left out",
-[
-[
-"p",
-"<p>Its headers have no dates, so its week is not known</p>"
-]
-]
-],
-[
-"fold",
-"<i>another sheet has more cells of ...</i>",
-[
-[
-"p",
-"<p>The workbook has the same week on two sheets. The fuller one was read, so there is nothing to do</p>"
-]
-]
-],
-[
-"fold",
-"There is no <i>Impact</i> column",
-[
-[
-"p",
-"<p>The weekly file has no Health Index for the same days</p>"
-]
-]
-],
-[
-"fold",
-"Proof of fix is empty",
-[
-[
-"p",
-"<p>No circle is marked <b>Visited</b> yet, or no later week is saved</p>"
+"<p>The lists follow the territory, province and town that you chose.</p>"
 ]
 ]
 ],
@@ -1144,43 +1127,133 @@ false,
 [
 [
 "p",
-"<p>Only outdoor cells count, for now</p>"
-]
-]
+"<p>Nothing to fix. Only outdoor cells count, for now.</p>"
 ]
 ]
 ],
 [
 "fold",
+"The province list is empty",
+[
+[
+"p",
+"<p><b>Fix:</b> run the wedges once.</p>"
+],
+[
+"p",
+"<p>If it stays empty, the files have no <code>TERR.PROV.TOWN</code>.</p>"
+]
+]
+],
+[
+"fold",
+"Locate finds no likely source",
+[
+[
+"p",
+"<p>This is often right: the cells do not point to one place. The text on the page says why.</p>"
+]
+]
+],
+[
+"fold",
+"Locate finds no daily dBm levels",
+[
+[
+"p",
+"<p><b>Fix:</b> use a weekly file with a column for each day.</p>"
+],
+[
+"p",
+"<p>With only the number of days, the search works but finds fewer sources.</p>"
+]
+]
+],
+[
+"fold",
+"Weeks has nothing to compare",
+[
+[
+"p",
+"<p><b>Fix:</b> press <b>Add older weeks...</b>.</p>"
+],
+[
+"p",
+"<p>Only one week is saved.</p>"
+]
+]
+],
+[
+"fold",
+"An older week is left out",
+[
+[
+"p",
+"<p>The headers of that file have no dates, so its week is not known.</p>"
+],
+[
+"p",
+"<p>“Another sheet has more cells” means that the workbook has the same week twice. The fuller sheet was read, so there is nothing to fix.</p>"
+]
+]
+],
+[
+"fold",
+"There is no Impact column",
+[
+[
+"p",
+"<p>The weekly file has no Health Index for the same days.</p>"
+]
+]
+],
+[
+"fold",
+"Proof of fix is empty",
+[
+[
+"p",
+"<p><b>Fix:</b> mark the circle as <b>Visited</b>, and run the file of a later week.</p>"
+]
+]
+],
+[
+"h",
+3,
 "Circles and the schedule",
-[
+"circles-and-the-schedule"
+],
 [
 "fold",
-"<i>Save your QGIS project first</i>",
+"A circle was deleted by mistake",
 [
 [
 "p",
-"<p>Save the project, then add the circle again</p>"
+"<p><b>Fix:</b> choose <b>Sites > Schedule > Edit > Bring back circles...</b>.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>This site has no name in the SITE NAME column</i>",
+"“Save your QGIS project first”",
 [
 [
 "p",
-"<p>Fill that column in the Sites layer, or choose the right layer under <b>Setup</b></p>"
+"<p><b>Fix:</b> save the project, then add the circle again.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>... has no usable latitude and longitude</i>",
+"“This site has no name” or “no usable latitude and longitude”",
 [
 [
 "p",
-"<p>Correct the place of that site in the Sites layer</p>"
+"<p><b>Fix:</b> correct that site in the Sites layer.</p>"
+],
+[
+"p",
+"<p>Or choose the right layer under <b>Setup</b>.</p>"
 ]
 ]
 ],
@@ -1190,17 +1263,7 @@ false,
 [
 [
 "p",
-"<p>It has a circle already. Adding it moves that circle to the new date</p>"
-]
-]
-],
-[
-"fold",
-"A button says that circles differ from the safety copy",
-[
-[
-"p",
-"<p>QGIS stopped before the project was saved. Click it and tick what to bring back</p>"
+"<p>It has a circle already. Adding it moves that circle to the new date.</p>"
 ]
 ]
 ],
@@ -1210,17 +1273,25 @@ false,
 [
 [
 "p",
-"<p>A day takes 5 sites at most. Take the next day that the plugin offers, or move a site to another day</p>"
+"<p><b>Fix:</b> take the next day that the plugin offers, or move a site to another day.</p>"
+],
+[
+"p",
+"<p>A day takes 5 sites at most.</p>"
 ]
 ]
 ],
 [
 "fold",
-"A circle was deleted by mistake",
+"Circles differ from the safety copy",
 [
 [
 "p",
-"<p><b>Sites > Schedule > Edit > Bring back circles...</b></p>"
+"<p><b>Fix:</b> click that button and tick what to bring back.</p>"
+],
+[
+"p",
+"<p>QGIS stopped before the project was saved.</p>"
 ]
 ]
 ],
@@ -1230,7 +1301,7 @@ false,
 [
 [
 "p",
-"<p>Either answer is fine. Then use <b>Edit > Bring back circles...</b></p>"
+"<p><b>Fix:</b> give either answer, then choose <b>Edit > Bring back circles...</b>.</p>"
 ]
 ]
 ],
@@ -1240,7 +1311,7 @@ false,
 [
 [
 "p",
-"<p>The roads are not there. Install the ZIP with roads, or choose the road file with <b>Route > Add roads...</b></p>"
+"<p><b>Fix:</b> install the ZIP <b>with roads</b>, or choose the road file with <b>Route > Add roads...</b>.</p>"
 ]
 ]
 ],
@@ -1250,50 +1321,81 @@ false,
 [
 [
 "p",
-"<p>It takes 11 places on a computer and 5 in the browser of a phone</p>"
-]
-]
+"<p>Google Maps takes 11 places on a computer, and 5 in the browser of a phone.</p>"
 ]
 ]
 ],
 [
-"fold",
+"h",
+3,
 "Saved weeks",
-[
+"saved-weeks"
+],
 [
 "fold",
 "A week was run with the wrong file",
 [
 [
 "p",
-"<p>On <b>Weeks</b>, move the slider to it and click <b>Remove...</b></p>"
+"<p><b>Fix:</b> on <b>Weeks</b>, move the slider to that week and press <b>Remove...</b>.</p>"
 ]
 ]
 ],
 [
 "fold",
-"<i>The saved weeks were damaged, so a new file was begun</i>",
+"“The saved weeks were damaged”",
 [
 [
 "p",
-"<p>Read the weekly files again with <b>Add older weeks...</b>. The damaged file is kept beside the new one</p>"
+"<p><b>Fix:</b> read the weekly files again with <b>Add older weeks...</b>.</p>"
+],
+[
+"p",
+"<p>The damaged file is kept beside the new one.</p>"
 ]
 ]
+],
+[
+"h",
+3,
+"It feels slow",
+"it-feels-slow"
+],
+[
+"fold",
+"Right after a run",
+[
+[
+"p",
+"<p><b>Fix:</b> wait until the bar in the side panel is done.</p>"
+],
+[
+"p",
+"<p>The plugin still reads the file and searches for sources.</p>"
 ]
 ]
 ],
 [
 "fold",
-"It feels slow",
+"Moving the map",
 [
 [
-"list",
-false,
+"p",
+"<p><b>Fix:</b> remove the wedge layers of old weeks from the project.</p>"
+],
 [
-"Wait until the bar in the side panel is done. Reading a weekly file and searching for sources go on in the background.",
-"Turn off <b>Plugins > Interference Toolkit > Animations</b>.",
-"Remove wedge layers of old weeks from the project. They stay in the output folder."
+"p",
+"<p>The files stay in the output folder.</p>"
 ]
+]
+],
+[
+"fold",
+"Opening pages and lists",
+[
+[
+"p",
+"<p><b>Fix:</b> turn off <b>Plugins > Interference Toolkit > Animations</b>.</p>"
 ]
 ]
 ],
@@ -1348,6 +1450,15 @@ true,
 "words"
 ],
 [
+"img",
+"words",
+"The words as cards, in three groups: interference, files and visits. The same words are below as text"
+],
+[
+"fold",
+"The same as text",
+[
+[
 "list",
 false,
 [
@@ -1368,6 +1479,8 @@ false,
 ]
 ]
 ]
+]
+]
 ],
 "pictures":{
 "board":"5e48d35786c3",
@@ -1378,6 +1491,12 @@ false,
 "drive-dark":"edc8c9d5c995",
 "files":"2d44651714c1",
 "files-dark":"befef09e17a3",
+"fix-circles":"623d5a2fe5b0",
+"fix-empty":"74444ee7fecc",
+"fix-install":"a6a5f8843486",
+"fix-run":"8999727fe1b1",
+"fix-slow":"ff18c3ed4e78",
+"fix-weeks":"d8cc585ec0c6",
 "help":"b2c5955c7ce4",
 "help-dark":"7396dd9cb961",
 "install":"334023ee363e",
@@ -1409,6 +1528,8 @@ false,
 "weeks":"cc47759cb95c",
 "weeks-dark":"0cb355919a12",
 "window":"84e57857fdc7",
-"window-dark":"0c2f903b8fd5"
+"window-dark":"0c2f903b8fd5",
+"words":"6a3d4a57d7b9",
+"words-dark":"93c519144821"
 }
 }

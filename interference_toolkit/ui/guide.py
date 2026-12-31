@@ -62,7 +62,7 @@ class Guide:
                 self.folds += 1
                 number = "fold%d" % self.folds
                 self.collect(page, block[2], titles + [plain(block[1])], number, folds + [number])
-            else:
+            elif block[0] != "buttons":
                 words.append(plain(" ".join(block[2]) if block[0] == "list" else block[-1]))
 
     def find(self, text):
@@ -260,6 +260,11 @@ class GuideWindow(QWidget):
                 out.append(self.picture(block[1], block[2], wide))
             elif kind == "list":
                 out.append(rich.rows(block[2], block[1]))
+            elif kind == "buttons":
+                each = (wide - 20) // 3
+                cells = ['<td><a href="page:%s#%s">%s</a></td>' % (self.page, to, self.picture(name, says, each, True)) for to, says, name in block[1]]
+                out.append('<table cellspacing="0" cellpadding="3">%s</table>' % "".join(
+                    "<tr>%s</tr>" % "".join(cells[i:i + 3]) for i in range(0, len(cells), 3)))
             elif kind == "table":
                 out.append('<table border="1" cellspacing="0" cellpadding="6" style="border-collapse: collapse; border-color: %s">%s</table>' % (
                     rich.colors(self.dark)["line"], block[1]))
@@ -267,12 +272,12 @@ class GuideWindow(QWidget):
                 out.append(block[1])
         return "".join(out)
 
-    def picture(self, name, says, wide):
+    def picture(self, name, says, wide, alone=False):
         """The picture that fits the theme, made smaller by Qt's good way: the text shows it exactly as it is."""
         image = self.pictures.get((name, self.wide, self.dark))
         ratio = self.devicePixelRatioF()
         if image is None:
-            image = QImage(os.path.join(FOLDER, name + ("-dark.png" if self.dark else ".png")))
+            image = QImage(os.path.join(FOLDER, name + ("-dark.png" if self.dark and not alone else ".png")))
             if image.isNull():
                 return "<p>%s</p>" % html.escape(says)
             if image.width() > wide * ratio:
@@ -280,7 +285,8 @@ class GuideWindow(QWidget):
             self.pictures[name, self.wide, self.dark] = image
         width = min(wide, image.width())
         self.text.document().addResource(2, QUrl("guide:" + name), image)      # 2 = a picture
-        return '<p><img src="guide:%s" width="%d" height="%d"></p>' % (name, width, round(image.height() * width / image.width()))
+        text = '<img src="guide:%s" width="%d" height="%d">' % (name, width, round(image.height() * width / image.width()))
+        return text if alone else "<p>%s</p>" % text
 
     def searched(self, *args):
         words = self.search.text().strip()

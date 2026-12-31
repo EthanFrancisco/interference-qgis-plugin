@@ -18,6 +18,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
     const moving = {};
     for (const f of await page.$$('figure')) {
       const id = await f.getAttribute('id'), kind = await f.getAttribute('moves');
+      if (id.startsWith('fix-') && theme === 'dark') continue;          // one for both
       if (!kind) { await f.screenshot({ path: path.join(out, id + end + '.png'), omitBackground: true }); continue }
       const count = await f.evaluate((e, kind) => { const [n, draw] = moves[kind](e); e.draw = draw; return n }, kind);
       moving[id] = [];

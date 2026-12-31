@@ -108,7 +108,7 @@ class Text(QTextBrowser):
         block = self.cursorForPosition(pos).block()
         area = self.document().documentLayout().blockBoundingRect(block)
         y = pos.y() + self.verticalScrollBar().value()
-        if not area.top() - 6 <= y <= area.bottom() + 6:
+        if not area.top() - 9 <= y <= area.bottom() + 9:
             return ""
         links = []
         it = block.begin()

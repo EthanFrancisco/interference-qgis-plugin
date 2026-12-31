@@ -663,7 +663,7 @@ def full_guide(T):
         w.fill()
         text, source = w.text.toPlainText(), w.text.toHtml()
         pictures = set(re.findall(r'src="(guide:[^"]+)"', source))
-        ok("guide " + page, title in text and "\u25b8" not in text and not re.search(r"\*\*|\]\(|<!--|&\w+;", text), text[:80])
+        ok("guide " + page, title in text and "sign:closed" not in source and not re.search(r"\*\*|\]\(|<!--|&\w+;", text), text[:80])
         ok("pictures of " + page, pictures and all(w.text.document().resource(QTextDocument.ResourceType.ImageResource, QUrl(p)) is not None for p in pictures), pictures)
         for to in sorted(set(re.findall(r'href="(page:[^"]+)"', source))):
             w.go(page)
@@ -681,6 +681,22 @@ def full_guide(T):
     ok("a fold opens", "CellName_NORFS" in w.text.toPlainText())
     w.link(QUrl("fold:fold1"))
     ok("and closes", "CellName_NORFS" not in w.text.toPlainText())
+    from qgis.PyQt.QtTest import QTest
+    for text, name in ((w.text, "guide"), (h.text, "help")):
+        if name == "help":
+            h.open("trouble")
+        text.verticalScrollBar().setValue(0)
+        text.scrollToAnchor("fold1" if name == "guide" else "q0")
+        pump(.3)
+        before = len(text.toPlainText())
+        spot = next(QPoint(text.viewport().width() // 2, y) for y in range(4, text.viewport().height(), 3)
+                    if text.fold_at(QPoint(text.viewport().width() // 2, y)) and not text.anchorAt(QPoint(text.viewport().width() // 2, y)))
+        QTest.mouseClick(text.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, spot)
+        pump(.1)
+        ok("a click beside the words opens a row of the " + name, len(text.toPlainText()) > before + 20)
+        shot(text, "row_" + name)
+    from qgis.utils import pluginMetadata
+    ok("one author everywhere", pluginMetadata("interference_toolkit", "author") == H.AUTHOR == "ethan and Claude")
     w.search.setText("password")
     ok("the guide finds a word in a closed fold", "protected" in w.text.toPlainText(), w.text.toPlainText()[:200])
     link = re.search(r'href="(page:[^"]+)"', w.text.toHtml())[1]

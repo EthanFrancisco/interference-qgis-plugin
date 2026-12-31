@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.14.0 (2026-12-31)
+
+### Added
+- **Excel files in Wedges.** The weekly file and the masterlist can be Excel workbooks (`.xlsx` or `.xlsm`), so nobody has to save them as CSV first. CSV files work as before, and the two kinds can be mixed. There is nothing extra to install.
+- **The right sheet is found by its columns**, whatever its name or place, also when the weekly file and the masterlist are in one workbook. Only when more than one sheet fits does a question come, at the start of the run, with the newest week suggested. The answer is remembered for that file, until the file is chosen again. The step in the diagram names the sheet that was read.
+- *Add older weeks* on the **Weeks** page reads workbooks too. A workbook with a week on each sheet adds all of them.
+- Clear messages for a workbook that is damaged, protected with a password, saved as `.xls` or `.xlsb`, without a fitting sheet, or with formulas that were never calculated.
+
+### Notes
+- Reading a workbook takes longer than a CSV, because it has to be unpacked. At about 225,000 weekly rows and 390,000 masterlist rows it took 11 and 8 seconds on the test computer, and the window kept moving. A CSV of the same weekly file took 3.5 seconds. A whole run in QGIS took 39 seconds.
+
 ## 1.13.1 (2026-12-31)
 
 The version to share. Every button, menu and page was tested with good, odd and broken files, with tens of thousands of random clicks, over 13 made-up weeks of use, and with QGIS closed or killed in the middle of work.

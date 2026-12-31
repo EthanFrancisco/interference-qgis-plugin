@@ -333,7 +333,7 @@ def ready_test(T,cw,wm,P):
         return OUT+'/'+name
     def run(weekly,master=OUT+'/master.csv'):
         w.c_weekly.set_path(weekly); w.c_master.set_path(master); w.res=None; w.build(); return w.status.text()
-    for name,file,want in (('Excel workbook',put('book.csv',b'PK\x03\x04'+bytes(900)),'Excel workbook'),('empty file',put('empty.csv',''),'empty'),
+    for name,file,want in (('Excel workbook',put('book.csv',b'PK\x03\x04'+bytes(900)),'damaged'),('empty file',put('empty.csv',''),'empty'),
                            ('renamed column',put('renamed.csv',good.replace('CellName_NORFS','My cells')),"no column 'CellName_NORFS'"),('any text',put('text.csv','hello'),'no column')):
         t=run(file); ok('clear message: '+name,want in t and w.res is None and not w.busy,t[:200])
     t=run(OUT+'/master.csv',OUT+'/weekly.csv'); ok('clear message: swapped files','swapped' in t,t[:200]); ok('a long message keeps the window size',w.minimumSizeHint().width()<=1240,w.minimumSizeHint().width())

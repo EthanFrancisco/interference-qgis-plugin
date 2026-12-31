@@ -130,7 +130,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ## Cells Interfered Wedge (Ctrl+Alt+W)
 
-1. Choose the **Weekly** CSV, the **Masterlist** CSV and an **Output** folder.
+1. Choose the **Weekly** file, the **Masterlist** and an **Output** folder. Both files can be Excel workbooks (`.xlsx`, `.xlsm`) or CSV files. Of a workbook, the sheet with the needed columns is read. When more than one sheet fits, you are asked which one. Choose the file again to be asked again.
 2. Set **Min days interfered** (4 by default) and press **Run**.
 3. The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: **More > Zoom to wedges** shows them all.
 

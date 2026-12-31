@@ -6,7 +6,7 @@ One QGIS plugin with the interference team's tools. QGIS 3.22 or later, or QGIS 
 |---|---|---|
 | Site Circles | Circles around sites, sources inside them, weekly drive-test schedule | Ctrl+Alt+D |
 | Search Group | Search inside one layer group, by one term or a list | Ctrl+Alt+F |
-| Cells Interfered Wedge | Wedges from the weekly assessment and masterlist CSVs | Ctrl+Alt+W |
+| Cells Interfered Wedge | Wedges from the weekly assessment and masterlist (Excel or CSV) | Ctrl+Alt+W |
 
 The tools share one side panel. They are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
 

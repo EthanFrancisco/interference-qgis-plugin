@@ -208,7 +208,7 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
             facts, columns = known
             t = Table(facts["headers"], [])
             t.skipped, t.sheet, t.above = facts["skipped"], sheet, facts["above"]
-            rows = Rows(facts["names"], t.rows, lambda: looked_at(t))
+            rows = Rows(facts["names"], t.rows, (lambda: looked_at(t)) if want else None)
             try:
                 for part in columns:
                     for values in zip(*part):
@@ -228,7 +228,7 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
         t.above = head[at - 1][1] if at and head[at - 1][0] == line - 1 else []
         columns = {t.col(k) for k in keep} if keep is not None else set(headers)
         names = {i: h for i, h in enumerate(headers) if h in columns}
-        rows, order = Rows(names.values(), out, lambda: looked_at(t)), list(names.values())
+        rows, order = Rows(names.values(), out, (lambda: looked_at(t)) if want else None), list(names.values())
         for row, empties in book.rows(sheet, line, names, tick):
             if empties:
                 blank.update(empties)
@@ -248,6 +248,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
     kept = a file that remembers the rows of the last workbook, for the next time.
     skip = lines to discard before the header (None = find the header automatically).
     If the header is not where `skip` says, the header is searched for instead.
+    With `wanted`, the columns that no tool looks at are packed: an empty value there is "", not None (see rows.py).
     keep = names of the only columns to remember. A masterlist can have 60 columns, which would take gigabytes."""
     if is_workbook(path):
         return _read_sheet(path, wanted, tick, keep, sheet, kept)
@@ -275,7 +276,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
             kept = {t.col(k) for k in keep}
             places = [i for i, h in enumerate(headers) if h in kept]
         t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups
-        rows = Rows([headers[i] for i in places], out, lambda: looked_at(t))
+        rows = Rows([headers[i] for i in places], out, (lambda: looked_at(t)) if want else None)
         try:
             for n, r in enumerate(in_turns(reader)):
                 if tick is not None and n % 1500 == 0:

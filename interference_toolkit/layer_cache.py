@@ -121,7 +121,8 @@ class LayerCache:
             entry = self.entries[layer.id()] = Entry(layer)
         files = entry.file_state()
         stamp = (entry.version, layer.source(), layer.subsetString(), layer.featureCount(), files)
-        old = files[0] is None and time.monotonic() - entry.read > MAX_AGE
+        old = (files[0] is None and time.monotonic() - entry.read > MAX_AGE
+               and not layer.customProperty("toolkit_sites"))      # that one only changes with the saved weeks
         if stamp != entry.stamp or old:
             if files[0] is not None and not layer.isEditable():
                 place = files, stamp[1:3]     # the same file with a filter it had before: that was read already

@@ -35,7 +35,7 @@
 
 ## To decide
 
-- **Daily limits and priority levels.** Site Circles uses at most 5 sites a day (always, confirmed 2026-12-31) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
+- **Daily limits and priority levels.** Site Circles uses at most 5 trackings or about 7 verifications a day, or a balanced mix (ethan, 2026-12-31) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
 
 ## To check
 
@@ -123,8 +123,19 @@ ethan said this is the last list for now, because the plugin will soon be shared
 
 Left for later, most useful first:
 
-1. Verification (only the source) and Tracking (with the circle) as two activities. Waits for a pick, and for the Scope Tracker in 2027.
-2. Which logged sources went quiet, to verify first. Waits for a pick.
-3. See the circles of colleagues through a shared folder. Waits for an answer whether two people ever go to the same place.
-4. After *Save as* in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Known, use another folder for a copy.
-5. Tidying of the code: issue 37.
+1. See the circles of colleagues through a shared folder. Waits for an answer whether two people ever go to the same place.
+2. After *Save as* in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Known, use another folder for a copy.
+3. Tidying of the code: issue 37.
+
+## Sixth round (2026-12-31), before sharing
+
+| Idea | State |
+|---|---|
+| The plan of a day as text for the DTE | Done, in 1.16.0 |
+| Plan without a Sites layer, only as a fallback | Done, in 1.16.0 |
+| Days off and holidays in *Plan my week* | Done, in 1.16.0 |
+| Swap in a newer Appsheet, masterlist or weekly file. The team gets the Appsheet as CSV | Done, in 1.16.0 |
+| Verification and Tracking on the same day. A full day is 5 trackings or about 7 verifications, a mix has to be balanced | Done, in 1.16.0 |
+| Say when there is a newer version | Prepared in `ui/updates.py` and switched off. It needs a page that ethan has not agreed to yet |
+| Which sources to verify first | Dropped: the seniors and team leads decide that |
+| The result of a visit, found or nothing found | Not picked |

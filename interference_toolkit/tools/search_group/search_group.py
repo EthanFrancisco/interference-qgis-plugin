@@ -811,6 +811,10 @@ class SearchGroupPage(QWidget):
             circle = menu.addAction("Add circle for this site")
             inside = menu.addAction("Select inside its circle")
             inside.setEnabled(sites.has_circle(feature))
+        verify = None
+        if sites is not None and circle is None and sites.is_source(layer):
+            menu.addSeparator()
+            verify = menu.addAction("Verify this source")
 
         chosen = menu.exec(self.results.viewport().mapToGlobal(pos))
         if chosen is None:
@@ -819,6 +823,8 @@ class SearchGroupPage(QWidget):
             sites.add_circle(layer, feature)
         elif chosen == inside:
             sites.select_inside(layer, feature)
+        elif chosen == verify:
+            sites.verify(layer, feature)
         elif chosen == zoom:
             self.go_to(item)
         elif chosen == copy_value:

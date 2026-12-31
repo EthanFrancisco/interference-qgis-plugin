@@ -302,7 +302,7 @@ class WedgeWindow(QWidget):
         self.busy, self.cancel_flag = False, False
         self.territory, self.fits, self.filled = None, lambda area: True, ()   # the choice above the pages, set by the toolkit
         self.keep_in = None                   # the folder of the saved weeks, set by the toolkit
-        self.on_done = self.on_panel = self.on_help = lambda *args: None      # set by the toolkit
+        self.on_done = self.on_panel = self.on_help = self.on_sources = lambda *args: None      # set by the toolkit
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 10, 14, 12)
@@ -327,6 +327,7 @@ class WedgeWindow(QWidget):
         # inputs: small chips tucked into the header row
         self.c_weekly = Chip("Weekly", "file")
         self.c_master = Chip("Masterlist", "file")
+        self.c_sources = Chip("Appsheet", "file")
         self.c_out = Chip("Output", "folder")
         self.c_weekly.key, self.c_master.key = "weekly", "master"
         self.c_weekly.set_path(str(self.qs.value(SETTINGS_SCOPE + "weekly", "")))
@@ -334,7 +335,10 @@ class WedgeWindow(QWidget):
         self.c_out.set_path(str(self.qs.value(SETTINGS_SCOPE + "outdir", "")))
         self.c_weekly.changed = self._weekly_changed
         self.c_master.changed = self._file_chosen
-        for c in (self.c_weekly, self.c_master, self.c_out):
+        self.c_sources.pick = lambda: self.on_sources()
+        self.c_sources.clicked.disconnect()
+        self.c_sources.clicked.connect(lambda checked=False: self.c_sources.pick())
+        for c in (self.c_weekly, self.c_master, self.c_sources, self.c_out):
             c.setMaximumWidth(250)
             top.addWidget(c, 5)
         root.addLayout(top)
@@ -633,7 +637,7 @@ class WedgeWindow(QWidget):
         self.btn_run.setStyle(self.btn_run.style())
         self.setStyleSheet(make_style(self.dark) + arrow_style())
         self.btn_run.setEnabled(True)         # a replay turns it off
-        for w in (self.c_weekly, self.c_master, self.c_out, self.min_days, self.pace, self.btn_replay):
+        for w in (self.c_weekly, self.c_master, self.c_sources, self.c_out, self.min_days, self.pace, self.btn_replay):
             w.setEnabled(not on)
 
     def build(self):

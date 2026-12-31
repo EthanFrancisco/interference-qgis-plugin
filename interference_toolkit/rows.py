@@ -30,7 +30,7 @@ def row_type(names, often=None):
             i = behind(name)
             if i is None:
                 return default
-            return split(self[last])[i] or default
+            return split(self[last])[i]
 
         @classmethod
         def of(cls, values):

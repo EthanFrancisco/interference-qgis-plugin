@@ -18,11 +18,13 @@ Press **Ctrl+Alt+W**, choose the new weekly file and press **Run**. The rest is 
 
 ### 4 Plan the days
 
-Press **Ctrl+Alt+B**. A day takes 5 sites at most. When it is full, the plugin offers the next working day with room.
+Press **Ctrl+Alt+B**. A full day is 5 trackings or 7 verifications, or a mix. When it is full, the plugin offers the next working day with room. **Days off** keeps holidays and leave empty.
 
 <img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board.gif#gh-light-mode-only"><img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board-dark.gif#gh-dark-mode-only">
 
 ### 5 Drive
+
+Select the day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in the group chat: it has every stop, why, and a map link.
 
 <img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver" src="images/drive.gif#gh-light-mode-only"><img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver" src="images/drive-dark.gif#gh-dark-mode-only">
 

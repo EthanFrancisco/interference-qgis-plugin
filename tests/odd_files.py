@@ -62,8 +62,8 @@ def small_rows():
         rows.add(given[n % 3])
     ok("values of packed rows", all([r.get(n) or "" for n in names] == [(v or "").replace(BETWEEN, " ") for v in given[i % 3]] for i, r in enumerate(out)), out[:3])
     ok("packed after the first rows", len(out) == FIRST + 50 and all(len(r) == 3 for r in out), (len(out), out[-1]))
-    ok("a column that is not there", (out[0].get("e"), out[0].get("e", 5), out[0].get("c", "-"), out[0].get("d", "-")) == (None, 5, "-", "-"), out[0])
-    ok("all values in order", row_type(names).of(given[1]).all() == given[1] and list(out[1].all()) == list(given[1]), out[1].all())
+    ok("a column that is not there", (out[0].get("e"), out[0].get("e", 5), out[0].get("c", "-"), out[0].get("d", "-")) == (None, 5, "-", ""), out[0])
+    ok("all values in order", row_type(names).of(given[1]).all() == given[1] and list(out[1].all()) == ["2", "", "z", "w"], out[1].all())
 
 
 def excel(T, s, r):

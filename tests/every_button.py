@@ -476,6 +476,7 @@ def wedge_window(T, s, r):
     # the diagram holds still when nobody uses it, and goes on with the mouse
     from interference_toolkit.tools.cells_interfered_wedge import stage as S
     w.show()
+    pump(1)                                   # opening it counts as using it
     w.stage.used -= 60
     pump(3)
     still = w.stage._interval

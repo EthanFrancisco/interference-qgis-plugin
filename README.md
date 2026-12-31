@@ -2,26 +2,24 @@
 
 A QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox. It is built so more tools can be added.
 
-[![The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped](docs/images/week.png)](docs/README.md)
+<a href="docs/README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/week-dark.gif"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif"></picture></a>
 
 **[Open the documentation](docs/README.md)**: it shows each step in pictures.
 
-| Tool | What it does | Shortcut |
-|---|---|---|
-| **Site Circles** | Draws circles around sites, selects the sources inside them and plans the weekly drive tests | Ctrl+Alt+D |
-| **Search Group** | Searches inside one layer group, for one term or a list | Ctrl+Alt+F |
-| **Cells Interfered Wedge** | Builds interference wedges from the weekly assessment and masterlist (Excel or CSV), with an animated block diagram | Ctrl+Alt+W |
-| **Week Memory** | Shows what is new, still interfered, cleared or back since last week, and whether a visit helped | Ctrl+Alt+K |
-| **Plan My Week** | Fills a week with the best circles on a board, drag to adjust | Ctrl+Alt+B |
-| **Source Finder** | Shows where the interference probably comes from, as a rated list and points on the map | Ctrl+Alt+L |
+- **[Site Circles](docs/tools.md#site-circles-ctrlaltd)** (Ctrl+Alt+D): draws circles around sites, selects the sources inside them and plans the weekly drive tests
+- **[Search Group](docs/tools.md#search-group-ctrlaltf)** (Ctrl+Alt+F): searches inside one layer group, for one term or a list
+- **[Cells Interfered Wedge](docs/tools.md#cells-interfered-wedge-ctrlaltw)** (Ctrl+Alt+W): builds interference wedges from the weekly assessment and masterlist (Excel or CSV), with an animated block diagram
+- **[Week Memory](docs/tools.md#week-memory-ctrlaltk)** (Ctrl+Alt+K): shows what is new, still interfered, cleared or back since last week, and whether a visit helped
+- **[Plan My Week](docs/tools.md#plan-my-week-ctrlaltb)** (Ctrl+Alt+B): fills a week with the best circles on a board, drag to adjust
+- **[Source Finder](docs/tools.md#source-finder-ctrlaltl)** (Ctrl+Alt+L): shows where the interference probably comes from, as a rated list and points on the map
 
 All tools share one side panel and pass work to each other. For example, pick the worst sites from a wedge run and plan them as drive-test circles in one click.
 
-![Play route: the visits of a day, drawn along the roads](docs/images/route.gif)
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/route-dark.gif"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route.gif"></picture>
 
 Sites and sources in the pictures are made up. Roads © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
-## Install
+### Install
 
 Needs QGIS 3.22 or later, or QGIS 4.
 
@@ -32,7 +30,7 @@ Needs QGIS 3.22 or later, or QGIS 4.
 
 The tools are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**. What to do next is in [Getting started](docs/getting-started.md#2-set-it-up-once).
 
-## Documentation
+### Documentation
 
 - [Getting started](docs/getting-started.md): install, set up, first run
 - [The week, step by step](docs/weekly-routine.md)
@@ -44,10 +42,10 @@ The tools are also on the **Interference Toolkit** toolbar and under **Plugins >
 - [Changelog](CHANGELOG.md)
 - [Development](docs/development.md): layout, adding a tool, testing, releasing
 
-## Data
+### Data
 
 Keep real site data, cell names and exports out of this repository.
 
-## License
+### License
 
 GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

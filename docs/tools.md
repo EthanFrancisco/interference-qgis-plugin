@@ -2,7 +2,7 @@
 
 One picture for each tool. Open **All details** below it when you want to know more. New here? Begin with [Getting started](getting-started.md).
 
-![The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list](images/window.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/window-dark.png"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window.png"></picture>
 
 <details>
 <summary><b>Names and shortcuts</b></summary>
@@ -11,7 +11,7 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 </details>
 
-## What comes next
+### What comes next
 
 The green line under the page buttons names the next step. **Click it to go there.**
 
@@ -31,7 +31,7 @@ Point at the line to see all of it at once. **Interference Toolkit > Show what c
 
 </details>
 
-## Territory, province and town
+### Territory, province and town
 
 Press your territory once. Every list follows it, and this computer remembers it.
 
@@ -52,7 +52,7 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 
 </details>
 
-## From interference to a drive-test plan
+### From interference to a drive-test plan
 
 The whole round in pictures: [The week, step by step](weekly-routine.md).
 
@@ -68,9 +68,9 @@ Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup*
 
 </details>
 
-## Site Circles (Ctrl+Alt+D)
+### Site Circles (Ctrl+Alt+D)
 
-![The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route](images/sites.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/sites-dark.png"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites.png"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -101,9 +101,9 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 </details>
 
-## Source Finder (Ctrl+Alt+L)
+### Source Finder (Ctrl+Alt+L)
 
-![The Locate page. 1 click a spot in the list, 2 the map goes there](images/locate.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/locate-dark.png"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -126,9 +126,9 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 </details>
 
-## Site card
+### Site card
 
-![The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button](images/wedges.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/wedges-dark.png"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges.png"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -137,26 +137,24 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 </details>
 
-## Week Memory (Ctrl+Alt+K)
+### Week Memory (Ctrl+Alt+K)
 
-![The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared](images/weeks.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/weeks-dark.png"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png"></picture>
 
 **Proof of fix** compares the cells before and after a visit.
 
-![Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below](images/proof.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/proof-dark.png"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png"></picture>
 
 <details>
 <summary><b>All details</b></summary>
 
 Every wedge run is saved by itself. The **Weeks** page compares each site with the last earlier week that has it.
 
-| State | Meaning |
-|---|---|
-| New | Interfered now, not before |
-| Still | Interfered now and the time before |
-| Came back | Interfered again after a clean week |
-| Cleared | Was interfered, now clean |
-| The week, such as 2026WK51 | Interfered, and this is the first saved week that has this site, so there is nothing to compare |
+- **New**: interfered now, not before
+- **Still**: interfered now and the time before
+- **Came back**: interfered again after a clean week
+- **Cleared**: was interfered, now clean
+- **The week, such as 2026WK51**: interfered, and this is the first saved week that has this site, so there is nothing to compare
 
 The column **In a row** counts the saved weeks in a row that a site was interfered, up to the week on the slider.
 
@@ -171,9 +169,9 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 
 </details>
 
-## Plan My Week (Ctrl+Alt+B)
+### Plan My Week (Ctrl+Alt+B)
 
-![The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan](images/board.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/board-dark.gif"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board.gif"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -189,9 +187,9 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 </details>
 
-## Search Group (Ctrl+Alt+F)
+### Search Group (Ctrl+Alt+F)
 
-![The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result](images/search.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/search-dark.png"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -204,9 +202,9 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 </details>
 
-## Cells Interfered Wedge (Ctrl+Alt+W)
+### Cells Interfered Wedge (Ctrl+Alt+W)
 
-![The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results](images/run.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run.gif"></picture>
 
 <details>
 <summary><b>All details</b></summary>
@@ -222,3 +220,11 @@ It keeps cells interfered for at least the minimum days and matches them through
 All wedges have one red. To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.
 
 </details>
+
+<br>
+
+<div align="center">
+
+← [The week, step by step](weekly-routine.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Files and data](files.md) →
+
+</div>

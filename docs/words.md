@@ -1,25 +1,31 @@
 # Words and the map
 
-## On the map
+### On the map
 
-![The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day](images/map.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/map-dark.png"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map.png"></picture>
 
 Sites, known sources and the background look as in your own project. Circles are green on a satellite map and red on OpenStreetMap. A dashed circle was visited.
 
-## Words
+### Words
 
-| Word | Meaning here |
-|---|---|
-| Interfered | A cell with 4 days or more above -105 dBm in the weekly file |
-| Source | What causes the interference. *Known* sources are in the Sources layer, *likely* ones come from Locate |
-| Territory | T1 to T5, the areas of the team |
-| BCF Name | The name that ties the cells, the site and its circle together |
-| Weekly file | The weekly assessment: one row for each cell, with the levels of seven days |
-| Masterlist | The list of all cells with place, direction and coverage type |
-| Saved week | A run that the plugin remembers on this computer, named like 2026WK51 |
-| Impact | How much worse the Health Index was on the days with interference |
-| Planned, Ongoing, Visited | The visit state of a circle |
-| Missed | A circle whose day has passed without being marked Visited |
-| Tracking | Driving every road inside a circle to find a source |
-| Verification | Checking whether a known source is still there. It needs no circle |
-| DTE | Drive Test Engineer |
+- **Interfered**: a cell with 4 days or more above -105 dBm in the weekly file
+- **Source**: what causes the interference. *Known* sources are in the Sources layer, *likely* ones come from Locate
+- **Territory**: T1 to T5, the areas of the team
+- **BCF Name**: the name that ties the cells, the site and its circle together
+- **Weekly file**: the weekly assessment: one row for each cell, with the levels of seven days
+- **Masterlist**: the list of all cells with place, direction and coverage type
+- **Saved week**: a run that the plugin remembers on this computer, named like 2026WK51
+- **Impact**: how much worse the Health Index was on the days with interference
+- **Planned, Ongoing, Visited**: the visit state of a circle
+- **Missed**: a circle whose day has passed without being marked Visited
+- **Tracking**: driving every road inside a circle to find a source
+- **Verification**: checking whether a known source is still there. It needs no circle
+- **DTE**: Drive Test Engineer
+
+<br>
+
+<div align="center">
+
+← [Problems and fixes](troubleshooting.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md)
+
+</div>

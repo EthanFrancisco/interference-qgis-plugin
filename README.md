@@ -2,7 +2,7 @@
 
 A QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox. It is built so more tools can be added.
 
-<a href="docs/README.md#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif#gh-light-mode-only"></a><a href="docs/README.md#gh-dark-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif#gh-dark-mode-only"></a>
+<a href="docs/README.md#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif"></a><a href="docs/README.md#gh-dark-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif"></a>
 
 **[Open the documentation](docs/README.md)**: it shows each step in pictures.
 
@@ -15,7 +15,7 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 All tools share one side panel and pass work to each other. For example, pick the worst sites from a wedge run and plan them as drive-test circles in one click.
 
-<img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route.gif#gh-light-mode-only"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route-dark.gif#gh-dark-mode-only">
+<a href="docs/images/route.gif#gh-light-mode-only"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route.gif"></a><a href="docs/images/route-dark.gif#gh-dark-mode-only"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route-dark.gif"></a>
 
 Sites and sources in the pictures are made up. Roads © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 

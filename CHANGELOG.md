@@ -20,6 +20,7 @@
 - When a newer Appsheet is added with QGIS itself, a message offers to use it instead of the old one. When the one in use is removed, another one takes over.
 
 ### Fixed
+- QGIS can read a circle as empty while the circles file is being written. Such a circle showed no date, and moving it to another day at that moment did nothing. The plugin now opens it again.
 - The schedule and the plan board counted no interfered cells without a Sites layer.
 
 ## 1.15.1 (2026-12-31)

@@ -6,14 +6,14 @@
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/columns-dark.png"><img alt="The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow" src="images/columns.png"></picture>
 
-The files are CSV or TXT.
+Both files can be Excel workbooks (`.xlsx`, `.xlsm`), CSV or TXT. You can mix them. In a workbook, the sheet is found by its columns, whatever its name. If more than one sheet fits, you are asked which one.
 
 <details>
 <summary><b>All columns, and what each is for</b></summary>
 
 #### Weekly assessment
 
-A CSV or TXT file. Lines above the column names are skipped.
+An Excel workbook, CSV or TXT file. Lines above the column names are skipped.
 
 | Column | Needed | For |
 |---|---|---|
@@ -28,7 +28,7 @@ A CSV or TXT file. Lines above the column names are skipped.
 
 #### Masterlist
 
-A CSV or TXT file.
+An Excel workbook, CSV or TXT file.
 
 | Column | Needed | For |
 |---|---|---|

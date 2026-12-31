@@ -7,6 +7,7 @@
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
+| `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces, and keeps the rows of the last ones (`Kept`). When a cell is read in another way than before, raise `KEPT_VERSION` in `core.py` |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
@@ -98,7 +99,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 ## Files of other people
 
-- Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- Read a CSV or an Excel workbook with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
 - A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
 - Check a file with `check_files()` before anything is saved from it, and a place with `on_earth()` or `usable()`: swapped, empty and zero coordinates happen.
 - Say what the person can do in every message about a file: close it in Excel, choose another folder.

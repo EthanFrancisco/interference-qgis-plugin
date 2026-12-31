@@ -29,6 +29,7 @@
 | Smaller points for the weeks on the map | Done in 1.5.1 |
 | Ready to share with colleagues: Windows, first install, updates, wrong files, slow computers and small screens | Done in 1.6.0, tested with made-up data |
 | Document everything in this repository | Started, kept up with each change |
+| Excel files in Wedges, not only CSV, with the right sheet of a workbook found by itself (ethan, 2026-12-31) | Done in 1.14.0, tested with made-up workbooks |
 
 ## To decide
 

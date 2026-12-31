@@ -76,9 +76,9 @@ GROUP_DEFS = [
 ]
 # id, group, step, title, sub, glyph  (list order = vertical order inside the group)
 BLOCK_DEFS = [
-    ("weekly", "inputs", "read_w", "Weekly assessment", "CSV", "file"),
+    ("weekly", "inputs", "read_w", "Weekly assessment", "Excel or CSV", "file"),
     ("mindays", "inputs", "days", "Min days interfered", "parameter", "sliders"),
-    ("master", "inputs", "read_m", "Masterlist", "CSV", "file"),
+    ("master", "inputs", "read_m", "Masterlist", "Excel or CSV", "file"),
     ("days", "prep", "days", "Filter days", "Days >-105", "filter"),
     ("wkey", "prep", "keys", "Weekly key", "CellName_NORFS", "key"),
     ("k1", "mkeys", "keys", "Masterlist key 1", "", "key"),
@@ -979,7 +979,7 @@ class Stage(QWidget):
         f = self._focus()
         finished = sum(1 for x in self.rows if x.state in (DONE, SKIPPED))
         if f is None:
-            head, detail, frac, chip = "Ready", "Choose the weekly and masterlist CSV, then press Run.", 0.0, "IDLE"
+            head, detail, frac, chip = "Ready", "Choose the weekly file and the masterlist, then press Run.", 0.0, "IDLE"
         elif f.state == ACTIVE:
             head, chip = f.title, "STEP %d / %d" % (self.rows.index(f) + 1, total)
             detail = (f.detail or f.hint) + "." * (int(now * 3) % 4)

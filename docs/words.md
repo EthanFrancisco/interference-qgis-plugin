@@ -22,6 +22,7 @@ Sites, known sources and the background look as in your own project. Circles are
 - **Verification**: checking whether a known source is still there. It needs no circle
 - **DTE**: Drive Test Engineer
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -29,3 +30,4 @@ Sites, known sources and the background look as in your own project. Circles are
 ← [Problems and fixes](troubleshooting.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md)
 
 </div>
+<!-- end -->

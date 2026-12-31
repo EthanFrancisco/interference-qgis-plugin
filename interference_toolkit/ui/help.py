@@ -10,7 +10,7 @@ from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QV
 from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
 from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
-from . import motion
+from . import guide, motion
 from .help_text import CONTACT, TOPICS
 from .theme import is_dark_theme
 from .widgets import compact
@@ -54,6 +54,20 @@ TARGETS = {
     "only": (SEARCH, lambda t: [t.page.only_button]),
     "fill": ("board", lambda b: [b.fill_button]),
     "save_plan": ("board", lambda b: [b.save_button]),
+}
+
+
+# topic -> where the full guide goes on with it. "" is the top of a page.
+GUIDE = {
+    "start": ("getting-started", ""),
+    WEDGES: ("tools", "cells-interfered-wedge-ctrlaltw"),
+    LOCATE: ("tools", "source-finder-ctrlaltl"),
+    SITES: ("tools", "site-circles-ctrlaltd"),
+    "week_plan": ("tools", "plan-my-week-ctrlaltb"),
+    WEEKS: ("tools", "week-memory-ctrlaltk"),
+    SEARCH: ("tools", "search-group-ctrlaltf"),
+    "trouble": ("troubleshooting", ""),
+    "about": ("getting-started", ""),
 }
 
 
@@ -174,10 +188,15 @@ class HelpPage(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         title = QLabel("Help")
         title.setObjectName("title")
+        self.full = QPushButton("Full guide")
+        self.full.setToolTip("Everything about this, with pictures, in a window of its own")
+        self.full.clicked.connect(lambda checked=False: self.open_guide(*GUIDE[self.topic.currentData()]))
+        self.window_guide = None              # made when someone first opens it
         self.back = QPushButton()
         self.back.clicked.connect(self.go_back)
         head = QHBoxLayout()
         head.addWidget(title, 1)
+        head.addWidget(self.full)
         head.addWidget(self.back)
         self.topic = compact(QComboBox())
         for key, name, _ in TOPICS:
@@ -277,7 +296,12 @@ class HelpPage(QWidget):
         words = self.search.text().strip()
         if words:
             found = find(words)
-            body = "".join(question_html(q, topic[1]) for topic, q in found) or (
+            more = guide.Guide.get().find(words)[:8]
+            body = "".join(question_html(q, topic[1]) for topic, q in found)
+            if more:
+                body += "<h3>In the full guide</h3>" + "".join('<p><a href="guide:%s#%s">%s</a></p>' % (
+                    p[0], p[1], html.escape(guide.name_of(p))) for p in more)
+            body = body or (
                 "<p>Nothing about <b>%s</b>. Try one word, such as <i>circle</i>, <i>date</i> or <i>empty</i>, "
                 "or choose <b>Something is wrong</b> above.</p>" % html.escape(words))
         else:
@@ -321,6 +345,9 @@ class HelpPage(QWidget):
     def close_down(self):
         self.later.stop()
         self.settle.stop()
+        if self.window_guide is not None:
+            self.window_guide.close_down()
+            self.window_guide = None
         try:
             QgsApplication.messageLog().messageReceived.disconnect(self.logged)
         except (TypeError, RuntimeError):
@@ -331,9 +358,23 @@ class HelpPage(QWidget):
         kind, _, name = url.toString().partition(":")
         if kind == "show":
             self.show_target(name)
+        elif kind == "guide":
+            page, _, part = name.partition("#")
+            self.open_guide(page, part)
         elif kind == "copy":
             QApplication.clipboard().setText(self.details())
             self.host.iface.messageBar().pushSuccess("Help", "Copied. Paste it in your message with Ctrl+V.")
+
+    def open_guide(self, page="getting-started", part=""):
+        """The full guide, in its window."""
+        if self.window_guide is None:
+            self.window_guide = guide.GuideWindow(self.host.iface.mainWindow())
+        window = self.window_guide
+        window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        window.go(page, part)
 
     def details(self):
         from ..plugin import NAME, version

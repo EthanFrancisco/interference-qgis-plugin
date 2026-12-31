@@ -20,7 +20,9 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 **Help** at the top of the side panel opens short steps for the page you are on. Click a green word to see where that button is: the plugin goes there and puts an orange ring around it. Press **Help** again to read on. The block diagram and the plan board have a **?** button, and the menu has *Help and guide*. Choose **Something is wrong** when something does not work, or type a word in the search.
 
-After a first install, a message says which files you need and shows the first three steps. **About**, the last topic of the help, has the version, what is new and *Copy the details*, to send with a screenshot when something goes wrong. The details hold no site data. The text of the help is in `interference_toolkit/ui/help_text.py`, with the name of the person to ask in `CONTACT`.
+**Full guide**, beside *Back*, opens these pages in a window of their own, with their pictures and a search. It works without internet. The search of the help also finds what is in the full guide.
+
+After a first install, a message says which files you need and shows the first three steps. **About**, the last topic of the help, has the version, what is new and *Copy the details*, to send with a screenshot when something goes wrong. The details hold no site data.<!-- github only --> The text of the help is in `interference_toolkit/ui/help_text.py`, with the name of the person to ask in `CONTACT`.<!-- end -->
 
 </details>
 
@@ -93,7 +95,7 @@ Five sites is the most for one drive test engineer, so no day gets a sixth, whic
 - **Add from a list**: a line without a date goes to the next day with room. A line with a date on a full day is not added, and the table says so in red.
 - **Plan my week**: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way.
 
-Days that already had more keep their sites and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and *Bring back circles*. The number is `MAX_SITES` in `days.py` of Site Circles.
+Days that already had more keep their sites and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and *Bring back circles*.<!-- github only --> The number is `MAX_SITES` in `days.py` of Site Circles.<!-- end -->
 
 </details>
 
@@ -109,7 +111,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
 1. Open **Setup** and choose the **Sites** layer or group, the **Sources** layer or group and, if you have one, the **Interference** layer.
 2. Pick a date, click **Add circle**, then click a site on the map. The circle goes into *DT Scheduling > week > day*.
 
-   The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under **All** it says *By territory*, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings *By territory* back. The numbers are in `RADIUS_M` in `territory.py`.
+   The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under **All** it says *By territory*, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings *By territory* back.<!-- github only --> The numbers are in `RADIUS_M` in `territory.py`.<!-- end -->
 3. Click **Select inside**, then a site that has a circle, to list its sites and sources.
 4. The **Schedule** tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The **Route** menu, also under the right mouse button, has **Play route**, which runs through the day on the map along the real roads and says the km and hours, and **Open route in Google Maps** for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and **Route > Add roads** takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.
 
@@ -126,7 +128,7 @@ After a wedge run, the new wedges become the interference layer by themselves. T
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 
-Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The limit of 40 sources a day and the High and Medium levels are first guesses.
+The limit of 40 sources a day and the High and Medium levels are first guesses.<!-- github only --> Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`.<!-- end -->
 
 </details>
 
@@ -149,7 +151,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 **Day pattern.** With two to four saved weeks, the finder also looks for cells on one band, on two masts or more, that go bad and recover on the same days. Cells that are only a little raised count too. What all cells around share, such as busy days, is taken out first, and days when the whole area is raised are left out. The strength differences in the group and the quiet cells around it give the place. A spot is listed only when that place is sure to about 1 km. **Found by** says *Levels*, *Day pattern* or *Both*. It helps with sources that switch off now and then, not with ones that are always on. To use it right after updating, add the files of the last three weeks on the **Weeks** page and run the newest week again.
 
-**A whole area on one band.** When most sectors around are bad on one band, there is usually no local source. Far-away stations can reach the area over the air, or a timing fault can cause it. The page then warns, and lists only spots that stand out from their surroundings within 6 km. The limits (`AROUND_*` in `source_finder/core.py`) were set on invented networks and need a look at real weeks.
+**A whole area on one band.** When most sectors around are bad on one band, there is usually no local source. Far-away stations can reach the area over the air, or a timing fault can cause it. The page then warns, and lists only spots that stand out from their surroundings within 6 km.<!-- github only --> The limits (`AROUND_*` in `source_finder/core.py`) were set on invented networks and need a look at real weeks.<!-- end -->
 
 The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
@@ -162,7 +164,7 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 <details>
 <summary><b>All details</b></summary>
 
-Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. **Weekdays** says on which days of the week the site was quiet. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
+Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. **Weekdays** says on which days of the week the site was quiet. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not share it<!-- github only --> or put it in this repository<!-- end -->.
 
 </details>
 
@@ -191,7 +193,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 - **Add older weeks...** reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.
 - **Remove...** beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and **Add older weeks...** or a new wedge run brings the week back.
 - Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.
-- **Outdoor only.** Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are. Nothing is lost: with `OUTDOOR_ONLY = False` in `history.py` the next run brings the indoor cells back.
+- **Outdoor only.** Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are.<!-- github only --> Nothing is lost: with `OUTDOOR_ONLY = False` in `history.py` the next run brings the indoor cells back.<!-- end -->
 - The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.
 
 **Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. When a circle was planned for one week and marked in another, only weeks after the later one count. *Change date* with the real day corrects that. *Came back* means that all cells were clean in a week after the visit and at least half are interfered again. The text says for how many weeks a recovery has held. A circle that was visited more than once has a line for each visit, and the weeks up to the next visit count for it. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
@@ -205,7 +207,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 <details>
 <summary><b>All details</b></summary>
 
-1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day (`SUGGEST_SOURCES` in `week_plan/board.py`).
+1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
 2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
@@ -250,6 +252,7 @@ All wedges have one red. To use your own style, put `wedge_style.qml` in `interf
 
 </details>
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -257,3 +260,4 @@ All wedges have one red. To use your own style, put `wedge_style.qml` in `interf
 ← [The week, step by step](weekly-routine.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Files and data](files.md) →
 
 </div>
+<!-- end -->

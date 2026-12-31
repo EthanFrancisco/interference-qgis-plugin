@@ -162,6 +162,20 @@ The figures with `moves` in `pictures.html` also become a moving GIF. GitHub sto
 
 Change the page in the same pull request as the plugin, and describe only what is in it. Keep vendor names, real sites and real file sizes out. All pages are in one folder without subfolders, so they can move to a GitHub wiki later. A wiki needs a public repository or a paid plan.
 
+### The full guide in the plugin
+
+Colleagues can not open this repository, so the plugin has these pages too, except the start page, `development.md` and `needs.md`. They are shown by `ui/guide.py`. After each change of a page or picture, run:
+
+```
+python3 scripts/guide.py          # needs pillow and imagequant, but only for pictures that changed
+```
+
+It writes `interference_toolkit/guide/`: the text, and still copies of the pictures, 900 points wide with 32 colors. Commit that folder with the page. The tests stop when it was forgotten. The script also stops at a link that leads nowhere, and at Markdown it does not know.
+
+Put what is only for GitHub, such as names of code files or a link to the issues, between `<!-- github only -->` and `<!-- end -->`. GitHub does not show these marks, and the plugin leaves out what is between them. Do not begin a line with one when text follows on it, because GitHub then shows the Markdown of that line as it is typed.
+
+Where the help of each page goes on in the guide is in `GUIDE` in `ui/help.py`. It holds the names of headings, so change it when a heading of `tools.md` changes. `every_button.py` checks it.
+
 ## Issues
 
 - One label says what kind it is: `bug`, `enhancement`, or `enhancement` with `idea` while it still waits for a pick.

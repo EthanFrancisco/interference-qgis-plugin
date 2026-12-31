@@ -75,9 +75,10 @@ To find the profile folder, choose **Settings > User Profiles > Open Active Prof
 
 ### Keep it private
 
-- All of these files hold real site data. Keep them out of this repository, its issues and its screenshots.
+- All of these files hold real site data. Keep them <!-- github only -->out of this repository, its issues and its screenshots, and <!-- end -->inside the team.
 - The plugin works offline. Only **Open route in Google Maps** sends something: the coordinates of the circles, without names, and only when you click it. **Copy the Google Maps link** puts the same coordinates in a link, so think about who you send it to.
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -85,3 +86,4 @@ To find the profile folder, choose **Settings > User Profiles > Open Active Prof
 ← [How to use each tool](tools.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Problems and fixes](troubleshooting.md) →
 
 </div>
+<!-- end -->

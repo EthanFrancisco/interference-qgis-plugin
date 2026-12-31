@@ -16,6 +16,7 @@ import qgis.utils
 
 OUT = os.environ["G_OUT"]
 HOME = OUT + "/project"
+DARK = os.environ["G_THEME"] == "dark"
 sys.path.insert(0, os.environ["G_HERE"])
 import world as W
 
@@ -83,6 +84,10 @@ def grab_menu(menu, name):
 
 def main():
     window, canvas, project = iface.mainWindow(), iface.mapCanvas(), QgsProject.instance()
+    if DARK:
+        QgsApplication.setUITheme("Night Mapping")
+        iface.currentThemeChanged.emit("Night Mapping")
+        pump(1)
     window.resize(1500, 940)
     for d in window.findChildren(QDockWidget):
         d.hide()
@@ -98,7 +103,7 @@ def main():
     QMessageBox.warning = staticmethod(lambda *a, **k: say("WARNING", a[1:]))
 
     # ---- the project: roads, sites and known sources
-    plain = QColor("#f7f8f6")
+    plain = QColor("#1c2128" if DARK else "#f7f8f6")
     project.setCrs(QgsCoordinateReferenceSystem("EPSG:4326"))
     canvas.setCanvasColor(plain)
     project.setBackgroundColor(plain)
@@ -119,22 +124,23 @@ def main():
         (root.findGroup(group) or root.insertGroup(0, group)).addLayer(new)
         return new
 
-    with open(OUT + "/background.json") as f:
+    with open(os.environ["G_BASE"] + "/background.json") as f:
         roads = json.load(f)
-    for name, kinds, color, width in (("small", range(3, 9), "#dcdfe0", ".25"), ("main", range(3), "#c3c9cc", ".7")):
+    for name, kinds, color, width in (("small", range(3, 9), "#343b44" if DARK else "#dcdfe0", ".25"), ("main", range(3), "#525b66" if DARK else "#c3c9cc", ".7")):
         layer("LineString?crs=EPSG:4326", name, [(QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in line]), []) for k, line in roads if k in kinds],
               QgsLineSymbol.createSimple({"color": color, "width": width}), "Roads")
     import random
     random.seed(9)
+    edge = "#1c2128" if DARK else "white"
     point = lambda x, y: QgsGeometry.fromPointXY(QgsPointXY(x, y))
     known = layer("Point?crs=EPSG:4326&" + "&".join("field=%s:string" % n for n in (
         "Source Number", "Source Name", "Source Address", "Activity", "Status", "Affected Site")), "Appsheet",
         [(point(W.X + random.uniform(-.09, .09), W.Y + random.uniform(-.07, .07)),
           ["S%03d" % i, "Booster %d" % i, "Made-up street %d" % i, "Scan", "Open", W.SITES[i % 80]["name"]]) for i in range(70)],
-        QgsMarkerSymbol.createSimple({"name": "diamond", "color": "#fb8c00", "outline_color": "white", "size": "2.4"}), "Sources")
+        QgsMarkerSymbol.createSimple({"name": "diamond", "color": "#fb8c00", "outline_color": edge, "size": "2.4"}), "Sources")
     masts = layer("Point?crs=EPSG:4326&field=SITE NAME:string&field=BCF Name:string&field=Site Type:string", "Sites",
                   [(point(q["x"], q["y"]), [q["name"], q["name"], "Macro"]) for q in W.SITES],
-                  QgsMarkerSymbol.createSimple({"name": "circle", "color": "#37474f", "outline_color": "white", "size": "2.2"}), "Sites")
+                  QgsMarkerSymbol.createSimple({"name": "circle", "color": "#c9d1d9" if DARK else "#37474f", "outline_color": edge, "size": "2.2"}), "Sites")
     project.write(HOME + "/week.qgz")
     files = W.write(HOME)
     everything = masts.extent()
@@ -167,6 +173,8 @@ def main():
                 os.chdir(OUT + "/Downloads")
                 open("interference_toolkit-with-roads.zip", "w").close()      # else the button stays grey
                 field.lineEdit().setText("interference_toolkit-with-roads.zip")
+                if DARK:                              # this theme of QGIS writes black on black here
+                    field.lineEdit().setStyleSheet("color: #dddddd")
                 shot(box, "install", {"file": field, "tabs": tabs})
                 r = tabs.visualItemRect(tabs.currentItem())
                 p = tabs.viewport().mapTo(box, r.topLeft())
@@ -352,7 +360,14 @@ def main():
         pump(1)
         shot(dock, "search", dict(top, group=d.group_box, terms=d.text_box, list=d.results))
 
-    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find):
+    def guide():
+        dock.open("week_memory")
+        kit.help.toggle()
+        pump(2)
+        shot(dock, "help", dict(top, topic=kit.help.findChild(QComboBox), search=kit.help.findChild(QLineEdit),
+                                text=kit.help.findChild(QTextBrowser)))
+
+    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find, guide):
         try:
             step()
             say("ok", step.__name__)

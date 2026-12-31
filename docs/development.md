@@ -7,6 +7,7 @@
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
+| `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces, and keeps the rows of the last ones (`Kept`). When a cell is read in another way than before, raise `KEPT_VERSION` in `core.py` |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
@@ -15,6 +16,9 @@
 | `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
+| `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
+| `interference_toolkit/ui/help_pictures/` | The pictures of the help, made by `scripts/help_pictures.py` |
+| `interference_toolkit/ui/help.py` | The Help page, and `TARGETS`: where the button of each link is |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
 
@@ -92,13 +96,14 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 - Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
 - Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
 - Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
+- When a button or a step changes, change `ui/help_text.py` too. `every_button` follows every link in the help and fails when its button is gone.
 - Give a button that is grey a tooltip that says why.
 - Open message boxes with `iface.mainWindow()` as the parent. With `None` they can hide behind QGIS.
 - Rows that keep a layer or a feature must go when `layersWillBeRemoved` names that layer. See `rows_leave()` in Site Circles.
 
 ## Files of other people
 
-- Read a CSV with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- Read a CSV or an Excel workbook with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
 - A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
 - Check a file with `check_files()` before anything is saved from it, and a place with `on_earth()` or `usable()`: swapped, empty and zero coordinates happen.
 - Say what the person can do in every message about a file: close it in Excel, choose another folder.
@@ -129,14 +134,23 @@ The start page is `docs/README.md`. Each fact has one place, and other pages lin
 
 **Pictures come first.** A page shows a step in a picture with numbers, and says in words only what the picture can't. Put details in a fold (`<details>`), and describe the picture in its alt text.
 
-When a page or button of the plugin changes, make the pictures again. It takes about two minutes, with made-up sites only:
+When a page or button of the plugin changes, make the pictures again. It takes about four minutes, with made-up sites only:
 
 ```
 scripts/pictures/make.sh philippines.roads          # take the screenshots in QGIS and draw everything
 ONLY=draw scripts/pictures/make.sh                   # only the numbers and texts, on the last screenshots
 ```
 
-`scene.py` works through a week in QGIS and writes down where every button is. `pictures.html` says what each picture shows, and marks buttons by their name. When a button has another name or is gone, the script stops and says which. Look at the result before you commit it. The road file is in the QGIS profile, see [Road file](#road-file).
+`scene.py` works through a week in QGIS and writes down where every button is. `pictures.html` says what each picture shows, and marks buttons by their name. When a button has another name or is gone, the script stops and says which. Look at the result before you commit it.
+
+Every picture has a light and a dark version, taken in the light and the dark theme of QGIS. GitHub picks one, so write a picture on a page like this:
+
+```html
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="What it shows" src="images/run.gif"></picture>
+```
+
+The figures with `moves` in `pictures.html` also become a moving GIF. GitHub stops those for people who turned motion off. Each one begins with the complete picture, so it is also clear when it stands still. Don't put pictures in a table, because GitHub draws lines around every cell. Use tables only for data. The pages end with links to the page before and after them.
+ The road file is in the QGIS profile, see [Road file](#road-file).
 
 Change the page in the same pull request as the plugin, and describe only what is in it. Keep vendor names, real sites and real file sizes out. All pages are in one folder without subfolders, so they can move to a GitHub wiki later. A wiki needs a public repository or a paid plan.
 

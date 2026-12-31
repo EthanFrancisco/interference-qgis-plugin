@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.15.0 (2026-12-31)
+
+### Added
+- **Help inside the plugin.** The **Help** button beside the green line opens a few short steps and a picture for the page that is open, and a click on it goes back. The block diagram and the plan board have a **?** for the same. It is also in the menu as *Help and guide*. It works without internet.
+- **Links that show the button.** A green word in the help opens the right page and puts an orange ring around the button for a few seconds. Press **Help** again to read on where you were.
+- **Search** in the help, and a topic **Something is wrong** for an empty list, circles that are gone, files that can not be saved and the like.
+- **First run.** After a first install, a message says which files are needed and shows the first three steps. It comes once.
+- **About** is a page of the help now, with the version, what is new and *Copy the details*: the versions of the plugin, QGIS and the computer, and where in the code the last error was. The message of the error is left out, because it can hold a site name.
+
+### Changed
+- **Never more than 5 sites on a day**, whichever way they are added. When a day is full, the plugin offers the next working day with room. Many sites at once are spread over the next days, after one question.
+- *Plan my week*: a card dropped on a full day stays where it was. In a pasted list, a site with a date on a full day is not added and shown in red.
+- Days that already had more than 5 keep their sites and are marked red.
+
+## 1.14.0 (2026-12-31)
+
+### Added
+- **Excel files in Wedges.** The weekly file and the masterlist can be Excel workbooks (`.xlsx` or `.xlsm`), so nobody has to save them as CSV first. CSV files work as before, and the two kinds can be mixed. There is nothing extra to install.
+- **The right sheet is found by its columns**, whatever its name or place, also when the weekly file and the masterlist are in one workbook. Only when more than one sheet fits does a question come, at the start of the run, with the newest week suggested. The answer is remembered for that file, until the file is chosen again. The step in the diagram names the sheet that was read.
+- *Add older weeks* on the **Weeks** page reads workbooks too. A workbook with a week on each sheet adds all of them.
+- Clear messages for a workbook that is damaged, protected with a password, saved as `.xls` or `.xlsb`, without a fitting sheet, or with formulas that were never calculated.
+
+### Notes
+- Reading a workbook takes longer than a CSV, because it has to be unpacked, so the rows of the last weekly file and the last masterlist are kept in the QGIS profile. A masterlist that did not change opens in under a second. One that did change is always read again, also when its name and date are the same.
+- A run with about 225,000 weekly rows and 390,000 masterlist rows, on one test computer: 26 seconds the first time with workbooks, 11 seconds again with the same workbooks, 15 seconds with CSV files.
+
+### Changed
+- A run is quicker with CSV files too (19 seconds before, 15 now in the same test), because the diagram draws less often while files are read.
+
 ## 1.13.1 (2026-12-31)
 
 The version to share. Every button, menu and page was tested with good, odd and broken files, with tens of thousands of random clicks, over 13 made-up weeks of use, and with QGIS closed or killed in the middle of work.
@@ -228,7 +257,7 @@ The speed test now has the size of a real run: about 225,000 cells in the weekly
 
 ### Added
 - **Territory.** Buttons above the pages choose All, or T1 to T5. *Wedges*, *Locate*, *Weeks*, the suggestions of *Plan my week*, the results in the wedge window and the toolkit's own map layers then show only that territory. The choice is remembered on each computer, and a project that a colleague saved opens in your own territory. It is a filter, not a lock.
-- T1 to T5 come from the *Territory* column of the weekly file. Where that says nothing, `TERR.PROV.TOWN` or the masterlist is used. HUA and MGS sites are shown together.
+- T1 to T5 come from the *Territory* column of the weekly file. Where that says nothing, `TERR.PROV.TOWN` or the masterlist is used. The sites of both vendors are shown together.
 - When cells of the last run have no T1 to T5, a line under the buttons says how many and gives an example of the text.
 
 ### Good to know

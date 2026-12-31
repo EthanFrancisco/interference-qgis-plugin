@@ -35,6 +35,7 @@ from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...turns import goes_first
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, counted, row
+from . import days as day_rule
 from . import paste, safety
 from .drive import Drives
 
@@ -92,7 +93,7 @@ ROAD_FACTOR = 1.3                # straight-line km x this = road km
 AVG_SPEED_KMH = 30.0             # used for the estimated drive hours
 
 # ---- daily limits (0 = no limit). These are guesses, set your own ---
-MAX_SITES_PER_DAY = 5
+# The most sites on a day is not a setting: MAX_SITES in days.py
 MAX_SOURCES_PER_DAY = 40
 MAX_KM_PER_DAY = 0               # the team doesn't limit km, they are only shown
 MAX_HOURS_PER_DAY = 0
@@ -596,6 +597,23 @@ def circle_day(lyr):
     return QDate.fromString(circle_info(lyr)[1], DATE_FORMAT)
 
 
+def day_counts(leave=()):
+    """{'yyyy-MM-dd': circles on that day}, without the layers in leave."""
+    counts = {}
+    for lyr in circle_layers():
+        if lyr.id() not in leave:
+            day = day_key(circle_info(lyr)[1])
+            counts[day] = counts.get(day, 0) + 1
+    return counts
+
+
+def is_record(lyr, date):
+    """Visited, and it gets a date up to today: that says when the visit was.
+    It is written down as it was, also on a full day."""
+    return (lyr.customProperty('visit_status') == 'Visited'
+            and date <= QDate.currentDate())
+
+
 def circle_ring(center, radius):
     """A true circle on the ground: corner points around a WGS 84 point."""
     da = QgsDistanceArea()
@@ -1056,8 +1074,8 @@ def info_totals(info):
 
 def limit_flags(n, src, km, hrs):
     out = []
-    if MAX_SITES_PER_DAY and n > MAX_SITES_PER_DAY:
-        out.append('sites %d > %d' % (n, MAX_SITES_PER_DAY))
+    if n > day_rule.MAX_SITES:       # planned before the plugin kept to it
+        out.append('sites %d > %d' % (n, day_rule.MAX_SITES))
     if MAX_SOURCES_PER_DAY and src > MAX_SOURCES_PER_DAY:
         out.append('sources %d > %d' % (src, MAX_SOURCES_PER_DAY))
     if MAX_KM_PER_DAY and km > MAX_KM_PER_DAY:
@@ -1595,22 +1613,22 @@ class SiteCirclesPanel(QWidget):
             visit_menu.addAction(a)
         visit_menu.addSeparator()
         visit_menu.addAction(self.act_note)
-        visit_btn = QToolButton()
-        visit_btn.setText('Visit')
-        visit_btn.setMenu(visit_menu)
-        visit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(visit_btn)
+        self.visit_btn = QToolButton()
+        self.visit_btn.setText('Visit')
+        self.visit_btn.setMenu(visit_menu)
+        self.visit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        bar.addWidget(self.visit_btn)
 
         edit_menu = QMenu(self)
         edit_menu.addAction(self.act_date)
         edit_menu.addAction(self.act_delete)
         edit_menu.addSeparator()
         edit_menu.addAction(self.act_back)
-        edit_btn = QToolButton()
-        edit_btn.setText('Edit')
-        edit_btn.setMenu(edit_menu)
-        edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(edit_btn)
+        self.edit_btn = QToolButton()
+        self.edit_btn.setText('Edit')
+        self.edit_btn.setMenu(edit_menu)
+        self.edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        bar.addWidget(self.edit_btn)
 
         route_menu = QMenu(self)
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
@@ -1619,11 +1637,11 @@ class SiteCirclesPanel(QWidget):
         route_menu.addAction(self.act_roads)
         route_menu.aboutToShow.connect(lambda: self.act_roads.setText(
             'Change the roads...' if self.drives.ready() else 'Add roads...'))
-        route_btn = QToolButton()
-        route_btn.setText('Route')
-        route_btn.setMenu(route_menu)
-        route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(route_btn)
+        self.route_btn = QToolButton()
+        self.route_btn.setText('Route')
+        self.route_btn.setMenu(route_menu)
+        self.route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        bar.addWidget(self.route_btn)
         bar.addAction(self.act_list)
         cl.addWidget(bar)
         self.visit_bar = StackBar()     # planned, ongoing, visited
@@ -2066,7 +2084,7 @@ class SiteCirclesPanel(QWidget):
         recs.append(make_record(None, name, text, new_geom, WGS, ctx))
         ordered, km, hrs = plan_day(recs)
         keys, info = day_summary(ordered)
-        flags = limit_flags(len(ordered), len(keys), km, hrs)
+        flags = limit_flags(0, len(keys), km, hrs)    # sites: see do_add
         if not flags:
             return []
         total = ('Day total: %d sites, %d sources, %.0f km (~%.1f h)'
@@ -2087,8 +2105,9 @@ class SiteCirclesPanel(QWidget):
         return max(100, typed) if typed else self.host.territory.radius(*sites)
 
     @goes_first
-    def do_add(self, layer, feat, sites=()):
-        """sites: BCF names that say the territory of a place without one."""
+    def do_add(self, layer, feat, sites=(), date=None):
+        """sites: BCF names that say the territory of a place without one.
+        date: a day that has room, else the one on the page is used."""
         project = QgsProject.instance()
         name = name_of(feat)
         if not name:
@@ -2101,8 +2120,19 @@ class SiteCirclesPanel(QWidget):
                                 'Save your QGIS project first.')
             return
 
-        date = self.date_edit.date()
+        given = date is not None
+        date = date or self.date_edit.date()
         text = date.toString(DATE_FORMAT)
+        old = next((c for c in circle_layers()
+                    if circle_info(c)[0] == name), None)
+        was = circle_info(old)[1] if old is not None else ''
+        full = None
+        if not given and was != text and not (
+                old is not None and is_record(old, date)):
+            counts = day_counts([old.id()] if old is not None else ())
+            if not day_rule.room(counts, date):
+                full, date = date, day_rule.next_with_room(counts, date)
+                text = date.toString(DATE_FORMAT)
         header, pos = SITE_COLS[0]
         radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
@@ -2119,14 +2149,14 @@ class SiteCirclesPanel(QWidget):
         lines, quiet = self.check_overlap(name, new_geom)
         ctx = self.make_context()
         problems = self.limit_problems(name, text, new_geom, ctx)
-        old = next((c for c in circle_layers()
-                    if circle_info(c)[0] == name), None)
-        was = circle_info(old)[1] if old is not None else ''
         seen = self.visit_text(old) if old is not None and was != text else ''
         if self.agreed:                       # asked once for all of them
             self.overlapping += bool(lines)
-        elif lines or problems or seen:
+        elif lines or problems or seen or full:
             parts = []
+            if full:
+                parts.append('%s is full. %s. The next day with room is %s.'
+                             % (day_rule.title(full), day_rule.RULE, day_rule.title(date)))
             if seen:
                 more = ' and keeps its visit and note.'
                 if (old.customProperty('visit_status') == 'Visited'
@@ -2144,8 +2174,10 @@ class SiteCirclesPanel(QWidget):
             if problems:
                 parts.append('Daily limits for ' + text + ':\n'
                              + '\n'.join(problems))
-            msg = '\n\n'.join(parts) + ('\n\nMove it?' if seen and len(parts) == 1
-                                         else '\n\nAdd it anyway?')
+            msg = '\n\n'.join(parts) + (
+                '\n\nMove it?' if seen and len(parts) == 1 + bool(full)
+                else '\n\nUse that day?' if full and len(parts) == 1
+                else '\n\nAdd it anyway?')
             answer = QMessageBox.question(
                 iface.mainWindow(), name, msg, QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             if answer != QMessageBox.StandardButton.Yes:
@@ -2154,6 +2186,8 @@ class SiteCirclesPanel(QWidget):
 
         if not self.make_circle(name, center, date, radius):
             return
+        if full:                   # so the next click does not ask again
+            self.date_edit.setDate(date)
         self.sched_dirty = True
         if self.tabs.currentIndex() == 2:
             self.refresh_schedule()
@@ -2209,7 +2243,7 @@ class SiteCirclesPanel(QWidget):
     def ask_list(self):
         planned = dict(circle_info(c) for c in circle_layers())
         dialog = paste.PasteList(self.site_finder(), planned, self.date_edit.date(),
-                                 MAX_SITES_PER_DAY, DATE_FORMAT, iface.mainWindow(),
+                                 DATE_FORMAT, iface.mainWindow(),
                                  self.list_radius)
         return dialog.new if dialog.exec() == QDialog.DialogCode.Accepted else []
 
@@ -2885,11 +2919,39 @@ class SiteCirclesPanel(QWidget):
                         + ' stayed. Select only those to visit them again')
             else:
                 note = ', for another visit. The earlier one is kept'
-        self.move_circles(layers, date)
+        # those that are there already, and visits that were on that day
+        fixed = [lyr for lyr in layers if is_record(lyr, date)
+                 or circle_day(lyr) == date]
+        moving = [lyr for lyr in layers if lyr not in fixed]
+        counts = day_counts([lyr.id() for lyr in layers])
+        counts[day_rule.iso(date)] = counts.get(day_rule.iso(date), 0) + len(fixed)
+        shares = day_rule.share_out(moving, date, counts)
+        if any(day != date for day, _some in shares):
+            answer = QMessageBox.question(
+                iface.mainWindow(), 'Change date',
+                day_rule.question(shares, date, 'circle'),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                self.status.setText('Nothing moved.')
+                return
+        if fixed:
+            self.move_circles(fixed, date)
+        for day, some in shares:
+            self.move_circles(some, day)
         self.keep_selection(self.refresh_schedule)
+        used = [day for day, _some in shares]
+        if fixed and date not in used:
+            used.insert(0, date)
         self.status.setText('Moved ' + counted(len(layers), 'circle') + ' to '
-                            + date.toString(DATE_FORMAT) + note
+                            + self.days_text(used) + note
                             + '. Save the project to keep this.')
+
+    @staticmethod
+    def days_text(used):
+        if len(used) == 1:
+            return used[0].toString(DATE_FORMAT)
+        return '%d days, %s to %s' % (len(used), used[0].toString(DATE_FORMAT),
+                                      used[-1].toString(DATE_FORMAT))
 
     def move_circles(self, layers, date):
         """Give circles another day, without questions."""
@@ -3490,16 +3552,14 @@ class SiteCirclesTool:
                if n in found and n not in already]
         date = panel.date_edit.date()
         before = len(circle_layers())
+        shares = [(None, new)]
         if len(new) > 1:                      # one question, not one for each
-            there = sum(1 for c in circle_layers() if circle_day(c) == date)
-            if there + len(new) > MAX_SITES_PER_DAY:
-                msg = '%s on %s makes %d there. The daily limit is %d.' % (
-                    counted(len(new), 'more circle'), date.toString(DATE_FORMAT),
-                    there + len(new), MAX_SITES_PER_DAY)
+            shares = day_rule.share_out(new, date, day_counts())
+            if any(day != date for day, _some in shares):
                 if QMessageBox.question(
                         iface.mainWindow(), 'Plan selected sites',
-                        msg + '\n\nAdd them anyway? Plan my week can spread '
-                        'them over the days later.', QMessageBox.StandardButton.Yes
+                        day_rule.question(shares, date),
+                        QMessageBox.StandardButton.Yes
                         | QMessageBox.StandardButton.No
                         ) != QMessageBox.StandardButton.Yes:
                     panel.status.setText('Nothing added.')
@@ -3507,14 +3567,16 @@ class SiteCirclesTool:
         panel.agreed, panel.overlapping = len(new) > 1, 0
         try:
             with panel.several(), QuietMap():
-                for name in new:
-                    panel.do_add(*found[name])
+                for day, some in shares:
+                    for name in some:
+                        panel.do_add(*found[name], date=day)
         finally:
             panel.agreed = False
         if panel.sched_dirty and panel.tabs.currentIndex() == 2:
             panel.refresh_schedule()
         parts = [counted(len(circle_layers()) - before, 'circle') + ' added for '
-                 + panel.date_edit.date().toString(DATE_FORMAT)]
+                 + panel.days_text([day for day, _some in shares if day]
+                                   or [panel.date_edit.date()])]
         if panel.overlapping:
             parts.append(counted(panel.overlapping, 'of them overlaps', 'of them overlap')
                          + ' a circle with the same sources')

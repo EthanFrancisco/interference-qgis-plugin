@@ -16,6 +16,7 @@ from collections import Counter
 from ...history import pack
 from ...territory import Area, parse, split_place
 from ...turns import empty, in_turns
+from ...workbook import Kept, Workbook, is_workbook
 
 DEFAULT_COLS = {
     "w_cell": "CellName_NORFS",
@@ -72,6 +73,7 @@ class Table:
         self.headers = headers
         self.rows = rows
         self.above = []                       # the line above the headers, if there is one
+        self.sheet = ""                       # the sheet of a workbook
         self._map = {}
         for h in headers:
             self._map.setdefault(_norm_header(h), h)
@@ -94,9 +96,6 @@ def look_at(path):
         while True:
             part = f.read(1 << 20)
             if first:
-                if part.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0")):
-                    raise ValueError("%s is an Excel workbook. Open it in Excel, choose Save As, and save it as CSV."
-                                     % os.path.basename(path))
                 if part.startswith((b"\xff\xfe", b"\xfe\xff")):
                     encoding = "utf-16"           # "Unicode Text" of Excel
                 first = False
@@ -132,10 +131,109 @@ def find_header(lines, wanted, scan=25):
     return 0
 
 
-def read_table(path, skip=None, wanted=None, tick=None, keep=None):
-    """skip = lines to discard before the header (None = find the header automatically).
+def _different(headers):
+    """When a header is there twice, the first column keeps the name and the next one is "name (2)"."""
+    headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(headers)]
+    seen = set()
+    for i, h in enumerate(headers):
+        n, name = 2, h
+        while name in seen:
+            n, name = n + 1, "%s (%d)" % (h, n)
+        seen.add(name)
+        headers[i] = name
+    return headers
+
+
+# ---- Excel workbooks ----
+
+KEPT_VERSION = 1                              # one more when a cell is read in another way than before
+
+def _head_of(book, sheet, want, tick=None):
+    """(first rows of a sheet, position of the row with these column names or None)"""
+    head = book.head(sheet, tick)
+    return head, next((i for i, (_, row) in enumerate(head) if want <= {_loose(c) for c in row}), None)
+
+
+def sheets_that_fit(path, wanted, tick=None):
+    """{name: column names} of the sheets that have these columns. Hidden sheets only count when no other sheet fits.
+    None for a CSV file, which has no sheets."""
+    if not is_workbook(path):
+        return None
+    want, fits = {_loose(w) for w in wanted}, {}
+    with Workbook(path) as book:
+        for name in book.sheets:
+            head, at = _head_of(book, name, want, tick)
+            if at is not None:
+                fits[name] = head[at][1]
+        shown = {n: h for n, h in fits.items() if n not in book.hidden}
+    return shown or fits
+
+
+def newest_day(headers):
+    """The last day of the first full week in these column names, or None. Tells two weekly sheets apart."""
+    dated = [h for h in _different(headers) if DATE_RE.search(h)]
+    for n in range(len(dated) - 6):
+        days = header_dates(dated[n:n + 7])
+        if days:
+            return max(days)
+    return None
+
+
+def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
+    file, want = os.path.basename(path), {_loose(w) for w in (wanted or []) if w}
+    if sheet is None:
+        fits = list(sheets_that_fit(path, wanted or [], tick))
+        if len(fits) > 1:
+            raise ValueError("%s has %d sheets with these columns: %s. Run it in the block diagram of Wedges once and choose the sheet there."
+                             % (file, len(fits), ", ".join(fits)))
+        sheet = fits[0] if fits else None
+    with Workbook(path) as book:
+        if sheet is None:
+            if len(book.sheets) > 1:
+                raise ValueError("No sheet of %s has the columns %s. Is it the right file, or was a column renamed? Its sheets are: %s"
+                                 % (file, " and ".join("'%s'" % w for w in wanted or []), ", ".join(list(book.sheets)[:15])))
+            sheet = next(iter(book.sheets))
+        elif sheet not in book.sheets:
+            raise ValueError("%s has no sheet '%s' any more. Choose the file again." % (file, sheet))
+        store = Kept(kept, [KEPT_VERSION, book.sign(), sheet, sorted(want), sorted(keep) if keep is not None else None]) if kept else None
+        known = store.read(tick) if store else None
+        if known:
+            t = Table(known[0]["headers"], known[1])
+            t.skipped, t.sheet, t.above = known[0]["skipped"], sheet, known[0]["above"]
+            return t
+        head, at = _head_of(book, sheet, want, tick)
+        if not head:
+            raise ValueError("%s is empty." % file)
+        if at is None:                        # the first row that looks like a table: the checks then say what is missing
+            at = next((i for i, (_, row) in enumerate(head) if sum(map(bool, row)) >= 3), 0)
+        line, names = head[at]
+        headers, out, blank = _different(names), [], set()
+        t = Table(headers, out)
+        columns = {t.col(k) for k in keep} if keep is not None else set(headers)
+        names = {i: h for i, h in enumerate(headers) if h in columns}
+        for row, empties in book.rows(sheet, line, names, tick):
+            if empties:
+                blank.update(empties)
+            if row:
+                out.append(row)
+        for h in filter(None, map(t.col, wanted or [])):
+            if h in blank and not any(r.get(h) for r in out):
+                raise ValueError("The column '%s' of %s has formulas without results. Open the file in Excel, save it, and try again." % (h, file))
+    t.skipped, t.sheet = line - 1, sheet
+    t.above = head[at - 1][1] if at and head[at - 1][0] == line - 1 else []
+    if store:
+        store.write({"headers": headers, "skipped": t.skipped, "above": t.above}, list(names.values()), out, tick)
+    return t
+
+
+def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, kept=None):
+    """Reads a CSV or an Excel workbook. Of a workbook it is the sheet with the `wanted` columns, or the one called `sheet`.
+    kept = a file that remembers the rows of the last workbook, for the next time.
+    skip = lines to discard before the header (None = find the header automatically).
     If the header is not where `skip` says, the header is searched for instead.
     keep = names of the only columns to remember. A masterlist can have 60 columns, which would take gigabytes."""
+    if is_workbook(path):
+        return _read_sheet(path, wanted, tick, keep, sheet, kept)
     encoding, total = look_at(path)
     with open(path, newline="", encoding=encoding, errors="replace") as f:
         lines = [line.rstrip("\r\n") for line in itertools.islice(f, max(25, int(skip or 0) + 1))]
@@ -153,15 +251,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None):
         for _ in range(start):
             next(f)
         reader = csv.reader((line.replace("\0", "") for line in f), delimiter=delim)
-        headers = [(h or "").strip() or "field_%d" % (i + 1) for i, h in enumerate(next(reader, []))]
-        # when a header is there twice, the first column keeps the name and the next one is "name (2)"
-        seen = set()
-        for i, h in enumerate(headers):
-            n, name = 2, h
-            while name in seen:
-                n, name = n + 1, "%s (%d)" % (h, n)
-            seen.add(name)
-            headers[i] = name
+        headers = _different(next(reader, []))
         t = Table(headers, out)
         places = range(len(headers))
         if keep is not None:
@@ -222,7 +312,9 @@ def make_key(value):
     v = str(value).strip()
     if not v:
         return None
-    v = TAG_RE.sub(r"-\1", v.upper())
+    v = v.upper()
+    if "-L" in v or "-R" in v:                # most names have no tag, and looking for one takes longer than this
+        v = TAG_RE.sub(r"-\1", v)
     v = NON_ALNUM_RE.sub("", v)
     return v or None
 
@@ -269,8 +361,8 @@ class NullCB:
 
 # (key, title, what the step does)
 STEP_DEFS = [
-    ("read_w", "Read weekly CSV", "Load the weekly interference file"),
-    ("read_m", "Read masterlist CSV", "Load the masterlist"),
+    ("read_w", "Read weekly file", "Load the weekly interference file"),
+    ("read_m", "Read masterlist", "Load the masterlist"),
     ("days", "Filter by days", "Keep cells interfered for the minimum days"),
     ("keys", "Build lookup keys", "Drop L/R/LC/RC tags, keep letters and digits"),
     ("l1", "Lookup 1", "Match remaining cells on this column"),

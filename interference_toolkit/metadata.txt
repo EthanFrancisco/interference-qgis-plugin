@@ -19,10 +19,12 @@ hasProcessingProvider=no
 changelog=1.15.0
     - A Help button at the top of the side panel opens short steps for the page you are on, also without internet
     - Click a green word in the help and the plugin shows where that button is
-    - The help has a search, and a part for when something is wrong
+    - The help has a search, a part for when something is wrong, and About with the details to send when you report a problem
+    - Never more than 5 sites on a day. When a day is full, the plugin offers the next working day with room
  1.14.0
     - Wedges reads Excel workbooks (.xlsx) as they are: no more saving as CSV first. It finds the right sheet by its columns and asks only when more than one fits
     - Add older weeks reads workbooks too, also one with a week on each sheet
+    - A masterlist that did not change opens in about a second, and runs with CSV files are quicker too
  1.13.1
     - QGIS no longer crashes when it is closed with the Weeks page open, and no longer asks to save an empty project when it starts
     - A click on a column header in the block diagram's results no longer closes QGIS

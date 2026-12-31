@@ -8,14 +8,18 @@ import array
 import codecs
 import datetime
 import html
+import itertools
+import json
 import os
 import re
+import threading
 import zipfile
 import zlib
 
 from .turns import give_way
 
 PIECE = 1 << 18
+LONG = 16                                     # a number of 15 digits has a point too
 HEAD = 25                                     # rows in which the column names are searched
 KINDS = "Excel or CSV files (*.xlsx *.xlsm *.xlsb *.xls *.csv *.txt);;All files (*)"      # for a file dialog
 BUILT_IN = {9: "0%", 10: "0.00%", **{n: "yyyy-mm-dd" for n in (14, 15, 16, 17, 22, *range(27, 37), *range(50, 59))}}
@@ -81,6 +85,7 @@ class Texts:
 
     def __init__(self, book, part):
         self.data, self.ends, self.known = bytearray(), array.array("Q", [0]), {}
+        self.all = None                       # the same as data, once everything is read
         self.reader = self.read(book, part) if part else iter(())
 
     def read(self, book, part):
@@ -96,11 +101,10 @@ class Texts:
                     items = re.compile(rb"<%ssi(?:/>|>(?:<%st(?: [^>]*)?>([^<]*)</%st>|(.*?))</%ssi>)" % (p, p, p, p), re.S)
                 rest += piece
                 cut = rest.rfind(end) + len(end) if end in rest else 0
-                for plain, other in items.findall(rest[:cut]):
-                    if other:
-                        plain = html.escape(_pieces_of_text(other.decode("utf-8", "replace")), False).encode("utf-8", "replace")
-                    self.data += plain
-                    self.ends.append(len(self.data))
+                plain = [html.escape(_pieces_of_text(other.decode("utf-8", "replace")), False).encode("utf-8", "replace") if other else text
+                         for text, other in items.findall(rest[:cut])]
+                self.ends.extend(itertools.islice(itertools.accumulate(map(len, plain), initial=len(self.data)), 1, None))
+                self.data += b"".join(plain)
                 rest = rest[cut:]
                 give_way()
                 if not piece:
@@ -109,22 +113,32 @@ class Texts:
 
     def upto(self, last, tick=None):
         """Read on until text number `last` is there. None reads all."""
-        while last is None or len(self.ends) - 1 <= last:
+        while self.all is None and (last is None or len(self.ends) - 1 <= last):
             done = next(self.reader, None)
             if done is None:
+                # one letter for each byte: a piece of it is taken much quicker than from bytes
+                self.all, self.data = self.data.decode("latin-1"), bytearray()
                 return
             if tick is not None:
                 tick(done, 1)
 
-    def __getitem__(self, n):
-        text = self.known.get(n)
+    def __getitem__(self, key):
+        """The text for a number as it is written in the cell."""
+        text = self.known.get(key)
         if text is None:
+            n = int(key)
             if not 0 <= n < len(self.ends) - 1:
                 return ""
-            text = _plain(self.data[self.ends[n]:self.ends[n + 1]].decode("utf-8", "replace")).strip()
+            if self.all is None:
+                text = self.data[self.ends[n]:self.ends[n + 1]].decode("utf-8", "replace")
+            else:
+                text = self.all[self.ends[n]:self.ends[n + 1]]
+                if not text.isascii():
+                    text = text.encode("latin-1").decode("utf-8", "replace")
+            text = _plain(text).strip() if "&" in text or "_x" in text else text.strip()
             if len(self.known) > 300000:
                 self.known.clear()
-            self.known[n] = text
+            self.known[key] = text
         return text
 
 
@@ -151,6 +165,10 @@ class Workbook:
         self.file.close()
         if isinstance(error, (zipfile.BadZipFile, zlib.error, EOFError, KeyError)):
             raise self.damaged(error) from error
+
+    def sign(self):
+        """The checksum and size of every part, without unpacking anything."""
+        return sorted([i.filename, i.CRC, i.file_size] for i in self.zip.infolist())
 
     def damaged(self, error):
         return ValueError("%s is damaged or was not copied completely. Copy or download it again, or open it in Excel and save it again."
@@ -216,7 +234,7 @@ class Workbook:
 
     def _value(self, kind, value):
         if kind == SHARED:
-            return self.texts[int(value)]
+            return self.texts[value]
         if kind in (TEXT, ISO):
             value = _plain(value).strip()
             return re.sub(r"T00:00(:00)?(\.0+)?Z?$", "", value) if kind == ISO else value
@@ -224,7 +242,7 @@ class Workbook:
             return "TRUE" if value.strip() == "1" else "FALSE"
         try:
             if kind == NUMBER:                # 0.10000000000000001 is 0.1, as Excel shows it
-                return "%.15g" % float(value) if len(value) > 14 or "E" in value else value.strip()
+                return "%.15g" % float(value) if len(value) > LONG or "E" in value else value.strip()
             if kind == PERCENT:
                 return "%.12g%%" % (float(value) * 100)
             day = datetime.datetime(1899, 12, 30) + datetime.timedelta(days=self.shift, seconds=round(float(value) * 86400) if kind == DATE else 0)
@@ -232,16 +250,77 @@ class Workbook:
         except (ValueError, OverflowError):
             return value.strip()
 
-    def _rows(self, sheet, columns=None, raw=False, tick=None, after=0):
-        """(row number, {column: value}, columns with a formula that has no result) for each row with a value below row
-        `after`. raw gives (kind, text) as the value, for a look at the first rows before the texts are read. Only
-        there the row number is sure."""
+    def _quick(self, p, parts, names):
+        """(match, names, kinds): a pattern for a whole row like most of these, with a group for each column to read.
+        Going through the cells one by one in Python takes several times longer. A row with anything else in it, such as a
+        text in a column of numbers, does not match and is read cell by cell."""
+        seen = {}                             # column: {attributes: how often}
+        for xml in parts[::max(1, len(parts) // 200)]:
+            for letters, attributes in re.findall(r'<%sc r="([A-Z]+)\d+"([^>]*?)/?>' % p, xml):
+                times = seen.setdefault(letters, {})
+                times[attributes] = times.get(attributes, 0) + 1
+        pattern, titles, kinds = [r"\s*<%srow\b[^>]*>" % p], [], []
+        last = max((c for c in map(_column, seen) if c in names), default=-1)
+        for letters in map(_letters, range(last + 1)):
+            if letters not in seen:
+                continue
+            head = r'(?:<%sc r="%s\d+"' % (p, letters)
+            formula = "(?:<%sf[^>]*/>|<%sf[^>]*>[^<]*</%sf>)?" % (p, p, p)
+            name = names.get(_column(letters))
+            if name is None:
+                pattern.append(head + r"[^>]*>(?:%s<%sv>[^<]*</%sv></%sc>)?)?" % (formula, p, p, p))
+                continue
+            by_kind = {}
+            for attributes, times in seen[letters].items():
+                by_kind.setdefault(self._kind(attributes), []).append((times, attributes))
+            kind = max(by_kind, key=lambda k: sum(t for t, _ in by_kind[k]))
+            styles = "|".join(re.escape(a) for _, a in sorted(by_kind[kind], reverse=True)[:12])
+            pattern.append(head + r"(?:%s)(?:/>|>%s<%sv>([^<]*)</%sv></%sc>))?" % (styles, formula, p, p, p))
+            titles.append(name)
+            kinds.append(kind)
+        # what comes after the last column to read does not matter, but none of the columns before it may be left over
+        rest = r'(?!\s*<%sc r="(?:%s)\d)' % (p, "|".join(map(_letters, range(last + 1))) or "-")
+        return re.compile("".join(pattern) + rest).match, titles, kinds
+
+    def _together(self, matches, titles, kinds, same):
+        """The rows of these matches as {name: value}, worked out column by column."""
+        columns = list(zip(*[m.groups("") for m in matches if m is not None]))
+        known, texts = self.texts.known, self.texts
+        for i, kind in enumerate(kinds if columns else ()):
+            values = columns[i]
+            if kind == SHARED:
+                columns[i] = [v and (known.get(v) or texts[v]) for v in values]
+            elif kind != NUMBER:
+                columns[i] = [v and self._value(kind, v) for v in values]
+            else:
+                longest = max(map(len, values))
+                if longest > LONG or "E" in "".join(values):
+                    try:
+                        values = ["%.15g" % float(v) if len(v) > LONG or "E" in v else v for v in values]
+                    except ValueError:
+                        values = [self._value(kind, v) for v in values]
+                # one copy of each short number. Longer ones are hardly ever there twice, and looking takes time
+                columns[i] = map(same.setdefault, values, values) if longest < 8 else values
+        if not titles:
+            return [{} for m in matches if m is not None]
+        rows = []
+        for values in zip(*columns):
+            row = dict(zip(titles, values))
+            rows.append({k: v for k, v in row.items() if v} if "" in values else row)
+        return rows
+
+    def _rows(self, sheet, names=None, tick=None, after=0):
+        """(row number, {name: value}, names of columns with a formula that has no result) for each row with a value below
+        row `after`. names = {column: name} of the columns to read. Without them it is a raw look at the first rows, before
+        the texts are read: {column: (kind, text)}. Only there the row number is sure."""
+        raw, columns = names is None, names
         part = self.sheets[sheet]
         whole = self.zip.getinfo(part).file_size or 1
-        kinds, places = {}, {}
+        kinds, places, same = {}, {}, {}      # same: one copy of each number, many are there more than once
+        quick = None
         rest, cells, line, number_it = "", None, 0, True
         decode = codecs.getincrementaldecoder("utf-8")("replace").decode
-        value_of, texts = self._value, self.texts
+        value_of = self._value
         with self.zip.open(part) as f:
             while True:
                 piece = f.read(PIECE)
@@ -255,7 +334,7 @@ class Workbook:
                     if end not in rest and piece:
                         continue
                     row_tag = re.compile(r"<%srow\b([^>]*)>" % p)
-                    body = r"([^>]*?)(?:/>|>(?:<%sv>([^<]*)</%sv></%sc>|(.*?)</%sc>))" % (p, p, p, p)
+                    body = r"([^>]*?)(?:/>|>(?:(?:<%sf[^>]*/>|<%sf[^>]*>[^<]*</%sf>)?<%sv>([^<]*)</%sv></%sc>|(.*?)</%sc>))" % ((p,) * 7)
                     # some programs leave out the place of a cell, or write it after the style: slower, cell by cell
                     first = rest[:rest.rfind(end)]
                     every = len(re.findall(r"<%sc[\s>/]" % p, first))
@@ -270,10 +349,26 @@ class Workbook:
                 rest = parts.pop()            # the start of a row that is not complete yet
                 if tick is not None:
                     tick(f.tell(), whole)
-                for n, xml in enumerate(parts):
+                usual = []                    # the rows that look like most rows, taken apart together
+                if exact and not raw and not number_it and parts:
+                    if quick is None:
+                        quick = self._quick(p, parts, names)
+                    matches = [quick[0](xml) for xml in parts]
+                    usual = self._together(matches, *quick[1:], same)
+                    if len(usual) < 0.7 * len(parts):       # other rows from here on
+                        quick = None
+                    usual = iter(usual)
+                else:
+                    matches = itertools.repeat(None)
+                for n, (xml, match) in enumerate(zip(parts, matches)):
                     if not n % 100:
                         give_way()
                     line += 1
+                    if match is not None:
+                        row = next(usual)
+                        if row:
+                            yield line, row, None
+                        continue
                     if number_it:             # takes time, so only until the names are found
                         tags = row_tag.findall(xml)
                         number = _attributes(tags[-1]).get("r", "") if tags else ""
@@ -308,10 +403,12 @@ class Workbook:
                             if raw:
                                 row[place] = kind, value
                                 continue
-                            value = texts[int(value)] if kind == SHARED else value_of(kind, value)
+                            value = value_of(kind, value)
                             if value:
                                 row[place] = value
                     if row or empty:
+                        if not raw:
+                            row, empty = {names[c]: v for c, v in row.items()}, [names[c] for c in empty or ()]
                         yield line, row, empty
                 if not piece:
                     return
@@ -319,7 +416,7 @@ class Workbook:
     def head(self, sheet, tick=None):
         """[(row number, [values])] of the first rows, without reading the rest."""
         found = []
-        for line, row, _ in self._rows(sheet, raw=True):
+        for line, row, _ in self._rows(sheet):
             if row:
                 found.append((line, row))
             if len(found) >= HEAD:
@@ -329,9 +426,63 @@ class Workbook:
             self.texts.upto(max(numbers), tick)
         return [(line, [self._value(*row[c]) if c in row else "" for c in range(max(row) + 1)]) for line, row in found]
 
-    def rows(self, sheet, after, columns=None, tick=None):
-        """({column: value}, columns with a formula that has no result) for each row below row number `after`."""
+    def rows(self, sheet, after, names, tick=None):
+        """({name: value}, names of columns with a formula that has no result) for each row below row number `after`."""
         # the texts are a part of the work too
         self.texts.upto(None, tick and (lambda done, total: tick(0.3 * done, total)))
-        for _, row, empty in self._rows(sheet, columns, False, tick and (lambda done, total: tick(0.3 * total + 0.7 * done, total)), after):
+        for _, row, empty in self._rows(sheet, names, tick and (lambda done, total: tick(0.3 * total + 0.7 * done, total)), after):
             yield row, empty
+
+
+class Kept:
+    """The rows of the last workbook of a kind, kept in a file, so that the same workbook opens quicker the next time.
+
+    `sign` says exactly what was read. It holds the checksums of everything in the workbook, so a workbook that was changed is
+    always read again, also when its name, size and date stayed the same."""
+    ROWS = 2000
+
+    def __init__(self, path, sign):
+        self.path, self.sign = path, json.dumps(sign)
+
+    def read(self, tick=None):
+        """(facts, rows), or None when this workbook was not the last one."""
+        try:
+            whole, rows = os.path.getsize(self.path), []
+            with open(self.path, encoding="ascii") as f:
+                if f.readline().rstrip("\n") != self.sign:
+                    return None
+                facts = json.loads(f.readline())
+                names, count, done = facts["names"], facts["count"], 0
+                for line in f:
+                    for values in zip(*json.loads(line)):
+                        row = dict(zip(names, values))
+                        rows.append({k: v for k, v in row.items() if v is not None} if None in values else row)
+                    done += len(line)
+                    give_way()
+                    if tick is not None:
+                        tick(done, whole)
+            return (facts, rows) if len(rows) == count else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None                       # not there yet, or damaged: the workbook itself is read
+
+    def write(self, facts, names, rows, tick=None):
+        new = "%s.%d.%d.new" % (self.path, os.getpid(), threading.get_ident())
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(new, "w", encoding="ascii") as f:
+                f.write(self.sign + "\n" + json.dumps(dict(facts, names=names, count=len(rows))) + "\n")
+                for n in range(0, len(rows), self.ROWS):
+                    part = rows[n:n + self.ROWS]
+                    f.write(json.dumps([[r.get(name) for r in part] for name in names]) + "\n")
+                    give_way()
+                    if tick is not None:
+                        tick(n, len(rows))
+            os.replace(new, self.path)
+        except OSError:                       # a full disk, or a second QGIS that has it open: it only saves time
+            pass
+        finally:
+            if os.path.exists(new):
+                try:
+                    os.remove(new)
+                except OSError:
+                    pass

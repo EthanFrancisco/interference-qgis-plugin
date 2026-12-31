@@ -8,6 +8,8 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 **Help** at the top of the side panel opens short steps for the page you are on. Click a green word to see where that button is: the plugin goes there and puts an orange ring around it. Press **Help** again to read on. The block diagram and the plan board have a **?** button, and the menu has *Help and guide*. Choose **Something is wrong** when something does not work, or type a word in the search.
 
+After a first install, a message says which files you need and shows the first three steps. **About**, the last topic of the help, has the version, what is new and *Copy the details*, to send with a screenshot when something goes wrong. The details hold no site data. The text of the help is in `interference_toolkit/ui/help_text.py`, with the name of the person to ask in `CONTACT`.
+
 ## What comes next
 
 The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:

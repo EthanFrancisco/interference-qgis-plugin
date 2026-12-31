@@ -7,7 +7,7 @@
 | `interference_toolkit/plugin.py` | Loads the tools; toolbar, menu, shortcuts, old-plugin check |
 | `interference_toolkit/registry.py` | List of tools |
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
-| `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces |
+| `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces, and keeps the rows of the last ones (`Kept`). When a cell is read in another way than before, raise `KEPT_VERSION` in `core.py` |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
@@ -17,6 +17,7 @@
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
+| `interference_toolkit/ui/help_pictures/` | The pictures of the help, made by `scripts/help_pictures.py` |
 | `interference_toolkit/ui/help.py` | The Help page, and `TARGETS`: where the button of each link is |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |

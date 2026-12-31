@@ -36,8 +36,9 @@ class Cancelled(Exception):
 class ImportTask(QgsTask):
     """Reads older weekly files into the history, away from the main thread."""
 
-    def __init__(self, files, master, history, done, master_sheet=None):
+    def __init__(self, files, master, history, done, master_sheet=None, kept=None):
         super().__init__("Adding older weeks", QgsTask.CanCancel)
+        self.kept = kept                      # the rows of the last masterlist that was a workbook
         self.master_sheet = master_sheet      # the one that was chosen for the last run, if the masterlist has more
         self.files, self.master, self.history, self.done = files, master, history, done
         self.saved, self.skipped, self.error = [], [], ""
@@ -51,7 +52,7 @@ class ImportTask(QgsTask):
                 raise Cancelled()
 
         try:
-            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values(), self.master_sheet)
+            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values(), self.master_sheet, self.kept)
             for n, path in enumerate(self.files):
                 self.setProgress(100.0 * n / len(self.files))
                 file, wanted, sizes = os.path.basename(path), [col["w_cell"], col["w_days"]], {}
@@ -173,9 +174,10 @@ class WeekMemoryTool:
         if self.task is not None:
             self.busy()
             return
-        from ..cells_interfered_wedge.window import chosen_sheet
+        from ..cells_interfered_wedge.window import chosen_sheet, kept_file
         self.page.shell.progress.start("Adding %s. You can keep working." % counted(len(files), "weekly file"), 100)
-        self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master))
+        self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master),
+                               kept_file(os.path.dirname(self.host.history.path), "master"))
         self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
         heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)

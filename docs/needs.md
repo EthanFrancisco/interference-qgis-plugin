@@ -30,7 +30,7 @@
 | Ready to share with colleagues: Windows, first install, updates, wrong files, slow computers and small screens | Done in 1.6.0, tested with made-up data |
 | Document everything in this repository | Started, kept up with each change |
 | Excel files in Wedges, not only CSV, with the right sheet of a workbook found by itself (ethan, 2026-12-31) | Done in 1.14.0, tested with made-up workbooks |
-| Help and a guide inside the plugin, for colleagues who need something while they work (ethan, 2026-12-31) | Done in 1.15.0. Whether the steps are clear shows when colleagues use it |
+| Help for the page you are on, a first run and About inside the plugin, for colleagues who need something while they work (ethan, 2026-12-31) | Done in 1.15.0. Open: who colleagues ask when something goes wrong (`CONTACT` in `ui/help_text.py`) |
 
 ## To decide
 

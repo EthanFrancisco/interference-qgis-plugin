@@ -232,6 +232,10 @@ def write_xlsx(path, sheet, heads, rows):
 WEEKLY_HEADER_SKIP = 1   # the weekly file normally has its header on row 2; falls back to auto-detect if not
 
 
+def kept_file(folder, key):
+    return os.path.join(folder, "last_%s.json" % key) if folder else None
+
+
 def chosen_sheet(key, path, names=None):
     """The sheet that was chosen for this file, "weekly" or "master", or None. With names only when it still has these sheets."""
     try:
@@ -297,6 +301,7 @@ class WedgeWindow(QWidget):
         self.step_log, self._cur, self._t_step, self._last_pump = [], None, 0.0, 0.0
         self.busy, self.cancel_flag = False, False
         self.territory, self.fits, self.filled = None, lambda area: True, ()   # the choice above the pages, set by the toolkit
+        self.keep_in = None                   # the folder of the saved weeks, set by the toolkit
         self.on_done = self.on_panel = self.on_help = lambda *args: None      # set by the toolkit
 
         root = QVBoxLayout(self)
@@ -542,8 +547,8 @@ class WedgeWindow(QWidget):
         if self._cur is None:
             return
         self.stage.progress(self._cur, (done / total) if total else 1.0)
-        # drawing takes at most a quarter of the time, so a large screen does not slow the run down
-        if time.monotonic() - self._last_pump > max(0.04, 4 * self.stage.paint_ema):
+        # drawing takes about a tenth of the time, so a large screen does not slow the run down
+        if time.monotonic() - self._last_pump > max(0.04, 8 * self.stage.paint_ema):
             self._pump()
         if self.cancel_flag:
             raise Cancelled()
@@ -593,6 +598,10 @@ class WedgeWindow(QWidget):
     @staticmethod
     def where(table):
         return (", sheet %s" % table.sheet if table.sheet else "") + (", header on line %d" % (table.skipped + 1) if table.skipped else "")
+
+    def kept_file(self, key):
+        """Where the rows of the last workbook are kept. The masterlist is often the same for weeks."""
+        return kept_file(self.keep_in, key)
 
     def sheet_of(self, chip, wanted):
         """The sheet of a workbook to read, None for a CSV or when no sheet fits. Asks only when more than one fits, and
@@ -655,12 +664,13 @@ class WedgeWindow(QWidget):
             w_wanted, m_wanted = [c["w_cell"], c["w_days"]], [c["m_lat"], c["m_lon"], c["m_coverage"]]
             # both questions come at the start, so that the person can leave the run alone after them
             w_sheet, m_sheet = self.sheet_of(self.c_weekly, w_wanted), self.sheet_of(self.c_master, m_wanted)
-            weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP, w_wanted, self.tick, sheet=w_sheet)
+            weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP, w_wanted, self.tick, sheet=w_sheet,
+                                     kept=self.kept_file("weekly"))
             self.end("read_w", "%s rows, %d columns%s" % (format(len(weekly.rows), ","), len(weekly.headers),
                      self.where(weekly)),
                      {"rows": len(weekly.rows)})
             self.begin("read_m")
-            master = core.read_table(master_path, None, m_wanted, self.tick, c.values(), m_sheet)
+            master = core.read_table(master_path, None, m_wanted, self.tick, c.values(), m_sheet, self.kept_file("master"))
             self.end("read_m", "%s rows, %d columns%s" % (format(len(master.rows), ","), len(master.headers),
                      self.where(master)),
                      {"rows": len(master.rows)})

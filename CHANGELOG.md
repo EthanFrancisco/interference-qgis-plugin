@@ -3,10 +3,16 @@
 ## 1.15.0 (2026-12-31)
 
 ### Added
-- **Help inside the plugin.** The **Help** button beside the green line opens short steps for the page that is open, and a click on it goes back. The block diagram and the plan board have a **?** for the same. It is also in the menu as *Help and guide*. It works without internet.
+- **Help inside the plugin.** The **Help** button beside the green line opens a few short steps and a picture for the page that is open, and a click on it goes back. The block diagram and the plan board have a **?** for the same. It is also in the menu as *Help and guide*. It works without internet.
 - **Links that show the button.** A green word in the help opens the right page and puts an orange ring around the button for a few seconds. Press **Help** again to read on where you were.
-- **Search** in the help, and a topic **Something is wrong** for an empty list, circles that are gone, files that can not be saved and the like. *Copy the version details* puts the versions of the plugin, QGIS and the computer on the clipboard, without site data.
-- After a first install, a message has a button that opens the guide. It shows once.
+- **Search** in the help, and a topic **Something is wrong** for an empty list, circles that are gone, files that can not be saved and the like.
+- **First run.** After a first install, a message says which files are needed and shows the first three steps. It comes once.
+- **About** is a page of the help now, with the version, what is new and *Copy the details*: the versions of the plugin, QGIS and the computer, and where in the code the last error was. The message of the error is left out, because it can hold a site name.
+
+### Changed
+- **Never more than 5 sites on a day**, whichever way they are added. When a day is full, the plugin offers the next working day with room. Many sites at once are spread over the next days, after one question.
+- *Plan my week*: a card dropped on a full day stays where it was. In a pasted list, a site with a date on a full day is not added and shown in red.
+- Days that already had more than 5 keep their sites and are marked red.
 
 ## 1.14.0 (2026-12-31)
 
@@ -17,7 +23,11 @@
 - Clear messages for a workbook that is damaged, protected with a password, saved as `.xls` or `.xlsb`, without a fitting sheet, or with formulas that were never calculated.
 
 ### Notes
-- Reading a workbook takes longer than a CSV, because it has to be unpacked. At about 225,000 weekly rows and 390,000 masterlist rows it took 11 and 8 seconds on the test computer, and the window kept moving. A CSV of the same weekly file took 3.5 seconds. A whole run in QGIS took 39 seconds.
+- Reading a workbook takes longer than a CSV, because it has to be unpacked, so the rows of the last weekly file and the last masterlist are kept in the QGIS profile. A masterlist that did not change opens in under a second. One that did change is always read again, also when its name and date are the same.
+- A run with about 225,000 weekly rows and 390,000 masterlist rows, on one test computer: 26 seconds the first time with workbooks, 11 seconds again with the same workbooks, 15 seconds with CSV files.
+
+### Changed
+- A run is quicker with CSV files too (19 seconds before, 15 now in the same test), because the diagram draws less often while files are read.
 
 ## 1.13.1 (2026-12-31)
 

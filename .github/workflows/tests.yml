@@ -3,7 +3,7 @@ name: Tests
 
 on:
   pull_request:
-    paths: [interference_toolkit/**, tests/**, scripts/**, CHANGELOG.md, .github/workflows/**]
+    paths: [interference_toolkit/**, tests/**, scripts/**, "!scripts/pictures/**", CHANGELOG.md, .github/workflows/**]
   workflow_call:
   workflow_dispatch:
     inputs:

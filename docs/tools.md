@@ -39,10 +39,21 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
-3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. For more than 5 sites on one day it asks first.
+3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
 4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
 Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup** first. Sites that already have a circle keep their date.
+
+## Never more than 5 sites a day
+
+Five sites is the most for one drive test engineer, so no day gets a sixth, whichever way it is added:
+
+- **Add circle**, **Plan on**, **Plan this source** and the site card: when the day is full, the plugin names the next working day with room and asks whether to use it. Many sites at once are spread over the next days with room, after one question. *No* changes nothing.
+- **Change date** and the button for circles whose day has passed work the same way.
+- **Add from a list**: a line without a date goes to the next day with room. A line with a date on a full day is not added, and the table says so in red.
+- **Plan my week**: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way.
+
+Days that already had more keep their sites and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and *Bring back circles*. The number is `MAX_SITES` in `days.py` of Site Circles.
 
 ## Site Circles (Ctrl+Alt+D)
 
@@ -58,7 +69,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
    Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.
 
 5. When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date. A visited circle in a day or week that moves to the future stays where it is. Select only visited circles to give them another visit.
-6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page. Sites that already have a circle stay as they are.
+6. **Add from a list** adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press **Add circles**. Lines without a date get the date on the page, or the next day with room. Sites that already have a circle stay as they are.
 
 **Safety copy.** Each change of a circle also goes to `<project>_schedule_copy.json` beside the project: place, radius, date, visit state and note. When QGIS stopped before the project was saved, a button above the schedule says how many circles differ. It opens the same list as **Edit > Bring back circles**, where you tick what to bring back. *Keep the project as it is* stops the message. Deleted circles stay in the list for a year.
 
@@ -68,7 +79,7 @@ After a wedge run, the new wedges become the interference layer by themselves. T
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 
-Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The daily limits and the High and Medium levels are first guesses.
+Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The limit of 40 sources a day and the High and Medium levels are first guesses.
 
 ## Source Finder (Ctrl+Alt+L)
 

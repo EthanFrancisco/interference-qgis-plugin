@@ -34,7 +34,7 @@
 
 ## To decide
 
-- **Daily limits and priority levels.** Site Circles uses 5 sites (confirmed) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
+- **Daily limits and priority levels.** Site Circles uses at most 5 sites a day (always, confirmed 2026-12-31) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
 
 ## To check
 

@@ -8,6 +8,8 @@ from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
+from . import days as day_rule
+
 DATES = ('%m-%d-%Y', '%m/%d/%Y', '%m/%d/%y', '%m-%d-%y', '%Y-%m-%d', '%Y/%m/%d', '%d-%b-%Y', '%d-%b-%y', '%d %b %Y')
 HEADINGS = {'site', 'site name', 'sites', 'bcf', 'bcf name', 'name', 'date', 'planned date', 'drive test date'}
 LOOKS_LIKE_DATE = re.compile(r'\d{1,4}[-/. ][A-Za-z\d]{1,9}[-/. ]\d{2,4}$')
@@ -67,16 +69,17 @@ def read_list(text, find):
 class PasteList(QDialog):
     """The list on top, what will happen with it below."""
 
-    def __init__(self, find, planned, day, limit, date_format, parent=None, radius=None):
+    def __init__(self, find, planned, day, date_format, parent=None, radius=None):
         """find(text) -> site or None. planned = {site name: date text}. A site is (layer id, feature id, name).
         radius(site) -> metres of its circle."""
         super().__init__(parent)
         self.setWindowTitle('Add circles from a list')
         self.find, self.planned, self.day = find, planned, day
-        self.limit, self.form, self.radius = limit, date_format, radius
+        self.form, self.radius = date_format, radius
         self.new = []           # [(site, QDate)]
         note = QLabel('Paste site names or BCF names, one per line or as columns from Excel. Write dates like '
-                      '%s. A line without a date gets %s.' % (date_format.upper(), day.toString(date_format)))
+                      '%s. A line without a date gets %s, or the next day with room. %s.'
+                      % (date_format.upper(), day.toString(date_format), day_rule.RULE))
         note.setWordWrap(True)
         self.box = QPlainTextEdit()
         self.box.setPlaceholderText('SITE A\t01-05-2027\nSITE B\t01-06-2027')
@@ -111,14 +114,13 @@ class PasteList(QDialog):
     def preview(self):
         self.wait.stop()
         text = self.box.toPlainText()
-        self.new, rows, seen, per_day = [], [], set(), {}
+        self.new, rows, seen, counts = [], [], set(), {}
         for day in self.planned.values():
-            per_day[day] = per_day.get(day, 0) + 1
-        added = {}
+            day = day_rule.iso(QDate.fromString(day, self.form))
+            counts[day] = counts.get(day, 0) + 1
         today = QDate.currentDate()
+        fresh = []              # (row, site, date or None) of the new circles
         for given, site, date, unread in read_list(text, self.find):
-            date = date or self.day
-            when = date.toString(self.form)
             if site is None:
                 rows.append((given, '', 'Not in the Sites layer', True))
             elif site[2] in seen:
@@ -128,12 +130,27 @@ class PasteList(QDialog):
             elif unread:
                 rows.append((site[2], unread, 'Date not understood, use ' + self.form.upper(), True))
             else:
-                self.new.append((site, date))
-                added[when] = added.get(when, 0) + 1
-                rows.append((site[2], when + date.toString(' (ddd)'),
-                             'New circle' + (', %d m' % self.radius(site) if self.radius else '') + (', the date has passed' if date < today else ''), False))
+                fresh.append((len(rows), site, date))
+                rows.append(None)
             if site is not None:
                 seen.add(site[2])
+        placed, full = {}, 0
+        for n, site, date in sorted(fresh, key=lambda x: x[2] is None):      # lines with a date have the first right to it
+            wanted = date or self.day
+            show = lambda d: d.toString(self.form) + d.toString(' (ddd)')
+            if day_rule.room(counts, wanted):
+                more = ', the date has passed' if wanted < today else ''
+            else:
+                there, wanted = wanted, day_rule.next_with_room(counts, wanted)
+                if date is not None:
+                    full += 1
+                    rows[n] = (site[2], show(there), 'Not added, that day is full. %s has room' % day_rule.title(wanted), True)
+                    continue
+                more = ', %s is full' % day_rule.title(there)
+            counts[day_rule.iso(wanted)] = counts.get(day_rule.iso(wanted), 0) + 1
+            placed[n] = (site, wanted)
+            rows[n] = (site[2], show(wanted), 'New circle' + (', %d m' % self.radius(site) if self.radius else '') + more, False)
+        self.new = [placed[n] for n in sorted(placed)]
         self.table.setRowCount(len(rows))
         for i, (name, when, what, wrong) in enumerate(rows):
             for c, t in enumerate((name, when, what)):
@@ -143,10 +160,9 @@ class PasteList(QDialog):
                 self.table.setItem(i, c, item)
         self.table.resizeColumnsToContents()
         parts = []
-        full = ['%s: %d sites' % (d, n + per_day.get(d, 0)) for d, n in added.items()
-                if self.limit and n + per_day.get(d, 0) > self.limit]
         if full:
-            parts.append('More than %d sites a day: %s.' % (self.limit, ', '.join(full[:4]) + (' ...' if len(full) > 4 else '')))
+            parts.append('%d of the sites %s on a full day and will not be added. Give %s another date.'
+                         % (full, 'is' if full == 1 else 'are', 'it' if full == 1 else 'them'))
         if len([x for x in text.splitlines() if x.strip()]) > MOST:
             parts.append('Only the first %d lines are read.' % MOST)
         self.sum.setText(' '.join(parts))

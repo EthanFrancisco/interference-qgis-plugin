@@ -58,6 +58,17 @@ class PageScroll(QScrollArea):
         return QSize(width + self.verticalScrollBar().sizeHint().width(), 160)
 
 
+class Stack(QStackedWidget):
+    """As high as the highest page, but not for the help: its text scrolls by itself, and two scroll bars are one too many."""
+    help = None
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        if self.help is not None and self.currentWidget() is self.help:
+            size.setHeight(self.help.minimumSizeHint().height())
+        return size
+
+
 class PlaceBox(QComboBox):
     """A list of places that starts with All. It never makes the panel wider, and scrolling over it changes nothing."""
 
@@ -99,7 +110,7 @@ class ToolkitPanel(QDockWidget):
         self.nav.setContentsMargins(9, 9, 9, 0)
         self.nav.setSpacing(5)
         self.buttons = QButtonGroup(self)
-        self.stack = QStackedWidget()
+        self.stack = Stack()
         layout = QVBoxLayout(self.body)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -199,6 +210,7 @@ class ToolkitPanel(QDockWidget):
         self.hints.addWidget(button, 0, Qt.AlignmentFlag.AlignRight)
         self.stack.addWidget(page)
         self.help = (key, page, button)
+        self.stack.help = page
         self.dark = None
         self.apply_theme()
 
@@ -227,6 +239,7 @@ class ToolkitPanel(QDockWidget):
         before = self.stack.currentIndex()
         old = self.stack.grab() if moving else None
         self.stack.setCurrentWidget(page)
+        self.stack.updateGeometry()
         if not is_help:
             QgsSettings().setValue(LAST_PAGE, key)
         if moving:

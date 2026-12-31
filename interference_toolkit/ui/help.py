@@ -1,19 +1,24 @@
 """The Help page of the side panel: short steps for the page someone comes from, a search, and links that show the button."""
+import datetime
 import html
+import os
 import platform
 import re
 
-from qgis.core import Qgis
-from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QVariantAnimation
-from qgis.PyQt.QtGui import QColor, QPainter, QPen
+from qgis.core import Qgis, QgsApplication, QgsSettings
+from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
+from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
 from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
 
 from . import motion
-from .help_text import TOPICS
+from .help_text import CONTACT, TOPICS
 from .theme import is_dark_theme
 from .widgets import compact
 
 PAGE = "help"
+ERROR = "InterferenceToolkit/last_error"
+PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help_pictures")
+WIDE = 320                       # of a picture. The files have twice this size
 SITES, WEDGES, LOCATE, WEEKS, SEARCH = "site_circles", "cells_interfered_wedge", "source_finder", "week_memory", "search_group"
 
 # name in the text -> (where it is, how to get its widgets from the tool). "panel" is the top of the side panel.
@@ -74,8 +79,18 @@ def find(words, topics=TOPICS):
     return [(topic, question) for _, _, topic, question in sorted(out, key=lambda x: x[:2])]
 
 
+def error_place(text):
+    """'KeyError in plugin.py:12 start > ui/panel.py:40 go' from a Python error in the log, or '' when it is not one of
+    this plugin. The message of the error is left out, because it can hold a site name or a path."""
+    steps = re.findall(r'File ".*?[\\/]interference_toolkit[\\/](.+?)", line (\d+), in (\S+)', text)
+    kinds = re.findall(r"^([A-Za-z_][\w.]*)(?:: |:?$)", text[text.rfind('File "'):], re.M)
+    if not steps or not kinds:
+        return ""
+    return "%s in %s" % (kinds[0], " > ".join("%s:%s %s" % (f.replace("\\", "/"), n, name) for f, n, name in steps[-4:]))
+
+
 def to_html(text):
-    text = html.escape(text, quote=False)
+    text = html.escape(text.replace("CONTACT", CONTACT), quote=False)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
     return re.sub(r"\[(.+?)\]\((\w+:\w+)\)", r'<a href="\2">\1</a>', text)
 
@@ -144,8 +159,12 @@ class HelpPage(QWidget):
         super().__init__()
         self.host = host
         self.came_from = ""                   # the page to go back to
+        self.waits = ""                       # the site whose card is hidden meanwhile
         self.led_to = ""                      # the page that a link has opened
-        self.at = 0                           # how far the panel was scrolled then
+        self.at = (0, 0)                      # how far the panel and the text were scrolled then
+        self.settle = QTimer(self)            # scrolls back when the page has its height again
+        self.settle.setSingleShot(True)
+        self.settle.timeout.connect(self.scroll_back)
         self.dark = None
         self.ring = self.where = None
         self.later = QTimer(self)             # the ring waits until the page has moved in and has its new size
@@ -176,6 +195,7 @@ class HelpPage(QWidget):
         self.text.setMinimumHeight(180)
         self.text.document().setIndentWidth(16)
         self.text.anchorClicked.connect(self.link)
+        QgsApplication.messageLog().messageReceived.connect(self.logged)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(9, 9, 9, 9)
         lay.setSpacing(8)
@@ -195,12 +215,20 @@ class HelpPage(QWidget):
         self.back.setVisible(bool(name))
         self.led_to = ""
         if topic:
-            self.at = 0
+            self.at = (0, 0)
             self.search.clear()
             self.topic.setCurrentIndex(max(0, self.topic.findData(topic)))
             self.fill()
         panel.open(PAGE)
-        panel.scroll.verticalScrollBar().setValue(self.at)
+        self.scroll_back()
+        self.settle.start(30)
+
+    def bars(self):
+        return self.host.panel.scroll.verticalScrollBar(), self.text.verticalScrollBar()
+
+    def scroll_back(self):
+        for bar, value in zip(self.bars(), self.at):
+            bar.setValue(value)
 
     def toggle(self, *args):
         """The Help button: help for the page that is open, and back again. After a link it goes on with the same text."""
@@ -209,6 +237,21 @@ class HelpPage(QWidget):
             self.go_back()
         else:
             self.open("" if page == self.led_to else page or "start")
+
+    def showEvent(self, event):
+        """The site card would push the help down, so it waits."""
+        card = self.host.card
+        self.waits = card.bcf if card is not None and card.isVisible() else ""
+        if self.waits:
+            card.hide()
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        card = self.host.card
+        if self.waits and card is not None and card.bcf == self.waits:
+            card.show()
+        self.waits = ""
+        super().hideEvent(event)
 
     def go_back(self, *args):
         panel = self.host.panel
@@ -239,9 +282,49 @@ class HelpPage(QWidget):
                 "or choose <b>Something is wrong</b> above.</p>" % html.escape(words))
         else:
             body = "".join(question_html(q) for q in TOPICS[max(0, self.topic.currentIndex())][2])
-            if self.topic.currentData() == "start":
+            key = self.topic.currentData()
+            body = self.picture(key) + body
+            if key == "about":
+                body = self.about() + body
+            if key == "start":
                 body = "<p>Click a green word, and the plugin shows you where it is.</p>" + body
         self.text.setHtml(body)               # this also goes back to the top
+
+    def picture(self, key):
+        """The picture of a page, sharp on every screen. Qt would only make it small in a rough way."""
+        image = QImage(os.path.join(PICTURES, "%s.png" % key))
+        if image.isNull():
+            return ""
+        wide = round(WIDE * self.devicePixelRatioF())
+        name, high = "help:%s" % key, round(image.height() * WIDE / image.width())
+        self.text.document().addResource(2, QUrl(name),      # 2 = a picture
+                                         image.scaledToWidth(wide, Qt.TransformationMode.SmoothTransformation))
+        credit = '<p class="top" style="margin-top: 0">Made-up sites. Roads: OpenStreetMap contributors</p>' if key in (SITES, LOCATE) else ""
+        return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, WIDE, high, credit)
+
+    def about(self):
+        from ..plugin import NAME, news, version
+        return "<h3>%s %s</h3><p>One plugin for the interference team's QGIS tools.</p><h3>What is new</h3><ul>%s</ul>" % (
+            NAME, version(), "".join("<li>%s</li>" % html.escape(line) for line in news()))
+
+    # ---------- the last error ----------
+    def logged(self, *args):
+        """Everything that QGIS writes in its log comes by here, so this must be quick."""
+        if len(args) < 2 or "interference_toolkit" not in str(args[0]):
+            return
+        place = error_place(str(args[0]))
+        if place:
+            from ..plugin import version
+            QgsSettings().setValue(ERROR, "%s, version %s: %s" % (
+                datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), version(), place))
+
+    def close_down(self):
+        self.later.stop()
+        self.settle.stop()
+        try:
+            QgsApplication.messageLog().messageReceived.disconnect(self.logged)
+        except (TypeError, RuntimeError):
+            pass
 
     # ---------- links ----------
     def link(self, url):
@@ -255,14 +338,15 @@ class HelpPage(QWidget):
     def details(self):
         from ..plugin import NAME, version
         names = [t for t in ("site_circles", "search_group", WEDGES, LOCATE, WEEKS, "week_plan") if self.host.tool(t) is None]
-        return "%s %s\nQGIS %s\n%s%s" % (NAME, version(), Qgis.QGIS_VERSION, platform.platform(),
-                                         "\nCould not start: " + ", ".join(names) if names else "")
+        return "%s %s\nQGIS %s\n%s%s\nLast error: %s" % (
+            NAME, version(), Qgis.QGIS_VERSION, platform.platform(), "\nCould not start: " + ", ".join(names) if names else "",
+            QgsSettings().value(ERROR, "") or "none")
 
     def show_target(self, name):
         """Go to where the button is, and put a ring around it."""
         place, get = TARGETS[name]
         panel, over = self.host.panel, self.host.panel.body
-        self.at = panel.scroll.verticalScrollBar().value()
+        self.at = tuple(bar.value() for bar in self.bars())
         if place == "panel":
             tool = panel
             if name != "territory" and name != "places" and not panel.hints.itemAt(0).widget().isVisible():

@@ -645,6 +645,14 @@ def help_page(T):
        shows ^ set(H.TARGETS))
     ok("no marks left in the text", not re.search(r"\*\*|\]\(", "".join(H.question_html(q) for topic in H.TOPICS for q in topic[2])))
     sharp = panel.help[2]
+    T.show_site("BCF004")
+    h.open("start")
+    pump(.4)
+    ok("no site card above the help", not T.card.isVisible() and h.isVisible())
+    h.go_back()
+    pump(.4)
+    ok("the site card is back", T.card.isVisible())
+    T.card.close_card()
     for key, (page, button) in panel.pages.items():
         panel.open(key)
         pump(.35)
@@ -714,13 +722,22 @@ def help_page(T):
     ok("nothing found says so", "Nothing about <b>xyzzy" in h.text.toPlainText(), h.text.toPlainText())
     h.topic.setCurrentIndex(1)
     ok("a topic ends the search", h.search.text() == "")
+    from qgis.core import QgsMessageLog
+    try:
+        T.panel.go("no page of SECRET SITE")
+    except KeyError:
+        QgsMessageLog.logMessage(traceback.format_exc(), "Python error")
+    QgsMessageLog.logMessage("an error of another plugin", "Python error")
+    pump(.2)
     h.text.anchorClicked.emit(QUrl("copy:details"))
     copied = QApplication.clipboard().text()
-    ok("details without site data", re.match(r"Interference Toolkit [\d.]+\nQGIS \d", copied) and OUT not in copied and len(copied) < 300, copied)
+    ok("details without site data", re.match(r"Interference Toolkit [\d.]+\nQGIS \d", copied) and OUT not in copied and "SECRET" not in copied and re.search(r": KeyError in (turns.py:\d+ inner > )?ui/panel.py:\d+ go$", copied), copied)
     next(a for a in T.menu.actions() if a.text().startswith("Help")).trigger()
     pump(.3)
     ok("help from the menu", panel.current() == "help" and h.topic.currentData() == "start")
-    ok("the help is not wider than the pages", panel.minimumSizeHint().width() <= 400, panel.minimumSizeHint().width())
+    ok("the help is not wider than the pages", h.minimumSizeHint().width() <= max(p.minimumSizeHint().width() for p, _ in panel.pages.values())
+       and panel.hints.minimumSize().width() <= panel.nav.minimumSize().width(), h.minimumSizeHint().width())
+    ok("a picture for each page", all(h.picture(k) for k in list(panel.pages) + ["week_plan"]))
     panel.go("site_circles")
 
 
@@ -728,7 +745,9 @@ def toolkit(T):
     for a in T.menu.actions():
         if a.text().startswith("About"):
             a.trigger()
-    ok("About", any("Interference Toolkit" in x for x in A.said[-1:]))
+    pump(.3)
+    said = T.help.text.toPlainText()
+    ok("About", T.panel.current() == "help" and "Interference Toolkit" in said and "What is new" in said and "OpenStreetMap" in said, said[:300])
     main = iface.mainWindow()
     # a dock that opens on the right joins the tabs of the panel
     other = QDockWidget("Another plugin", main)

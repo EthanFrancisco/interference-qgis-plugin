@@ -7,13 +7,19 @@ In a line, **Run** is bold and [Run](show:run) is a link that shows the button: 
 Say one thing for each line. Keep a question under 6 lines, nobody reads more while working.
 """
 
+# Who helps with problems, such as "Ana (ana@example.com)". The word CONTACT in a line is replaced by it.
+CONTACT = "the colleague who gave you the plugin"
+
 TOPICS = [
     ("start", "Start here", [
-        ("Set it up the first time", "first time begin install setup new project save territory layer", [
-            "Save your QGIS project. The circles are kept beside it.",
-            "Press your [territory](show:territory). It stays chosen until you change it.",
-            "Open [Setup](show:setup) and choose your **Sites** layer. The **Sources** layer is found by itself when it is named Appsheet.",
-            "Run the weekly file with [Open block diagram](show:wedges).",
+        ("What you need", "first time begin install files needed setup new", [
+            "- Your QGIS project with a layer of your sites. A layer of sources is useful too.",
+            "- The **weekly assessment** and the **masterlist**, as Excel or CSV files.",
+        ]),
+        ("The first three steps", "first time begin setup new project save territory layer start", [
+            "Save your QGIS project. The circles are kept beside it. Then press your [territory](show:territory).",
+            "Open [Setup](show:setup) and choose your **Sites** layer. A sources layer named Appsheet is found by itself.",
+            "Press [Open block diagram](show:wedges), choose the files and press **Run**.",
         ]),
         ("The work of a week", "weekly routine order steps monday", [
             "**Wedges**: [run the weekly file](show:wedges). The worst sites come first.",
@@ -80,6 +86,7 @@ TOPICS = [
         ("Add a circle", "draw circle site map click radius", [
             "Set the [date and radius](show:date). The radius follows your territory.",
             "Press [Add circle](show:add), then click a site on the map.",
+            "- A day takes at most 5 sites. When it is full, the plugin offers the next working day with room.",
             "- For many sites at once, paste them in [Add from a list](show:list).",
         ]),
         ("See which sources are inside", "select inside list sources", [
@@ -108,10 +115,11 @@ TOPICS = [
             "Press [Fill the week](show:fill). It puts the best circles on the working days.",
             "Drag a card to another day if you like.",
             "Press [Save plan](show:save_plan). The cards become circles.",
+            "- A day takes at most 5 sites. A card that you drop on a full day stays where it was.",
         ]),
         ("What the cards mean", "dashed solid red orange missed visited colour color", [
             "- **Dashed**: a suggestion that is not saved yet. **Solid**: a circle in the schedule.",
-            "- **Red day**: over a daily limit, such as 5 sites.",
+            "- **Red day**: more than 5 sites, from before the limit or because of a real visit.",
             "- **missed**: its day has passed and it is not marked Visited.",
             "- **visited**, in orange: visited before, and cells inside are interfered in a later week.",
         ]),
@@ -185,8 +193,19 @@ TOPICS = [
         ]),
         ("I still need help", "ask contact report problem error bug version colleague", [
             "Take a screenshot of the whole QGIS window.",
-            "[Copy the version details](copy:details). They hold no site data.",
-            "Send both to the colleague who gave you the plugin, and say what you clicked last.",
+            "[Copy the details](copy:details). They hold the versions and the last error, and no site data.",
+            "Send both to CONTACT, and say what you clicked last.",
+        ]),
+    ]),
+    # what is new and the versions are put above this by help.py
+    ("about", "About", [
+        ("Report a problem", "contact bug error copy details version about", [
+            "[Copy the details](copy:details). They hold the versions and the last error, and no site data.",
+            "Send them to CONTACT with a screenshot, and say what you clicked last.",
+        ]),
+        ("Where the roads come from", "openstreetmap credit license licence", [
+            "- Roads: OpenStreetMap contributors (openstreetmap.org/copyright), by Overture Maps Foundation.",
+            "- The plugin is free software under the GNU General Public License, version 3 or later.",
         ]),
     ]),
 ]

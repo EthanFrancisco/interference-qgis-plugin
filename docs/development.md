@@ -149,7 +149,13 @@ Every picture has a light and a dark version, taken in the light and the dark th
 <img alt="What it shows" src="images/run.gif#gh-light-mode-only"><img alt="What it shows" src="images/run-dark.gif#gh-dark-mode-only">
 ```
 
-The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance that is set in GitHub. The `<picture>` element of GitHub's documentation follows the computer instead, so on a dark computer it stayed dark when GitHub was set to light. The ends are not in GitHub's documentation any more, and work only with paths inside the repository, not with full web addresses. If a page ever shows both versions of a picture, GitHub has stopped supporting them: then keep only one version.
+The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance that is set in GitHub. The `<picture>` element of GitHub's documentation follows the computer instead, so on a dark computer it stayed dark when GitHub was set to light. GitHub looks for the ending in the link around a picture. It makes that link itself, but not when the picture leads to a page. Then write two links, and put the ending on both:
+
+```html
+<a href="tools.md#gh-light-mode-only"><img alt="Tools" src="images/go-tools.png#gh-light-mode-only"></a><a href="tools.md#gh-dark-mode-only"><img alt="Tools" src="images/go-tools-dark.png#gh-dark-mode-only"></a>
+```
+
+The ends are not in GitHub's documentation any more, and work only with paths inside the repository, not with full web addresses. If a page ever shows both versions of a picture, GitHub has stopped supporting them: then keep only one version.
 
 The figures with `moves` in `pictures.html` also become a moving GIF. GitHub stops those for people who turned motion off. Each one begins with the complete picture, so it is also clear when it stands still. Don't put pictures in a table, because GitHub draws lines around every cell. Use tables only for data. The pages end with links to the page before and after them.
  The road file is in the QGIS profile, see [Road file](#road-file).

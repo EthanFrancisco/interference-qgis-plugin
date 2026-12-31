@@ -2,7 +2,7 @@
 
 A QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox. It is built so more tools can be added.
 
-<a href="docs/README.md"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif#gh-dark-mode-only"></a>
+<a href="docs/README.md#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif#gh-light-mode-only"></a><a href="docs/README.md#gh-dark-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif#gh-dark-mode-only"></a>
 
 **[Open the documentation](docs/README.md)**: it shows each step in pictures.
 

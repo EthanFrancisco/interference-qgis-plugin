@@ -1,5 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Pictures of the documentation</title>
-<!-- Each figure becomes docs/images/<id>.png. A <s-shot> shows a part of a screenshot:
+<!-- Each figure becomes docs/images/<id>.png and <id>-dark.png, and one with
+     "moves" also <id>.gif and <id>-dark.gif. There is nothing around the figure, so it has no edge on any page.
+     Text stands on a tile, because a moving picture is either clear or not at each point. A <s-shot> shows a part of a screenshot:
      img   the screenshot            size  "x y w h": show only this part, in points of QGIS
      from  a name: y then counts from the top of that place, so the picture survives changes above it
      near  "name w h": show what is around a place
@@ -7,36 +9,45 @@
            A name that is no longer in the plugin stops draw.js with a message.
      ring  the same without a number -->
 <style>
+body{--card:#fff;--tile:#eef3f8;--line:#cfd9e2;--text:#1c2a33;--soft:#50616c;--ring:#d84a00;--shade:#f4f6f9;--hot:#ffdfcc;--green:#4a7c23;--pill:#dcedc8;--pilltext:#3f6d1c;--need:#cfe6b8;--good:#fff0cc}
+body.dark{--card:#0d1117;--tile:#1c2128;--line:#3d444d;--text:#e6edf3;--soft:#9da7b1;--ring:#ff6d24;--shade:#23272e;--hot:#4d2a18;--green:#7fb547;--pill:#25401a;--pilltext:#bfe59b;--need:#2f5220;--good:#574412}
 *{box-sizing:border-box;margin:0}
-body{font:15px/1.4 Inter,sans-serif;color:#1c2a33;-webkit-font-smoothing:antialiased}
-figure{width:860px;background:#eef3f8;border:1px solid #cfd9e2;border-radius:14px;padding:18px;margin:20px;display:grid;gap:14px}
+body{font:15px/1.4 Inter,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+figure{width:860px;margin:20px;display:grid;gap:14px}
 b{font-weight:650}
 h2{font-size:18px;line-height:1.25;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
-h2 em{margin-left:auto;font:600 13px/1 Inter;color:#3f6d1c;background:#dcedc8;border-radius:20px;padding:6px 10px;white-space:nowrap}
+h2 em{margin-left:auto;font:600 13px/1 Inter;color:var(--pilltext);background:var(--pill);border-radius:20px;padding:6px 10px;white-space:nowrap}
 i.n{font:700 14px/24px Inter;width:24px;height:24px;border-radius:50%;background:#d84a00;color:#fff;text-align:center;flex:none;display:inline-block}
 h2 i.n{background:#4a7c23;width:28px;height:28px;line-height:28px;font-size:15px}
-s-shot{display:block;position:relative;overflow:hidden;border-radius:7px;border:1px solid #cfd9e2;background:#fff}
+s-shot{display:block;position:relative;overflow:hidden;border-radius:8px;background:var(--card)}
 s-shot img{position:absolute}
-s-shot u{position:absolute;border:3px solid #d84a00;border-radius:7px}
-s-shot i.n{position:absolute;z-index:1;box-shadow:0 0 0 2px #fff}
-ol{list-style:none;padding:0;display:grid;gap:12px}ol li{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start}
+s-shot u{position:absolute;border:3px solid var(--ring);border-radius:7px}
+s-shot i.n{position:absolute;z-index:1;box-shadow:0 0 0 2px var(--card)}
+ol{list-style:none;padding:16px;background:var(--tile);border-radius:12px;display:grid;gap:12px}ol li{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
 .side{display:grid;gap:20px;align-items:center}
-.tile{background:#fff;border:1px solid #cfd9e2;border-radius:10px;padding:13px;display:grid;gap:10px;align-content:start}
+.tile{background:var(--tile);border-radius:12px;padding:13px;display:grid;gap:10px;align-content:start}
 .tile p{font-size:14.5px}
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.arrow{text-align:center;font-size:26px;line-height:1;color:#4a7c23;font-weight:700}
+.arrow{text-align:center;font-size:26px;line-height:1;color:var(--green);font-weight:700}
 .menu{position:relative}
-small{font-size:12.5px;color:#50616c}small.credit{grid-column:1/-1;text-align:right;font-size:11.5px}
-.nav{width:400px;padding:16px;border-radius:14px;grid-template-columns:64px 1fr;align-items:center;gap:14px}
-.nav svg{width:64px;height:64px}.nav strong{font-size:20px;display:block;line-height:1.2}.nav span{color:#50616c}
-table{border-collapse:collapse;font-size:13px;background:#fff;width:100%}
-td,th{border:1px solid #cfd9e2;padding:5px 7px;text-align:left;white-space:nowrap;font-weight:400}
-th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{color:#80909b;text-align:center;font-size:11px;padding:1px;background:#f4f6f8}
+small{font-size:12.5px;color:var(--soft)}small.credit{grid-column:1/-1;text-align:right;font-size:11.5px}
+.nav{width:420px;padding:16px;border-radius:14px;background:var(--tile);grid-template-columns:64px 1fr;align-items:center;gap:14px}
+.nav svg{width:64px;height:64px}.nav strong{font-size:20px;display:block;line-height:1.2}.nav span{color:var(--soft)}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left;white-space:nowrap;font-weight:400}
+th{font-weight:650}.need{background:var(--need)}.good{background:var(--good)}
 .chip{display:inline-block;color:#10181d;border-radius:20px;padding:4px 12px;font-weight:650;font-size:14px}
+.chip.need,.chip.good{color:var(--text)}
+.pipe{height:26px;text-align:center;font:700 17px/25px Inter;color:var(--green);border-radius:13px;background:var(--tile);position:relative}.pipe i{position:absolute;top:6px;width:14px;height:14px;border-radius:50%;background:var(--ring)}
+.now{box-shadow:inset 0 0 0 3px var(--ring)}
+li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-shadow:none}
+.pointer{position:absolute;z-index:3;width:26px;height:26px}.bar{position:absolute;z-index:2;background:var(--ring);opacity:.22;border-radius:5px}
+.pulse{position:absolute;z-index:2;border:3px solid var(--ring);border-radius:50%}
+.over{position:absolute;inset:0;overflow:hidden}
 </style>
 
-<figure id="week" class="three" style="grid-template-columns:repeat(3,1fr)">
+<figure id="week" moves="week" class="three" style="grid-template-columns:repeat(3,1fr)">
  <div class="tile"><h2><i class="n">1</i>Run the file<em>Wedges</em></h2><s-shot img="run" size="630 6 366 96" ring="Run"></s-shot><p>Choose the weekly file and press <b>Run</b>.</p></div>
  <div class="tile"><h2><i class="n">2</i>What changed<em>Weeks</em></h2><s-shot img="weeks" from="list" size="14 0 342 90"></s-shot><p>New, still, back or cleared, site by site.</p></div>
  <div class="tile"><h2><i class="n">3</i>Find a source<em>Locate</em></h2><s-shot img="map_locate" size="375 340 300 79"></s-shot><p>Likely places, rated <b>Strong</b> to <b>Weak</b>.</p></div>
@@ -45,10 +56,10 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
  <div class="tile"><h2><i class="n">6</i>Did it help?<em>Weeks</em></h2><s-shot img="proof" from="cells" size="14 -6 344 125"></s-shot><p><b>Proof of fix</b> compares before and after.</p></div>
 </figure>
 
-<figure id="install">
+<figure id="install" class="tile" style="padding:18px;gap:14px">
  <h2>In QGIS: Plugins &gt; Manage and Install Plugins</h2>
  <s-shot img="install" size="0 0 820 250" mark="1:Install from ZIP; 2:file; 3:Install Plugin"></s-shot>
- <ol class="three"><li><i class="n">1</i><span>Open <b>Install from ZIP</b></span></li><li><i class="n">2</i><span>Choose the ZIP <b>with roads</b></span></li><li><i class="n">3</i><span>Press <b>Install Plugin</b></span></li></ol>
+ <ol class="three" style="padding:0"><li><i class="n">1</i><span>Open <b>Install from ZIP</b></span></li><li><i class="n">2</i><span>Choose the ZIP <b>with roads</b></span></li><li><i class="n">3</i><span>Press <b>Install Plugin</b></span></li></ol>
 </figure>
 
 <figure id="window">
@@ -69,7 +80,7 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
  <li><i class="n">4</i><span>Choose the layer with known sources, if you have one. <b>Appsheet</b> is found by itself</span></li></ol>
 </figure>
 
-<figure id="run">
+<figure id="run" moves="steps">
  <s-shot img="run_done" size="0 0 1000 660" mark="1:weekly; 2:masterlist; 3:output; 4:run; 5:results"></s-shot>
  <ol class="three"><li><i class="n">1</i><span>The new <b>weekly file</b></span></li><li><i class="n">2</i><span>The <b>masterlist</b></span></li><li><i class="n">3</i><span>A <b>folder</b> for the results</span></li><li><i class="n">4</i><span>Press <b>Run</b></span></li><li><i class="n">5</i><span>Click to see the tables</span></li></ol>
 </figure>
@@ -97,10 +108,9 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
  <li style="grid-template-columns:104px 1fr"><b class="chip" style="background:#43a047">Cleared</b><span>clean now</span></li></ol>
 </figure>
 
-<figure id="board">
+<figure id="board" moves="steps">
  <s-shot img="board_empty" size="0 18 905 200" mark="1:Fill the week; 2:to plan"></s-shot>
- <div class="arrow">&#8595;</div>
- <s-shot img="board" size="0 18 905 322" mark="3:row card; 4:Save plan"></s-shot>
+  <s-shot img="board" size="0 18 905 322" mark="3:row card; 4:Save plan"></s-shot>
  <ol class="two"><li><i class="n">1</i><span><b>Fill the week</b> spreads the best circles over the days</span></li><li><i class="n">2</i><span>Or drag cards from the list yourself</span></li><li><i class="n">3</i><span>Drag a card to another day to change it</span></li><li><i class="n">4</i><span><b>Save plan</b> turns the dashed cards into circles</span></li></ol>
 </figure>
 
@@ -114,13 +124,13 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
  <li><i class="n">6</i><span>See the way on the map, or in Google Maps</span></li></ol>
 </figure>
 
-<figure id="drive" class="side" style="grid-template-columns:400px 1fr">
+<figure id="drive" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="route" from="Schedule" size="0 -8 381 300" mark="1:row day; 2:Route"></s-shot>
  <div style="display:grid;gap:14px"><s-shot img="menu_route" mark="3:Play route; 4:Open route in Google Maps" style="width:290px"></s-shot>
  <ol><li><i class="n">1</i><span>Select the <b>day</b></span></li><li><i class="n">2</i><span>Open <b>Route</b></span></li><li><i class="n">3</i><span>See the way on the map</span></li><li><i class="n">4</i><span>Get the link for the driver</span></li></ol></div>
 </figure>
 
-<figure id="visit" class="side" style="grid-template-columns:400px 1fr">
+<figure id="visit" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="sites" from="Schedule" size="0 -8 381 300" mark="1:row circle; 2:Visit"></s-shot>
  <div style="display:grid;gap:14px"><s-shot img="menu_visit" mark="3:Visited; 4:Add note..." style="width:200px"></s-shot>
  <ol><li><i class="n">1</i><span>Select the <b>circle</b></span></li><li><i class="n">2</i><span>Open <b>Visit</b></span></li><li><i class="n">3</i><span>Choose <b>Visited</b></span></li><li><i class="n">4</i><span>Write down what you found</span></li></ol></div>
@@ -142,17 +152,17 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
  <li><i class="n">4</i><span>Click a result to go there on the map</span></li></ol>
 </figure>
 
-<figure id="files" style="grid-template-columns:1fr 36px 150px 36px 1.25fr;align-items:center;gap:10px">
+<figure id="files" moves="files" style="grid-template-columns:1fr 70px 150px 70px 1.25fr;align-items:center;gap:10px">
  <div style="display:grid;gap:12px"><b>You give it</b>
- <div class="tile"><b>Weekly file</b><small>every week</small></div><div class="tile"><b>Masterlist</b><small>when there is a new one</small></div><div class="tile"><b>Sites layer</b><small>in your project</small></div><div class="tile" style="border-style:dashed"><b>Sources layer</b><small>if you have one</small></div></div>
- <div class="arrow">&#8594;</div>
- <div class="tile" style="background:#4a7c23;color:#fff;border:0;text-align:center;padding:34px 10px;justify-items:center"><img src="ICON" width="58" height="58" style="background:#fff;border-radius:14px;padding:6px"><b>Interference Toolkit</b></div>
- <div class="arrow">&#8594;</div>
+ <div class="tile"><b>Weekly file</b><small>every week</small></div><div class="tile"><b>Masterlist</b><small>when there is a new one</small></div><div class="tile"><b>Sites layer</b><small>in your project</small></div><div class="tile"><b>Sources layer</b><small>if you have one</small></div></div>
+ <div class="pipe">&#8594;</div>
+ <div class="tile" style="background:#4a7c23;color:#fff;text-align:center;padding:34px 10px;justify-items:center"><img src="ICON" width="58" height="58" style="background:#fff;border-radius:14px;padding:6px"><b>Interference Toolkit</b></div>
+ <div class="pipe">&#8594;</div>
  <div style="display:grid;gap:12px"><b>It saves</b>
  <div class="tile"><b>In your output folder</b><small>wedges, tables and likely sources of each run</small></div><div class="tile"><b>Beside your project</b><small>circles, visits, notes and a safety copy</small></div><div class="tile"><b>On this computer only</b><small>the saved weeks, the roads and your choices</small></div></div>
 </figure>
 
-<figure id="columns">
+<figure id="columns" class="tile" style="padding:18px;gap:14px">
  <div style="display:flex;gap:18px"><span class="chip need">Must be there</span><span class="chip good">Makes it better</span></div>
  <h2>Weekly file</h2>
  <table><tr><th class="need">CellName_NORFS<th class="need">Days &gt;-105<th class="good">BCF Name<th class="good">Territory<th class="good">12/21/2026<th class="good">12/22/2026<th>&hellip;<th class="good">Health Index 12/21/2026<th>&hellip;</tr>
@@ -186,7 +196,6 @@ th{font-weight:650}.need{background:#cfe6b8}.good{background:#fff0cc}.head td{co
 <figure id="go-files" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#6a3fa0"/><path d="M19 12h18l9 9v31H19z" fill="#fff"/><path d="M25 30h15M25 37h15M25 44h9" stroke="#6a3fa0" stroke-width="3"/></svg><div><strong>Files and data</strong><span>What goes in, and what is saved</span></div></figure>
 <figure id="go-problems" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#d84a00"/><path d="M32 15v22M32 45v5" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg><div><strong>Problems and fixes</strong><span>When something does not work</span></div></figure>
 <figure id="go-words" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#00796b"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="5" fill="#fff"/></svg><div><strong>Words and the map</strong><span>What the signs and words mean</span></div></figure>
-<script src="places.js"></script>
 <script>
 const wrong = [];
 // some places are easier to name here than in QGIS
@@ -238,4 +247,65 @@ window.lay = async () => {
     f.insertAdjacentHTML('beforeend', '<small class="credit">Sites and sources are made up. Roads \u00a9 OpenStreetMap contributors</small>');
   return wrong;
 }
+
+// ---- the moving pictures. moves[kind](figure) gives the length and a function that draws one moment
+const add = (to, cls, css) => { const e = document.createElement('div'); e.className = cls; e.style.cssText = css || ''; to.append(e); return e };
+const mix = (a, b, p) => a + (b - a) * p, ease = p => p < 0 ? 0 : p > 1 ? 1 : p * p * (3 - 2 * p);
+window.moves = {
+  // one number after the other: its button gets a ring that closes in, and its line lights up
+  steps(f) {
+    const lines = [...f.querySelectorAll('ol li')].filter(l => l.querySelector('i.n')), n = lines.length, each = 7;
+    const badges = [...f.querySelectorAll('s-shot i.n')], ring = b => b.previousElementSibling, was = new Map(badges.map(b => [b, ring(b).style.cssText]));
+    return [1 + n * each, t => {
+      const k = t ? Math.floor((t - 1) / each) : -1, p = ease(((t - 1) % each) / 4);
+      lines.forEach((l, i) => l.classList.toggle('now', i === k));
+      for (const b of badges) {
+        const on = b.textContent === String(k + 1), u = ring(b), grow = on ? mix(12, 0, p) : 0;
+        u.style.cssText = was.get(b); u.style.opacity = k < 0 || on ? 1 : .3; b.style.opacity = k < 0 || on ? 1 : .45;
+        u.style.outline = grow > .5 ? `${grow}px solid color-mix(in srgb, var(--ring) 35%, transparent)` : '';
+      }
+      return !t ? 1500 : (t - 1) % each === each - 1 ? 1100 : 80;
+    }];
+  },
+  // files go in one after the other, results come out
+  files(f) {
+    const [, pipeIn, kit, pipeOut] = f.children, ins = [...f.children[0].querySelectorAll('.tile')], outs = [...f.children[4].querySelectorAll('.tile')];
+    const icon = kit.querySelector('img'), order = [...ins.map(t => [t, pipeIn]), ...outs.map(t => [t, pipeOut])], each = 11;
+    const dots = [pipeIn, pipeOut].map(p => { const d = document.createElement('i'); p.append(d); return d });
+    return [1 + order.length * each, t => {
+      const k = t ? Math.floor((t - 1) / each) : -1, m = (t - 1) % each, out = k >= ins.length;
+      order.forEach(([tile, pipe], i) => tile.classList.toggle('now', i === k && (out ? m >= each - 3 : true)));
+      dots.forEach((d, i) => { const on = t && (i === 1) === out && m >= 1 && m <= each - 3; d.style.display = on ? '' : 'none'; d.style.left = mix(6, 50, ease((m - 1) / (each - 4))) + 'px' });
+      icon.style.transform = `scale(${t && !out && m >= each - 3 ? 1.12 : t && out && m === 0 ? 1.12 : 1})`;
+      return !t ? 1500 : m === each - 1 ? 700 : 70;
+    }];
+  },
+  // the six steps, each with what happens in it
+  week(f) {
+    const tiles = [...f.querySelectorAll('.tile')], shots = tiles.map(t => t.querySelector('s-shot')), each = 14;
+    const [W, H] = [i => shots[i].clientWidth, i => shots[i].clientHeight];
+    const run = shots[0].querySelector('u'), point = add(shots[0], 'pointer');
+    point.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M5 2l14 11-7 1 4 7-3 1.500-4-7-4 4z" fill="#111" stroke="#fff" stroke-width="1.500"/></svg>';
+    const bar = add(shots[1], 'bar'), pulse = [0, 1].map(() => add(shots[2], 'pulse'));
+    const cover = (i, src, all) => { const o = add(shots[i], 'over'), im = new Image(); im.src = src; const old = shots[i].querySelector('img'); im.style.cssText = old.style.cssText; o.append(im); return o };
+    const empty = cover(3, 'board_empty.png'), way = cover(4, 'route39.png'), after = add(shots[5], 'over'), save = shots[3].querySelector('u');
+    empty.firstChild.style.width = parseFloat(shots[3].querySelector('img').style.width) * PLACES.board_empty.size[0] / PLACES.board.size[0] + 'px';
+    after.style.background = 'var(--shade)';
+    const routes = [...Array(40).keys()].map(i => { const im = new Image(); im.src = `route${String(i).padStart(2, '0')}.png`; return im });
+    return [1 + 6 * each, t => {
+      const k = t ? Math.floor((t - 1) / each) : -1, m = (t - 1) % each, p = m / (each - 1);
+      tiles.forEach((e, i) => { e.classList.toggle('now', i === k); e.querySelector('i.n').style.background = i === k ? 'var(--ring)' : '' });
+      const show = (e, on) => { e.style.display = on ? '' : 'none' };
+      const x = run.offsetLeft + run.offsetWidth / 2, y = run.offsetTop + run.offsetHeight / 2, q = ease(p * 1.6);
+      show(point, k === 0); point.style.left = mix(20, x, q) + 'px'; point.style.top = mix(H(0) - 24, y, q) + 'px';
+      run.style.outline = k === 0 && p > .65 && p < .95 ? '7px solid color-mix(in srgb, var(--ring) 35%, transparent)' : '';
+      const row = H(1) / 4.1, r = Math.min(2, Math.floor(p * 3.4)); show(bar, k === 1); bar.style.cssText += `;left:0;right:0;height:${row}px;top:${row * (r + 1) + 1}px`;
+      pulse.forEach((e, i) => { const s = mix(90, 22, ease(p * 1.5 - i * .3)); show(e, k === 2); e.style.cssText += `;width:${s}px;height:${s}px;left:${W(2) * .605 - s / 2}px;top:${H(2) * .595 - s / 2}px;opacity:${i ? .5 : 1}` });
+      show(empty, k === 3 && p < .8); empty.style.clipPath = `inset(0 0 0 ${ease(p * 1.3) * 100}%)`; save.style.visibility = k === 3 && p < .8 ? 'hidden' : '';
+      show(way, k === 4 && m < each - 1); way.firstChild.src = routes[Math.max(0, Math.min(39, Math.round(p * 39)))].src;
+      show(after, k === 5 && p < .9); after.style.top = 27 + ease(p * 1.1) * (H(5) - 27) + 'px';
+      return !t ? 1800 : m === each - 1 ? 900 : 90;
+    }];
+  },
+};
 </script>

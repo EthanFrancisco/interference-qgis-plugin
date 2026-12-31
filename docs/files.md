@@ -1,10 +1,10 @@
 # Files and data
 
-![What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer](images/files.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/files-dark.gif"><img alt="What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer" src="images/files.gif"></picture>
 
-## Files you need
+### Files you need
 
-![The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow](images/columns.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/columns-dark.png"><img alt="The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow" src="images/columns.png"></picture>
 
 The files are CSV or TXT.
 
@@ -46,7 +46,7 @@ A CSV or TXT file.
 
 </details>
 
-## Where it is saved
+### Where it is saved
 
 <details>
 <summary><b>All files, with their names</b></summary>
@@ -73,7 +73,15 @@ To find the profile folder, choose **Settings > User Profiles > Open Active Prof
 
 </details>
 
-## Keep it private
+### Keep it private
 
 - All of these files hold real site data. Keep them out of this repository, its issues and its screenshots.
 - The plugin works offline. Only **Open route in Google Maps** sends something: the coordinates of the circles, without names, and only when you click it. **Copy the Google Maps link** puts the same coordinates in a link, so think about who you send it to.
+
+<br>
+
+<div align="center">
+
+← [How to use each tool](tools.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Problems and fixes](troubleshooting.md) →
+
+</div>

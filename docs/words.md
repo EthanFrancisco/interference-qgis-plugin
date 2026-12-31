@@ -2,13 +2,13 @@
 
 ### On the map
 
-<img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map.png#gh-light-mode-only"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map-dark.png#gh-dark-mode-only">
+<a href="images/map.png#gh-light-mode-only"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map.png"></a><a href="images/map-dark.png#gh-dark-mode-only"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map-dark.png"></a>
 
 Sites, known sources and the background look as in your own project. Circles are green on a satellite map and red on OpenStreetMap. A dashed circle was visited.
 
 ### Words
 
-<img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words.png#gh-light-mode-only"><img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words-dark.png#gh-dark-mode-only">
+<a href="images/words.png#gh-light-mode-only"><img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words.png"></a><a href="images/words-dark.png#gh-dark-mode-only"><img alt="The words as cards, in three groups: interference, files and visits. The same words are below as text" src="images/words-dark.png"></a>
 
 <details>
 <summary><b>The same as text</b></summary>

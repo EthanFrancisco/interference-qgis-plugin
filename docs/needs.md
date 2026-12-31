@@ -30,10 +30,11 @@
 | Ready to share with colleagues: Windows, first install, updates, wrong files, slow computers and small screens | Done in 1.6.0, tested with made-up data |
 | Document everything in this repository | Started, kept up with each change |
 | Excel files in Wedges, not only CSV, with the right sheet of a workbook found by itself (ethan, 2026-12-31) | Done in 1.14.0, tested with made-up workbooks |
+| Help for the page you are on, a first run and About inside the plugin, for colleagues who need something while they work (ethan, 2026-12-31) | Done in 1.15.0. Open: who colleagues ask when something goes wrong (`CONTACT` in `ui/help_text.py`) |
 
 ## To decide
 
-- **Daily limits and priority levels.** Site Circles uses 5 sites (confirmed) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
+- **Daily limits and priority levels.** Site Circles uses at most 5 sites a day (always, confirmed 2026-12-31) and 40 sources a day, no km limit (the team said km don't matter), High from 10 cells and Medium from 3. These were first guesses.
 
 ## To check
 

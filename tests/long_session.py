@@ -6,6 +6,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(os.environ["T_TEST"]))
 source = open(os.path.join(HERE, "every_button.py"), encoding="utf-8").read()
 exec(compile(source[:source.index("def sites_page(")], "helpers", "exec"))
+from collections import Counter
+
 from qgis.PyQt.QtCore import QObject
 
 TIMES = int(os.environ.get("T_TIMES") or 150)
@@ -25,13 +27,18 @@ def turn(seconds=.02):
         QApplication.processEvents()
 
 
+KINDS = []       # what the objects were at each count, to name the ones that pile up
+
+
 def objects(T):
     """QGIS keeps two small objects for each layer it ever had in the Layers panel (QgsLayerTreeViewIndicator): not ours."""
     flush()
     gc.unfreeze()
     gc.collect()
     from qgis.PyQt.QtCore import QCoreApplication, QEvent
-    return (len(QApplication.allWidgets()), len([o for o in iface.mainWindow().findChildren(QObject) if o.metaObject().className() != "QgsLayerTreeViewIndicator"]), len(QgsProject.instance().mapLayers()), len(gc.get_objects()))
+    found = [o for o in iface.mainWindow().findChildren(QObject) if o.metaObject().className() != "QgsLayerTreeViewIndicator"]
+    KINDS.append(Counter((o.metaObject().className(), getattr(QObject.parent(o), "objectName", str)()) for o in found))
+    return (len(QApplication.allWidgets()), len(found), len(QgsProject.instance().mapLayers()), len(gc.get_objects()))
 
 
 def main():
@@ -99,18 +106,26 @@ def main():
         for n in range(times // 3):           # what is made once is there now
             job(n)
             turn()
-        before, used, t = objects(T), memory(), time.time()
-        for n in range(times):
-            job(n)
-            turn()
-        took = (time.time() - t) / times
-        if name == "plugin reloaded":        # the docks are looked at every 3 seconds
-            flush()
-            turn(3.5)
-        after, more = objects(T), memory() - used
-        grown = [b - a for a, b in zip(before, after)]
-        ok("nothing piles up: " + name, grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < 60 * times and more < 150,
-           "%d times, %.0f ms each. widgets %+d, Qt objects %+d, layers %+d, Python objects %+d, memory %+.0f MB" % (times, took * 1000, *grown, more))
+        # What piles up grows every time. QGIS also has groups of objects that come and go by themselves, and a count can
+        # fall just in one of those, so a growth has to show twice in a row.
+        for again in (False, True):
+            before, used, t = objects(T), memory(), time.time()
+            for n in range(times):
+                job(n)
+                turn()
+            took = (time.time() - t) / times
+            if name == "plugin reloaded":    # the docks are looked at every 3 seconds
+                flush()
+                turn(3.5)
+            after, more = objects(T), memory() - used
+            grown = [b - a for a, b in zip(before, after)]
+            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < 60 * times and more < 150
+            text = "%d times, %.0f ms each. widgets %+d, Qt objects %+d, layers %+d, Python objects %+d, memory %+.0f MB" % (
+                times, took * 1000, *grown, more)
+            if fine:
+                break
+            L("grew", name, text, dict(KINDS[-1] - KINDS[-2]))
+        ok("nothing piles up: " + name, fine, text)
         if name == "plugin reloaded":
             break
         if name == "project opened":

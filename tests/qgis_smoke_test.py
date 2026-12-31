@@ -221,7 +221,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     c.fill_sites([(s,f[1],0.),(s,f[28],5.)]); hd=[c.site_table.horizontalHeaderItem(k).text() for k in range(c.site_table.columnCount())]; ok('vendor in the Sites table',[c.site_table.item(k,hd.index('Vendor')).text() for k in (0,1)]==['HUA','MGS'] and c.site_table.item(1,hd.index('Distance (m)')).text()=='5',hd); c.fill_sites([])
     press('T3'); c.radius.setValue(800); T.territory_changed(); pump(.3); c.do_add(s,f[14]); ok('a typed radius counts',near(size('SITE014'),800) and near(size('SITE013'),500),size('SITE014')); shot(T.panel,'radius_t3')
     press('All'); c.radius.setValue(700); ok('also under All',sc.site_info('BCF013')['radius']==700); c.radius.setValue(0)
-    d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),5,M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)
+    d=L_.PasteList(c.site_finder(),{},QDate(2027,1,4),M.DATE_FORMAT,None,c.list_radius); d.box.setPlainText('SITE002\nBCF020'); d.preview(); got=[d.table.item(i,2).text() for i in range(2)]; ok('the list tells the radius','1500 m' in got[0] and '500 m' in got[1] and '1500' not in got[1],got)
     keep=c.ask_list; c.ask_list=lambda:d.new; c.add_list(); c.ask_list=keep; pump(.5); ok('the list uses it',near(size('SITE002'),1500) and near(size('SITE020'),500),(size('SITE002'),size('SITE020')))
     sc.plan_spot('Spot A',QgsPointXY(120.7,16.2),['BCF019']); ok('a source uses the territory of its sites',near(size('Spot A'),500),size('Spot A'))
     b=wp.board; wp.open(); pump(1.5); b.refresh(); pump(.3); free={x['bcf']:x['radius'] for x in b.ground.sites}; ok('suggestions have the radius of their territory',free['BCF003']==1500 and free['BCF016']==500,free)
@@ -461,10 +461,10 @@ def list_test(T,sc,P):
     lyr.dataProvider().addFeatures(fs); P.addMapLayer(lyr); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+lyr.id())); ok('sites layer for the list',M.get_click_layers()==[lyr]); idx=M.site_index(lyr); keys=[k for k in idx.by_bcf if k][:8]; names=[idx.names[idx.by_bcf[k][0]][1] for k in keys]; ok('sites to paste',len(set(names))==8 and all(names),(names,keys))
     c.make_circle(names[0],QgsPointXY(120.5,16),QDate(2027,1,4))
     text='Site Name\tDate\tRemark\n%s\t01/05/2027\tbooster\n%s\t2027-01-06\tx\n%s\t15/31/2027\n%s, %s; NOWHERE\n%s\n%s'%(names[1],keys[2],names[3],names[4],names[5].lower(),names[1],names[0])
-    planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),2,M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
+    planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
     d.show(); d.box.setPlainText(text); pump(.5); shot(d,'paste'); got=[tuple(d.table.item(i,k).text() for k in range(3)) for i in range(d.table.rowCount())]
     ok('list is read',[(x[0][2],x[1].toString('yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
-    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and '01-04-2027: 3 sites' in d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
+    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and not d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
@@ -609,6 +609,34 @@ def again_test(T,sc,P):
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
     P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
     ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
+def limit_test(T,sc,P):
+    """Never more than 5 sites on a day, whichever way they come."""
+    from interference_toolkit.tools.site_circles import site_circles as M, days as D
+    c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/limit.qgz'); s_,r_=data(); P.write(OUT+'/limit.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(0)
+    mon=today.addDays(15-today.dayOfWeek()); fri=mon.addDays(4); iso=lambda d:d.toString('yyyy-MM-dd'); on=lambda d:M.day_counts().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    ok('after Friday comes Monday',D.next_with_room({iso(fri):5},fri)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),fri,{iso(fri):3})]==[(iso(fri),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
+    feats=list(s_.getFeatures()); asked=[]; answer=[M.QMessageBox.StandardButton.No]; keep=M.QMessageBox.question; M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),answer[0])[1]); get=M.QInputDialog.getText
+    try:
+        for i in range(5): c.make_circle('FULL%d'%i,QgsPointXY(122+i*.1,17),mon,500)
+        c.date_edit.setDate(mon); c.do_add(s_,feats[0]); no=(on(mon),len(asked),len(M.circle_layers())); answer[0]=M.QMessageBox.StandardButton.Yes; c.do_add(s_,feats[0])
+        ok('a sixth site is offered the next day',no==(5,1,5) and 'is full' in asked[0] and on(mon)==5 and on(mon.addDays(1))==1 and c.date_edit.date()==mon.addDays(1),(no,asked,M.day_counts()))
+        c.date_edit.setDate(mon); del asked[:]; c.make_circle('FULL0',QgsPointXY(122,17),mon,600); ok('a site that is there already is no sixth',on(mon)==5)
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.toString(M.DATE_FORMAT),True)); c.ask_date([lay(M.name_of(feats[0]))]); ok('change date',on(mon)==5 and on(mon.addDays(1))==1 and len(asked)==1 and 'is full' in asked[0],(asked,M.day_counts()))
+        old=today.addDays(-20); [c.make_circle('PAST%d'%i,QgsPointXY(123+i*.1,17),old,500) for i in range(5)]; v=lay(M.name_of(feats[0])); v.setCustomProperty('visit_status','Visited'); M.QInputDialog.getText=staticmethod(lambda *a,**k:(old.toString(M.DATE_FORMAT),True)); del asked[:]; c.ask_date([v]); ok('the real day of a visit can always be written down',on(old)==6 and not asked,(asked,M.day_counts()))
+        n=M.day_counts(); c.refresh_schedule(); ok('a day that had more stays and is marked',c.sched_data['plans'][old.toString(M.DATE_FORMAT)]['flags']==['sites 6 > 5'] and M.day_counts()==n)
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.addDays(2).toString(M.DATE_FORMAT),True)); c.ask_date([lay('PAST%d'%i) for i in range(5)]+[lay('FULL0'),lay('FULL1')]); ok('many circles go over several days',on(mon.addDays(2))==5 and on(mon.addDays(3))==2 and '2 days' in c.status.text(),(asked,M.day_counts(),c.status.text()))
+        # the pasted list
+        text=mon.toString(M.DATE_FORMAT); d=M.paste.PasteList(c.site_finder(),{'A%d'%i:text for i in range(3)},mon,M.DATE_FORMAT); N=[M.name_of(f) for f in feats[1:9]]
+        d.box.setPlainText('\n'.join(N[:4]+[x+'\t'+text for x in N[4:7]])); d.preview(); got={}; [got.setdefault(iso(q),[]).append(x[2]) for x,q in d.new]
+        ok('pasted list',got=={iso(mon):N[4:6],iso(mon.addDays(1)):N[:4]} and 'Not added' in d.table.item(6,2).text() and '1 of the sites is on a full day' in d.sum.text(),(got,d.sum.text(),[d.table.item(i,2).text() for i in range(7)])); shot(d,'paste_full'); d.close()
+        # the board
+        b=T.tool('week_plan').board; T.tool('week_plan').open(); b.monday=mon; b.stale=True; b.refresh(); pump(1); day=iso(mon); there=on(mon); ids=[k for k in b.cards if k.startswith('draft:')][:7]
+        b.move(ids,day); pump(.2); ok('dropping seven cards',there==3 and len(ids)>2 and len(b.stops[day])==5 and len(b.drafts)==2 and 'is full' in b.status.text() and 'has room' in b.status.text(),(there,len(ids),b.drafts,b.status.text())); shot(b,'full_day')
+        other=[lay('PAST0').id()]; b.move(other,day); pump(.2); ok('a saved circle stays too',on(mon)==3 and 'is full' in b.status.text(),(M.day_counts(),b.status.text()))
+        [c.make_circle('LATER%d'%i,QgsPointXY(124+i*.1,17),mon,500) for i in range(2)]; b.stale=True; b.refresh(); ok('suggestions leave a day that got full',not b.drafts and len(b.stops[day])==5 and '2 suggestions went back' in b.status.text(),(b.drafts,b.status.text()))
+        b.fill_week(); pump(.3); b.save(); pump(.6); ok('fill and save keep to it',max(n for x,n in M.day_counts().items() if x>=day)==5,M.day_counts()); b.clear(); b.hide()
+    finally: M.QMessageBox.question=keep; M.QInputDialog.getText=get
+    c.date_edit.setDate(today)
 def next_test(T,sc,cw,wm,P):
     """The line with the next step, suggestions that outlive QGIS, one question for many circles, and the note after an update."""
     from interference_toolkit import plugin as PG
@@ -632,7 +660,7 @@ def next_test(T,sc,cw,wm,P):
     try:
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.No)[1]); had=len(M.circle_layers()); sc.plan(names); no=(len(asked),len(M.circle_layers())-had)
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.Yes)[1]); sc.plan(names); pump(.5)
-        ok('one question for many sites',no==(1,0) and len(asked)==2 and 'daily limit is 5' in asked[1] and len(M.circle_layers())-had>5 and not c.agreed,(no,asked,len(M.circle_layers())-had,c.status.text()))
+        per=M.day_counts(); ok('one question for many sites, five on a day',no==(1,0) and len(asked)==2 and 'has room for 5 of these' in asked[1] and len(M.circle_layers())-had>5 and max(per.values())==5 and per[far.toString('yyyy-MM-dd')]==5 and not c.agreed,(no,asked,per,c.status.text()))
         del asked[:]; sc.plan(names[:2]); ok('planned already: no question',not asked,asked)
     finally: M.QMessageBox.question=keep
     c.date_edit.setDate(today)
@@ -651,7 +679,7 @@ def next_test(T,sc,cw,wm,P):
     bar=T.iface.messageBar(); S=QgsSettings(); shown=[]; keep=QMessageBox.information; QMessageBox.information=staticmethod(lambda *x,**k:shown.append(x[2]))
     try:
         bar.clearWidgets(); S.setValue(PG.VERSION,PG.version()); T.tell_news(); ok('no news twice',bar.currentItem() is None)
-        S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); ok('no news after a first install',bar.currentItem() is None and S.value(PG.VERSION)==PG.version())
+        S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); w=bar.currentItem(); ok('the guide after a first install',w is not None and S.value(PG.VERSION)==PG.version() and not shown); [x for x in w.findChildren(QPushButton) if x.text()=='Show the first steps'][0].click(); pump(.4); ok('the guide opens',T.panel.current()=='help' and T.help.topic.currentData()=='start'); T.panel.go('site_circles'); bar.clearWidgets()
         S.setValue(PG.VERSION,'1.0.0'); T.tell_news(); w=bar.currentItem(); ok('news after an update',w is not None and w.findChildren(QPushButton)!=[]); [x for x in w.findChildren(QPushButton) if x.text()=='What is new'][0].click(); ok('with the list',len(shown)==1 and PG.news()[0] in shown[0] and len(PG.news())<12,shown); bar.clearWidgets()
     finally: QMessageBox.information=keep
 def main():
@@ -848,6 +876,7 @@ def main():
     weekday_test(T,sc,P)
     next_test(T,sc,cw,wm,P)
     again_test(T,sc,P)
+    limit_test(T,sc,P)
     roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)
     # reload twice

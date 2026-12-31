@@ -2,7 +2,7 @@
 
 A QGIS plugin for interference teams: interference wedges, group search and site circles in one toolbox. It is built so more tools can be added.
 
-<a href="docs/README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/week-dark.gif"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif"></picture></a>
+<a href="docs/README.md"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif#gh-dark-mode-only"></a>
 
 **[Open the documentation](docs/README.md)**: it shows each step in pictures.
 
@@ -15,7 +15,7 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 All tools share one side panel and pass work to each other. For example, pick the worst sites from a wedge run and plan them as drive-test circles in one click.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/route-dark.gif"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route.gif"></picture>
+<img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route.gif#gh-light-mode-only"><img alt="Play route: the visits of a day, drawn along the roads" src="docs/images/route-dark.gif#gh-dark-mode-only">
 
 Sites and sources in the pictures are made up. Roads © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 

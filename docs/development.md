@@ -143,11 +143,13 @@ ONLY=draw scripts/pictures/make.sh                   # only the numbers and text
 
 `scene.py` works through a week in QGIS and writes down where every button is. `pictures.html` says what each picture shows, and marks buttons by their name. When a button has another name or is gone, the script stops and says which. Look at the result before you commit it.
 
-Every picture has a light and a dark version, taken in the light and the dark theme of QGIS. GitHub picks one, so write a picture on a page like this:
+Every picture has a light and a dark version, taken in the light and the dark theme of QGIS. Write both on a page, one after the other, and GitHub hides the one that does not fit:
 
 ```html
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="What it shows" src="images/run.gif"></picture>
+<img alt="What it shows" src="images/run.gif#gh-light-mode-only"><img alt="What it shows" src="images/run-dark.gif#gh-dark-mode-only">
 ```
+
+The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance that is set in GitHub. The `<picture>` element of GitHub's documentation follows the computer instead, so on a dark computer it stayed dark when GitHub was set to light. The ends are not in GitHub's documentation any more, and work only with paths inside the repository, not with full web addresses. If a page ever shows both versions of a picture, GitHub has stopped supporting them: then keep only one version.
 
 The figures with `moves` in `pictures.html` also become a moving GIF. GitHub stops those for people who turned motion off. Each one begins with the complete picture, so it is also clear when it stands still. Don't put pictures in a table, because GitHub draws lines around every cell. Use tables only for data. The pages end with links to the page before and after them.
  The road file is in the QGIS profile, see [Road file](#road-file).

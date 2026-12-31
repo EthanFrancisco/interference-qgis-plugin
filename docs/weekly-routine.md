@@ -18,7 +18,7 @@ Press **Ctrl+Alt+W**, choose the new weekly file and press **Run**. The rest is 
 
 ### 4 Plan the days
 
-Press **Ctrl+Alt+B**. The team visits 5 sites a day.
+Press **Ctrl+Alt+B**. A day takes 5 sites at most. When it is full, the plugin offers the next working day with room.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/board-dark.gif"><img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board.gif"></picture>
 

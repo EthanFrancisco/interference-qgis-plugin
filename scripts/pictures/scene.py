@@ -360,7 +360,14 @@ def main():
         pump(1)
         shot(dock, "search", dict(top, group=d.group_box, terms=d.text_box, list=d.results))
 
-    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find):
+    def guide():
+        dock.open("week_memory")
+        kit.help.toggle()
+        pump(2)
+        shot(dock, "help", dict(top, topic=kit.help.findChild(QComboBox), search=kit.help.findChild(QLineEdit),
+                                text=kit.help.findChild(QTextBrowser)))
+
+    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find, guide):
         try:
             step()
             say("ok", step.__name__)

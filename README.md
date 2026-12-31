@@ -32,11 +32,18 @@ Needs QGIS 3.22 or later, or QGIS 4.
 3. In QGIS, open **Plugins > Manage and Install Plugins > Install from ZIP**, choose the ZIP and click **Install Plugin**.
 4. If the separate plugins are still on, click **Turn them off** in the message that appears.
 
-The tools are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**.
+The tools are also on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**. What to do next is in [Getting started](docs/getting-started.md#set-it-up-once).
 
 ## Documentation
 
+**[Open the documentation](docs/README.md)**, or go straight to:
+
+- [Getting started](docs/getting-started.md): install, set up, first run
+- [The week, step by step](docs/weekly-routine.md)
 - [How to use each tool](docs/tools.md)
+- [Files and data](docs/files.md): columns it needs, what it saves where
+- [Problems and fixes](docs/troubleshooting.md)
+- [Words](docs/words.md)
 - [Needs and ideas](docs/needs.md): what was asked for, what is done, what is open
 - [Changelog](CHANGELOG.md)
 - [Development](docs/development.md): layout, adding a tool, testing, releasing

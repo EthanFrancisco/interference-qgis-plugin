@@ -115,6 +115,21 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 `philippines.roads` is not in the repository, because of its size. `.github/workflows/roads.yml` takes it from the last release, puts it in the ZIP with roads, and the Release workflow publishes that ZIP beside the small one. For newer roads, write a newer release of the map data in `scripts/roads_release.txt`, and the next release makes them. To make the file by hand: `python3 scripts/build_roads.py RELEASE philippines.roads`, about 2 minutes, then `python3 scripts/build_zip.py philippines.roads FOLDER`. At the first start the plugin unpacks the file to the QGIS profile (`settle()` in `drive.py`). The data is from OpenStreetMap contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/), so keep that name where the route is shown. The packed form is described in `roadpack.py`; `roads.py` reads the unpacked one.
 
+## Documentation
+
+The start page is `docs/README.md`. Each fact has one place, and other pages link to it:
+
+| Page | Holds |
+|---|---|
+| `getting-started.md` | Installing, setting up, the first run, updating |
+| `weekly-routine.md` | The order of the week, short, with links |
+| `tools.md` | Every tool in full |
+| `files.md` | Columns, saved files and what to keep private |
+| `troubleshooting.md` | Messages and what to do. A new message for the person belongs here too |
+| `words.md` | Words of the team and the plugin |
+
+Change the page in the same pull request as the plugin, and describe only what is in it. Keep vendor names, real sites and real file sizes out. All pages are in one folder without subfolders, so they can move to a GitHub wiki later. A wiki needs a public repository or a paid plan.
+
 ## Issues
 
 - One label says what kind it is: `bug`, `enhancement`, or `enhancement` with `idea` while it still waits for a pick.

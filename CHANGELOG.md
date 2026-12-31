@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.1 (2026-12-31)
+
+### Changed
+- Locate and *Add older weeks* read the cells of a week about a third quicker, with the same results.
+- The open block diagram holds still after 20 seconds without the mouse. Before, it used 8% of a processor all day, which also cost battery.
+
 ## 1.15.0 (2026-12-31)
 
 ### Added

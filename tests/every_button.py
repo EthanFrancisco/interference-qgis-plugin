@@ -472,6 +472,14 @@ def wedge_window(T, s, r):
     w.btn_run.click()
     pump(1)
     w.close()
+    # the diagram holds still when nobody uses it, and goes on with the mouse
+    from interference_toolkit.tools.cells_interfered_wedge import stage as S
+    w.show()
+    w.stage.used -= 60
+    pump(3)
+    still = w.stage._interval
+    w.stage.wake()
+    ok("the diagram rests without the mouse", (still, w.stage._interval) == (S.RESTING, 50), (still, w.stage._interval))
 
 
 def weeks_page(T, s, r):

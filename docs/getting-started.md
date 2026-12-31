@@ -1,46 +1,56 @@
 # Getting started
 
-From an empty QGIS to your first drive-test plan.
+**[1 Install](#1-install)** · **[2 Set it up once](#2-set-it-up-once)** · **[3 First run](#3-first-run)** · **[4 Follow the green line](#4-follow-the-green-line)**
 
-## What you need
+## 1 Install
 
-- QGIS 3.22 or later, or QGIS 4. Nothing else has to be installed.
-- The ZIP of the plugin **with roads** (about 10 MB), from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) or from the colleague who shares it.
-- The weekly assessment and the masterlist. See [Files and data](files.md#files-you-need) for the columns.
-- A QGIS project with a layer of your sites. A layer of sources is useful too.
+You need QGIS 3.22 or later, or QGIS 4, and the ZIP **with roads** from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) or from the colleague who shares it.
 
-## Install
+![Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin](images/install.png)
 
-1. If you load any of these tools from `startup.py`, remove that code first.
-2. In QGIS, open **Plugins > Manage and Install Plugins > Install from ZIP**.
-3. Choose the ZIP and click **Install Plugin**. Do not unpack it.
-4. If a message says that old copies are still on, click **Turn them off**. Your circles, visits and choices from the separate plugins are kept.
+<details>
+<summary><b>Do you have the old separate tools?</b></summary>
 
-The tools are now on the **Interference Toolkit** toolbar and under **Plugins > Interference Toolkit**. They share one side panel, with the buttons **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top.
+- If a message says that old copies are still on, click **Turn them off**. Your circles, visits and choices are kept.
+- If you load tools from `startup.py`, remove that code before you install.
 
-## Set it up once
+</details>
 
-1. Open your project and **save it**. Circles are stored beside the project file, so the plugin can't add any before that.
-2. Choose your territory, **T1** to **T5**, above the pages. This computer remembers it. **All** shows everything. The province list is empty until the first run.
-3. Press **Ctrl+Alt+D** for the **Sites** page and open **Setup**. Choose the **Sites** layer and, if you have one, the **Sources** layer. A layer named `Appsheet` is found by itself.
+## 2 Set it up once
 
-## Your first run
+![Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources](images/setup.png)
 
-1. Press **Ctrl+Alt+W**. Choose the **Weekly** file, the **Masterlist** and an **Output** folder, then press **Run**. The diagram shows each step.
-2. When it is done, the red wedges are on the map. The map stays where it was: **More > Zoom to wedges** shows them all.
-3. Open **Wedges** in the side panel. The worst sites are at the top. Click one to see its card.
-4. Open **Locate**. The search for sources started by itself and shows its list here when it is finished.
-5. Press **Ctrl+Alt+B** for the plan board, then **Fill the week**, look it over, and **Save plan**.
-6. Save the project.
+## 3 First run
 
-The files and the folder are remembered for the next run. Continue with [The week, step by step](weekly-routine.md).
+Press **Ctrl+Alt+W**.
 
-To compare with earlier weeks right away, open **Weeks** and use **Add older weeks...** with the weekly files you still have.
+![The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables](images/run.png)
 
-## Update
+Which columns the files need: [Files and data](files.md).
 
-Install the new ZIP the same way, over the old version. The small ZIP is enough when you had the one with roads before: the roads stay. Circles, visits, saved weeks and choices stay too. A message with **What is new** shows the changes.
+## 4 Follow the green line
 
-## Remove
+![The QGIS window. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 your territory, 4 click a site to see its card](images/window.png)
 
-Uninstall it under **Plugins > Manage and Install Plugins > Installed**. Your projects and circles are not touched. The saved weeks also stay on the computer, see [Files and data](files.md#what-the-plugin-saves) for where.
+Continue with [The week, step by step](weekly-routine.md).
+
+<details>
+<summary><b>Compare with earlier weeks right away</b></summary>
+
+Open **Weeks** and choose the weekly files you still have with **Add older weeks...**.
+
+</details>
+
+<details>
+<summary><b>Update the plugin</b></summary>
+
+Install the new ZIP the same way, over the old version. The small ZIP is enough when you had the one with roads before. Circles, visits, saved weeks, roads and choices stay.
+
+</details>
+
+<details>
+<summary><b>Remove the plugin</b></summary>
+
+Uninstall it under **Plugins > Manage and Install Plugins > Installed**. Your projects and circles are not touched. The saved weeks also stay on the computer, see [Files and data](files.md#where-it-is-saved).
+
+</details>

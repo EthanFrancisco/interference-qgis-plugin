@@ -3849,7 +3849,7 @@ class SiteCirclesTool:
                 seen.add(n)
                 name = index.names[site[0]][1]
                 if name in dates or n in dates:
-                    out[n] = dates.get(name) or dates[n]
+                    out[n] = dates.get(name) or dates.get(n) or ''
         return out
 
     @goes_first

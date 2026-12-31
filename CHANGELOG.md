@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.16.0 (2026-12-31)
+
+### Added
+- **Verification beside Tracking.** *Verify* on the *Sites* page plans a stop that only checks a known source, without a circle. Click the source on the map, or select several in the *Sources* tab. It shows as a purple pin and a purple card, and one day can have both kinds.
+- **The day plan as text** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). The stops in order, what to do there and why, known sources, notes and a Google Maps link for each, to paste in a group chat.
+- **Days off** on the plan board. National holidays are off by themselves, leave takes a first and a last day. Nothing is planned on them, and stops that are there can move to the next days with room.
+- **Swap in a newer Appsheet**, with the third file button of the block diagram or *Sites > Setup > New file...*. CSV, Excel and map files. It takes the place of the old one and keeps its style, and the plugin says which sources are new and which are gone. *Put the old one back* undoes it.
+- **Without a Sites layer**, planning uses the places of the masterlist. A Sites layer is used whenever there is one, also when nobody chose it.
+- After a run, *Wedges* says as which week the file was saved, how many sites are new, and which sites the masterlist has in another place now.
+
+### Changed
+- A full day is 5 trackings or 7 verifications. A mixed day shares it, such as 3 and 2.
+- With no Sites layer chosen, a selected sources layer is no longer taken for the sites.
+- When a newer Appsheet is added with QGIS itself, a message offers to use it instead of the old one. When the one in use is removed, another one takes over.
+
+### Fixed
+- The schedule and the plan board counted no interfered cells without a Sites layer.
+
 ## 1.15.1 (2026-12-31)
 
 ### Changed

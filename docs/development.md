@@ -9,6 +9,11 @@
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
 | `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces, and keeps the rows of the last ones (`Kept`). When a cell is read in another way than before, raise `KEPT_VERSION` in `core.py` |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
+| `interference_toolkit/tools/site_circles/days.py`, `daysoff.py` | What fits on a day, and the days off. Everything that gives a stop a date asks `room()`, `share_out()` or `next_with_room()` |
+| `interference_toolkit/tools/site_circles/check.py` | Tracking or Verification. A verification is a circle of 50 m whose name begins with *Verify:* |
+| `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
+| `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
+| `interference_toolkit/ui/updates.py` | Says when there is a newer version. Switched off: `PAGE` is empty |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |

@@ -40,6 +40,7 @@ td,th{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left;white-
 th{font-weight:650}.need{background:var(--need)}.good{background:var(--good)}
 .chip{display:inline-block;color:#10181d;border-radius:20px;padding:4px 12px;font-weight:650;font-size:14px}
 .chip.need,.chip.good{color:var(--text)}
+.mix{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 20px}.mix i{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:5px}.mix .t{border:3px solid var(--green)}.mix .v{background:#9b59d0;border-radius:3px;transform:rotate(45deg) scale(.75)}.mix small{display:block}
 .pipe{height:26px;text-align:center;font:700 17px/25px Inter;color:var(--green);border-radius:13px;background:var(--tile);position:relative}.pipe i{position:absolute;top:6px;width:14px;height:14px;border-radius:50%;background:var(--ring)}
 .now{box-shadow:inset 0 0 0 3px var(--ring)}
 li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-shadow:none}
@@ -116,25 +117,41 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
 </figure>
 
 <figure id="sites" class="side" style="grid-template-columns:400px 1fr">
- <s-shot img="sites" from="date" size="0 -14 381 505" mark="1:date; 2:Add circle; 3:Plan my week; 4:Schedule; 5:Visit; 6:Route"></s-shot>
+ <s-shot img="sites" from="date" size="0 -14 381 505" mark="1:date; 2:Add circle; 3:Verify; 4:Plan my week; 5:Schedule; 6:Visit; 7:Route"></s-shot>
  <ol><li><i class="n">1</i><span>The <b>date</b> for new circles</span></li>
  <li><i class="n">2</i><span><b>Add circle</b>, then click a site on the map</span></li>
- <li><i class="n">3</i><span>Or let <b>Plan my week</b> suggest them</span></li>
- <li><i class="n">4</i><span>All circles, by week and day</span></li>
- <li><i class="n">5</i><span>Mark a visit, or write a note</span></li>
- <li><i class="n">6</i><span>See the way on the map, or in Google Maps</span></li></ol>
+ <li><i class="n">3</i><span><b>Verify</b>, then click a known source to check it</span></li>
+ <li><i class="n">4</i><span>Or let <b>Plan my week</b> suggest circles</span></li>
+ <li><i class="n">5</i><span>All stops, by week and day</span></li>
+ <li><i class="n">6</i><span>Mark a visit, or write a note</span></li>
+ <li><i class="n">7</i><span>See the way on the map, or copy the day plan</span></li></ol>
 </figure>
 
 <figure id="drive" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="route" from="Schedule" size="0 -8 381 300" mark="1:row day; 2:Route"></s-shot>
- <div style="display:grid;gap:14px"><s-shot img="menu_route" mark="3:Play route; 4:Open route in Google Maps" style="width:290px"></s-shot>
- <ol><li><i class="n">1</i><span>Select the <b>day</b></span></li><li><i class="n">2</i><span>Open <b>Route</b></span></li><li><i class="n">3</i><span>See the way on the map</span></li><li><i class="n">4</i><span>Get the link for the driver</span></li></ol></div>
+ <div style="display:grid;gap:14px"><s-shot img="menu_route" mark="3:Play route; 4:Open route in Google Maps; 5:Copy the day plan" style="width:290px"></s-shot>
+ <ol><li><i class="n">1</i><span>Select the <b>day</b></span></li><li><i class="n">2</i><span>Open <b>Route</b></span></li><li><i class="n">3</i><span>See the way on the map</span></li><li><i class="n">4</i><span>Get the link for the driver</span></li><li><i class="n">5</i><span>Get the whole day as text for the group chat</span></li></ol></div>
 </figure>
 
 <figure id="visit" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="sites" from="Schedule" size="0 -8 381 300" mark="1:row circle; 2:Visit"></s-shot>
  <div style="display:grid;gap:14px"><s-shot img="menu_visit" mark="3:Visited; 4:Add note..." style="width:200px"></s-shot>
  <ol><li><i class="n">1</i><span>Select the <b>circle</b></span></li><li><i class="n">2</i><span>Open <b>Visit</b></span></li><li><i class="n">3</i><span>Choose <b>Visited</b></span></li><li><i class="n">4</i><span>Write down what you found</span></li></ol></div>
+</figure>
+
+<figure id="stops">
+ <div class="two">
+ <div class="tile"><h2>Tracking</h2><s-shot img="map_words" size="150 80 860 380"></s-shot><p>Drive every road inside a <b>circle</b>. Press <b>Add circle</b> and click a site, or use the plan board.</p></div>
+ <div class="tile"><h2>Verification</h2><s-shot img="map_verify" size="357 299 400 177"></s-shot><p>Check if a known source is still active. Press <b>Verify</b> and click the source. It gets a <b>purple pin</b>.</p></div></div>
+ <div class="tile"><h2>A full day is one of these</h2><div class="mix"></div></div>
+</figure>
+
+<figure id="daysoff" class="side" style="grid-template-columns:210px 1fr">
+ <s-shot img="board" size="0 18 905 70" mark="1:Days off" style="grid-column:1/-1"></s-shot>
+ <s-shot img="menu_off" mark="2:Fri; 3:Several days..."></s-shot>
+ <ol><li><i class="n">1</i><span>On the plan board, press <b>Days off</b></span></li>
+ <li><i class="n">2</i><span><b>Tick a day.</b> National holidays are ticked already</span></li>
+ <li><i class="n">3</i><span>For a leave, use <b>Several days...</b></span></li></ol>
 </figure>
 
 <figure id="proof" class="side" style="grid-template-columns:400px 1fr">
@@ -168,6 +185,14 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <div class="pipe">&#8594;</div>
  <div style="display:grid;gap:12px"><b>It saves</b>
  <div class="tile"><b>In your output folder</b><small>wedges, tables and likely sources of each run</small></div><div class="tile"><b>Beside your project</b><small>circles, visits, notes and a safety copy</small></div><div class="tile"><b>On this computer only</b><small>the saved weeks, the roads and your choices</small></div></div>
+</figure>
+
+<figure id="newfile">
+ <s-shot img="files" size="640 0 660 62" mark="1:weekly; 2:masterlist; 3:Appsheet file"></s-shot>
+ <div class="three">
+ <div class="tile"><h2><i class="n">1</i>Weekly</h2><p>A week is <b>added</b>. The earlier weeks stay.</p><p>Then press <b>Run</b>.</p></div>
+ <div class="tile"><h2><i class="n">2</i>Masterlist</h2><p>Takes the <b>place of the old one</b>.</p><p>Then press <b>Run</b>.</p></div>
+ <div class="tile"><h2><i class="n">3</i>Appsheet</h2><p>Takes the <b>place of the old one</b>.</p><p>Nothing more to do.</p></div></div>
 </figure>
 
 <figure id="columns" class="tile" style="padding:18px;gap:14px">
@@ -206,9 +231,9 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
 <figure id="go-words" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#00796b"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="5" fill="#fff"/></svg><div><strong>Words and the map</strong><span>What the signs and words mean</span></div></figure>
 <!-- the same words as in words.md -->
 <figure id="words" class="three" style="align-items:start">
- <div class="tile"><h2><i class="n" style="background:#c62828">&nbsp;</i>Interference</h2><p><b>Interfered</b><br>A cell with 4 days or more above -105 dBm</p><p><b>Impact</b><br>How much worse the Health Index was on those days</p><p><b>Source</b><br>What causes it. Known, or likely from Locate</p><p><b>Territory</b><br>T1 to T5, the areas of the team</p><p><b>BCF Name</b><br>Ties the cells, the site and its circle together</p></div>
+ <div class="tile"><h2><i class="n" style="background:#c62828">&nbsp;</i>Interference</h2><p><b>Interfered</b><br>A cell with 4 days or more above -105 dBm</p><p><b>Impact</b><br>How much worse the Health Index was on those days</p><p><b>Source</b><br>What causes it. Known, or likely from Locate</p><p><b>Appsheet</b><br>The list of known sources of the team</p><p><b>Territory</b><br>T1 to T5, the areas of the team</p><p><b>BCF Name</b><br>Ties the cells, the site and its circle together</p></div>
  <div class="tile"><h2><i class="n" style="background:#1565c0">&nbsp;</i>Files</h2><p><b>Weekly file</b><br>One row for each cell, with the levels of seven days</p><p><b>Masterlist</b><br>All cells with place, direction and coverage type</p><p><b>Saved week</b><br>A run that is remembered here, such as 2026WK51</p></div>
- <div class="tile"><h2><i class="n" style="background:#00796b">&nbsp;</i>Visits</h2><p><b>Planned, Ongoing, Visited</b><br>The visit state of a circle</p><p><b>Missed</b><br>Its day has passed, and it is not marked Visited</p><p><b>Tracking</b><br>Driving every road inside a circle to find a source</p><p><b>Verification</b><br>Checking if a known source is still there. No circle</p><p><b>DTE</b><br>Drive Test Engineer</p></div>
+ <div class="tile"><h2><i class="n" style="background:#00796b">&nbsp;</i>Visits</h2><p><b>Planned, Ongoing, Visited</b><br>The visit state of a circle</p><p><b>Missed</b><br>Its day has passed, and it is not marked Visited</p><p><b>Tracking</b><br>Driving every road inside a circle to find a source</p><p><b>Verification</b><br>Checking if a known source is still active. A purple pin</p><p><b>DTE</b><br>Drive Test Engineer</p></div>
 </figure>
 
 <!-- these look the same in light and dark, because GitHub can not switch a picture that jumps to a heading -->
@@ -237,6 +262,8 @@ function place(img, name) {
   if (!key) wrong.push(img + ': ' + name);
   return p[key] || [0, 0, 1, 1];
 }
+for (const m of document.querySelectorAll('.mix')) m.innerHTML = [[5, 0], [4, 1], [3, 2], [2, 4], [1, 5], [0, 7]].map(([t, v]) =>
+  `<span>${'<i class="t"></i>'.repeat(t)}${'<i class="v"></i>'.repeat(v)}<small>${[t && t + ' tracking' + (t > 1 ? 's' : ''), v && v + ' verification' + (v > 1 ? 's' : '')].filter(Boolean).join(', ')}</small></span>`).join('');
 window.lay = async () => {
   for (const s of document.querySelectorAll('s-shot')) {
     const img = s.getAttribute('img'), pic = new Image(), all = PLACES[img] && PLACES[img].size;

@@ -3,7 +3,7 @@
 For each action it writes two numbers: how long the click took, and the longest moment QGIS did not respond.
 T_CELLS and T_MASTER set the rows of the weekly file and of the masterlist. Use another T_DATA with them. T_PKG is the folder that holds the plugin to test.
 T_PART=run stops after the source search, T_PART=map leaves the search out, T_PART=weeks tests only the Weeks page
-and the plan board, with 12 saved weeks. T_SITES=cells takes the masterlist CSV
+and the plan board, with 12 saved weeks, T_PART=excel only the weekly run with Excel files. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
 import faulthandler
@@ -11,10 +11,13 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import sys
 import time
 import traceback
+import zipfile
+from html import escape
 
 from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsPointXY, QgsProject,
                        QgsVectorFileWriter, QgsVectorLayer)
@@ -288,10 +291,68 @@ def weeks(T, sites):
         sc.tree.setCurrentItem(sc.tree.topLevelItem(0).child(0).child(0)), sc.set_visit("Visited")), 1.0)
 
 
+def make_workbook(name):
+    """The CSV file as Excel saves it: the texts in one list, the rows in a sheet behind another one."""
+    head, main = '<?xml version="1.0" encoding="UTF-8"?>\n', 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    texts, rel = {}, "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    letters = [chr(65 + n) if n < 26 else "A" + chr(39 + n) for n in range(52)]
+    number = re.compile(r"-?\d+(\.\d+)?")
+    with zipfile.ZipFile(OUT + "/part.xlsx", "w", zipfile.ZIP_DEFLATED) as z, open(DATA + "/%s.csv" % name, newline="") as f:
+        z.writestr("xl/workbook.xml", '%s<workbook %s xmlns:r="%s"><sheets><sheet name="Notes" sheetId="1" r:id="r1"/>'
+                   '<sheet name="Data" sheetId="2" r:id="r2"/></sheets></workbook>' % (head, main, rel))
+        z.writestr("xl/_rels/workbook.xml.rels", "%s<Relationships>%s</Relationships>" % (head, "".join(
+            '<Relationship Id="r%d" Type="%s/%s" Target="%s.xml"/>' % (n, rel, kind, part) for n, (kind, part) in enumerate((
+                ("worksheet", "worksheets/sheet1"), ("worksheet", "worksheets/sheet2"), ("sharedStrings", "sharedStrings")), 1))))
+        z.writestr("xl/worksheets/sheet1.xml", "%s<worksheet %s><sheetData/></worksheet>" % (head, main))
+        with z.open("xl/worksheets/sheet2.xml", "w", force_zip64=True) as sheet:
+            sheet.write(("%s<worksheet %s><sheetData>" % (head, main)).encode())
+            for y, row in enumerate(csv.reader(f), 1):
+                cells = ['<c r="%s%d"><v>%s</v></c>' % (letters[x], y, v) if number.fullmatch(v) else
+                         '<c r="%s%d" t="s"><v>%d</v></c>' % (letters[x], y, texts.setdefault(v, len(texts)))
+                         for x, v in enumerate(row) if v]
+                sheet.write(('<row r="%d">%s</row>' % (y, "".join(cells))).encode())
+            sheet.write(b"</sheetData></worksheet>")
+        with z.open("xl/sharedStrings.xml", "w", force_zip64=True) as shared:
+            shared.write(("%s<sst %s>" % (head, main)).encode())
+            for t in texts:
+                shared.write(("<si><t>%s</t></si>" % escape(t)).encode())
+            shared.write(b"</sst>")
+    os.replace(OUT + "/part.xlsx", DATA + "/%s.xlsx" % name)
+
+
+def excel(W, sf):
+    """The weekly run with workbooks: the first time, and again with the rows that the plugin kept."""
+    for name in ("weekly", "master"):
+        if not os.path.isfile(DATA + "/%s.xlsx" % name):
+            make_workbook(name)
+        say("    %s.xlsx is %.0f MB" % (name, os.path.getsize(DATA + "/%s.xlsx" % name) / 1e6))
+    W.c_weekly.set_path(DATA + "/weekly.xlsx")
+    W.c_master.set_path(DATA + "/master.xlsx")
+    W.c_out.set_path(OUT)
+    W.pace.setCurrentIndex(W.pace.findData("Instant"))
+    say("memory before the run with Excel files: %s" % memory())
+    for name in ("Weekly run with Excel files", "Weekly run with the same Excel files"):
+        act(name, W.build, 1.0)
+        say("   ", W.status.text())
+        say("memory after the run: %s" % memory())
+        t = time.perf_counter()
+        while sf.task is not None and time.perf_counter() - t < 300:
+            pump(.05)
+        say("    the search took %.0f s more and found %d" % (time.perf_counter() - t, len(sf.page.found)))
+        pump(4)
+        if not W.res:
+            say("FAIL the run with Excel files did not finish")
+            return
+        say("    wedges", len(W.res["wedges"]))
+        settle()
+        say("memory after the search: %s" % memory())
+
+
 def memory():
-    """What this QGIS takes, in MB."""
+    """What this QGIS takes, and the most it took so far."""
     if os.name != "nt":
-        return int(next(x for x in open("/proc/self/status") if x.startswith("VmRSS")).split()[1]) // 1024
+        lines = dict(x.split(":") for x in open("/proc/self/status"))
+        return "%d MB, highest %d MB" % tuple(int(lines[k].split()[0]) // 1024 for k in ("VmRSS", "VmHWM"))
     import ctypes
     from ctypes import wintypes
 
@@ -302,7 +363,7 @@ def memory():
     c.cb = ctypes.sizeof(c)
     ctypes.windll.kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     ctypes.windll.psapi.GetProcessMemoryInfo(wintypes.HANDLE(ctypes.windll.kernel32.GetCurrentProcess()), ctypes.byref(c), c.cb)
-    return c.private // 1024 ** 2
+    return "%d MB, highest %d MB, in use %d MB" % (c.private // 1024 ** 2, c.peak_private // 1024 ** 2, c.now // 1024 ** 2)
 
 
 def main():
@@ -365,10 +426,14 @@ def main():
         weeks(T, sites)
         return
 
+    if part == "excel":
+        cw.show()
+        excel(cw.window, sf)
+        return
     if part != "map":
         make_daily(T.history)
     # ---- the weekly run ----
-    say("memory before the run: %d MB" % memory())
+    say("memory before the run: %s" % memory())
     act("Open the block diagram", cw.show)
     W = cw.window
     W.c_weekly.set_path(DATA + "/weekly.csv")
@@ -411,7 +476,7 @@ def main():
             say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
-    say("memory after the run and the search: %d MB" % memory())
+    say("memory after the run and the search: %s" % memory())
     # ---- the territory buttons ----
     buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}
     for key, other in (("cells_interfered_wedge", "T1"), ("source_finder", "T2"), ("week_memory", "T3"), ("site_circles", "T4")):
@@ -562,6 +627,7 @@ def main():
     t = time.process_time()
     pump(5)
     say("idle: %.0f%% of one processor, longest freeze %.0f ms" % ((time.process_time() - t) * 20, pulse.worst * 1000))
+    excel(W, sf)
     json.dump(results, open(OUT + "/speed.json", "w"))
 
 

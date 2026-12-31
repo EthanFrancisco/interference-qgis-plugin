@@ -8,10 +8,10 @@ import re
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
 from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
-from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from . import motion
-from .help_text import CONTACT, TOPICS
+from . import guide, motion, rich
+from .help_text import AUTHOR, CONTACT, TOPICS
 from .theme import is_dark_theme
 from .widgets import compact
 
@@ -60,6 +60,20 @@ TARGETS = {
 }
 
 
+# topic -> where the full guide goes on with it. "" is the top of a page.
+GUIDE = {
+    "start": ("getting-started", ""),
+    WEDGES: ("tools", "cells-interfered-wedge-ctrlaltw"),
+    LOCATE: ("tools", "source-finder-ctrlaltl"),
+    SITES: ("tools", "site-circles-ctrlaltd"),
+    "week_plan": ("tools", "plan-my-week-ctrlaltb"),
+    WEEKS: ("tools", "week-memory-ctrlaltk"),
+    SEARCH: ("tools", "search-group-ctrlaltf"),
+    "trouble": ("troubleshooting", ""),
+    "about": ("getting-started", ""),
+}
+
+
 def tab(tabs, index, widget):
     tabs.setCurrentIndex(index)
     return [widget]
@@ -98,16 +112,16 @@ def to_html(text):
     return re.sub(r"\[(.+?)\]\((\w+:\w+)\)", r'<a href="\2">\1</a>', text)
 
 
+def answer_html(question):
+    steps = [to_html(line) for line in question[2] if not line.startswith("- ")]
+    notes = [to_html(line[2:]) for line in question[2] if line.startswith("- ")]
+    out = "<p>%s</p>" % steps[0] if len(steps) == 1 else rich.rows(steps, True) if steps else ""
+    return out + ("<p>%s</p>" % notes[0] if len(notes) == 1 else rich.rows(notes, False) if notes else "")
+
+
 def question_html(question, above=""):
-    out = ['<p class="top">%s</p>' % html.escape(above)] if above else []
-    out.append("<h3>%s</h3>" % html.escape(question[0]))
-    steps = [line for line in question[2] if not line.startswith("- ")]
-    if len(steps) == 1:
-        out.append("<p>%s</p>" % to_html(steps[0]))
-    elif steps:
-        out.append("<ol>%s</ol>" % "".join("<li>%s</li>" % to_html(s) for s in steps))
-    out += ["<p>%s</p>" % to_html(line[2:]) for line in question[2] if line.startswith("- ")]
-    return "".join(out)
+    out = '<p class="top">%s</p>' % html.escape(above) if above else ""
+    return out + "<h3>%s</h3>%s" % (html.escape(question[0]), answer_html(question))
 
 
 class Ring(QWidget):
@@ -177,10 +191,15 @@ class HelpPage(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         title = QLabel("Help")
         title.setObjectName("title")
+        self.full = QPushButton("Full guide")
+        self.full.setToolTip("Everything about this, with pictures, in a window of its own")
+        self.full.clicked.connect(lambda checked=False: self.open_guide(*GUIDE[self.topic.currentData()]))
+        self.window_guide = None              # made when someone first opens it
         self.back = QPushButton()
         self.back.clicked.connect(self.go_back)
         head = QHBoxLayout()
         head.addWidget(title, 1)
+        head.addWidget(self.full)
         head.addWidget(self.back)
         self.topic = compact(QComboBox())
         for key, name, _ in TOPICS:
@@ -193,10 +212,9 @@ class HelpPage(QWidget):
         self.search.setAccessibleName("Search the help")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.fill)
-        self.text = QTextBrowser()
-        self.text.setOpenLinks(False)
+        self.text = rich.Text()
+        self.opened = set()                   # the problems whose answer is open
         self.text.setMinimumHeight(180)
-        self.text.document().setIndentWidth(16)
         self.text.anchorClicked.connect(self.link)
         QgsApplication.messageLog().messageReceived.connect(self.logged)
         lay = QVBoxLayout(self)
@@ -272,20 +290,25 @@ class HelpPage(QWidget):
 
     def fill(self, *args):
         self.dark = is_dark_theme()
-        self.text.document().setDefaultStyleSheet(
-            "h3 { margin-top: 14px; margin-bottom: 3px; } p { margin-top: 3px; margin-bottom: 5px; }"
-            "li { margin-bottom: 5px; } ol { margin-top: 3px; margin-bottom: 5px; }"
-            "a { color: %s; } .top { color: %s; margin-top: 14px; margin-bottom: 0; }"
-            % (("#aed581", "#8da2c0") if self.dark else ("#3f6d1c", "#5d6f86")))
+        self.text.document().setDefaultStyleSheet(rich.css(self.dark))
+        rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
         words = self.search.text().strip()
         if words:
             found = find(words)
-            body = "".join(question_html(q, topic[1]) for topic, q in found) or (
+            more = guide.Guide.get().find(words)[:8]
+            body = "".join(question_html(q, topic[1]) for topic, q in found)
+            if more:
+                body += "<h3>In the full guide</h3>" + rich.rows(['<a href="guide:%s#%s">%s</a>' % (p[0], p[1], html.escape(guide.name_of(p))) for p in more], False)
+            body = body or (
                 "<p>Nothing about <b>%s</b>. Try one word, such as <i>circle</i>, <i>date</i> or <i>empty</i>, "
                 "or choose <b>Something is wrong</b> above.</p>" % html.escape(words))
         else:
-            body = "".join(question_html(q) for q in TOPICS[max(0, self.topic.currentIndex())][2])
-            key = self.topic.currentData()
+            key, questions = self.topic.currentData(), TOPICS[max(0, self.topic.currentIndex())][2]
+            if key == "trouble":              # many, so they open with a click
+                body = "<p>Click what you see.</p>" + "".join(
+                    rich.fold("q%d" % i, html.escape(q[0]), answer_html(q), self.dark, i in self.opened) for i, q in enumerate(questions))
+            else:
+                body = "".join(question_html(q) for q in questions)
             body = self.picture(key) + body
             if key == "about":
                 body = self.about() + body
@@ -307,8 +330,8 @@ class HelpPage(QWidget):
 
     def about(self):
         from ..plugin import NAME, news, version
-        return "<h3>%s %s</h3><p>One plugin for the interference team's QGIS tools.</p><h3>What is new</h3><ul>%s</ul>" % (
-            NAME, version(), "".join("<li>%s</li>" % html.escape(line) for line in news()))
+        return "<h3>%s %s</h3><p>One plugin for the interference team's QGIS tools.</p><p class='top'>By %s</p><h3>What is new</h3>%s" % (
+            NAME, version(), AUTHOR, rich.rows([html.escape(line) for line in news()], False))
 
     # ---------- the last error ----------
     def logged(self, *args):
@@ -324,6 +347,9 @@ class HelpPage(QWidget):
     def close_down(self):
         self.later.stop()
         self.settle.stop()
+        if self.window_guide is not None:
+            self.window_guide.close_down()
+            self.window_guide = None
         try:
             QgsApplication.messageLog().messageReceived.disconnect(self.logged)
         except (TypeError, RuntimeError):
@@ -334,9 +360,28 @@ class HelpPage(QWidget):
         kind, _, name = url.toString().partition(":")
         if kind == "show":
             self.show_target(name)
+        elif kind == "fold":
+            at = self.text.verticalScrollBar().value()
+            self.opened ^= {int(name[1:])}
+            self.fill()
+            self.text.verticalScrollBar().setValue(at)
+        elif kind == "guide":
+            page, _, part = name.partition("#")
+            self.open_guide(page, part)
         elif kind == "copy":
             QApplication.clipboard().setText(self.details())
             self.host.iface.messageBar().pushSuccess("Help", "Copied. Paste it in your message with Ctrl+V.")
+
+    def open_guide(self, page="getting-started", part=""):
+        """The full guide, in its window."""
+        if self.window_guide is None:
+            self.window_guide = guide.GuideWindow(self.host.iface.mainWindow())
+        window = self.window_guide
+        window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+        window.go(page, part)
 
     def details(self):
         from ..plugin import NAME, version

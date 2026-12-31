@@ -3962,6 +3962,9 @@ class SiteCirclesTool:
         self.panel.drives.forget_pairs()
         self.panel.drives.stop_setup()
         DRIVES.clear()
+        saved = SC.get('saved_sites', (None, None))[1]
+        if saved is not None:       # before it goes: Qt crashes on signals of
+            LAYERS.forget([saved.id()])             # a layer that is gone
         self.action.deleteLater()
         self.panel = None
         SC.clear()

@@ -348,7 +348,7 @@ def ready_test(T,cw,wm,P):
     a=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); names=list(a.headers)
     for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
         b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
-    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
+    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(len(r)==1 for r in b.rows) and b.headers==names and [r.get('Days >-105') for r in b.rows]==[r.get('Days >-105') for r in a.rows])
     t=WC.read_table(put('only_days.csv','CellName_NORFS,Days >-105\nC1,5\nC2,0\n'),None,['Days >-105']); found,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); ok('a weekly file with only the number of days',len(found)==2 and info['week']=='' and info['levels']==[],info)
     ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
     h=T.history; bar=T.iface.messageBar()
@@ -925,7 +925,7 @@ def main():
     # an empty or weak result must explain itself, and a saved project must not lose it
     far=[dict(cell='C%d'%i,bcf='B%d'%i,days=7 if i<3 else 0,level=-90. if i<3 else -114.,lat=16.+i*.2,lon=120.58,azimuths=[0],outdoor=True,band='L') for i in range(6)]
     def run(cs,during=None):
-        sf.start(lambda:(time.sleep(1),(cs,'2026WK54',True,''))[1],OUT,'e%d'%(time.time()*1000)); during and during(); t=time.time()
+        sf.start(lambda:(time.sleep(1),([dict(x) for x in cs],'2026WK54',True,''))[1],OUT,'e%d'%(time.time()*1000)); during and during(); t=time.time()
         while sf.task is not None and time.time()-t<20: pump(.1)
         pump(.3); return sf.page.status.text()
     t=run(far); ok('empty result is explained','nothing wrong' in t and '3 of them interfered on 3 masts' in sf.page.read.text() and sf.page.run_button.isVisibleTo(sf.page),(t,sf.page.read.text())); T.panel.go('source_finder'); pump(.5); shot(T.panel,'locate_none')

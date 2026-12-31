@@ -52,6 +52,7 @@ It shows that the cells changed, not what caused it.
 
 *Sites and sources in the pictures are made up. Roads © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.*
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -59,3 +60,4 @@ It shows that the cells changed, not what caused it.
 ← [Getting started](getting-started.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [How to use each tool](tools.md) →
 
 </div>
+<!-- end -->

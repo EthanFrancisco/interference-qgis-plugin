@@ -9,10 +9,14 @@
 - **Swap in a newer Appsheet**, with the third file button of the block diagram or *Sites > Setup > New file...*. CSV, Excel and map files. It takes the place of the old one and keeps its style, and the plugin says which sources are new and which are gone. *Put the old one back* undoes it.
 - **Without a Sites layer**, planning uses the places of the masterlist. A Sites layer is used whenever there is one, also when nobody chose it.
 - After a run, *Wedges* says as which week the file was saved, how many sites are new, and which sites the masterlist has in another place now.
+- **The full guide in the plugin.** The pages of the documentation, with their pictures and a search, in a window of their own: *Full guide* in the help or in the menu. It opens where the help is, fits the light or dark theme and works without internet. The search of the help finds its parts too.
 
 ### Changed
 - A full day is 5 trackings or 7 verifications. A mixed day shares it, such as 3 and 2.
+- **A weekly run takes much less memory**, with the same results. Two runs with the same Excel files of real size, on one test computer: 1.2 GB at the highest instead of 2.0 GB, and 0.9 GB after them instead of 1.5 GB.
 - With no Sites layer chosen, a selected sources layer is no longer taken for the sites.
+- The help shows steps with numbers in circles, and the problems as rows that open with a click.
+- The author of the plugin is ethan and Claude.
 - When a newer Appsheet is added with QGIS itself, a message offers to use it instead of the old one. When the one in use is removed, another one takes over.
 
 ### Fixed

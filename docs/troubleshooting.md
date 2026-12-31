@@ -358,7 +358,7 @@ The files stay in the output folder.
 
 ### Report a problem
 
-Open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new), or tell the person who gave you the plugin. Write down:
+Tell the person who gave you the plugin<!-- github only -->, or open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new)<!-- end -->. Write down:
 
 1. The versions: choose **About** in the help, press **Copy the details** and paste them. They hold no site data.
 2. What you clicked, and what happened.
@@ -366,6 +366,7 @@ Open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issue
 
 Leave out site names, cell names, coordinates and files.
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -373,3 +374,4 @@ Leave out site names, cell names, coordinates and files.
 ← [Files and data](files.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Words and the map](words.md) →
 
 </div>
+<!-- end -->

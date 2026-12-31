@@ -7,6 +7,9 @@ In a line, **Run** is bold and [Run](show:run) is a link that shows the button: 
 Say one thing for each line. Keep a question under 6 lines, nobody reads more while working.
 """
 
+# Shown in About, written like this. QGIS shows the author of metadata.txt.
+AUTHOR = "ethan and Claude"
+
 # Who helps with problems, such as "Ana (ana@example.com)". The word CONTACT in a line is replaced by it.
 CONTACT = "the colleague who gave you the plugin"
 
@@ -242,7 +245,7 @@ TOPICS = [
         ]),
         ("Where the roads come from", "openstreetmap credit license licence", [
             "- Roads: OpenStreetMap contributors (openstreetmap.org/copyright), by Overture Maps Foundation.",
-            "- The plugin is free software under the GNU General Public License, version 3 or later.",
+            "- The plugin is by ethan and Claude, and is free software under the GNU General Public License, version 3 or later.",
         ]),
     ]),
 ]

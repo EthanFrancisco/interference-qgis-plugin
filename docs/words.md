@@ -30,6 +30,7 @@ Sites, known sources and the background look as in your own project. Circles are
 
 </details>
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -37,3 +38,4 @@ Sites, known sources and the background look as in your own project. Circles are
 ← [Problems and fixes](troubleshooting.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md)
 
 </div>
+<!-- end -->

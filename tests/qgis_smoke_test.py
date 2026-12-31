@@ -893,6 +893,10 @@ def main():
     Q=__import__('interference_toolkit.ui.panel',fromlist=['x']); T.panel.go('site_circles'); pump(.1); win.grab().save(OUT+'/m_slide.png'); pump(.6); flush(); ok('slide ends',not T.panel.stack.findChildren(Q.Slide))
     sc.toggle(); ok('same button hides',not T.panel.isVisible()); sc.toggle(); pump(.3); ok('and shows',T.panel.in_front())
     c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('the Sites layer is found although another one is selected','already planned' in c.status.text(),(c.status.text(),[(x.name(),x.featureCount()) for x in M.own_site_layers()]))
+    M.READ.clear(); bad=[(x.name(),x.isValid(),x.featureCount(),x.subsetString(),x.source().split('|')[0],os.path.exists(x.source().split('|')[0]),[f.attributes() for f in x.getFeatures()],x.dataProvider().error().message()) for x in M.circle_layers() if not M.circle_info(x)[1]]
+    ok('every circle has a date',not bad,(len(M.circle_layers()),bad))
+    # a circle that can't be read has no date: that must not stop the pages
+    circle_was=M.circle_info; M.circle_info=lambda x: (circle_was(x)[0],''); ok('circles without a date',set(sc.planned(cw.page.recs).values())=={''},sc.planned(cw.page.recs)); M.circle_info=circle_was
     # a small screen: the card must not make the window grow
     T.card.close_card(); win.resize(1280,700); pump(.5); size=(win.width(),win.height())
     for k in T.panel.pages:

@@ -12,6 +12,10 @@ on:
         description: Install the ZIP with roads, the one colleagues get
         type: boolean
         default: true
+      short:
+        description: Only the first test, to try a fix
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -57,14 +61,14 @@ jobs:
           tests/run_windows.ps1 $zip
 
       - name: Install it on a computer that never had it, in the dark theme
-        if: always() && env.zip
+        if: always() && env.zip && !inputs.short
         shell: pwsh
         run: |
           if ("${{ inputs.roads }}" -eq "true") { $env:T_ROADS = "1" }
           tests/run_windows.ps1 $env:zip dark -First
 
       - name: Every button, odd files and random clicks
-        if: always() && env.zip
+        if: always() && env.zip && !inputs.short
         shell: pwsh
         run: |
           $bad = 0; $here = (Get-Location).Path; $full = (Resolve-Path $env:zip).Path

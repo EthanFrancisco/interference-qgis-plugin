@@ -9,8 +9,9 @@ import re
 
 from qgis.PyQt.QtCore import QEvent, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QImage
-from qgis.PyQt.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from . import rich
 from .theme import is_dark_theme, panel_style
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guide")
@@ -62,7 +63,7 @@ class Guide:
                 number = "fold%d" % self.folds
                 self.collect(page, block[2], titles + [plain(block[1])], number, folds + [number])
             else:
-                words.append(plain(block[-1]))
+                words.append(plain(" ".join(block[2]) if block[0] == "list" else block[-1]))
 
     def find(self, text):
         """The parts that have all the words, the ones with the words in their own title first."""
@@ -126,10 +127,8 @@ class GuideWindow(QWidget):
         self.search.setAccessibleName("Search the guide")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.searched)
-        self.text = QTextBrowser()
-        self.text.setOpenLinks(False)
+        self.text = rich.Text()
         self.text.document().setDocumentMargin(14)
-        self.text.document().setIndentWidth(18)
         self.text.anchorClicked.connect(self.link)
         self.split = QSplitter()
         self.split.addWidget(self.tree)
@@ -167,11 +166,7 @@ class GuideWindow(QWidget):
     def apply_theme(self):
         self.dark = is_dark_theme()
         self.setStyleSheet(panel_style(self.dark))
-        self.text.document().setDefaultStyleSheet(
-            "h2 { margin-top: 2px; margin-bottom: 6px; } h3 { margin-top: 22px; margin-bottom: 4px; }"
-            "h4 { margin-top: 12px; margin-bottom: 4px; } p { margin-top: 4px; margin-bottom: 8px; } li { margin-bottom: 5px; }"
-            "ul, ol { margin-top: 2px; margin-bottom: 8px; } a { color: %s; text-decoration: none; } .top { color: %s; }"
-            % (("#aed581", "#8da2c0") if self.dark else ("#3f6d1c", "#5d6f86")))
+        self.text.document().setDefaultStyleSheet(rich.css(self.dark))
 
     def changeEvent(self, event):
         super().changeEvent(event)
@@ -240,6 +235,7 @@ class GuideWindow(QWidget):
         self.pictures = {k: v for k, v in self.pictures.items() if k[1:] == (self.wide, self.dark)}
         self.folds = 0
         self.text.document().clear()          # also forgets the pictures of the page before
+        rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
         title, blocks = next((p[1], p[2]) for p in self.guide.pages if p[0] == self.page)
         body = self.blocks(blocks, self.wide)
         self.text.setHtml("<h2>%s</h2>%s" % (html.escape(title), body))
@@ -254,20 +250,19 @@ class GuideWindow(QWidget):
                 is_open = (self.page, name) in self.open_folds
                 inside = self.blocks(block[2], wide - 24, shown and is_open)
                 if shown:
-                    out.append('<p><a name="%s"></a><a href="fold:%s">%s <b>%s</b></a></p>' % (
-                        name, name, "\u25be" if is_open else "\u25b8", block[1]))
-                    if is_open:
-                        out.append('<table width="100%%" cellspacing="0" cellpadding="10" bgcolor="%s"><tr><td>%s</td></tr></table>' % (
-                            "#0e1930" if self.dark else "#eef2f7", inside))
+                    note = str(len(block[2])) if all(b[0] == "fold" for b in block[2]) else ""
+                    out.append(rich.fold(name, block[1], inside, self.dark, is_open, note))
             elif not shown:
                 continue
             elif kind == "h":
                 out.append('<h%d><a name="%s"></a>%s</h%d>' % (block[1], block[3], block[2], block[1]))
             elif kind == "img":
                 out.append(self.picture(block[1], block[2], wide))
+            elif kind == "list":
+                out.append(rich.rows(block[2], block[1]))
             elif kind == "table":
                 out.append('<table border="1" cellspacing="0" cellpadding="6" style="border-collapse: collapse; border-color: %s">%s</table>' % (
-                    "#2c3f63" if self.dark else "#c3cfdd", block[1]))
+                    rich.colors(self.dark)["line"], block[1]))
             else:
                 out.append(block[1])
         return "".join(out)

@@ -28,8 +28,12 @@
 "Do you have the old separate tools?",
 [
 [
-"p",
-"<ul><li>If a message says that old copies are still on, click <b>Turn them off</b>. Your circles, visits and choices are kept.</li><li>If you load tools from <code>startup.py</code>, remove that code before you install.</li></ul>"
+"list",
+false,
+[
+"If a message says that old copies are still on, click <b>Turn them off</b>. Your circles, visits and choices are kept.",
+"If you load tools from <code>startup.py</code>, remove that code before you install."
+]
 ]
 ]
 ],
@@ -216,8 +220,12 @@
 "It was visited on another day, or not at all",
 [
 [
-"p",
-"<ul><li><b>Another day:</b> select the circle and use <b>Edit > Change date...</b>. <i>Proof of fix</i> counts from that date.</li><li><b>Not visited:</b> a button above the schedule moves all missed circles to a new date. <b>Fill the week</b> also gives them a new day.</li></ul>"
+"list",
+false,
+[
+"<b>Another day:</b> select the circle and use <b>Edit > Change date...</b>. <i>Proof of fix</i> counts from that date.",
+"<b>Not visited:</b> a button above the schedule moves all missed circles to a new date. <b>Fill the week</b> also gives them a new day."
+]
 ]
 ]
 ],
@@ -317,8 +325,16 @@
 "<p>The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:</p>"
 ],
 [
-"p",
-"<ol><li>No week is saved yet: run the wedges.</li><li>There are stops today: open the schedule.</li><li>Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.</li><li>The newest saved week is older than last week: run the wedges with a newer file.</li><li>Nothing is planned this week (on a weekend, next week): open the plan board.</li><li>Else the next stops, or Proof of fix when everything is visited.</li></ol>"
+"list",
+true,
+[
+"No week is saved yet: run the wedges.",
+"There are stops today: open the schedule.",
+"Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.",
+"The newest saved week is older than last week: run the wedges with a newer file.",
+"Nothing is planned this week (on a weekend, next week): open the plan board.",
+"Else the next stops, or Proof of fix when everything is visited."
+]
 ],
 [
 "p",
@@ -345,8 +361,19 @@
 "<p>The buttons <b>All</b> and <b>T1</b> to <b>T5</b> above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. <b>Province</b> and <b>town</b> below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.</p>"
 ],
 [
-"p",
-"<ul><li>Filtered: the lists of <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b>, the suggestions in <b>Plan my week</b>, the results in the wedge window, and the layers <i>Interfered Cells</i>, <i>Interfered Cells (Outdoor)</i>, <i>Likely sources</i> and <i>Weeks</i> on the map.</li><li>Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.</li><li>The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under <b>All</b>.</li><li>T1 to T5 are read from the <i>Territory</i> column of the weekly file, also when written like <code>t1</code>, <code>Territory 1</code> or <code>1</code>. Without it, <code>TERR.PROV.TOWN</code> is tried, then the same columns of the masterlist.</li><li>Province, town and vendor come from <code>TERR.PROV.TOWN</code>, written like <code>T1.ABC.VENDOR.PROVINCE.TOWN</code>. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the <i>Town</i> column counts.</li><li>The <i>Vendor</i> column is in the tables of <b>Wedges</b>, <b>Weeks</b>, <b>Sites</b> and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.</li><li>All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.</li><li>Cells without a territory or province show only under <b>All</b>. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.</li><li>Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.</li></ul>"
+"list",
+false,
+[
+"Filtered: the lists of <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b>, the suggestions in <b>Plan my week</b>, the results in the wedge window, and the layers <i>Interfered Cells</i>, <i>Interfered Cells (Outdoor)</i>, <i>Likely sources</i> and <i>Weeks</i> on the map.",
+"Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.",
+"The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under <b>All</b>.",
+"T1 to T5 are read from the <i>Territory</i> column of the weekly file, also when written like <code>t1</code>, <code>Territory 1</code> or <code>1</code>. Without it, <code>TERR.PROV.TOWN</code> is tried, then the same columns of the masterlist.",
+"Province, town and vendor come from <code>TERR.PROV.TOWN</code>, written like <code>T1.ABC.VENDOR.PROVINCE.TOWN</code>. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the <i>Town</i> column counts.",
+"The <i>Vendor</i> column is in the tables of <b>Wedges</b>, <b>Weeks</b>, <b>Sites</b> and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.",
+"All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.",
+"Cells without a territory or province show only under <b>All</b>. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.",
+"Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces."
+]
 ]
 ]
 ],
@@ -365,8 +392,14 @@
 "All details",
 [
 [
-"p",
-"<ol><li>Press <b>Ctrl+Alt+W</b>, choose the files and press <b>Run</b>.</li><li>In the side panel, open <b>Wedges</b>. The worst sites are at the top.</li><li>Set the date on the <b>Sites</b> page, then select the sites you want on the <b>Wedges</b> page and click <b>Plan on</b> with that date. When they do not all fit on that day, it offers the next days with room.</li><li>The <b>Schedule</b> tab opens with the new circles. Select a day and use <b>Route > Play route</b> to see the visiting order on the map.</li></ol>"
+"list",
+true,
+[
+"Press <b>Ctrl+Alt+W</b>, choose the files and press <b>Run</b>.",
+"In the side panel, open <b>Wedges</b>. The worst sites are at the top.",
+"Set the date on the <b>Sites</b> page, then select the sites you want on the <b>Wedges</b> page and click <b>Plan on</b> with that date. When they do not all fit on that day, it offers the next days with room.",
+"The <b>Schedule</b> tab opens with the new circles. Select a day and use <b>Route > Play route</b> to see the visiting order on the map."
+]
 ],
 [
 "p",
@@ -389,8 +422,14 @@
 "<p>Five sites is the most for one drive test engineer, so no day gets a sixth, whichever way it is added:</p>"
 ],
 [
-"p",
-"<ul><li><b>Add circle</b>, <b>Plan on</b>, <b>Plan this source</b> and the site card: when the day is full, the plugin names the next working day with room and asks whether to use it. Many sites at once are spread over the next days with room, after one question. <i>No</i> changes nothing.</li><li><b>Change date</b> and the button for circles whose day has passed work the same way.</li><li><b>Add from a list</b>: a line without a date goes to the next day with room. A line with a date on a full day is not added, and the table says so in red.</li><li><b>Plan my week</b>: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way.</li></ul>"
+"list",
+false,
+[
+"<b>Add circle</b>, <b>Plan on</b>, <b>Plan this source</b> and the site card: when the day is full, the plugin names the next working day with room and asks whether to use it. Many sites at once are spread over the next days with room, after one question. <i>No</i> changes nothing.",
+"<b>Change date</b> and the button for circles whose day has passed work the same way.",
+"<b>Add from a list</b>: a line without a date goes to the next day with room. A line with a date on a full day is not added, and the table says so in red.",
+"<b>Plan my week</b>: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way."
+]
 ],
 [
 "p",
@@ -418,8 +457,16 @@
 "<p>Save the QGIS project first. Circles are stored in <code>circles.gpkg</code> beside it. Those from before 1.9.1 stay in <code>site_circles.gpkg</code>, so keep both files.</p>"
 ],
 [
-"p",
-"<ol><li>Open <b>Setup</b> and choose the <b>Sites</b> layer or group, the <b>Sources</b> layer or group and, if you have one, the <b>Interference</b> layer.</li><li>Pick a date, click <b>Add circle</b>, then click a site on the map. The circle goes into <i>DT Scheduling > week > day</i>.<br>The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under <b>All</b> it says <i>By territory</i>, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings <i>By territory</i> back.</li><li>Click <b>Select inside</b>, then a site that has a circle, to list its sites and sources.</li><li>The <b>Schedule</b> tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The <b>Route</b> menu, also under the right mouse button, has <b>Play route</b>, which runs through the day on the map along the real roads and says the km and hours, and <b>Open route in Google Maps</b> for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and <b>Route > Add roads</b> takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.<br>Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.</li><li>When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date. A visited circle in a day or week that moves to the future stays where it is. Select only visited circles to give them another visit.</li><li><b>Add from a list</b> adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press <b>Add circles</b>. Lines without a date get the date on the page, or the next day with room. Sites that already have a circle stay as they are.</li></ol>"
+"list",
+true,
+[
+"Open <b>Setup</b> and choose the <b>Sites</b> layer or group, the <b>Sources</b> layer or group and, if you have one, the <b>Interference</b> layer.",
+"Pick a date, click <b>Add circle</b>, then click a site on the map. The circle goes into <i>DT Scheduling > week > day</i>.<br>The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under <b>All</b> it says <i>By territory</i>, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings <i>By territory</i> back.",
+"Click <b>Select inside</b>, then a site that has a circle, to list its sites and sources.",
+"The <b>Schedule</b> tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The <b>Route</b> menu, also under the right mouse button, has <b>Play route</b>, which runs through the day on the map along the real roads and says the km and hours, and <b>Open route in Google Maps</b> for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and <b>Route > Add roads</b> takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.<br>Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.",
+"When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date. A visited circle in a day or week that moves to the future stays where it is. Select only visited circles to give them another visit.",
+"<b>Add from a list</b> adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press <b>Add circles</b>. Lines without a date get the date on the page, or the next day with room. Sites that already have a circle stay as they are."
+]
 ],
 [
 "p",
@@ -463,8 +510,13 @@
 "<p>It starts by itself after a wedge run (<b>Choose files and run</b> on the empty page opens it), and the result is on the <b>Locate</b> page.</p>"
 ],
 [
-"p",
-"<ol><li>Look at the list. <b>Strong</b> and <b>Fair</b> spots are worth a drive test. <b>Weak</b> ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.</li><li>Click a spot to zoom to it. The sites it explains pulse on the map.</li><li>Click <b>Plan this source</b> to add a circle there, on the date set on the <b>Sites</b> page.</li></ol>"
+"list",
+true,
+[
+"Look at the list. <b>Strong</b> and <b>Fair</b> spots are worth a drive test. <b>Weak</b> ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.",
+"Click a spot to zoom to it. The sites it explains pulse on the map.",
+"Click <b>Plan this source</b> to add a circle there, on the date set on the <b>Sites</b> page."
+]
 ],
 [
 "p",
@@ -538,16 +590,31 @@
 "<p>Every wedge run is saved by itself. The <b>Weeks</b> page compares each site with the last earlier week that has it.</p>"
 ],
 [
-"p",
-"<ul><li><b>New</b>: interfered now, not before</li><li><b>Still</b>: interfered now and the time before</li><li><b>Came back</b>: interfered again after a clean week</li><li><b>Cleared</b>: was interfered, now clean</li><li><b>The week, such as 2026WK51</b>: interfered, and this is the first saved week that has this site, so there is nothing to compare</li></ul>"
+"list",
+false,
+[
+"<b>New</b>: interfered now, not before",
+"<b>Still</b>: interfered now and the time before",
+"<b>Came back</b>: interfered again after a clean week",
+"<b>Cleared</b>: was interfered, now clean",
+"<b>The week, such as 2026WK51</b>: interfered, and this is the first saved week that has this site, so there is nothing to compare"
+]
 ],
 [
 "p",
 "<p>The column <b>In a row</b> counts the saved weeks in a row that a site was interfered, up to the week on the slider.</p>"
 ],
 [
-"p",
-"<ul><li>Move the slider, or press <b>Play</b>, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick <b>Show on map</b> to remove it.</li><li><b>Add older weeks...</b> reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.</li><li><b>Remove...</b> beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and <b>Add older weeks...</b> or a new wedge run brings the week back.</li><li>Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.</li><li><b>Outdoor only.</b> Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are.</li><li>The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more.</li></ul>"
+"list",
+false,
+[
+"Move the slider, or press <b>Play</b>, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick <b>Show on map</b> to remove it.",
+"<b>Add older weeks...</b> reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.",
+"<b>Remove...</b> beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and <b>Add older weeks...</b> or a new wedge run brings the week back.",
+"Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.",
+"<b>Outdoor only.</b> Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are.",
+"The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more."
+]
 ],
 [
 "p",
@@ -571,8 +638,14 @@
 "All details",
 [
 [
-"p",
-"<ol><li>Open the board with <b>Plan my week</b> on the Sites page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.</li><li>Press <b>Fill the week</b>. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.</li><li>Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.</li><li>Press <b>Save plan</b> to turn the suggestions into circles. Click a day to play its route.</li></ol>"
+"list",
+true,
+[
+"Open the board with <b>Plan my week</b> on the Sites page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.",
+"Press <b>Fill the week</b>. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.",
+"Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.",
+"Press <b>Save plan</b> to turn the suggestions into circles. Click a day to play its route."
+]
 ],
 [
 "p",
@@ -600,8 +673,15 @@
 "All details",
 [
 [
-"p",
-"<ol><li>Choose a layer group and, if you like, one field.</li><li>Type or paste terms separated by commas or new lines, or load them from a CSV or TXT file under <b>More actions</b>.</li><li>Press <b>Search</b> or Ctrl+Enter. Click a result to zoom to it, or right-click it for more.</li><li>For a term that was not found, names close to it appear under the status: another dash, space or underscore, or one wrong letter. Click a name to use it and search again. Another number is another site, so that is never suggested. This works for the first 50 terms that were not found.</li><li><b>Show only matches</b> hides everything else in the group. The project file always keeps your original styles.</li></ol>"
+"list",
+true,
+[
+"Choose a layer group and, if you like, one field.",
+"Type or paste terms separated by commas or new lines, or load them from a CSV or TXT file under <b>More actions</b>.",
+"Press <b>Search</b> or Ctrl+Enter. Click a result to zoom to it, or right-click it for more.",
+"For a term that was not found, names close to it appear under the status: another dash, space or underscore, or one wrong letter. Click a name to use it and search again. Another number is another site, so that is never suggested. This works for the first 50 terms that were not found.",
+"<b>Show only matches</b> hides everything else in the group. The project file always keeps your original styles."
+]
 ]
 ]
 ],
@@ -621,8 +701,13 @@
 "All details",
 [
 [
-"p",
-"<ol><li>Choose the <b>Weekly</b> file, the <b>Masterlist</b> and an <b>Output</b> folder. Both files can be Excel workbooks (<code>.xlsx</code>, <code>.xlsm</code>) or CSV files. Of a workbook, the sheet with the needed columns is read. When more than one sheet fits, you are asked which one. Choose the file again to be asked again.</li><li>Set <b>Min days interfered</b> (4 by default) and press <b>Run</b>.</li><li>The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: <b>More > Zoom to wedges</b> shows them all.</li></ol>"
+"list",
+true,
+[
+"Choose the <b>Weekly</b> file, the <b>Masterlist</b> and an <b>Output</b> folder. Both files can be Excel workbooks (<code>.xlsx</code>, <code>.xlsm</code>) or CSV files. Of a workbook, the sheet with the needed columns is read. When more than one sheet fits, you are asked which one. Choose the file again to be asked again.",
+"Set <b>Min days interfered</b> (4 by default) and press <b>Run</b>.",
+"The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: <b>More > Zoom to wedges</b> shows them all."
+]
 ],
 [
 "p",
@@ -749,8 +834,12 @@
 "keep-it-private"
 ],
 [
-"p",
-"<ul><li>All of these files hold real site data. Keep them inside the team.</li><li>The plugin works offline. Only <b>Open route in Google Maps</b> sends something: the coordinates of the circles, without names, and only when you click it. <b>Copy the Google Maps link</b> puts the same coordinates in a link, so think about who you send it to.</li></ul>"
+"list",
+false,
+[
+"All of these files hold real site data. Keep them inside the team.",
+"The plugin works offline. Only <b>Open route in Google Maps</b> sends something: the coordinates of the circles, without names, and only when you click it. <b>Copy the Google Maps link</b> puts the same coordinates in a link, so think about who you send it to."
+]
 ]
 ]
 ],
@@ -1198,8 +1287,13 @@
 "It feels slow",
 [
 [
-"p",
-"<ul><li>Wait until the bar in the side panel is done. Reading a weekly file and searching for sources go on in the background.</li><li>Turn off <b>Plugins > Interference Toolkit > Animations</b>.</li><li>Remove wedge layers of old weeks from the project. They stay in the output folder.</li></ul>"
+"list",
+false,
+[
+"Wait until the bar in the side panel is done. Reading a weekly file and searching for sources go on in the background.",
+"Turn off <b>Plugins > Interference Toolkit > Animations</b>.",
+"Remove wedge layers of old weeks from the project. They stay in the output folder."
+]
 ]
 ]
 ],
@@ -1214,8 +1308,13 @@
 "<p>Tell the person who gave you the plugin. Write down:</p>"
 ],
 [
-"p",
-"<ol><li>The versions: choose <b>About</b> in the help, press <b>Copy the details</b> and paste them. They hold no site data.</li><li>What you clicked, and what happened.</li><li>The text under <b>View > Panels > Log Messages > Interference Toolkit</b>.</li></ol>"
+"list",
+true,
+[
+"The versions: choose <b>About</b> in the help, press <b>Copy the details</b> and paste them. They hold no site data.",
+"What you clicked, and what happened.",
+"The text under <b>View > Panels > Log Messages > Interference Toolkit</b>."
+]
 ],
 [
 "p",
@@ -1249,8 +1348,23 @@
 "words"
 ],
 [
-"p",
-"<ul><li><b>Interfered</b>: a cell with 4 days or more above -105 dBm in the weekly file</li><li><b>Source</b>: what causes the interference. <i>Known</i> sources are in the Sources layer, <i>likely</i> ones come from Locate</li><li><b>Territory</b>: T1 to T5, the areas of the team</li><li><b>BCF Name</b>: the name that ties the cells, the site and its circle together</li><li><b>Weekly file</b>: the weekly assessment: one row for each cell, with the levels of seven days</li><li><b>Masterlist</b>: the list of all cells with place, direction and coverage type</li><li><b>Saved week</b>: a run that the plugin remembers on this computer, named like 2026WK51</li><li><b>Impact</b>: how much worse the Health Index was on the days with interference</li><li><b>Planned, Ongoing, Visited</b>: the visit state of a circle</li><li><b>Missed</b>: a circle whose day has passed without being marked Visited</li><li><b>Tracking</b>: driving every road inside a circle to find a source</li><li><b>Verification</b>: checking whether a known source is still there. It needs no circle</li><li><b>DTE</b>: Drive Test Engineer</li></ul>"
+"list",
+false,
+[
+"<b>Interfered</b>: a cell with 4 days or more above -105 dBm in the weekly file",
+"<b>Source</b>: what causes the interference. <i>Known</i> sources are in the Sources layer, <i>likely</i> ones come from Locate",
+"<b>Territory</b>: T1 to T5, the areas of the team",
+"<b>BCF Name</b>: the name that ties the cells, the site and its circle together",
+"<b>Weekly file</b>: the weekly assessment: one row for each cell, with the levels of seven days",
+"<b>Masterlist</b>: the list of all cells with place, direction and coverage type",
+"<b>Saved week</b>: a run that the plugin remembers on this computer, named like 2026WK51",
+"<b>Impact</b>: how much worse the Health Index was on the days with interference",
+"<b>Planned, Ongoing, Visited</b>: the visit state of a circle",
+"<b>Missed</b>: a circle whose day has passed without being marked Visited",
+"<b>Tracking</b>: driving every road inside a circle to find a source",
+"<b>Verification</b>: checking whether a known source is still there. It needs no circle",
+"<b>DTE</b>: Drive Test Engineer"
+]
 ]
 ]
 ]

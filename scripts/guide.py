@@ -70,8 +70,8 @@ def items(lines, page):
     for parts in out:
         if any(ITEM.match(p) for p in parts[1:]):
             raise SystemExit("%s.md: a list in a list" % page)
-        rows.append("<li>%s</li>" % "<br>".join(inline(p, page) for p in parts))
-    return "<%s>%s</%s>" % (kind, "".join(rows), kind)
+        rows.append("<br>".join(inline(p, page) for p in parts))
+    return ["list", kind == "ol", rows]
 
 
 def table(lines, page):
@@ -81,7 +81,7 @@ def table(lines, page):
 
 
 def parse(lines, page):
-    """Blocks: ["h", level, text, name] ["p", html] ["table", rows] ["img", name, what it shows] ["fold", title, blocks]"""
+    """Blocks: ["h", level, text, name] ["p", html] ["list", numbered, lines] ["table", rows] ["img", name, what it shows] ["fold", title, blocks]"""
     out, i = [], 0
     while i < len(lines):
         line = lines[i].strip()
@@ -115,7 +115,7 @@ def parse(lines, page):
                 block.append(lines[i])
                 i += 1
             if kind == "list":
-                out.append(["p", items(block, page)])
+                out.append(items(block, page))
             elif kind == "table":
                 out.append(["table", table(block, page)])
             elif re.match(r"<(?![bi]>)", line):

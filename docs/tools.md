@@ -1,10 +1,22 @@
 # How to use each tool
 
-This page explains every tool in full. New here? Begin with [Getting started](getting-started.md). All pages: [Documentation](README.md).
+One picture for each tool. Open **All details** below it when you want to know more. New here? Begin with [Getting started](getting-started.md).
+
+![The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list](images/window.png)
+
+<details>
+<summary><b>Names and shortcuts</b></summary>
 
 The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
+</details>
+
 ## What comes next
+
+The green line under the page buttons names the next step. **Click it to go there.**
+
+<details>
+<summary><b>All details</b></summary>
 
 The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:
 
@@ -17,7 +29,14 @@ The green line under the page buttons says the next step of the week. Click it t
 
 Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
 
+</details>
+
 ## Territory, province and town
+
+Press your territory once. Every list follows it, and this computer remembers it.
+
+<details>
+<summary><b>All details</b></summary>
 
 The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. **Province** and **town** below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.
 
@@ -31,7 +50,14 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 - Cells without a territory or province show only under **All**. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.
 - Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.
 
+</details>
+
 ## From interference to a drive-test plan
+
+The whole round in pictures: [The week, step by step](weekly-routine.md).
+
+<details>
+<summary><b>All details</b></summary>
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
@@ -40,7 +66,14 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 
 Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup** first. Sites that already have a circle keep their date.
 
+</details>
+
 ## Site Circles (Ctrl+Alt+D)
+
+![The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route](images/sites.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Those from before 1.9.1 stay in `site_circles.gpkg`, so keep both files.
 
@@ -66,7 +99,14 @@ The layer of active sources is found by its name, `Appsheet`, when no Sources la
 
 Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The daily limits and the High and Medium levels are first guesses.
 
+</details>
+
 ## Source Finder (Ctrl+Alt+L)
+
+![The Locate page. 1 click a spot in the list, 2 the map goes there](images/locate.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 It starts by itself after a wedge run (**Choose files and run** on the empty page opens it), and the result is on the **Locate** page.
 
@@ -84,11 +124,29 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
+</details>
+
 ## Site card
+
+![The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button](images/wedges.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. **Weekdays** says on which days of the week the site was quiet. The history is in `interference_toolkit/history.sqlite` in the QGIS profile folder of this computer. It holds real site data, so do not put it in this repository.
 
+</details>
+
 ## Week Memory (Ctrl+Alt+K)
+
+![The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared](images/weeks.png)
+
+**Proof of fix** compares the cells before and after a visit.
+
+![Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below](images/proof.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 Every wedge run is saved by itself. The **Weeks** page compares each site with the last earlier week that has it.
 
@@ -111,7 +169,14 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 
 **Proof of fix** lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. When a circle was planned for one week and marked in another, only weeks after the later one count. *Change date* with the real day corrects that. *Came back* means that all cells were clean in a week after the visit and at least half are interfered again. The text says for how many weeks a recovery has held. A circle that was visited more than once has a line for each visit, and the weeks up to the next visit count for it. It also counts the known sources that are inside the circle now. **Save PDF...** makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.
 
+</details>
+
 ## Plan My Week (Ctrl+Alt+B)
+
+![The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan](images/board.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day (`SUGGEST_SOURCES` in `week_plan/board.py`).
 2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
@@ -122,7 +187,14 @@ A solid card is a circle in the schedule. Dragging it changes its date at once. 
 
 Suggestions with a day that are not saved yet are kept on this computer for each project, and come back when the project is opened again.
 
+</details>
+
 ## Search Group (Ctrl+Alt+F)
+
+![The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result](images/search.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 1. Choose a layer group and, if you like, one field.
 2. Type or paste terms separated by commas or new lines, or load them from a CSV or TXT file under **More actions**.
@@ -130,7 +202,14 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 4. For a term that was not found, names close to it appear under the status: another dash, space or underscore, or one wrong letter. Click a name to use it and search again. Another number is another site, so that is never suggested. This works for the first 50 terms that were not found.
 5. **Show only matches** hides everything else in the group. The project file always keeps your original styles.
 
+</details>
+
 ## Cells Interfered Wedge (Ctrl+Alt+W)
+
+![The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results](images/run.png)
+
+<details>
+<summary><b>All details</b></summary>
 
 1. Choose the **Weekly** file, the **Masterlist** and an **Output** folder. Both files can be Excel workbooks (`.xlsx`, `.xlsm`) or CSV files. Of a workbook, the sheet with the needed columns is read. When more than one sheet fits, you are asked which one. Choose the file again to be asked again.
 2. Set **Min days interfered** (4 by default) and press **Run**.
@@ -141,3 +220,5 @@ It keeps cells interfered for at least the minimum days and matches them through
 **Impact.** When the weekly file has a Health Index for the same days, the **Wedges** page shows an Impact column: how much worse the index is on the days with interference, added over the interfered cells of the site. Click the header to sort by it. The columns are found by the words *Health Index* in the header or in the line above it, or else by their place (columns 17 to 23, counting from 0). Without them the column stays hidden.
 
 All wedges have one red. To use your own style, put `wedge_style.qml` in `interference_toolkit/tools/cells_interfered_wedge/`.
+
+</details>

@@ -445,25 +445,32 @@ class Kept:
         self.path, self.sign = path, json.dumps(sign)
 
     def read(self, tick=None):
-        """(facts, rows), or None when this workbook was not the last one."""
+        """(facts, parts of the rows), or None when this workbook was not the last one. A part is a list of values for each
+        column. When something is wrong with the file, parts are missing."""
         try:
-            whole, rows = os.path.getsize(self.path), []
-            with open(self.path, encoding="ascii") as f:
-                if f.readline().rstrip("\n") != self.sign:
-                    return None
-                facts = json.loads(f.readline())
-                names, count, done = facts["names"], facts["count"], 0
+            whole = os.path.getsize(self.path)
+            f = open(self.path, encoding="ascii")
+        except OSError:
+            return None                       # not there yet
+        try:
+            facts = json.loads(f.readline()) if f.readline().rstrip("\n") == self.sign else None
+            if not {"headers", "names", "count", "skipped", "above"} <= set(facts or ()):
+                f.close()
+                return None
+        except (OSError, ValueError, TypeError):
+            f.close()
+            return None
+
+        def parts():
+            done = 0
+            with f:
                 for line in f:
-                    for values in zip(*json.loads(line)):
-                        row = dict(zip(names, values))
-                        rows.append({k: v for k, v in row.items() if v is not None} if None in values else row)
+                    yield json.loads(line)
                     done += len(line)
                     give_way()
                     if tick is not None:
                         tick(done, whole)
-            return (facts, rows) if len(rows) == count else None
-        except (OSError, ValueError, KeyError, TypeError):
-            return None                       # not there yet, or damaged: the workbook itself is read
+        return facts, parts()
 
     def write(self, facts, names, rows, tick=None):
         new = "%s.%d.%d.new" % (self.path, os.getpid(), threading.get_ident())
@@ -473,7 +480,7 @@ class Kept:
                 f.write(self.sign + "\n" + json.dumps(dict(facts, names=names, count=len(rows))) + "\n")
                 for n in range(0, len(rows), self.ROWS):
                     part = rows[n:n + self.ROWS]
-                    f.write(json.dumps([[r.get(name) for r in part] for name in names]) + "\n")
+                    f.write(json.dumps(list(zip(*[r.all() for r in part]))) + "\n")
                     give_way()
                     if tick is not None:
                         tick(n, len(rows))

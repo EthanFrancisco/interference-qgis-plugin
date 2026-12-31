@@ -235,6 +235,24 @@ def let_go(rows):
         give_way()
 
 
+def give_back():
+    """Hand the memory of a finished run back to the computer. Without this QGIS keeps hundreds of megabytes that nobody uses."""
+    if _busy:
+        return                                # the next work needs it again
+    try:
+        import ctypes
+        if os.name == "nt":
+            class Wish(ctypes.Structure):
+                _fields_ = [("version", ctypes.c_uint32), ("flags", ctypes.c_uint32)]
+            tidy = ctypes.WinDLL("kernel32").HeapSetInformation      # HeapOptimizeResources, for all heaps
+            tidy.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t]
+            tidy(None, 3, ctypes.byref(Wish(1, 0)), ctypes.sizeof(Wish))
+        elif sys.platform.startswith("linux"):
+            ctypes.CDLL(None).malloc_trim(0)
+    except (ImportError, AttributeError, OSError):
+        pass                                  # another system: it only saves memory
+
+
 def heavy_start():
     """Call before work on a whole weekly run, and heavy_end() when it is over, as many times.
 
@@ -261,3 +279,4 @@ def heavy_end():
         gc.freeze()                           # else each look goes over the cells of the run that are still in memory
         gc.enable()
         sys.setswitchinterval(_interval)
+        QTimer.singleShot(3000, give_back)    # when the result is drawn

@@ -7,7 +7,7 @@ from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
-from ...layer_cache import heavy_end, heavy_start
+from ...layer_cache import heavy_end, heavy_start, let_go
 from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
@@ -75,9 +75,11 @@ class SearchTask(QgsTask):
                 raise Cancelled()
             self.setProgress(10 + 70.0 * n / max(1, total))
 
+        cells, usable = [], []
         try:
-            cells, self.week, daily, self.problem = self.prepare()
-            usable = []
+            prepare, self.prepare = self.prepare, None
+            cells, self.week, daily, self.problem = prepare()
+            del prepare                       # it holds both files
             for c in in_turns(cells):
                 if c["outdoor"] and c["azimuths"]:
                     level = c["level"]
@@ -85,7 +87,8 @@ class SearchTask(QgsTask):
                         level = core.DAYS_DBM[max(0, min(7, c["days"]))]
                     elif c["days"] >= 4:
                         level = max(level, core.LIMIT_DBM)    # interfered, also when a day is missing
-                    usable.append(dict(c, level=level))
+                    c["level"] = level
+                    usable.append(c)
             self.count = len(usable)
             bad = [c for c in usable if c["level"] >= core.LIMIT_DBM]
             self.facts = {"week": self.week, "read": len(cells), "used": len(usable), "bad": len(bad), "daily": bool(daily),
@@ -115,6 +118,9 @@ class SearchTask(QgsTask):
         except Exception:
             self.error = traceback.format_exc()
             return False
+        finally:
+            let_go(usable)
+            let_go(cells)
 
     def finished(self, ok):
         heavy_end()

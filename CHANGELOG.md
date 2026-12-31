@@ -13,6 +13,7 @@
 
 ### Changed
 - A full day is 5 trackings or 7 verifications. A mixed day shares it, such as 3 and 2.
+- **A weekly run takes much less memory**, with the same results. Two runs with the same Excel files of real size, on one test computer: 1.2 GB at the highest instead of 2.0 GB, and 0.9 GB after them instead of 1.5 GB.
 - With no Sites layer chosen, a selected sources layer is no longer taken for the sites.
 - The help shows steps with numbers in circles, and the problems as rows that open with a click.
 - The author of the plugin is ethan and Claude.

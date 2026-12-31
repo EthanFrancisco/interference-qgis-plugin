@@ -14,6 +14,7 @@ import statistics
 from collections import Counter
 
 from ...history import code, pack
+from ...rows import Rows
 from ...territory import Area, parse, split_place
 from ...turns import empty, in_turns
 from ...workbook import Kept, Workbook, is_workbook
@@ -179,6 +180,12 @@ def newest_day(headers):
     return None
 
 
+def looked_at(table):
+    """The columns of a weekly file that are asked for in each row. A file can hold all KPIs of a week, and nobody asks for those."""
+    levels = level_columns(table, table.col(DEFAULT_COLS["w_days"]))
+    return {table.col(name) for name in DEFAULT_COLS.values()} | set(levels) | set(health_columns(table, levels))
+
+
 def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
     file, want = os.path.basename(path), {_loose(w) for w in (wanted or []) if w}
     if sheet is None:
@@ -198,9 +205,18 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
         store = Kept(kept, [KEPT_VERSION, book.sign(), sheet, sorted(want), sorted(keep) if keep is not None else None]) if kept else None
         known = store.read(tick) if store else None
         if known:
-            t = Table(known[0]["headers"], known[1])
-            t.skipped, t.sheet, t.above = known[0]["skipped"], sheet, known[0]["above"]
-            return t
+            facts, columns = known
+            t = Table(facts["headers"], [])
+            t.skipped, t.sheet, t.above = facts["skipped"], sheet, facts["above"]
+            rows = Rows(facts["names"], t.rows, (lambda: looked_at(t)) if want else None)
+            try:
+                for part in columns:
+                    for values in zip(*part):
+                        rows.add(values)
+            except (OSError, ValueError, TypeError):   # damaged
+                del t.rows[:]
+            if len(t.rows) == facts["count"]:
+                return t
         head, at = _head_of(book, sheet, want, tick)
         if not head:
             raise ValueError("%s is empty." % file)
@@ -209,18 +225,19 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
         line, names = head[at]
         headers, out, blank = _different(names), [], set()
         t = Table(headers, out)
+        t.above = head[at - 1][1] if at and head[at - 1][0] == line - 1 else []
         columns = {t.col(k) for k in keep} if keep is not None else set(headers)
         names = {i: h for i, h in enumerate(headers) if h in columns}
+        rows, order = Rows(names.values(), out, (lambda: looked_at(t)) if want else None), list(names.values())
         for row, empties in book.rows(sheet, line, names, tick):
             if empties:
                 blank.update(empties)
             if row:
-                out.append(row)
+                rows.add(list(map(row.get, order)))
         for h in filter(None, map(t.col, wanted or [])):
             if h in blank and not any(r.get(h) for r in out):
                 raise ValueError("The column '%s' of %s has formulas without results. Open the file in Excel, save it, and try again." % (h, file))
     t.skipped, t.sheet = line - 1, sheet
-    t.above = head[at - 1][1] if at and head[at - 1][0] == line - 1 else []
     if store:
         store.write({"headers": headers, "skipped": t.skipped, "above": t.above}, list(names.values()), out, tick)
     return t
@@ -231,6 +248,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
     kept = a file that remembers the rows of the last workbook, for the next time.
     skip = lines to discard before the header (None = find the header automatically).
     If the header is not where `skip` says, the header is searched for instead.
+    With `wanted`, the columns that no tool looks at are packed: an empty value there is "", not None (see rows.py).
     keep = names of the only columns to remember. A masterlist can have 60 columns, which would take gigabytes."""
     if is_workbook(path):
         return _read_sheet(path, wanted, tick, keep, sheet, kept)
@@ -246,7 +264,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
         if start >= len(lines) or not want <= {_loose(c) for c in _split_line(lines[start], d0)}:
             start = find_header(lines, wanted)
     delim = max(",;\t", key=lines[start].count)
-    out, same = [], {}                        # same: one copy of each text, most values are there many times
+    out = []
     with open(path, newline="", encoding=encoding, errors="replace") as f:
         for _ in range(start):
             next(f)
@@ -257,23 +275,20 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
         if keep is not None:
             kept = {t.col(k) for k in keep}
             places = [i for i, h in enumerate(headers) if h in kept]
-        names = [headers[i] for i in places]
+        t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups
+        rows = Rows([headers[i] for i in places], out, (lambda: looked_at(t)) if want else None)
         try:
             for n, r in enumerate(in_turns(reader)):
                 if tick is not None and n % 1500 == 0:
                     tick(n, max(total - start, n + 1))
                 if len(r) < len(headers):
                     r += [None] * (len(headers) - len(r))      # a short row has no value there
-                values = [r[i] for i in places]
-                row = {h: same.setdefault(v, v) for h, v in zip(names, [v and v.strip() for v in values]) if v is not None}
-                if any(row.values()) or any(v and v.strip() for v in r):
-                    out.append(row)
-                if len(same) > 300000:
-                    same.clear()
+                values = [v and v.strip() for v in [r[i] for i in places]]
+                if any(values) or any(v and v.strip() for v in r):
+                    rows.add(values)
         except csv.Error as e:
             raise ValueError("%s cannot be read near line %d: %s" % (os.path.basename(path), start + reader.line_num, e))
     t.skipped = start
-    t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups
     return t
 
 
@@ -378,6 +393,22 @@ STEP_DEFS = [
 ]
 
 
+def rows_by_name(rows, headers, wanted):
+    """[{name: [masterlist rows]}] for each of these columns, only with names in `wanted`. A name that one column has is not
+    looked for in the next. Holding all names of four columns took more memory than the rows."""
+    index, wanted = [], set(wanted)
+    for h in headers:
+        ix = {}
+        if wanted:
+            for m in rows(len(index)):
+                k = make_key(m.get(h))
+                if k in wanted:
+                    ix.setdefault(k, []).append(m)
+            wanted.difference_update(ix)
+        index.append(ix)
+    return index
+
+
 class Remembered(dict):
     """read(text) for each different text only once: a large file has the same levels hundreds of times."""
 
@@ -453,15 +484,15 @@ def run_pipeline(weekly, master, cols, settings, cb=None):
     # 2) lookup keys
     cb.begin("keys")
     remaining = [(w, d, make_key(w.get(w_cell))) for w, d in kept]
-    index = {pos: {} for pos in (1, 2, 3, 4) if key_hdr[pos]}
     total_m = len(master.rows)
-    for i, m in enumerate(master.rows):
-        for pos, ix in index.items():
-            k = make_key(m.get(key_hdr[pos]))
-            if k:
-                ix.setdefault(k, []).append(m)
-        if i % 150 == 0:
-            cb.tick(i, total_m)
+
+    def rows(turn):
+        for i, m in enumerate(master.rows):
+            if i % 150 == 0:                  # the first column mostly has them all
+                cb.tick(total_m if turn else i, total_m)
+            yield m
+    there = [pos for pos in (1, 2, 3, 4) if key_hdr[pos]]
+    index = dict(zip(there, rows_by_name(rows, [key_hdr[pos] for pos in there], {k for _, _, k in remaining if k})))
     cb.end("keys", "%d weekly keys, %d masterlist rows indexed" % (len(remaining), total_m),
            {"weekly_keys": len(remaining), "master_rows": total_m})
 
@@ -622,7 +653,7 @@ def level_columns(table, days_col=None):
         if seen and sum(1 for v in seen if -140 <= v <= -40) >= 0.8 * len(seen):
             likely.append(h)
     dated = [h for h in likely if DATE_RE.search(h)]
-    checks = [r for r in table.rows if (to_int(r.get(days_col)) or 0) > 0] if days_col else []
+    checks = [r for r in in_turns(table.rows) if (to_int(r.get(days_col)) or 0) > 0] if days_col else []
     checks = checks[::max(1, len(checks) // 1000)]
     if len(checks) < 5:
         return dated                          # too few interfered cells to check with
@@ -790,20 +821,15 @@ def cell_levels(weekly, master, cols=None):
         master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf"))
     read_area = territory_reader(weekly, master, cols)
     keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
-    index = [{} for _ in keys]
-    for m in in_turns(master.rows):
-        for ix, h in zip(index, keys):
-            k = make_key(m.get(h))
-            if k:
-                ix.setdefault(k, []).append(m)
+    names = [make_key(r.get(w_cell)) for r in in_turns(weekly.rows)]
+    index = rows_by_name(lambda turn: in_turns(master.rows), keys, set(names) - {None})
     levels = level_columns(weekly, w_days)
     health, values = health_columns(weekly, levels), {}
     cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
     no_province, sample = 0, ""               # the same for the province
     level_of, index_of, number_of = Remembered(dbm), Remembered(to_index), Remembered(to_float)
     codes = Remembered(code)
-    for r in in_turns(weekly.rows):
-        k = make_key(r.get(w_cell))
+    for r, k in zip(in_turns(weekly.rows), names):
         days = to_int(r.get(w_days))
         if k is None or days is None:
             continue

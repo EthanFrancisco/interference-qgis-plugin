@@ -11,12 +11,12 @@
 ### Where do you want to go?
 
 <p align="center">
-<a href="getting-started.md"><img alt="Getting started: install it and do your first run" src="images/go-start.png#gh-light-mode-only" width="49%"><img alt="Getting started: install it and do your first run" src="images/go-start-dark.png#gh-dark-mode-only" width="49%"></a>
-<a href="weekly-routine.md"><img alt="The week, step by step: from the new file to the report" src="images/go-week.png#gh-light-mode-only" width="49%"><img alt="The week, step by step: from the new file to the report" src="images/go-week-dark.png#gh-dark-mode-only" width="49%"></a>
-<a href="tools.md"><img alt="How to use each tool: Sites, Search, Wedges, Locate, Weeks" src="images/go-tools.png#gh-light-mode-only" width="49%"><img alt="How to use each tool: Sites, Search, Wedges, Locate, Weeks" src="images/go-tools-dark.png#gh-dark-mode-only" width="49%"></a>
-<a href="files.md"><img alt="Files and data: what goes in, and what is saved" src="images/go-files.png#gh-light-mode-only" width="49%"><img alt="Files and data: what goes in, and what is saved" src="images/go-files-dark.png#gh-dark-mode-only" width="49%"></a>
-<a href="troubleshooting.md"><img alt="Problems and fixes: when something does not work" src="images/go-problems.png#gh-light-mode-only" width="49%"><img alt="Problems and fixes: when something does not work" src="images/go-problems-dark.png#gh-dark-mode-only" width="49%"></a>
-<a href="words.md"><img alt="Words and the map: what the signs and words mean" src="images/go-words.png#gh-light-mode-only" width="49%"><img alt="Words and the map: what the signs and words mean" src="images/go-words-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="getting-started.md#gh-light-mode-only"><img alt="Getting started: install it and do your first run" src="images/go-start.png#gh-light-mode-only" width="49%"></a><a href="getting-started.md#gh-dark-mode-only"><img alt="Getting started: install it and do your first run" src="images/go-start-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="weekly-routine.md#gh-light-mode-only"><img alt="The week, step by step: from the new file to the report" src="images/go-week.png#gh-light-mode-only" width="49%"></a><a href="weekly-routine.md#gh-dark-mode-only"><img alt="The week, step by step: from the new file to the report" src="images/go-week-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="tools.md#gh-light-mode-only"><img alt="How to use each tool: Sites, Search, Wedges, Locate, Weeks" src="images/go-tools.png#gh-light-mode-only" width="49%"></a><a href="tools.md#gh-dark-mode-only"><img alt="How to use each tool: Sites, Search, Wedges, Locate, Weeks" src="images/go-tools-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="files.md#gh-light-mode-only"><img alt="Files and data: what goes in, and what is saved" src="images/go-files.png#gh-light-mode-only" width="49%"></a><a href="files.md#gh-dark-mode-only"><img alt="Files and data: what goes in, and what is saved" src="images/go-files-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="troubleshooting.md#gh-light-mode-only"><img alt="Problems and fixes: when something does not work" src="images/go-problems.png#gh-light-mode-only" width="49%"></a><a href="troubleshooting.md#gh-dark-mode-only"><img alt="Problems and fixes: when something does not work" src="images/go-problems-dark.png#gh-dark-mode-only" width="49%"></a>
+<a href="words.md#gh-light-mode-only"><img alt="Words and the map: what the signs and words mean" src="images/go-words.png#gh-light-mode-only" width="49%"></a><a href="words.md#gh-dark-mode-only"><img alt="Words and the map: what the signs and words mean" src="images/go-words-dark.png#gh-dark-mode-only" width="49%"></a>
 </p>
 
 <details>

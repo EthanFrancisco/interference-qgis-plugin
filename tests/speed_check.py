@@ -288,6 +288,23 @@ def weeks(T, sites):
         sc.tree.setCurrentItem(sc.tree.topLevelItem(0).child(0).child(0)), sc.set_visit("Visited")), 1.0)
 
 
+def memory():
+    """What this QGIS takes, in MB."""
+    if os.name != "nt":
+        return int(next(x for x in open("/proc/self/status") if x.startswith("VmRSS")).split()[1]) // 1024
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [(n, ctypes.c_size_t) for n in (
+            "peak", "now", "a", "b", "c", "d", "private", "peak_private")]
+    c = Counters()
+    c.cb = ctypes.sizeof(c)
+    ctypes.windll.kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    ctypes.windll.psapi.GetProcessMemoryInfo(wintypes.HANDLE(ctypes.windll.kernel32.GetCurrentProcess()), ctypes.byref(c), c.cb)
+    return c.private // 1024 ** 2
+
+
 def main():
     win = iface.mainWindow()
     win.resize(1500, 950)
@@ -351,6 +368,7 @@ def main():
     if part != "map":
         make_daily(T.history)
     # ---- the weekly run ----
+    say("memory before the run: %d MB" % memory())
     act("Open the block diagram", cw.show)
     W = cw.window
     W.c_weekly.set_path(DATA + "/weekly.csv")
@@ -393,6 +411,7 @@ def main():
             say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
+    say("memory after the run and the search: %d MB" % memory())
     # ---- the territory buttons ----
     buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}
     for key, other in (("cells_interfered_wedge", "T1"), ("source_finder", "T2"), ("week_memory", "T3"), ("site_circles", "T4")):

@@ -21,6 +21,7 @@ OVER = 70                 # over -105 dBm in the daily levels
 QUIET = 0.3               # a weekday with a smaller share of bad cells than this is a quiet one
 WAIT = 15                 # seconds to wait for another QGIS that saves a week, only in the background
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+MOVED = 0.002             # degrees, about 200 m: a site that is this far from its old place was moved in the masterlist
 PART = 3000               # sites to read at a time
 STATES = ("New", "Came back", "Still", "Cleared", "First week")
 FIRST = STATES[-1]
@@ -305,6 +306,35 @@ class History:
             if daily is not None:
                 db.execute("INSERT OR REPLACE INTO daily VALUES (?,?,?,?)", (week,) + daily)
                 db.execute("DELETE FROM daily WHERE week NOT IN (SELECT week FROM daily ORDER BY week DESC LIMIT ?)", (KEEP_DAILY,))
+
+    def news(self, week, cells):
+        """In words what these files bring, compared with the newest saved week: before they are saved."""
+        old = self._read(lambda db: (db.execute("SELECT MAX(week) FROM sites").fetchone()[0],
+                                     db.execute("SELECT COUNT(*) FROM (SELECT DISTINCT week FROM sites)").fetchone()[0],
+                                     db.execute("SELECT 1 FROM sites WHERE week = ? LIMIT 1", (week,)).fetchone(),
+                                     db.execute("SELECT site, lat, lon FROM sites WHERE week = (SELECT MAX(week) FROM sites)").fetchall()))
+        if not old or not old[0]:
+            return ""
+        newest, count, again, rows = old
+        text = " This replaces the %s that was saved before." % week if again else " Added as %s, beside %d saved week%s." % (
+            week, count, "" if count == 1 else "s")
+        if week < newest:
+            return text + " It is an older week, so the lists still follow %s." % newest
+        was, now, names = {site: (lat, lon) for site, lat, lon in rows}, {}, {}
+        for c in in_turns(cells):
+            if c["lat"] is not None:
+                k = key(c["bcf"])
+                now.setdefault(k, (c["lat"], c["lon"]))
+                names.setdefault(k, str(c["bcf"]).strip())
+        moved = sorted(names[k] for k, (lat, lon) in now.items() if was.get(k, (None,))[0] is not None
+                       and (abs(was[k][0] - lat) > MOVED or abs(was[k][1] - lon) > MOVED))
+        fresh = sum(1 for k in now if k not in was)
+        if fresh:
+            text += " %s site%s that %s did not have." % (format(fresh, ","), "" if fresh == 1 else "s", newest)
+        if moved:
+            text += " The masterlist has another place for %s site%s now: %s%s." % (
+                format(len(moved), ","), "" if len(moved) == 1 else "s", ", ".join(moved[:5]), " ..." if len(moved) > 5 else "")
+        return text
 
     @staticmethod
     def _sum_up(cells):

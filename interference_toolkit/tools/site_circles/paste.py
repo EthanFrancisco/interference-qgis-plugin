@@ -114,15 +114,14 @@ class PasteList(QDialog):
     def preview(self):
         self.wait.stop()
         text = self.box.toPlainText()
-        self.new, rows, seen, counts = [], [], set(), {}
-        for day in self.planned.values():
-            day = day_rule.iso(QDate.fromString(day, self.form))
-            counts[day] = counts.get(day, 0) + 1
+        self.new, rows, seen, loads = [], [], set(), {}
+        for name, day in self.planned.items():
+            day_rule.add(loads, QDate.fromString(day, self.form), day_rule.cost(name))
         today = QDate.currentDate()
         fresh = []              # (row, site, date or None) of the new circles
         for given, site, date, unread in read_list(text, self.find):
             if site is None:
-                rows.append((given, '', 'Not in the Sites layer', True))
+                rows.append((given, '', 'Not found', True))
             elif site[2] in seen:
                 rows.append((site[2], '', 'Twice in the list, only the first counts', False))
             elif site[2] in self.planned:
@@ -138,16 +137,17 @@ class PasteList(QDialog):
         for n, site, date in sorted(fresh, key=lambda x: x[2] is None):      # lines with a date have the first right to it
             wanted = date or self.day
             show = lambda d: d.toString(self.form) + d.toString(' (ddd)')
-            if day_rule.room(counts, wanted):
+            if day_rule.room(loads, wanted):
                 more = ', the date has passed' if wanted < today else ''
             else:
-                there, wanted = wanted, day_rule.next_with_room(counts, wanted)
+                there, wanted = wanted, day_rule.next_with_room(loads, wanted)
                 if date is not None:
                     full += 1
-                    rows[n] = (site[2], show(there), 'Not added, that day is full. %s has room' % day_rule.title(wanted), True)
+                    rows[n] = (site[2], show(there), 'Not added, that day is %s. %s has room' % (
+                        'off' if day_rule.off(there) else 'full', day_rule.title(wanted)), True)
                     continue
-                more = ', %s is full' % day_rule.title(there)
-            counts[day_rule.iso(wanted)] = counts.get(day_rule.iso(wanted), 0) + 1
+                more = ', %s is %s' % (day_rule.title(there), 'off' if day_rule.off(there) else 'full')
+            day_rule.add(loads, wanted)
             placed[n] = (site, wanted)
             rows[n] = (site[2], show(wanted), 'New circle' + (', %d m' % self.radius(site) if self.radius else '') + more, False)
         self.new = [placed[n] for n in sorted(placed)]
@@ -161,7 +161,7 @@ class PasteList(QDialog):
         self.table.resizeColumnsToContents()
         parts = []
         if full:
-            parts.append('%d of the sites %s on a full day and will not be added. Give %s another date.'
+            parts.append('%d of the sites %s on a full day or a day off and will not be added. Give %s another date.'
                          % (full, 'is' if full == 1 else 'are', 'it' if full == 1 else 'them'))
         if len([x for x in text.splitlines() if x.strip()]) > MOST:
             parts.append('Only the first %d lines are read.' % MOST)

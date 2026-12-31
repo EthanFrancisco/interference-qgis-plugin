@@ -268,6 +268,9 @@ class GuideWindow(QWidget):
             elif kind == "table":
                 out.append('<table border="1" cellspacing="0" cellpadding="6" style="border-collapse: collapse; border-color: %s">%s</table>' % (
                     rich.colors(self.dark)["line"], block[1]))
+            elif kind == "pre":
+                out.append('<table width="100%%" cellspacing="0" cellpadding="8"><tr><td bgcolor="%s"><pre style="white-space: pre-wrap; margin: 0px">%s</pre></td></tr></table>' % (
+                    rich.colors(self.dark)["code"], block[1]))
             else:
                 out.append(block[1])
         return "".join(out)

@@ -79,29 +79,107 @@ The whole round in pictures: [The week, step by step](weekly-routine.md).
 3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
 4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
-Sites are matched by BCF Name, so choose your sites layer under **Sites > Setup** first. Sites that already have a circle keep their date.
+Sites are matched by BCF Name. Without a Sites layer, the places come from the masterlist, see *Without a Sites layer* below. Sites that already have a circle keep their date.
 
 </details>
 
-### Never more than 5 sites a day
+### Tracking and Verification
+
+<img alt="Two kinds of stops. Tracking drives every road inside a circle: Add circle, then click a site. Verification checks if a known source is still active: Verify, then click the source, and it gets a purple pin. A full day is 5 trackings, or 4 and 1 verification, 3 and 2, 2 and 4, 1 and 5, or 7 verifications" src="images/stops.png#gh-light-mode-only"><img alt="Two kinds of stops. Tracking drives every road inside a circle: Add circle, then click a site. Verification checks if a known source is still active: Verify, then click the source, and it gets a purple pin. A full day is 5 trackings, or 4 and 1 verification, 3 and 2, 2 and 4, 1 and 5, or 7 verifications" src="images/stops-dark.png#gh-dark-mode-only">
+
+One day can have both.
 
 <details>
 <summary><b>All details</b></summary>
 
-Five sites is the most for one drive test engineer, so no day gets a sixth, whichever way it is added:
+- **Verify** on the Sites page works with a click on the map. For several at once, list sources with **Select inside** or **Sources**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
+- Verifications are chosen by people. The board never suggests them, and *Fill the week* only uses the room that they leave for trackings.
+- A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with *Verify:*. It has no area, so it counts no cells, gives no overlap warning and is not in *Proof of fix*. In the file it is a circle of 50 m.
+- The export of the schedule has a column *Activity*.
 
-- **Add circle**, **Plan on**, **Plan this source** and the site card: when the day is full, the plugin names the next working day with room and asks whether to use it. Many sites at once are spread over the next days with room, after one question. *No* changes nothing.
+</details>
+
+### What fits on a day
+
+A full day is **5 trackings** or **7 verifications**. A mixed day shares it: 4 trackings leave room for 1 verification, 3 for 2, 2 for 4, and 1 for 5.
+
+<details>
+<summary><b>All details</b></summary>
+
+No day gets more, whichever way a stop is added:
+
+- **Add circle**, **Verify**, **Plan on**, **Plan this source** and the site card: when the day is full or a day off, the plugin names the next working day with room and asks whether to use it. Many at once are spread over the next days with room, after one question. *No* changes nothing.
 - **Change date** and the button for circles whose day has passed work the same way.
-- **Add from a list**: a line without a date goes to the next day with room. A line with a date on a full day is not added, and the table says so in red.
-- **Plan my week**: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way.
+- **Add from a list**: a line without a date goes to the next day with room. A line with a date on a full day or a day off is not added, and the table says so in red.
+- **Plan my week**: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way. Point at a day to see what still fits.
 
-Days that already had more keep their sites and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and *Bring back circles*.<!-- github only --> The number is `MAX_SITES` in `days.py` of Site Circles.<!-- end -->
+Days that already had more keep their stops and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and *Bring back circles*.<!-- github only --> The numbers are `TRACKINGS` and `VERIFICATIONS` in `days.py` of Site Circles.<!-- end -->
+
+</details>
+
+### Days off
+
+<img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff.png#gh-light-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff-dark.png#gh-dark-mode-only">
+
+<details>
+<summary><b>All details</b></summary>
+
+- Nothing is planned on a day off, whichever way a stop is added. When there are stops already, the plugin asks if they have to move to the next days with room. With *No* they stay, and the day is marked.
+- **Several days...** takes the first and the last day of a leave.
+- Untick a holiday to work on it. The right mouse button on the title of a day does the same.
+- The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.<!-- github only --> The list is in `daysoff.py` of Site Circles; the extra days of a new year go in `EXTRA`.<!-- end -->
+- Your days off are kept on this computer, for every project.
+
+</details>
+
+### The day plan for the DTE
+
+Select a day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
+
+<details>
+<summary><b>An example, with made-up names</b></summary>
+
+```
+DRIVE TEST, Monday 11 January 2027
+1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving
+
+1. SITE A
+TRACKING: drive the roads within 1,500 m
+Why: 14 interfered cells at 5 sites, up to 7 days in the week
+Known sources inside: 1
+  - 24, Booster B, Main Street, Open
+Last visit: 12-14-2026, gate was closed
+Note: ask the guard for the key
+https://www.google.com/maps/dir/?api=1&destination=...
+
+2. 31 Booster C
+VERIFICATION: check if this source is still active
+https://www.google.com/maps/dir/?api=1&destination=...
+
+Whole route:
+https://www.google.com/maps/dir/?api=1&origin=...
+```
+
+The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.
+
+</details>
+
+### Without a Sites layer
+
+Run the weekly file once. **Plan on**, **Add circle**, **Add from a list** and the plan board then use the places of the masterlist.
+
+<details>
+<summary><b>All details</b></summary>
+
+This is only a fallback: as soon as the project has a Sites layer, that one is used. It is the one under **Setup**, else the layer that is selected in the *Layers* panel, else a layer with the columns `SITE NAME` and `BCF Name`. The layer of the sources is never taken for it.
+
+The places come from the saved weeks, so only sites of weekly files that were run are known. The BCF name is the name of the site. When a Sites layer comes later, its sites know the circles that were made with the BCF name. For **Add circle**, click where the wedges of a site meet.
 
 </details>
 
 ### Site Circles (Ctrl+Alt+D)
 
-<img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites-dark.png#gh-dark-mode-only">
+<img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -128,7 +206,7 @@ After a wedge run, the new wedges become the interference layer by themselves. T
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 
-The limit of 40 sources a day and the High and Medium levels are first guesses.<!-- github only --> Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`.<!-- end -->
+The limit of 40 sources a day and the High and Medium levels are first guesses.<!-- github only --> Column names, limits and priority levels are settings at the top of `interference_toolkit/tools/site_circles/site_circles.py`. The numbers of trackings and verifications for a day are in `days.py`.<!-- end -->
 
 </details>
 
@@ -208,7 +286,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 <summary><b>All details</b></summary>
 
 1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
-2. Press **Fill the week**. It uses Monday to Friday, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
+2. Press **Fill the week**. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 

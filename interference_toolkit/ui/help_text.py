@@ -47,6 +47,13 @@ TOPICS = [
             "Press [Run](show:run). The wedges come on the map by themselves.",
             "- The files are remembered. Next week you only choose the new weekly file.",
         ]),
+        ("Put in a newer file", "new masterlist weekly appsheet replace swap update change old", [
+            "Press [Weekly, Masterlist or Appsheet](show:files) and choose the newer file.",
+            "Press [Run](show:run) after a new weekly file or masterlist. A new Appsheet needs no run.",
+            "- **Weekly**: is added to the saved weeks. The earlier weeks stay.",
+            "- **Masterlist**: takes the place of the old one. The Wedges page says which sites moved.",
+            "- **Appsheet**: takes the place of the old one, and the plugin says which sources are new or gone.",
+        ]),
         ("Use an Excel file", "excel xlsx xlsm csv sheet workbook xls password convert", [
             "Choose the Excel file [as it is](show:files). You don't have to make a CSV first, but a CSV works too.",
             "- The plugin finds the right sheet by itself. When more than one fits, it asks **Choose the sheet** after you press Run.",
@@ -86,11 +93,30 @@ TOPICS = [
         ]),
     ]),
     ("site_circles", "Sites", [
-        ("Add a circle", "draw circle site map click radius", [
+        ("Tracking or Verification", "activity verify check source kind difference", [
+            "- **Tracking**: drive the roads inside a circle around a site. Use [Add circle](show:add).",
+            "- **Verification**: only check if a known source is still active. Use [Verify](show:verify).",
+            "- One day can have both. A full day is 5 trackings or 7 verifications, or a mix such as 3 and 2.",
+        ]),
+        ("Add a circle", "draw circle site map click radius tracking", [
             "Set the [date and radius](show:date). The radius follows your territory.",
             "Press [Add circle](show:add), then click a site on the map.",
-            "- A day takes at most 5 sites. When it is full, the plugin offers the next working day with room.",
+            "- When the day is full or off, the plugin offers the next working day with room.",
             "- For many sites at once, paste them in [Add from a list](show:list).",
+        ]),
+        ("Plan a verification", "verify check source active appsheet", [
+            "Set the [date](show:date).",
+            "Press [Verify](show:verify), then click the source on the map. A purple pin marks it.",
+            "- More at once: list them with **Select inside**, select them in the **Sources** [tab](show:tabs) and press **Verify the selected sources**.",
+        ]),
+        ("Use a newer Appsheet", "sources new file csv replace swap update old", [
+            "Open [Setup](show:setup) and press [New file...](show:new_sources).",
+            "Choose the file, a CSV or Excel file as it is.",
+            "- It takes the place of the old one and keeps its style. The plugin says which sources are new or gone.",
+        ]),
+        ("Work without a Sites layer", "no sites layer missing masterlist fallback", [
+            "Run the [weekly file](show:wedges) once. The places then come from the masterlist.",
+            "- As soon as there is a Sites layer, that one is used.",
         ]),
         ("See which sources are inside", "select inside list sources", [
             "Press [Select inside](show:inside), then click a site that has a circle.",
@@ -105,10 +131,15 @@ TOPICS = [
             "Select a circle, a day or a week in the [Schedule](show:schedule).",
             "Choose [Edit](show:edit) **> Change date** or **Delete**.",
         ]),
+        ("Send the day to the driver", "dte text copy chat day plan message share", [
+            "Select the day in the [Schedule](show:schedule).",
+            "Choose [Route](show:route) **> Copy the day plan** and paste it in your group chat.",
+            "- It has the stops in order, what to do there and why, and a Google Maps link for each.",
+        ]),
         ("See the drive of a day", "route play google maps roads km hours driver", [
             "Select a day in the [Schedule](show:schedule).",
             "Choose [Route](show:route) **> Play route** to see it on the map.",
-            "For the driver, choose **Route > Open route in Google Maps**.",
+            "To see it on real roads, choose **Route > Open route in Google Maps**.",
             "- The hours are a guess and do not know about traffic.",
         ]),
     ]),
@@ -118,11 +149,17 @@ TOPICS = [
             "Press [Fill the week](show:fill). It puts the best circles on the working days.",
             "Drag a card to another day if you like.",
             "Press [Save plan](show:save_plan). The cards become circles.",
-            "- A day takes at most 5 sites. A card that you drop on a full day stays where it was.",
+            "- A full day is 5 trackings or 7 verifications, or a mix. Verifications are never suggested, you [add them](show:verify).",
+        ]),
+        ("Holidays and days off", "holiday leave vacation free day calendar", [
+            "Press [Days off](show:days_off) and tick a day, or choose **Several days...** for a leave.",
+            "- Nothing is planned on a day off. The plugin asks if stops that are there already have to move.",
+            "- National holidays are off by themselves. Untick one to work on it. Holidays with a late date, such as Eid, you tick yourself.",
+            "- Your days off are kept on this computer.",
         ]),
         ("What the cards mean", "dashed solid red orange missed visited colour color", [
             "- **Dashed**: a suggestion that is not saved yet. **Solid**: a circle in the schedule.",
-            "- **Red day**: more than 5 sites, from before the limit or because of a real visit.",
+            "- **Purple**: a verification. **Red day**: more than a full day, or stops on a day off.",
             "- **missed**: its day has passed and it is not marked Visited.",
             "- **visited**, in orange: visited before, and cells inside are interfered in a later week.",
         ]),
@@ -176,7 +213,7 @@ TOPICS = [
         ]),
         ("Clicking a site adds no circle", "add circle nothing happens click", [
             "Save the QGIS project first.",
-            "Choose your Sites layer in [Setup](show:setup).",
+            "Choose your Sites layer in [Setup](show:setup). Without one, click where the wedges of a site meet.",
             "Press [Add circle](show:add) again, zoom in and click right on the site.",
         ]),
         ("My circles are gone", "lost disappeared crash bring back deleted recover restore", [

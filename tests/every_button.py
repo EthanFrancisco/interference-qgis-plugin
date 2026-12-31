@@ -100,6 +100,7 @@ def start():
     instance().installFromZipFile(os.environ["T_ZIP"])
     T = qgis.utils.plugins["interference_toolkit"]
     A.install()
+    no_holidays()
     s, r = data()
     csvs()
     iface.mapCanvas().setExtent(s.extent())
@@ -123,9 +124,9 @@ def sites_page(T, s, r):
         ok("export says that %s is empty" % name, "Nothing in the" in c.status.text(), c.status.text())
         c.btn_copy.click()
         c.btn_layer.click()
-    for act in (c.act_plan, c.act_note, c.act_date, c.act_delete, c.act_route, c.act_maps, c.act_maps_copy, c.act_list):
+    for act in (c.act_plan, c.act_note, c.act_date, c.act_delete, c.act_route, c.act_maps, c.act_maps_copy, c.act_list, c.act_day, c.btn_verify):
         c.status.setText("")
-        act.trigger()
+        (act.trigger if hasattr(act, "trigger") else act.click)()
         ok("%s without a selection" % act.text(), "first" in c.status.text(), c.status.text())
     c.date_edit.setDate(QDate.currentDate())
     for i in (0, 1, 7):

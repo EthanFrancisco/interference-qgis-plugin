@@ -30,6 +30,8 @@ TARGETS = {
     "date": (SITES, lambda t: [t.panel.date_edit, t.panel.radius]),
     "add": (SITES, lambda t: [t.panel.btn_add]),
     "inside": (SITES, lambda t: [t.panel.btn_sel]),
+    "verify": (SITES, lambda t: [t.panel.btn_check]),
+    "new_sources": (SITES, lambda t: [open_setup(t.panel), t.panel.btn_sources][1:]),
     "list": (SITES, lambda t: [t.panel.btn_list]),
     "week": (SITES, lambda t: [t.panel.btn_week]),
     "tabs": (SITES, lambda t: [t.panel.tabs.tabBar()]),
@@ -40,7 +42,7 @@ TARGETS = {
     "wedges": (WEDGES, lambda t: [t.page.open_button]),
     "wedge_list": (WEDGES, lambda t: [t.page.tree]),
     "wedge_plan": (WEDGES, lambda t: [t.page.plan_button]),
-    "files": ("window", lambda w: [w.c_weekly, w.c_master, w.c_out]),
+    "files": ("window", lambda w: [w.c_weekly, w.c_master, w.c_sources, w.c_out]),
     "run": ("window", lambda w: [w.btn_run]),
     "more": ("window", lambda w: [w.btn_more]),
     "locate": (LOCATE, lambda t: [t.page.tree]),
@@ -53,6 +55,7 @@ TARGETS = {
     "terms": (SEARCH, lambda t: [t.page.text_box]),
     "only": (SEARCH, lambda t: [t.page.only_button]),
     "fill": ("board", lambda b: [b.fill_button]),
+    "days_off": ("board", lambda b: [b.off_button]),
     "save_plan": ("board", lambda b: [b.save_button]),
 }
 

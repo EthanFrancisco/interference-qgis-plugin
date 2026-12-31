@@ -5,7 +5,7 @@ after every change of these pages or their pictures. New pictures need the Pytho
 python3 scripts/guide.py --check only says if that was forgotten.
 
 What is between <!-- github only --> and <!-- end --> on a page stays out of the plugin. The Markdown may have what the
-pages use: headings, paragraphs, lists, tables, folds (<details>), pictures in a light and a dark version, links, and
+pages use: headings, paragraphs, lists, tables, folds (<details>), pictures in a light and a dark version, links, plain text between ``` and
 rows of picture buttons that lead to a heading of the page.
 Anything else stops the script.
 """
@@ -82,7 +82,7 @@ def table(lines, page):
 
 
 def parse(lines, page):
-    """Blocks: ["h", level, text, name] ["p", html] ["list", numbered, lines] ["table", rows] ["img", name, what it shows] ["fold", title, blocks]
+    """Blocks: ["h", level, text, name] ["p", html] ["list", numbered, lines] ["table", rows] ["pre", text as it is] ["img", name, what it shows] ["fold", title, blocks]
     ["buttons", [[heading, text, picture without a dark version]]]"""
     out, i = [], 0
     while i < len(lines):
@@ -97,6 +97,10 @@ def parse(lines, page):
                 i += 1
             title = re.fullmatch(r"<summary>(.+)</summary>", lines[begin].strip())
             out.append(["fold", re.sub(r"</?b>", "", title[1]), parse(lines[begin + 1:i - 1], page)])
+        elif line == "```":
+            end = lines.index("```", i)
+            out.append(["pre", html.escape("\n".join(lines[i:end]), quote=False)])
+            i = end + 1
         elif line == '<p align="center">':
             end = lines.index("</p>", i)
             row = [re.fullmatch(r'<a href="#([\w-]+)"><img alt="([^"]*)" src="images/([\w-]+)\.(png)" width="\d+%"></a>', x.strip())

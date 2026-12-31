@@ -1,5 +1,7 @@
 # How to use each tool
 
+This page explains every tool in full. New here? Begin with [Getting started](getting-started.md). All pages: [Documentation](README.md).
+
 The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
 ## What comes next
@@ -23,8 +25,8 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 - Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.
 - The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
 - T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.
-- Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.HUA.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
-- The *Vendor* column (HUA or MGS) is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
+- Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.VENDOR.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
+- The *Vendor* column is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
 - All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.
 - Cells without a territory or province show only under **All**. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.
 - Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.

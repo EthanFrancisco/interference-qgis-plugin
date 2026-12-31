@@ -2,7 +2,7 @@
 
 One picture for each tool. Open **All details** below it when you want to know more. New here? Begin with [Getting started](getting-started.md).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/window-dark.png"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window.png"></picture>
+<img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window.png#gh-light-mode-only"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>Names and shortcuts</b></summary>
@@ -13,7 +13,7 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 ### Help
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/help-dark.png"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></picture>
+<img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -99,7 +99,7 @@ Days that already had more keep their sites and are only marked red. Two things 
 
 ### Site Circles (Ctrl+Alt+D)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/sites-dark.png"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites.png"></picture>
+<img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Plan my week, 4 the Schedule tab, 5 Visit, 6 Route" src="images/sites-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -132,7 +132,7 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 ### Source Finder (Ctrl+Alt+L)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/locate-dark.png"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png"></picture>
+<img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -157,7 +157,7 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 ### Site card
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/wedges-dark.png"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges.png"></picture>
+<img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges.png#gh-light-mode-only"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -168,11 +168,11 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 ### Week Memory (Ctrl+Alt+K)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/weeks-dark.png"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png"></picture>
+<img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.png#gh-dark-mode-only">
 
 **Proof of fix** compares the cells before and after a visit.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/proof-dark.png"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png"></picture>
+<img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -200,7 +200,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 
 ### Plan My Week (Ctrl+Alt+B)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/board-dark.gif"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board.gif"></picture>
+<img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board.gif#gh-light-mode-only"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board-dark.gif#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -218,7 +218,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Search Group (Ctrl+Alt+F)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/search-dark.png"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png"></picture>
+<img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.png#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>
@@ -233,7 +233,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Cells Interfered Wedge (Ctrl+Alt+W)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run.gif"></picture>
+<img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run.gif#gh-light-mode-only"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run-dark.gif#gh-dark-mode-only">
 
 <details>
 <summary><b>All details</b></summary>

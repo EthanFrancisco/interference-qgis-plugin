@@ -1,36 +1,36 @@
 # The week, step by step
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/week-dark.gif"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="images/week.gif"></picture>
+<img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="images/week.gif#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="images/week-dark.gif#gh-dark-mode-only">
 
 ### 1 Run the file
 
 Press **Ctrl+Alt+W**, choose the new weekly file and press **Run**. The rest is still filled in.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables" src="images/run.gif"></picture>
+<img alt="The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables" src="images/run.gif#gh-light-mode-only"><img alt="The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables" src="images/run-dark.gif#gh-dark-mode-only">
 
 ### 2 See what changed
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/weeks-dark.png"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks.png"></picture>
+<img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks-dark.png#gh-dark-mode-only">
 
 ### 3 Find a source
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/locate-dark.png"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate.png"></picture>
+<img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate-dark.png#gh-dark-mode-only">
 
 ### 4 Plan the days
 
 Press **Ctrl+Alt+B**. A day takes 5 sites at most. When it is full, the plugin offers the next working day with room.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/board-dark.gif"><img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board.gif"></picture>
+<img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board.gif#gh-light-mode-only"><img alt="The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan" src="images/board-dark.gif#gh-dark-mode-only">
 
 ### 5 Drive
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/drive-dark.gif"><img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver" src="images/drive.gif"></picture>
+<img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver" src="images/drive.gif#gh-light-mode-only"><img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver" src="images/drive-dark.gif#gh-dark-mode-only">
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/route-dark.gif"><img alt="A route of one day that is drawn along the roads, from circle 1 to circle 5" src="images/route.gif"></picture>
+<img alt="A route of one day that is drawn along the roads, from circle 1 to circle 5" src="images/route.gif#gh-light-mode-only"><img alt="A route of one day that is drawn along the roads, from circle 1 to circle 5" src="images/route-dark.gif#gh-dark-mode-only">
 
 **After each visit**, mark it:
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/visit-dark.gif"><img alt="Marking a visit. 1 select the circle, 2 open Visit, 3 choose Visited, 4 write down what you found" src="images/visit.gif"></picture>
+<img alt="Marking a visit. 1 select the circle, 2 open Visit, 3 choose Visited, 4 write down what you found" src="images/visit.gif#gh-light-mode-only"><img alt="Marking a visit. 1 select the circle, 2 open Visit, 3 choose Visited, 4 write down what you found" src="images/visit-dark.gif#gh-dark-mode-only">
 
 <details>
 <summary><b>It was visited on another day, or not at all</b></summary>
@@ -44,7 +44,7 @@ Press **Ctrl+Alt+B**. A day takes 5 sites at most. When it is full, the plugin o
 
 Needs the file of a later week.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/proof-dark.png"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof.png"></picture>
+<img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof-dark.png#gh-dark-mode-only">
 
 It shows that the cells changed, not what caused it.
 

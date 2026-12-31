@@ -2,7 +2,7 @@
 
 ### On the map
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/map-dark.png"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map.png"></picture>
+<img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map.png#gh-light-mode-only"><img alt="The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day" src="images/map-dark.png#gh-dark-mode-only">
 
 Sites, known sources and the background look as in your own project. Circles are green on a satellite map and red on OpenStreetMap. A dashed circle was visited.
 

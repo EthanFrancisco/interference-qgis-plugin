@@ -257,7 +257,7 @@ The speed test now has the size of a real run: about 225,000 cells in the weekly
 
 ### Added
 - **Territory.** Buttons above the pages choose All, or T1 to T5. *Wedges*, *Locate*, *Weeks*, the suggestions of *Plan my week*, the results in the wedge window and the toolkit's own map layers then show only that territory. The choice is remembered on each computer, and a project that a colleague saved opens in your own territory. It is a filter, not a lock.
-- T1 to T5 come from the *Territory* column of the weekly file. Where that says nothing, `TERR.PROV.TOWN` or the masterlist is used. HUA and MGS sites are shown together.
+- T1 to T5 come from the *Territory* column of the weekly file. Where that says nothing, `TERR.PROV.TOWN` or the masterlist is used. The sites of both vendors are shown together.
 - When cells of the last run have no T1 to T5, a line under the buttons says how many and gives an example of the text.
 
 ### Good to know

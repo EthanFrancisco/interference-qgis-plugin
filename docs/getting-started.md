@@ -1,6 +1,6 @@
 # Getting started
 
-**[1 Install](#1-install)** · **[2 Set it up once](#2-set-it-up-once)** · **[3 First run](#3-first-run)** · **[4 Follow the green line](#4-follow-the-green-line)**
+**[1 Install](#1-install)** · **[2 Set it up once](#2-set-it-up-once)** · **[3 First run](#3-first-run)** · **[4 Follow the green line](#4-follow-the-green-line)** · **[5 Help](#5-stuck-press-help)**
 
 ### 1 Install
 
@@ -22,7 +22,7 @@ You need QGIS 3.22 or later, or QGIS 4, and the ZIP **with roads** from the [lat
 
 ### 3 First run
 
-Press **Ctrl+Alt+W**.
+After installing, a message says which files you need. **Show the first steps** opens them in the help. To open the wedge window, press **Ctrl+Alt+W**.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/run-dark.gif"><img alt="The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables" src="images/run.gif"></picture>
 
@@ -31,6 +31,12 @@ Which columns the files need: [Files and data](files.md).
 ### 4 Follow the green line
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="images/window-dark.png"><img alt="The QGIS window. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 your territory, 4 click a site to see its card" src="images/window.png"></picture>
+
+### 5 Stuck? Press Help
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/help-dark.png"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></picture>
+
+The **?** in the wedge window and on the plan board does the same. It works without internet.
 
 Continue with [The week, step by step](weekly-routine.md).
 

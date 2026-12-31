@@ -252,6 +252,13 @@ QGIS stopped before the project was saved. Click it and tick what to bring back
 </details>
 
 <details>
+<summary>A day is full, or red on the plan board</summary>
+
+A day takes 5 sites at most. Take the next day that the plugin offers, or move a site to another day
+
+</details>
+
+<details>
 <summary>A circle was deleted by mistake</summary>
 
 **Sites > Schedule > Edit > Bring back circles...**
@@ -315,7 +322,7 @@ Read the weekly files again with **Add older weeks...**. The damaged file is kep
 
 Open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new), or tell the person who gave you the plugin. Write down:
 
-1. The version, from **Plugins > Interference Toolkit > About Interference Toolkit**, and your QGIS version.
+1. The versions: choose **About** in the help, press **Copy the details** and paste them. They hold no site data.
 2. What you clicked, and what happened.
 3. The text under **View > Panels > Log Messages > Interference Toolkit**.
 

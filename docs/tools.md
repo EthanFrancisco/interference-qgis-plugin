@@ -13,6 +13,8 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 ### Help
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/help-dark.png"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></picture>
+
 <details>
 <summary><b>All details</b></summary>
 

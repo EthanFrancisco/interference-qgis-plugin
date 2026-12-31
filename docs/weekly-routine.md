@@ -1,53 +1,51 @@
 # The week, step by step
 
-The green line at the top of the side panel always names the next step. Click it to go there. This page shows the whole round. Each step links to the details.
+![The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped](images/week.png)
 
-## 1. The new weekly file arrives
+## 1 Run the file
 
-1. Press **Ctrl+Alt+W**, choose the new **Weekly** file and press **Run**. The masterlist and the output folder are still filled in.
-2. The run is saved under its week, such as 2026WK51, and the wedges of the last run are switched off.
+Press **Ctrl+Alt+W**, choose the new weekly file and press **Run**. The rest is still filled in.
 
-More: [Cells Interfered Wedge](tools.md#cells-interfered-wedge-ctrlaltw)
+![The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables](images/run.png)
 
-## 2. See what changed
+## 2 See what changed
 
-Open **Weeks**. The state of each site says if it is new, still interfered, came back or cleared. **In a row** shows how long a site has been interfered.
+![The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared](images/weeks.png)
 
-More: [Week Memory](tools.md#week-memory-ctrlaltk)
+## 3 Find a source
 
-## 3. See where it comes from
+![The Locate page. 1 click a spot, 2 the map goes there](images/locate.png)
 
-Open **Locate**. Spots marked **Strong** or **Fair** are worth a drive test. No spot does not mean that there is no source. Check a spot on the map before you plan it with **Plan this source**.
+## 4 Plan the days
 
-More: [Source Finder](tools.md#source-finder-ctrlaltl)
+Press **Ctrl+Alt+B**. The team visits 5 sites a day.
 
-## 4. Plan the drive tests
+![The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan](images/board.png)
 
-1. Press **Ctrl+Alt+B**. Circles that were missed in the last weeks are on top, in orange.
-2. Press **Fill the week** and drag cards to other days where you want.
-3. Press **Save plan**. Dashed cards become circles.
+## 5 Drive
 
-The team visits 5 sites a day. A day above that is red.
+![Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver](images/drive.png)
 
-More: [Plan My Week](tools.md#plan-my-week-ctrlaltb)
+![A route of one day that is drawn along the roads, from circle 1 to circle 5](images/route.gif)
 
-## 5. On the day
+**After each visit**, mark it:
 
-1. On **Sites > Schedule**, select the day.
-2. **Route > Play route** shows the visiting order on the map. **Route > Open route in Google Maps** gives the driver a link.
-3. **Sources** lists the known sources inside the circles of that day.
+![Marking a visit. 1 select the circle, 2 open Visit, 3 choose Visited, 4 write down what you found](images/visit.png)
 
-More: [Site Circles](tools.md#site-circles-ctrlaltd)
+<details>
+<summary><b>It was visited on another day, or not at all</b></summary>
 
-## 6. After the visit
+- **Another day:** select the circle and use **Edit > Change date...**. *Proof of fix* counts from that date.
+- **Not visited:** a button above the schedule moves all missed circles to a new date. **Fill the week** also gives them a new day.
 
-1. Select the circle in the schedule and choose **Visit > Visited**. Add what was found with **Visit > Add note...**.
-2. If it was visited on another day than planned, correct it with **Edit > Change date...**. *Proof of fix* counts from that date.
-3. A circle that was not visited keeps its old date. A button above the schedule moves all of those to a new date, or let **Fill the week** spread them.
-4. Save the project.
+</details>
 
-## 7. Did it help?
+## 6 Check if it helped
 
-When a later week is saved, open **Weeks > Proof of fix**. It compares the cells in the circle before and after the visit. **Save PDF...** makes a page for the report. It shows that the cells changed, not what caused it.
+Needs the file of a later week.
 
-More: [Week Memory](tools.md#week-memory-ctrlaltk)
+![Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report](images/proof.png)
+
+It shows that the cells changed, not what caused it.
+
+*Sites and sources in the pictures are made up. Roads © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.*

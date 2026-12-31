@@ -125,7 +125,18 @@ The start page is `docs/README.md`. Each fact has one place, and other pages lin
 | `tools.md` | Every tool in full |
 | `files.md` | Columns, saved files and what to keep private |
 | `troubleshooting.md` | Messages and what to do. A new message for the person belongs here too |
-| `words.md` | Words of the team and the plugin |
+| `words.md` | The signs on the map, and the words of the team and the plugin |
+
+**Pictures come first.** A page shows a step in a picture with numbers, and says in words only what the picture can't. Put details in a fold (`<details>`), and describe the picture in its alt text.
+
+When a page or button of the plugin changes, make the pictures again. It takes about two minutes, with made-up sites only:
+
+```
+scripts/pictures/make.sh philippines.roads          # take the screenshots in QGIS and draw everything
+ONLY=draw scripts/pictures/make.sh                   # only the numbers and texts, on the last screenshots
+```
+
+`scene.py` works through a week in QGIS and writes down where every button is. `pictures.html` says what each picture shows, and marks buttons by their name. When a button has another name or is gone, the script stops and says which. Look at the result before you commit it. The road file is in the QGIS profile, see [Road file](#road-file).
 
 Change the page in the same pull request as the plugin, and describe only what is in it. Keep vendor names, real sites and real file sizes out. All pages are in one folder without subfolders, so they can move to a GitHub wiki later. A wiki needs a public repository or a paid plan.
 

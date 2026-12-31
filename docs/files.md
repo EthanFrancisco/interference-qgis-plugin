@@ -1,10 +1,17 @@
 # Files and data
 
+![What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer](images/files.png)
+
 ## Files you need
 
-Columns are found by name, whatever their order. Capitals, spaces and signs do not matter, and extra columns are no problem.
+![The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow](images/columns.png)
 
-### Weekly assessment
+The files are CSV or TXT.
+
+<details>
+<summary><b>All columns, and what each is for</b></summary>
+
+#### Weekly assessment
 
 A CSV or TXT file. Lines above the column names are skipped.
 
@@ -19,7 +26,7 @@ A CSV or TXT file. Lines above the column names are skipped.
 | `TERR.PROV.TOWN`, `Town` | No | The province and town choice |
 | `Remarks` | No | Copied to the results |
 
-### Masterlist
+#### Masterlist
 
 A CSV or TXT file.
 
@@ -30,14 +37,19 @@ A CSV or TXT file.
 | `Coverage Type` | Yes | Only outdoor cells get a wedge |
 | `LTE Band` | For Locate | The search looks at each band by itself |
 
-### Layers in the project
+#### Layers in the project
 
 | Layer | Needed | Columns |
 |---|---|---|
 | Sites, points | For circles | `SITE NAME` and `BCF Name` |
 | Sources, points | No | Such as `Source Number`, `Source Name`, `Activity`, `Status`. Found by itself when it is named `Appsheet` |
 
-## What the plugin saves
+</details>
+
+## Where it is saved
+
+<details>
+<summary><b>All files, with their names</b></summary>
 
 | What | Where |
 |---|---|
@@ -48,11 +60,18 @@ A CSV or TXT file.
 | Roads | `interference_toolkit/philippines.roads` in the QGIS profile folder |
 | Territory, file names and other choices | The QGIS settings of this computer |
 
+</details>
+
+<details>
+<summary><b>Find the profile folder, move to another computer, or copy a project</b></summary>
+
 To find the profile folder, choose **Settings > User Profiles > Open Active Profile Folder** in QGIS.
 
 **Moving to another computer.** Copy the folder of the project with everything in it. The saved weeks do not go along: copy `history.sqlite` while QGIS is closed on both computers, or read the weekly files again with **Weeks > Add older weeks...**.
 
 **A second project in the same folder.** After *Save as* in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Use another folder for a copy.
+
+</details>
 
 ## Keep it private
 

@@ -1,8 +1,13 @@
 # Problems and fixes
 
-Look for the message or for what you see. If it is not here, see [Report a problem](#report-a-problem).
+![The four most common problems. A site is missing: press All. The wedges are not on the screen: More, Zoom to wedges. A circle is gone: Edit, Bring back circles. The wrong file was run: go to that week on Weeks and press Remove](images/problems.png)
 
-## Installing
+## Something else?
+
+Open the group that fits, and look for the message or for what you see.
+
+<details>
+<summary><b>Installing</b></summary>
 
 | What you see | What to do |
 |---|---|
@@ -11,7 +16,10 @@ Look for the message or for what you see. If it is not here, see [Report a probl
 | *Could not start: ...* | Restart QGIS. If it stays, look under **View > Panels > Log Messages > Interference Toolkit** and report it |
 | The side panel is gone | Press **Ctrl+Alt+D** |
 
-## Running the wedges
+</details>
+
+<details>
+<summary><b>Running the wedges</b></summary>
 
 | What you see | What to do |
 |---|---|
@@ -25,7 +33,10 @@ Look for the message or for what you see. If it is not here, see [Report a probl
 | The wedges are not on the screen | The map does not move after a run. Use **More > Zoom to wedges** |
 | *This computer has not enough free memory* | Close other programs and run again |
 
-## Empty lists
+</details>
+
+<details>
+<summary><b>Empty lists</b></summary>
 
 | What you see | What to do |
 |---|---|
@@ -39,7 +50,10 @@ Look for the message or for what you see. If it is not here, see [Report a probl
 | Proof of fix is empty | No circle is marked **Visited** yet, or no later week is saved |
 | An indoor site is missing | Only outdoor cells count, for now |
 
-## Circles and the schedule
+</details>
+
+<details>
+<summary><b>Circles and the schedule</b></summary>
 
 | What you see | What to do |
 |---|---|
@@ -53,18 +67,26 @@ Look for the message or for what you see. If it is not here, see [Report a probl
 | The route goes in straight lines | The roads are not there. Install the ZIP with roads, or choose the road file with **Route > Add roads...** |
 | Google Maps shows only part of the day | It takes 11 places on a computer and 5 in the browser of a phone |
 
-## Saved weeks
+</details>
+
+<details>
+<summary><b>Saved weeks</b></summary>
 
 | What you see | What to do |
 |---|---|
 | A week was run with the wrong file | On **Weeks**, move the slider to it and click **Remove...** |
 | *The saved weeks were damaged, so a new file was begun* | Read the weekly files again with **Add older weeks...**. The damaged file is kept beside the new one |
 
-## It feels slow
+</details>
+
+<details>
+<summary><b>It feels slow</b></summary>
 
 - Wait until the bar in the side panel is done. Reading a weekly file and searching for sources go on in the background.
 - Turn off **Plugins > Interference Toolkit > Animations**.
 - Remove wedge layers of old weeks from the project. They stay in the output folder.
+
+</details>
 
 ## Report a problem
 

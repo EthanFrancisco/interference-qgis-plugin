@@ -2,7 +2,7 @@
 
 One picture for each tool. Open **All details** below it when you want to know more. New here? Begin with [Getting started](getting-started.md).
 
-<img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window.png#gh-light-mode-only"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window-dark.png#gh-dark-mode-only">
+<a href="images/window.png#gh-light-mode-only"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window.png"></a><a href="images/window-dark.png#gh-dark-mode-only"><img alt="The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list" src="images/window-dark.png"></a>
 
 <details>
 <summary><b>Names and shortcuts</b></summary>
@@ -13,7 +13,7 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 ### Help
 
-<img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png#gh-dark-mode-only">
+<a href="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></a><a href="images/help-dark.png#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -132,7 +132,7 @@ Column names, limits and priority levels are settings at the top of `interferenc
 
 ### Source Finder (Ctrl+Alt+L)
 
-<img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.png#gh-dark-mode-only">
+<a href="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png"></a><a href="images/locate-dark.png#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -157,7 +157,7 @@ The file `likely_sources_*.gpkg` goes to the output folder of the run.
 
 ### Site card
 
-<img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges.png#gh-light-mode-only"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges-dark.png#gh-dark-mode-only">
+<a href="images/wedges.png#gh-light-mode-only"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges.png"></a><a href="images/wedges-dark.png#gh-dark-mode-only"><img alt="The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button" src="images/wedges-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -168,11 +168,11 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 ### Week Memory (Ctrl+Alt+K)
 
-<img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.png#gh-dark-mode-only">
+<a href="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png"></a><a href="images/weeks-dark.png#gh-dark-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.png"></a>
 
 **Proof of fix** compares the cells before and after a visit.
 
-<img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.png#gh-dark-mode-only">
+<a href="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png"></a><a href="images/proof-dark.png#gh-dark-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -200,7 +200,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 
 ### Plan My Week (Ctrl+Alt+B)
 
-<img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board.gif#gh-light-mode-only"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board-dark.gif#gh-dark-mode-only">
+<a href="images/board.gif#gh-light-mode-only"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board.gif"></a><a href="images/board-dark.gif#gh-dark-mode-only"><img alt="The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan" src="images/board-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -218,7 +218,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Search Group (Ctrl+Alt+F)
 
-<img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.png#gh-dark-mode-only">
+<a href="images/search.png#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png"></a><a href="images/search-dark.png#gh-dark-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -233,7 +233,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Cells Interfered Wedge (Ctrl+Alt+W)
 
-<img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run.gif#gh-light-mode-only"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run-dark.gif#gh-dark-mode-only">
+<a href="images/run.gif#gh-light-mode-only"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run.gif"></a><a href="images/run-dark.gif#gh-dark-mode-only"><img alt="The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results" src="images/run-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>

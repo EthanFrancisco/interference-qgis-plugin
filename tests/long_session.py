@@ -119,7 +119,10 @@ def main():
                 turn(3.5)
             after, more = objects(T), memory() - used
             grown = [b - a for a, b in zip(before, after)]
-            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < 60 * times and more < 150
+            # one or two old copies of the plugin, about 1000 objects each, may still wait to be cleaned up. A copy that
+            # stays each time would be 10 of them
+            each = 300 if name == "plugin reloaded" else 60
+            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < each * times and more < 150
             text = "%d times, %.0f ms each. widgets %+d, Qt objects %+d, layers %+d, Python objects %+d, memory %+.0f MB" % (
                 times, took * 1000, *grown, more)
             if fine:

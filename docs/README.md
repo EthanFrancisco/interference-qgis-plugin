@@ -1,14 +1,23 @@
 # Documentation
 
-![The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped](images/week.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/week-dark.gif"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="images/week.gif"></picture>
 
-## Where do you want to go?
+<div align="center">
 
-| | |
-|---|---|
-| [![Getting started: install it and do your first run](images/go-start.png)](getting-started.md) | [![The week, step by step: from the new file to the report](images/go-week.png)](weekly-routine.md) |
-| [![How to use each tool: Sites, Search, Wedges, Locate, Weeks](images/go-tools.png)](tools.md) | [![Files and data: what goes in, and what is saved](images/go-files.png)](files.md) |
-| [![Problems and fixes: when something does not work](images/go-problems.png)](troubleshooting.md) | [![Words and the map: what the signs and words mean](images/go-words.png)](words.md) |
+**Go to a step:** &nbsp; 1 [Run](weekly-routine.md#1-run-the-file) &nbsp; 2 [Compare](weekly-routine.md#2-see-what-changed) &nbsp; 3 [Find](weekly-routine.md#3-find-a-source) &nbsp; 4 [Plan](weekly-routine.md#4-plan-the-days) &nbsp; 5 [Drive](weekly-routine.md#5-drive) &nbsp; 6 [Check](weekly-routine.md#6-check-if-it-helped)
+
+</div>
+
+### Where do you want to go?
+
+<p align="center">
+<a href="getting-started.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-start-dark.png"><img alt="Getting started: install it and do your first run" src="images/go-start.png" width="49%"></picture></a>
+<a href="weekly-routine.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-week-dark.png"><img alt="The week, step by step: from the new file to the report" src="images/go-week.png" width="49%"></picture></a>
+<a href="tools.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-tools-dark.png"><img alt="How to use each tool: Sites, Search, Wedges, Locate, Weeks" src="images/go-tools.png" width="49%"></picture></a>
+<a href="files.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-files-dark.png"><img alt="Files and data: what goes in, and what is saved" src="images/go-files.png" width="49%"></picture></a>
+<a href="troubleshooting.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-problems-dark.png"><img alt="Problems and fixes: when something does not work" src="images/go-problems.png" width="49%"></picture></a>
+<a href="words.md"><picture><source media="(prefers-color-scheme: dark)" srcset="images/go-words-dark.png"><img alt="Words and the map: what the signs and words mean" src="images/go-words.png" width="49%"></picture></a>
+</p>
 
 <details>
 <summary><b>For who works on the plugin</b></summary>

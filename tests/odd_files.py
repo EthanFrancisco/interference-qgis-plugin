@@ -52,8 +52,23 @@ def workbook(name, *sheets, change=lambda part, xml: xml, more=()):
     return OUT + "/" + name
 
 
+def small_rows():
+    """Rows are kept packed, and the columns that nobody asks for as one text. They still give every value."""
+    from interference_toolkit.rows import BETWEEN, FIRST, Rows, row_type
+    names, out = ["a", "b", "c", "d"], []
+    rows = Rows(names, out, lambda: {"c", "a"})
+    given = [("1", "x", None, ""), ("2", None, "z", "w"), ("3", "p" + BETWEEN + "q", "", "r")]
+    for n in range(FIRST + 50):
+        rows.add(given[n % 3])
+    ok("values of packed rows", all([r.get(n) or "" for n in names] == [(v or "").replace(BETWEEN, " ") for v in given[i % 3]] for i, r in enumerate(out)), out[:3])
+    ok("packed after the first rows", len(out) == FIRST + 50 and all(len(r) == 3 for r in out), (len(out), out[-1]))
+    ok("a column that is not there", (out[0].get("e"), out[0].get("e", 5), out[0].get("c", "-"), out[0].get("d", "-")) == (None, 5, "-", "-"), out[0])
+    ok("all values in order", row_type(names).of(given[1]).all() == given[1] and list(out[1].all()) == list(given[1]), out[1].all())
+
+
 def excel(T, s, r):
     """Workbooks: the right sheet is found, the answers are those of the CSV files, and a message says what is wrong."""
+    small_rows()
     cw, wm = T.tool("cells_interfered_wedge"), T.tool("week_memory")
     from interference_toolkit.tools.cells_interfered_wedge import core, window
     cw.show()

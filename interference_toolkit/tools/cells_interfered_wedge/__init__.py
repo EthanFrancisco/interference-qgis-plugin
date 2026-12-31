@@ -6,7 +6,7 @@ from qgis.core import QgsProject
 from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
-from ...layer_cache import LAYERS
+from ...layer_cache import LAYERS, let_go
 from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -70,6 +70,8 @@ class CellsInterferedWedgeTool:
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
             cells, info = core.cell_levels(weekly, master)
+            let_go(weekly.rows)               # the search takes most of the time and does not need the files
+            let_go(master.rows)
             # without dates in the file, the week of the run is the best guess
             week = info["week"] or core.week_name(datetime.date.today())
             problem = ""

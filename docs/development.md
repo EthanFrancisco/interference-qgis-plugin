@@ -15,6 +15,7 @@
 | `interference_toolkit/tools/site_circles/roadpack.py` | The small form of the road file that comes with the plugin, and how it is unpacked |
 | `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
+| `interference_toolkit/rows.py` | Rows of a big file in little memory |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
 | `interference_toolkit/ui/help_pictures/` | The pictures of the help, made by `scripts/help_pictures.py` |
@@ -83,6 +84,7 @@ One code base runs on both. In new code:
 - Never call `findChildren` on the QGIS window without `Qt.FindChildOption.FindDirectChildrenOnly`, given as `options=`. With `""` as the name it finds only widgets that have no name.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
+- Memory counts too: many laptops have 8 GB. Rows of a big file go through `Rows` in `rows.py`, which takes a third of what dictionaries take. Look a row up with `.get(name)`. Never keep a whole file longer than it is needed, and share texts that repeat. `T_PART=excel` of `tests/speed.sh` runs twice with workbooks and prints the memory and its highest point.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Never give each item a table of its own in a GeoPackage. QGIS looks at every table for every layer it opens, so 160 circles took 9 seconds to open. All circles are rows of one table, and each layer has a filter on `circle_id`.
 - Python runs one thread at a time, and on Windows a click waits up to 15 ms for each row it reads while a background task computes. So put `@goes_first` from `turns.py` on what a click calls, and loop over long lists in the background with `in_turns()`. To see this on Linux, set the time in `heavy_start()` to 0.015.

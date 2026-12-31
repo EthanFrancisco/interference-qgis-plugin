@@ -13,7 +13,7 @@ import re
 import statistics
 from collections import Counter
 
-from ...history import pack
+from ...history import code, pack
 from ...territory import Area, parse, split_place
 from ...turns import empty, in_turns
 from ...workbook import Kept, Workbook, is_workbook
@@ -378,13 +378,25 @@ STEP_DEFS = [
 ]
 
 
+class Remembered(dict):
+    """read(text) for each different text only once: a large file has the same levels hundreds of times."""
+
+    def __init__(self, read):
+        super().__init__()
+        self.read = read
+
+    def __missing__(self, text):
+        value = self[text] = self.read(text)
+        return value
+
+
 def territory_reader(weekly, master, cols):
     """A function that gives (Area, text of the Territory column, TERR.PROV.TOWN) for a weekly row and its masterlist row."""
     columns = [(weekly.col(cols[k]), master.col(cols[k])) for k in ("w_area", "w_territory", "w_town")]
+    known = Remembered(lambda texts: (Area(parse(texts[0], texts[1]), *split_place(texts[1], texts[2])), texts[0], texts[1]))
 
     def read(w, m):
-        area, place, town = ((w.get(wh, "") if wh else "") or (m.get(mh, "") if mh else "") for wh, mh in columns)
-        return Area(parse(area, place), *split_place(place, town)), area, place
+        return known[tuple([(w.get(wh, "") if wh else "") or (m.get(mh, "") if mh else "") for wh, mh in columns])]
     return read
 
 
@@ -759,6 +771,12 @@ def coverage_of(found, header):
     return next((t for t in texts if t), "")
 
 
+def dbm(v):
+    """A level, or None when it can't be one."""
+    v = to_float(v)
+    return v if v is not None and -140 <= v <= -40 else None
+
+
 def cell_levels(weekly, master, cols=None):
     """Every cell of the weekly file, clean ones too, with its level and place.
 
@@ -782,6 +800,8 @@ def cell_levels(weekly, master, cols=None):
     health, values = health_columns(weekly, levels), {}
     cells, unknown, example = [], 0, ""       # cells that don't say T1 to T5, and one of their texts
     no_province, sample = 0, ""               # the same for the province
+    level_of, index_of, number_of = Remembered(dbm), Remembered(to_index), Remembered(to_float)
+    codes = Remembered(code)
     for r in in_turns(weekly.rows):
         k = make_key(r.get(w_cell))
         days = to_int(r.get(w_days))
@@ -790,15 +810,15 @@ def cell_levels(weekly, master, cols=None):
         found = next((ix[k] for ix in index if k in ix), [])
         beams = []
         for m in found:
-            az, lat, lon = to_float(m.get(m_az)), to_float(m.get(m_lat)), to_float(m.get(m_lon))
+            az, lat, lon = number_of[m.get(m_az)], number_of[m.get(m_lat)], number_of[m.get(m_lon)]
             if az is not None and on_earth(lat, lon):
                 beams.append((az, lat, lon, (m.get(m_cov) or "").strip().lower() == OUTDOOR, m))
-        each = [v if v is not None and -140 <= v <= -40 else None for v in (to_float(r.get(h)) for h in levels)]
-        day = sorted(v for v in each if v is not None)
+        each = [level_of[r.get(h)] for h in levels]
+        day = sorted([v for v in each if v is not None])
         if health:
             bad, good = [], []
             for v, h in zip(each, health):
-                score = to_index(r.get(h)) if v is not None and h else None
+                score = index_of[r.get(h)] if v is not None and h else None
                 if score is not None:
                     (bad if v > -105 else good).append(score)
             if bad or good:
@@ -815,7 +835,7 @@ def cell_levels(weekly, master, cols=None):
             "cell": r.get(w_cell, ""), "bcf": (r.get(w_bcf, "") if w_bcf else "") or (first[4].get(m_bcf, "") if m_bcf else ""),
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
-            "daily": pack(each), "territory": area.code, "area": area, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
+            "daily": pack(each, codes), "territory": area.code, "area": area, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
         })
     if values:
         add_drops(cells, values)

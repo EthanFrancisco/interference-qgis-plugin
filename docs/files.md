@@ -1,10 +1,10 @@
 # Files and data
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/files-dark.gif"><img alt="What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer" src="images/files.gif"></picture>
+<img alt="What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer" src="images/files.gif#gh-light-mode-only"><img alt="What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer" src="images/files-dark.gif#gh-dark-mode-only">
 
 ### Files you need
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/columns-dark.png"><img alt="The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow" src="images/columns.png"></picture>
+<img alt="The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow" src="images/columns.png#gh-light-mode-only"><img alt="The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow" src="images/columns-dark.png#gh-dark-mode-only">
 
 Both files can be Excel workbooks (`.xlsx`, `.xlsm`), CSV or TXT. You can mix them. In a workbook, the sheet is found by its columns, whatever its name. If more than one sheet fits, you are asked which one.
 

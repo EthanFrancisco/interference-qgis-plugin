@@ -1,6 +1,6 @@
 # Problems and fixes
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/problems-dark.png"><img alt="The four most common problems. A site is missing: press All. The wedges are not on the screen: More, Zoom to wedges. A circle is gone: Edit, Bring back circles. The wrong file was run: go to that week on Weeks and press Remove" src="images/problems.png"></picture>
+<img alt="The four most common problems. A site is missing: press All. The wedges are not on the screen: More, Zoom to wedges. A circle is gone: Edit, Bring back circles. The wrong file was run: go to that week on Weeks and press Remove" src="images/problems.png#gh-light-mode-only"><img alt="The four most common problems. A site is missing: press All. The wedges are not on the screen: More, Zoom to wedges. A circle is gone: Edit, Bring back circles. The wrong file was run: go to that week on Weeks and press Remove" src="images/problems-dark.png#gh-dark-mode-only">
 
 ### Something else?
 

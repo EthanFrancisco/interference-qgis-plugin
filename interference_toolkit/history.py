@@ -36,9 +36,13 @@ def state_text(state, week):
     return week if state == FIRST else state
 
 
-def pack(levels):
-    """Daily levels as bytes, half a dB each. None = no level that day."""
-    return bytes([MISSING if v is None else max(0, min(200, int(round((v + 140) * 2)))) for v in levels])
+def code(level):
+    return MISSING if level is None else max(0, min(200, int(round((level + 140) * 2))))
+
+
+def pack(levels, codes=None):
+    """Daily levels as bytes, half a dB each. None = no level that day. codes = levels that are worked out already."""
+    return bytes([code(v) for v in levels] if codes is None else [codes[v] for v in levels])
 
 
 def weekday_text(shares, weeks):

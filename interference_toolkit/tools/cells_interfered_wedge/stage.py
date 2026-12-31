@@ -157,6 +157,11 @@ class SegAnim:
             self.shown[i] += (v / tot - self.shown[i]) * min(1.0, dt * 5)
 
 
+RESTING = 400                # milliseconds between two looks at whether something has to be drawn
+REST_AFTER = 20.0            # seconds without the mouse after which the diagram holds still, to spare the battery
+USED = {QEvent.Type.MouseMove, QEvent.Type.Enter, QEvent.Type.Leave, QEvent.Type.Wheel, QEvent.Type.MouseButtonPress, QEvent.Type.WindowActivate}
+
+
 class Stage(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -183,6 +188,7 @@ class Stage(QWidget):
         self._still, self._stillkey, self._quiet = None, None, 0.0
         self._fonts, self._fms, self._elide = {}, {}, {}
         self.lowq, self.paint_ema, self._interval = False, 0.012, 33
+        self.used = time.monotonic()
         self.twinkle = [(self.rand.random() * LW, self.rand.random() * LH, self.rand.random() * 6.28)
                         for _ in range(36)]
         self._build_geometry()
@@ -492,7 +498,15 @@ class Stage(QWidget):
                 vy=90 + self.rand.random() * 140, life=6.0, rot=self.rand.random() * 6, vrot=(self.rand.random() - 0.5) * 9))
 
     # ------------------------------------------------------------ simulation
+    def wake(self):
+        """Someone uses the diagram, so its small movements go on."""
+        self.used = time.monotonic()
+        if self._interval == RESTING:
+            self._interval = 50
+            self.timer.setInterval(50)
+
     def showEvent(self, e):
+        self.wake()
         self.t_last = time.monotonic()
         self.timer.start()
         super().showEvent(e)
@@ -515,11 +529,11 @@ class Stage(QWidget):
             if states.get(b, states["wedgeout"]) == ACTIVE and self.rand.random() < dt * 7:
                 self.particles.append(Particle("flow", GREEN_HI, 3.0, path=self.samples[i], dur=0.8))
         # someone is working in another window: draw nothing there, so QGIS stays quick
-        away = not self.isActiveWindow()
+        away = not self.isActiveWindow() or now - self.used > REST_AFTER
         if not away and not any(r.state == ACTIVE for r in self.rows) and self.rand.random() < dt * 1.6:    # ambient life
             i = self.rand.randrange(len(self.paths))
             self.particles.append(Particle("flow", _ne(110), 2.2, path=self.samples[i], dur=1.6, calm=True))
-        keep = []
+        keep, drawn = [], bool(self.particles)
         for p in self.particles:
             if p.delay > 0:
                 p.delay -= dt
@@ -558,11 +572,11 @@ class Stage(QWidget):
             self._quiet = 0.0
         elif not self._quiet:
             self._quiet = now
-        want = (50 if self.lowq else 33) if busy else 400 if away else 50 if self.particles else 160
+        want = (50 if self.lowq else 33) if busy else RESTING if away else 50 if self.particles else 160
         if want != self._interval:
             self._interval = want
             self.timer.setInterval(want)
-        if want < 400:
+        if want < RESTING or drawn:           # the last dots leave the picture before it holds still
             self.update()
 
     # ------------------------------------------------------------ state helpers
@@ -1305,6 +1319,7 @@ class Stage(QWidget):
     def select_wedge(self, orig):
         k = self.map_by_orig.get(orig)
         self.map_sel = k
+        self.wake()
         self.update()
 
     def wheelEvent(self, e):
@@ -1390,6 +1405,8 @@ class Stage(QWidget):
         super().leaveEvent(e)
 
     def event(self, e):
+        if e.type() in USED:
+            self.wake()
         if e.type() == QEvent.Type.ToolTip:
             if self.hover:
                 b = BLOCK[self.hover]

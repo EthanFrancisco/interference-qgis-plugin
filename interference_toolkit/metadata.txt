@@ -19,6 +19,7 @@ hasProcessingProvider=no
 changelog=1.14.0
     - Wedges reads Excel workbooks (.xlsx) as they are: no more saving as CSV first. It finds the right sheet by its columns and asks only when more than one fits
     - Add older weeks reads workbooks too, also one with a week on each sheet
+    - A masterlist that did not change opens in about a second, and runs with CSV files are quicker too
  1.13.1
     - QGIS no longer crashes when it is closed with the Weeks page open, and no longer asks to save an empty project when it starts
     - A click on a column header in the block diagram's results no longer closes QGIS

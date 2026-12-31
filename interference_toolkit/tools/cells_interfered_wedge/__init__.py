@@ -1,5 +1,6 @@
 """Cells Interfered Wedge: the animated window (Ctrl+Alt+W) and the Wedges page of the side panel."""
 import datetime
+import os
 
 from qgis.core import QgsProject
 from qgis.PyQt.QtCore import QEventLoop, QTimer
@@ -35,6 +36,7 @@ class CellsInterferedWedgeTool:
         if self.window is None:
             self.window = WedgeWindow()
             self.window.territory = self.host.territory
+            self.window.keep_in = os.path.dirname(self.host.history.path)
             self.window.on_done = self.run_done
             self.window.on_panel = self.open_page
         self.window.show()

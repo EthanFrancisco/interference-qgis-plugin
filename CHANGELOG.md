@@ -9,7 +9,11 @@
 - Clear messages for a workbook that is damaged, protected with a password, saved as `.xls` or `.xlsb`, without a fitting sheet, or with formulas that were never calculated.
 
 ### Notes
-- Reading a workbook takes longer than a CSV, because it has to be unpacked. At about 225,000 weekly rows and 390,000 masterlist rows it took 11 and 8 seconds on the test computer, and the window kept moving. A CSV of the same weekly file took 3.5 seconds. A whole run in QGIS took 39 seconds.
+- Reading a workbook takes longer than a CSV, because it has to be unpacked, so the rows of the last weekly file and the last masterlist are kept in the QGIS profile. A masterlist that did not change opens in under a second. One that did change is always read again, also when its name and date are the same.
+- A run with about 225,000 weekly rows and 390,000 masterlist rows, on one test computer: 26 seconds the first time with workbooks, 11 seconds again with the same workbooks, 15 seconds with CSV files.
+
+### Changed
+- A run is quicker with CSV files too (19 seconds before, 15 now in the same test), because the diagram draws less often while files are read.
 
 ## 1.13.1 (2026-12-31)
 

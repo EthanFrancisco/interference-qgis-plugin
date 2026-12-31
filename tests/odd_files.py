@@ -99,6 +99,29 @@ def excel(T, s, r):
         ok("Excel: same week as the CSV", {x["week"]: x["sites"] for x in T.history.timeline()} == old, old)
         ok("Excel: the sheet is named in the step", any("sheet Weekly" in str(x[2]) for x in w.step_log), w.step_log[:1])
 
+        # the rows of the last workbooks are kept, and never used for a workbook that was changed
+        from interference_toolkit.workbook import Workbook
+        rows, unpacked = Workbook.rows, []
+        Workbook.rows = lambda self, sheet, *x, **y: (unpacked.append(sheet), rows(self, sheet, *x, **y))[1]
+        run(a, b)
+        del unpacked[:]
+        said = run(a, b)
+        ok("Excel: the same workbooks again are not unpacked again", not unpacked and result() == good, (unpacked, said))
+        was = os.stat(b)
+        workbook("m.xlsx", ("Changes & notes", text(3)), ("LTE", master.replace("L1800", "L2100")))
+        os.utime(b, ns=(was.st_atime_ns, was.st_mtime_ns))
+        run(a, b)
+        ok("Excel: a changed masterlist is read again, also with the same name and date", unpacked == ["LTE"] and os.stat(b).st_mtime_ns == was.st_mtime_ns
+           and result() != good and {x["band"] for x in w.res["wedges"]} >= {"L2100"}, unpacked)
+        with open(w.kept_file("master"), "r+b") as f:      # damaged
+            f.truncate(200)
+        b = workbook("m.xlsx", ("Changes & notes", text(3)), ("LTE", master))
+        ok("Excel: damaged kept rows do no harm", run(a, b).startswith("Done") and result() == good, w.status.text())
+        with open(w.kept_file("master"), "r+b") as f:
+            f.truncate(max(300, os.path.getsize(w.kept_file("master")) - 40))
+        ok("Excel: kept rows that are cut off are not used", run(a, b).startswith("Done") and result() == good, w.status.text())
+        Workbook.rows = rows
+
         # two sheets that fit
         move = lambda text, days: re.sub(r"20\d\d-\d\d-\d\d", lambda m: str(datetime.date(*map(int, m.group(0).split("-"))) - datetime.timedelta(days)), text)
         import datetime

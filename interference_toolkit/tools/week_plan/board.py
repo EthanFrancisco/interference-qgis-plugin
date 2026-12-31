@@ -204,6 +204,7 @@ class Board(QDockWidget):
         self.off_button = QPushButton("Days off")
         self.off_button.setToolTip("Holidays and leave: nothing is planned on those days")
         self.off_menu = QMenu(self.off_button)
+        self.off_menu.setObjectName("ticks")      # the dark theme of QGIS shows no boxes in menus
         self.off_menu.aboutToShow.connect(self.list_days_off)
         self.off_button.setMenu(self.off_menu)
         for b in (self.fill_button, self.save_button, self.clear_button, self.off_button):

@@ -136,7 +136,8 @@ def main():
         b = visible(QAbstractButton)
         if b is not None and (b.text() != "Replay" or R.random() < .1):
             note("click", type(b).__name__, b.text() or b.objectName() or b.toolTip())
-            if isinstance(b, QToolButton) and b.menu() is not None:
+            if isinstance(b, (QToolButton, QPushButton)) and b.menu() is not None:
+                b.menu().aboutToShow.emit()       # a real menu would wait for a real mouse
                 Someone.menu(b.menu())
             else:
                 b.click()

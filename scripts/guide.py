@@ -115,19 +115,20 @@ def parse(lines, page):
         elif line.startswith("#"):
             marks, title = line.split(" ", 1)
             out.append(["h", len(marks), inline(title, page), slug(title)])
-        elif line.startswith("<img"):
-            both = re.findall(r'<img alt="([^"]*)" src="images/([\w-]+)\.(\w+)#gh-(light|dark)-mode-only"[^>]*>', line)
-            if [b[3] for b in both] != ["light", "dark"] or re.sub(r"<img[^>]*>", "", line).strip():
+        elif line.startswith("<a href=\"images/"):
+            picture = r'<a href="images/([\w-]+)\.(\w+)#gh-(light|dark)-mode-only"><img alt="([^"]*)" src="images/\1\.\2"[^>]*></a>'
+            both = re.findall(picture, line)
+            if [b[2] for b in both] != ["light", "dark"] or re.sub(picture, "", line).strip():
                 raise SystemExit("%s.md: a picture is one light and one dark version on a line: %s" % (page, line[:90]))
-            for _, name, end, _ in both:
+            for name, end, _, _ in both:
                 pictures[name] = "%s.%s" % (name, end)
-            out.append(["img", both[0][1], html.unescape(both[0][0])])
+            out.append(["img", both[0][0], html.unescape(both[0][3])])
         else:
             kind = ITEM.match(line) and "list" or line[0] == "|" and "table" or "p"
             block = [line]
             while i < len(lines) and (lines[i].strip() or kind == "list" and i + 1 < len(lines) and (
                     ITEM.match(lines[i + 1]) or lines[i + 1].startswith("  "))):
-                if re.match(r"<(details|img)|#", lines[i].strip()):
+                if re.match(r"<(details|img|a href=\"images/)|#", lines[i].strip()):
                     break
                 block.append(lines[i])
                 i += 1

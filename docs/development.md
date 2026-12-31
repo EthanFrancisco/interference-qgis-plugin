@@ -153,13 +153,15 @@ ONLY=draw scripts/pictures/make.sh                   # only the numbers and text
 Every picture has a light and a dark version, taken in the light and the dark theme of QGIS. Write both on a page, one after the other, and GitHub hides the one that does not fit:
 
 ```html
-<img alt="What it shows" src="images/run.gif#gh-light-mode-only"><img alt="What it shows" src="images/run-dark.gif#gh-dark-mode-only">
+<a href="images/run.gif#gh-light-mode-only"><img alt="What it shows" src="images/run.gif"></a><a href="images/run-dark.gif#gh-dark-mode-only"><img alt="What it shows" src="images/run-dark.gif"></a>
 ```
 
-The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance that is set in GitHub. The `<picture>` element of GitHub's documentation follows the computer instead, so on a dark computer it stayed dark when GitHub was set to light. GitHub looks for the ending in the link around a picture. It makes that link itself, but not when the picture leads to a page. Then write two links, and put the ending on both:
+The ends `#gh-light-mode-only` and `#gh-dark-mode-only` follow the appearance that is set in GitHub. They belong in the link around the picture, never in `src`: the GitHub app on a phone can't load a picture with an end in `src` and shows only its description. The app doesn't load the `<picture>` element either, and on a computer that follows the computer instead of GitHub.
+
+A picture that leads to a page has that page in both links:
 
 ```html
-<a href="tools.md#gh-light-mode-only"><img alt="Tools" src="images/go-tools.png#gh-light-mode-only"></a><a href="tools.md#gh-dark-mode-only"><img alt="Tools" src="images/go-tools-dark.png#gh-dark-mode-only"></a>
+<a href="tools.md#gh-light-mode-only"><img alt="Tools" src="images/go-tools.png"></a><a href="tools.md#gh-dark-mode-only"><img alt="Tools" src="images/go-tools-dark.png"></a>
 ```
 
 A picture that jumps to a heading of the same page can't have an ending too. Such a picture has one version that fits both, like the coloured buttons in `troubleshooting.md` (`fix-...` in `pictures.html`). That page has a heading for each group and a fold for each problem, and the answer begins with **Fix:** and what to do. The cards in `words.md` say the same as the text below them, so change both.

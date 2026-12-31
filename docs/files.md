@@ -1,0 +1,60 @@
+# Files and data
+
+## Files you need
+
+Columns are found by name, whatever their order. Capitals, spaces and signs do not matter, and extra columns are no problem.
+
+### Weekly assessment
+
+A CSV or TXT file. Lines above the column names are skipped.
+
+| Column | Needed | For |
+|---|---|---|
+| `CellName_NORFS` | Yes | Matching with the masterlist |
+| `Days >-105` | Yes | How many days a cell was interfered |
+| `BCF Name` | For most lists | Putting cells together as a site |
+| Uplink interference in dBm, one column for each day with the date in its name | For Locate and Weeks | Levels day by day, and which week the file is from |
+| Health Index, one column for each of the same days | No | The *Impact* column |
+| `Territory` | For T1 to T5 | The territory choice |
+| `TERR.PROV.TOWN`, `Town` | No | The province and town choice |
+| `Remarks` | No | Copied to the results |
+
+### Masterlist
+
+A CSV or TXT file.
+
+| Column | Needed | For |
+|---|---|---|
+| `Transceiver Name`, `Cell Name`, `Valid Cell Name`, `U2000 Cell Name w/o 4RFS` | At least one | Matching with the weekly file, in this order |
+| `Azimuth`, `Latitude`, `Longitude` | Yes | Drawing the wedge. Latitude and longitude in degrees |
+| `Coverage Type` | Yes | Only outdoor cells get a wedge |
+| `LTE Band` | For Locate | The search looks at each band by itself |
+
+### Layers in the project
+
+| Layer | Needed | Columns |
+|---|---|---|
+| Sites, points | For circles | `SITE NAME` and `BCF Name` |
+| Sources, points | No | Such as `Source Number`, `Source Name`, `Activity`, `Status`. Found by itself when it is named `Appsheet` |
+
+## What the plugin saves
+
+| What | Where |
+|---|---|
+| Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv`, `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
+| Circles, with their dates, visits and notes | `circles.gpkg` beside the project, and the project file. Circles from before 1.9.1 are in `site_circles.gpkg` |
+| Safety copy of the schedule | `<project>_schedule_copy.json` beside the project |
+| Saved weeks | `interference_toolkit/history.sqlite` in the QGIS profile folder |
+| Roads | `interference_toolkit/philippines.roads` in the QGIS profile folder |
+| Territory, file names and other choices | The QGIS settings of this computer |
+
+To find the profile folder, choose **Settings > User Profiles > Open Active Profile Folder** in QGIS.
+
+**Moving to another computer.** Copy the folder of the project with everything in it. The saved weeks do not go along: copy `history.sqlite` while QGIS is closed on both computers, or read the weekly files again with **Weeks > Add older weeks...**.
+
+**A second project in the same folder.** After *Save as* in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Use another folder for a copy.
+
+## Keep it private
+
+- All of these files hold real site data. Keep them out of this repository, its issues and its screenshots.
+- The plugin works offline. Only **Open route in Google Maps** sends something: the coordinates of the circles, without names, and only when you click it. **Copy the Google Maps link** puts the same coordinates in a link, so think about who you send it to.

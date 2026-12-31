@@ -44,9 +44,37 @@ Press **Ctrl+Alt+D**
 <summary><b>Running the wedges</b></summary>
 
 <details>
-<summary><i>... is an Excel workbook</i></summary>
+<summary><i>... is damaged or was not copied completely</i></summary>
 
-Open it in Excel and save it as CSV
+Copy or download the file again. Or open it in Excel and save it again
+
+</details>
+
+<details>
+<summary><i>... is in the old Excel format (.xls)</i>, or <i>... is an Excel Binary Workbook (.xlsb)</i></summary>
+
+Open it in Excel and use **Save As** with the type Excel Workbook (`.xlsx`)
+
+</details>
+
+<details>
+<summary><i>... is protected with a password or a label</i></summary>
+
+Open it in Excel and save a copy without the protection. If your company does not allow that, ask who made the file
+
+</details>
+
+<details>
+<summary><i>No sheet of ... has the columns ...</i></summary>
+
+It is the wrong file, or a column was renamed. The message lists the sheets it found. Compare the columns with [Files and data](files.md#files-you-need)
+
+</details>
+
+<details>
+<summary><i>... has formulas without results</i></summary>
+
+Open the file in Excel, save it and try again
 
 </details>
 
@@ -151,6 +179,13 @@ Only one week is saved. Use **Add older weeks...**
 <summary>An older week is left out</summary>
 
 Its headers have no dates, so its week is not known
+
+</details>
+
+<details>
+<summary><i>another sheet has more cells of ...</i></summary>
+
+The workbook has the same week on two sheets. The fuller one was read, so there is nothing to do
 
 </details>
 

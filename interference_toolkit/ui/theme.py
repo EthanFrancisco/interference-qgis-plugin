@@ -127,6 +127,7 @@ QPushButton#primary:checked { background: #33691e; border-color: #7cb342; color:
 QPushButton#nav { padding: 6px 4px; background: #0e1930; color: #8da2c0; }
 QPushButton#nav:hover { border-color: #7cb342; }
 QPushButton#next { padding: 3px 4px; border: none; background: transparent; color: #aed581; text-align: left; }
+QPushButton#help { padding: 2px 10px; }
 QPushButton#next:hover { background: transparent; text-decoration: underline; }
 QPushButton#nav:checked { background: #1b3a12; color: #d7f5b0; border-color: #558b2f; }
 QToolBar { border: none; spacing: 4px; background: transparent; }
@@ -170,6 +171,8 @@ QCalendarWidget QAbstractItemView:enabled { border: none; color: #e8eef9; select
 QCalendarWidget QAbstractItemView:disabled { color: #5a6d8c; }
 QProgressBar { border: 1px solid #2c3f63; border-radius: 6px; background: #0e1930; color: #e8eef9; text-align: center; }
 QProgressBar::chunk { background: #2196f3; border-radius: 5px; }
+QTextBrowser { background: #0a1426; color: #e8eef9; border: 1px solid #2c3f63; border-radius: 8px; padding: 2px 6px;
+    selection-background-color: #4b7d29; selection-color: white; }
 QScrollBar:vertical { background: #0a1426; width: 10px; }
 QScrollBar::handle:vertical { background: #2c3f63; border-radius: 5px; min-height: 24px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }

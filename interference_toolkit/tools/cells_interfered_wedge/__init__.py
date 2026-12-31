@@ -37,6 +37,7 @@ class CellsInterferedWedgeTool:
             self.window.territory = self.host.territory
             self.window.on_done = self.run_done
             self.window.on_panel = self.open_page
+            self.window.on_help = self.open_help
         self.window.show()
         self.window.raise_()
         self.window.activateWindow()
@@ -44,6 +45,10 @@ class CellsInterferedWedgeTool:
 
     def open_page(self, *args):
         self.host.panel.open("cells_interfered_wedge")
+        self.host.iface.mainWindow().activateWindow()
+
+    def open_help(self):
+        self.host.help.open("cells_interfered_wedge")
         self.host.iface.mainWindow().activateWindow()
 
     def run_done(self, layer, weekly, master, out_dir, stamp):

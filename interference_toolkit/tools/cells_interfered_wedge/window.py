@@ -286,7 +286,7 @@ class WedgeWindow(QWidget):
         self.step_log, self._cur, self._t_step, self._last_pump = [], None, 0.0, 0.0
         self.busy, self.cancel_flag = False, False
         self.territory, self.fits, self.filled = None, lambda area: True, ()   # the choice above the pages, set by the toolkit
-        self.on_done = self.on_panel = lambda *args: None      # set by the toolkit
+        self.on_done = self.on_panel = self.on_help = lambda *args: None      # set by the toolkit
 
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 10, 14, 12)
@@ -355,6 +355,12 @@ class WedgeWindow(QWidget):
         menu.addAction("Remove wedge layers from project", self.remove_layers)
         more.setMenu(menu)
         ctl.addWidget(more)
+        self.btn_more = more
+        self.btn_help = QPushButton("?")
+        self.btn_help.setToolTip("Help for the wedges, in the side panel")
+        self.btn_help.setAccessibleName("Help")
+        self.btn_help.clicked.connect(lambda checked=False: self.on_help())
+        ctl.addWidget(self.btn_help)
         root.addLayout(ctl)
 
         # stage + results

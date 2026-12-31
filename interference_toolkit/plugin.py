@@ -17,6 +17,7 @@ from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
 from .turns import goes_first
 from .ui import motion
+from .ui.help import PAGE, HelpPage
 from .ui.next_step import NextStep
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
@@ -59,7 +60,7 @@ class InterferenceToolkit:
         self.message = None
         self.used_before = False
         self.plan_buttons = []   # they say the date of the Sites page, on which they plan
-        self.next_step = None
+        self.next_step = self.help = None
 
     # ---------- used by the tools ----------
     def add_action(self, action, shortcut="", toolbar=True):
@@ -206,7 +207,7 @@ class InterferenceToolkit:
         self.card = SiteCard(self)
         self.panel.top.insertLayout(0, self.card.framed())
         self.next_step = NextStep(self)
-        self.panel.hints.addWidget(self.next_step)
+        self.panel.hints.addWidget(self.next_step, 1)
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
 
         failed = []
@@ -220,6 +221,8 @@ class InterferenceToolkit:
             except Exception:                 # one broken tool must not stop the others
                 failed.append(folder)
                 log("%s could not start:\n%s" % (folder, traceback.format_exc()), Qgis.Critical)
+        self.help = HelpPage(self)
+        self.panel.add_help(PAGE, self.help, self.help.toggle)
         self.panel.ready()
         if failed:
             self.iface.messageBar().pushMessage(
@@ -240,6 +243,10 @@ class InterferenceToolkit:
         hint.toggled.connect(self.next_step.set_wanted)
         self.menu.addAction(hint)
         self.plan_date_changed()
+        guide = QAction(QgsApplication.getThemeIcon("/mActionHelpContents.svg"), "Help and guide", self.menu)
+        guide.setToolTip("Short steps for each page, in the side panel")
+        guide.triggered.connect(lambda checked=False: self.help.open("start"))
+        self.menu.addAction(guide)
         about = QAction(self.icon, "About %s" % NAME, self.menu)
         about.triggered.connect(self.about)
         self.menu.addAction(about)
@@ -285,7 +292,7 @@ class InterferenceToolkit:
         if self.toolbar is not None:
             self.iface.mainWindow().removeToolBar(self.toolbar)
             self.toolbar.deleteLater()
-        self.toolbar = self.menu = self.docks = self.panel = self.card = None
+        self.toolbar = self.menu = self.docks = self.panel = self.card = self.help = None
 
     # ---------- the date to plan on ----------
     def plan_date_changed(self, *args):
@@ -305,19 +312,20 @@ class InterferenceToolkit:
 
     # ---------- after an update ----------
     def tell_news(self):
-        """Once after an update: say so, with a button for the list. Not after a first install."""
+        """Once after an update: say so, with a button for the list. After a first install the button opens the guide."""
         if self.toolbar is None:
             return
         now, before = version(), QgsSettings().value(VERSION, "")
         if now == before:
             return
         QgsSettings().setValue(VERSION, now)
-        if not before and not self.used_before or not news():
+        first = not before and not self.used_before
+        if not first and not news():
             return
         bar = self.iface.messageBar()
-        message = bar.createMessage(NAME, "Updated to %s" % now)
-        button = QPushButton("What is new")
-        button.clicked.connect(self.show_news)
+        message = bar.createMessage(NAME, "New here? The guide shows the first steps" if first else "Updated to %s" % now)
+        button = QPushButton("Open the guide" if first else "What is new")
+        button.clicked.connect((lambda checked=False: self.help.open("start")) if first else self.show_news)
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 30)
 

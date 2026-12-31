@@ -7,6 +7,7 @@ source = open(os.path.join(HERE, "qgis_smoke_test.py"), encoding="utf-8").read()
 exec(compile(source[:source.index("def weeks_test(")], "helpers", "exec"))      # data(), csvs(), ok(), pump() and the like
 
 import gc
+import re
 
 from qgis.PyQt.QtCore import QPoint, QUrl
 from qgis.PyQt.QtGui import QDesktopServices
@@ -633,6 +634,94 @@ def locate_page(T):
     w.close()
 
 
+def help_page(T):
+    """Every topic, and every link in it: it must lead to a button that can be seen."""
+    from qgis.PyQt.QtWidgets import QTextBrowser
+    from interference_toolkit.ui import help as H
+    h, panel = T.help, T.panel
+    links = {x for topic in H.TOPICS for q in topic[2] for line in q[2] for x in re.findall(r"\]\((\w+:\w+)\)", line)}
+    shows = {x[5:] for x in links if x.startswith("show:")}
+    ok("each link has a place, each place a link", shows == set(H.TARGETS) and links - {"show:" + x for x in shows} == {"copy:details"},
+       shows ^ set(H.TARGETS))
+    ok("no marks left in the text", not re.search(r"\*\*|\]\(", "".join(H.question_html(q) for topic in H.TOPICS for q in topic[2])))
+    sharp = panel.help[2]
+    for key, (page, button) in panel.pages.items():
+        panel.open(key)
+        pump(.35)
+        sharp.click()
+        pump(.35)
+        ok("help for " + key, panel.current() == "help" and h.topic.currentData() == key and h.back.text() == "Back to " + button.text(),
+           (h.topic.currentData(), h.back.text()))
+        ok("QGIS does not start in the help", __import__("qgis.core").core.QgsSettings().value("InterferenceToolkit/page") == key)
+        (h.back if key == "week_memory" else sharp).click()
+        pump(.35)
+        ok("back to " + key, panel.current() == key)
+    wedges = T.tool("cells_interfered_wedge")
+    for name in sorted(shows):
+        place = H.TARGETS[name][0]
+        panel.open("site_circles")
+        if name == "terms":
+            H.motion.set_enabled(False)       # also without animations
+        h.open("start")
+        h.text.anchorClicked.emit(QUrl("show:" + name))
+        pump(.9)
+        H.motion.set_enabled(True)
+        seen = h.ring is not None and h.ring.isVisible() and h.ring.width() > 12 and h.ring.height() > 12
+        L("ring", name, seen and (h.ring.width(), h.ring.height()))
+        ok("ring around " + name, seen and all(w.isVisible() for w in h.ring.widgets)
+           and not (place in panel.pages and h.ring.widgets == [panel.pages[place][1]]))
+        if name in ("add", "visit"):
+            shot(panel, "help_ring_" + name)
+        if place in ("window", "board"):
+            shot(wedges.window if place == "window" else T.tool("week_plan").board, "help_ring_" + name)
+    panel.go("site_circles")
+    h.open("week_memory")
+    pump(.5)
+    h.text.verticalScrollBar().setValue(60)
+    at = h.text.verticalScrollBar().value()
+    h.text.anchorClicked.emit(QUrl("show:schedule"))
+    pump(.5)
+    sharp.click()
+    pump(.4)
+    ok("the help goes on where it was", h.topic.currentData() == "week_memory" and h.text.verticalScrollBar().value() == at > 0, at)
+    panel.go("site_circles")
+    pump(.3)
+    sharp.click()
+    pump(.4)
+    ok("and only once", h.topic.currentData() == "site_circles", h.topic.currentData())
+    wedges.show()
+    wedges.window.btn_help.click()
+    pump(.4)
+    ok("help from the diagram", panel.current() == "help" and h.topic.currentData() == "cells_interfered_wedge")
+    wedges.window.close()
+    T.tool("week_plan").open()
+    T.tool("week_plan").board.help_button.click()
+    pump(.4)
+    ok("help from the plan board", h.topic.currentData() == "week_plan")
+    T.tool("week_plan").board.hide()
+    for i in range(h.topic.count()):
+        h.topic.setCurrentIndex(i)
+        pump(.1)
+        ok("text of " + h.topic.currentText(), len(h.text.toPlainText()) > 150)
+        shot(panel, "help_" + h.topic.currentData())
+    for words, title in (("radius", "Add a circle"), ("empty list", "My list is empty"), ("EXCEL", "A file can not be saved"), ("pdf", "Prove that")):
+        h.search.setText(words)
+        ok("found: " + words, title in h.text.toPlainText(), h.text.toPlainText()[:200])
+    shot(panel, "help_search")
+    h.search.setText("<b>xyzzy")
+    ok("nothing found says so", "Nothing about <b>xyzzy" in h.text.toPlainText(), h.text.toPlainText())
+    h.topic.setCurrentIndex(1)
+    ok("a topic ends the search", h.search.text() == "")
+    h.text.anchorClicked.emit(QUrl("copy:details"))
+    copied = QApplication.clipboard().text()
+    ok("details without site data", re.match(r"Interference Toolkit [\d.]+\nQGIS \d", copied) and OUT not in copied and len(copied) < 300, copied)
+    next(a for a in T.menu.actions() if a.text().startswith("Help")).trigger()
+    pump(.3)
+    ok("help from the menu", panel.current() == "help" and h.topic.currentData() == "start")
+    ok("the help is not wider than the pages", panel.minimumSizeHint().width() <= 400, panel.minimumSizeHint().width())
+    panel.go("site_circles")
+
+
 def toolkit(T):
     for a in T.menu.actions():
         if a.text().startswith("About"):
@@ -669,7 +758,7 @@ def toolkit(T):
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
-    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, toolkit):
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, toolkit):
         try:
             part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
             t = time.time()

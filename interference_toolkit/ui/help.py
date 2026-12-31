@@ -1,0 +1,311 @@
+"""The Help page of the side panel: short steps for the page someone comes from, a search, and links that show the button."""
+import html
+import platform
+import re
+
+from qgis.core import Qgis
+from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtGui import QColor, QPainter, QPen
+from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget
+
+from . import motion
+from .help_text import TOPICS
+from .theme import is_dark_theme
+from .widgets import compact
+
+PAGE = "help"
+SITES, WEDGES, LOCATE, WEEKS, SEARCH = "site_circles", "cells_interfered_wedge", "source_finder", "week_memory", "search_group"
+
+# name in the text -> (where it is, how to get its widgets from the tool). "panel" is the top of the side panel.
+TARGETS = {
+    "territory": ("panel", lambda p: p.territory_buttons.buttons()),
+    "places": ("panel", lambda p: [p.province, p.town]),
+    "next": ("panel", lambda p: [p.hints.itemAt(0).widget()]),
+    "setup": (SITES, lambda t: open_setup(t.panel)),
+    "date": (SITES, lambda t: [t.panel.date_edit, t.panel.radius]),
+    "add": (SITES, lambda t: [t.panel.btn_add]),
+    "inside": (SITES, lambda t: [t.panel.btn_sel]),
+    "list": (SITES, lambda t: [t.panel.btn_list]),
+    "week": (SITES, lambda t: [t.panel.btn_week]),
+    "tabs": (SITES, lambda t: [t.panel.tabs.tabBar()]),
+    "schedule": (SITES, lambda t: tab(t.panel.tabs, 2, t.panel.tabs.tabBar())),
+    "visit": (SITES, lambda t: tab(t.panel.tabs, 2, t.panel.visit_btn)),
+    "edit": (SITES, lambda t: tab(t.panel.tabs, 2, t.panel.edit_btn)),
+    "route": (SITES, lambda t: tab(t.panel.tabs, 2, t.panel.route_btn)),
+    "wedges": (WEDGES, lambda t: [t.page.open_button]),
+    "wedge_list": (WEDGES, lambda t: [t.page.tree]),
+    "wedge_plan": (WEDGES, lambda t: [t.page.plan_button]),
+    "files": ("window", lambda w: [w.c_weekly, w.c_master, w.c_out]),
+    "run": ("window", lambda w: [w.btn_run]),
+    "more": ("window", lambda w: [w.btn_more]),
+    "locate": (LOCATE, lambda t: [t.page.tree]),
+    "source_plan": (LOCATE, lambda t: [t.page.plan_button]),
+    "slider": (WEEKS, lambda t: tab(t.page.tabs, 0, t.page.slider_box)),
+    "older": (WEEKS, lambda t: tab(t.page.tabs, 0, t.page.add_button)),
+    "remove_week": (WEEKS, lambda t: tab(t.page.tabs, 0, t.page.remove_button)),
+    "proof": (WEEKS, lambda t: tab(t.page.tabs, 1, t.page.tabs.tabBar())),
+    "group": (SEARCH, lambda t: [t.page.group_box]),
+    "terms": (SEARCH, lambda t: [t.page.text_box]),
+    "only": (SEARCH, lambda t: [t.page.only_button]),
+    "fill": ("board", lambda b: [b.fill_button]),
+    "save_plan": ("board", lambda b: [b.save_button]),
+}
+
+
+def tab(tabs, index, widget):
+    tabs.setCurrentIndex(index)
+    return [widget]
+
+
+def open_setup(panel):
+    panel.setup_box.setCollapsed(False)
+    return [panel.setup_box]
+
+
+def find(words, topics=TOPICS):
+    """[(topic, question)] that have all the words, the ones with the words in the question first."""
+    words = [w for w in re.findall(r"\w+", words.lower()) if w]
+    out = []
+    for topic in topics:
+        for question in topic[2]:
+            title, body = question[0].lower(), " ".join((topic[1], question[1]) + tuple(question[2])).lower()
+            if words and all(w in title or w in body for w in words):
+                out.append((-sum(w in title for w in words), len(out), topic, question))
+    return [(topic, question) for _, _, topic, question in sorted(out, key=lambda x: x[:2])]
+
+
+def to_html(text):
+    text = html.escape(text, quote=False)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    return re.sub(r"\[(.+?)\]\((\w+:\w+)\)", r'<a href="\2">\1</a>', text)
+
+
+def question_html(question, above=""):
+    out = ['<p class="top">%s</p>' % html.escape(above)] if above else []
+    out.append("<h3>%s</h3>" % html.escape(question[0]))
+    steps = [line for line in question[2] if not line.startswith("- ")]
+    if len(steps) == 1:
+        out.append("<p>%s</p>" % to_html(steps[0]))
+    elif steps:
+        out.append("<ol>%s</ol>" % "".join("<li>%s</li>" % to_html(s) for s in steps))
+    out += ["<p>%s</p>" % to_html(line[2:]) for line in question[2] if line.startswith("- ")]
+    return "".join(out)
+
+
+class Ring(QWidget):
+    """An orange ring around widgets, for a few seconds. Clicks go through it."""
+
+    def __init__(self, over, widgets):
+        super().__init__(over)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.over, self.widgets, self.t = over, widgets, 0.0
+        self.follow()
+        self.anim = QVariantAnimation(self)
+        self.anim.setDuration(4000)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.valueChanged.connect(self.step)
+        self.anim.finished.connect(self.deleteLater)
+        self.show()
+        self.raise_()
+        self.anim.start()
+
+    def follow(self):
+        """Around the widgets, also when the panel gets another size or scrolls."""
+        area = QRect()
+        for w in self.widgets:
+            if w.isVisible():
+                area = area.united(QRect(w.mapTo(self.over, QPoint(0, 0)), w.size()))
+        area = area.adjusted(-4, -4, 4, 4).intersected(self.over.rect()) if not area.isNull() else area
+        if area != self.geometry():
+            self.setGeometry(area)
+
+    def step(self, t):
+        try:
+            self.follow()
+        except RuntimeError:                  # the widget is gone
+            self.hide()
+            return
+        self.t = t
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        beat = abs((self.t * 8) % 2 - 1) if motion.enabled() else 1.0
+        color = QColor("#fb8c00")
+        color.setAlphaF(min(1.0, (1 - self.t) * 6) * (0.45 + 0.55 * beat))
+        p.setPen(QPen(color, 3))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 9, 9)
+
+
+class HelpPage(QWidget):
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.came_from = ""                   # the page to go back to
+        self.led_to = ""                      # the page that a link has opened
+        self.dark = None
+        self.ring = self.where = None
+        self.later = QTimer(self)             # the ring waits until the page has moved in and has its new size
+        self.later.setSingleShot(True)
+        self.later.timeout.connect(self.put_ring)
+        self.setObjectName("win")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        title = QLabel("Help")
+        title.setObjectName("title")
+        self.back = QPushButton()
+        self.back.clicked.connect(self.go_back)
+        head = QHBoxLayout()
+        head.addWidget(title, 1)
+        head.addWidget(self.back)
+        self.topic = compact(QComboBox())
+        for key, name, _ in TOPICS:
+            self.topic.addItem(name, key)
+        self.topic.setToolTip("Choose what the help is about")
+        self.topic.setAccessibleName("Help topic")
+        self.topic.currentIndexChanged.connect(self.topic_chosen)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search the help, such as: radius")
+        self.search.setAccessibleName("Search the help")
+        self.search.setClearButtonEnabled(True)
+        self.search.textChanged.connect(self.fill)
+        self.text = QTextBrowser()
+        self.text.setOpenLinks(False)
+        self.text.setMinimumHeight(180)
+        self.text.document().setIndentWidth(16)
+        self.text.anchorClicked.connect(self.link)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(9, 9, 9, 9)
+        lay.setSpacing(8)
+        lay.addLayout(head)
+        lay.addWidget(self.topic)
+        lay.addWidget(self.search)
+        lay.addWidget(self.text, 1)
+
+    # ---------- coming and going ----------
+    def open(self, topic=""):
+        """Show the help about a topic. Without one, it is where someone was reading."""
+        panel = self.host.panel
+        if panel.current() not in (PAGE, None):
+            self.came_from = panel.current()
+        name = panel.pages[self.came_from][1].text() if self.came_from in panel.pages else ""
+        self.back.setText("Back to %s" % name)
+        self.back.setVisible(bool(name))
+        self.led_to = ""
+        if topic:
+            self.search.clear()
+            self.topic.setCurrentIndex(max(0, self.topic.findData(topic)))
+            self.fill()
+        panel.open(PAGE)
+        panel.scroll.verticalScrollBar().setValue(0)
+
+    def toggle(self, *args):
+        """The Help button: help for the page that is open, and back again. After a link it goes on with the same text."""
+        page = self.host.panel.current()
+        if page == PAGE and self.isVisible():
+            self.go_back()
+        else:
+            self.open("" if page == self.led_to else page or "start")
+
+    def go_back(self, *args):
+        panel = self.host.panel
+        panel.go(self.came_from if self.came_from in panel.pages else next(iter(panel.pages)))
+
+    # ---------- the text ----------
+    def topic_chosen(self, *args):
+        self.search.clear()
+        self.fill()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange and self.dark is not None and is_dark_theme() != self.dark:
+            self.fill()
+
+    def fill(self, *args):
+        self.dark = is_dark_theme()
+        self.text.document().setDefaultStyleSheet(
+            "h3 { margin-top: 14px; margin-bottom: 3px; } p { margin-top: 3px; margin-bottom: 5px; }"
+            "li { margin-bottom: 5px; } ol { margin-top: 3px; margin-bottom: 5px; }"
+            "a { color: %s; } .top { color: %s; margin-top: 14px; margin-bottom: 0; }"
+            % (("#aed581", "#8da2c0") if self.dark else ("#3f6d1c", "#5d6f86")))
+        words = self.search.text().strip()
+        if words:
+            found = find(words)
+            body = "".join(question_html(q, topic[1]) for topic, q in found) or (
+                "<p>Nothing about <b>%s</b>. Try one word, such as <i>circle</i>, <i>date</i> or <i>empty</i>, "
+                "or choose <b>Something is wrong</b> above.</p>" % html.escape(words))
+        else:
+            body = "".join(question_html(q) for q in TOPICS[max(0, self.topic.currentIndex())][2])
+            if self.topic.currentData() == "start":
+                body = "<p>Click a green word, and the plugin shows you where it is.</p>" + body
+        self.text.setHtml(body)               # this also goes back to the top
+
+    # ---------- links ----------
+    def link(self, url):
+        kind, _, name = url.toString().partition(":")
+        if kind == "show":
+            self.show_target(name)
+        elif kind == "copy":
+            QApplication.clipboard().setText(self.details())
+            self.host.iface.messageBar().pushSuccess("Help", "Copied. Paste it in your message with Ctrl+V.")
+
+    def details(self):
+        from ..plugin import NAME, version
+        names = [t for t in ("site_circles", "search_group", WEDGES, LOCATE, WEEKS, "week_plan") if self.host.tool(t) is None]
+        return "%s %s\nQGIS %s\n%s%s" % (NAME, version(), Qgis.QGIS_VERSION, platform.platform(),
+                                         "\nCould not start: " + ", ".join(names) if names else "")
+
+    def show_target(self, name):
+        """Go to where the button is, and put a ring around it."""
+        place, get = TARGETS[name]
+        panel, over = self.host.panel, self.host.panel.body
+        if place == "panel":
+            tool = panel
+            if name != "territory" and name != "places" and not panel.hints.itemAt(0).widget().isVisible():
+                self.host.iface.messageBar().pushInfo("Help", "The green line is off. Switch it on under Plugins > "
+                                                              "Interference Toolkit > Show what comes next.")
+                return
+        elif place == "window":
+            tool = self.host.tool(WEDGES)
+            if tool is not None:
+                tool.show()
+                tool = over = tool.window
+        elif place == "board":
+            tool = self.host.tool("week_plan")
+            if tool is not None:
+                tool.open()
+                tool = tool.board
+                over = tool.body
+        else:
+            tool = self.host.tool(place)
+            if tool is not None:
+                panel.open(place)
+                self.led_to = place
+        if tool is None:
+            self.host.iface.messageBar().pushWarning("Help", "This part of the plugin could not start.")
+            return
+        self.where = (over, place, get(tool))
+        self.later.start(300 if motion.enabled() else 60)
+
+    def put_ring(self):
+        over, place, widgets = self.where
+        try:
+            seen = [w for w in widgets if w.isVisible()]
+            panel = self.host.panel
+            if panel is None:                 # the plugin was switched off meanwhile
+                return
+            if not seen and place in panel.pages:     # such as a button that comes only after a run
+                seen = [panel.pages[place][1]]
+            if not seen:
+                return
+            if panel.scroll.widget().isAncestorOf(seen[0]):
+                panel.scroll.ensureWidgetVisible(seen[0], 10, 30)
+        except RuntimeError:                  # a widget is gone
+            return
+        try:
+            self.ring.hide()                  # one ring at a time
+            self.ring.deleteLater()
+        except (AttributeError, RuntimeError):
+            pass                              # none yet, or its time was over
+        self.ring = Ring(over, seen)

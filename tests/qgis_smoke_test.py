@@ -651,7 +651,7 @@ def next_test(T,sc,cw,wm,P):
     bar=T.iface.messageBar(); S=QgsSettings(); shown=[]; keep=QMessageBox.information; QMessageBox.information=staticmethod(lambda *x,**k:shown.append(x[2]))
     try:
         bar.clearWidgets(); S.setValue(PG.VERSION,PG.version()); T.tell_news(); ok('no news twice',bar.currentItem() is None)
-        S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); ok('no news after a first install',bar.currentItem() is None and S.value(PG.VERSION)==PG.version())
+        S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); w=bar.currentItem(); ok('the guide after a first install',w is not None and S.value(PG.VERSION)==PG.version() and not shown); [x for x in w.findChildren(QPushButton) if x.text()=='Open the guide'][0].click(); pump(.4); ok('the guide opens',T.panel.current()=='help' and T.help.topic.currentData()=='start'); T.panel.go('site_circles'); bar.clearWidgets()
         S.setValue(PG.VERSION,'1.0.0'); T.tell_news(); w=bar.currentItem(); ok('news after an update',w is not None and w.findChildren(QPushButton)!=[]); [x for x in w.findChildren(QPushButton) if x.text()=='What is new'][0].click(); ok('with the list',len(shown)==1 and PG.news()[0] in shown[0] and len(PG.news())<12,shown); bar.clearWidgets()
     finally: QMessageBox.information=keep
 def main():

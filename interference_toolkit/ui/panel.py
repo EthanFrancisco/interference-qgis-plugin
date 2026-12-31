@@ -89,6 +89,7 @@ class ToolkitPanel(QDockWidget):
         self.setObjectName("InterferenceToolkitPanel")
         self.docks = docks
         self.pages = {}                       # key -> (page, button)
+        self.help = ()                        # (key, page, button)
         self.dark = None
         self.loading = True                   # until ready(): the colours are set once, when all pages are there
         self.body = QWidget()
@@ -186,6 +187,21 @@ class ToolkitPanel(QDockWidget):
         self.dark = None                      # the new page needs the colours too
         self.apply_theme()
 
+    def add_help(self, key, page, clicked):
+        """The Help button, beside the line that says what comes next: there it makes the panel no wider. The help is not
+        in pages, so QGIS does not start with it."""
+        button = QPushButton("Help")
+        button.setObjectName("help")
+        button.setCheckable(True)
+        button.setToolTip("Help for the page that is open")
+        button.clicked.connect(lambda checked=False: clicked())
+        self.buttons.addButton(button)
+        self.hints.addWidget(button, 0, Qt.AlignmentFlag.AlignRight)
+        self.stack.addWidget(page)
+        self.help = (key, page, button)
+        self.dark = None
+        self.apply_theme()
+
     def ready(self):
         """All pages are there."""
         self.loading = False
@@ -195,14 +211,15 @@ class ToolkitPanel(QDockWidget):
         for key, (page, _) in self.pages.items():
             if page is self.stack.currentWidget():
                 return key
-        return None
+        return self.help[0] if self.help and self.help[1] is self.stack.currentWidget() else None
 
     def in_front(self):
         return self.isVisible() and not self.visibleRegion().isEmpty()   # no region = behind another tab
 
     @goes_first
     def go(self, key):
-        page, button = self.pages[key]
+        is_help = bool(self.help) and key == self.help[0]
+        page, button = self.help[1:] if is_help else self.pages[key]
         button.setChecked(True)
         if self.stack.currentWidget() is page:
             return
@@ -210,7 +227,8 @@ class ToolkitPanel(QDockWidget):
         before = self.stack.currentIndex()
         old = self.stack.grab() if moving else None
         self.stack.setCurrentWidget(page)
-        QgsSettings().setValue(LAST_PAGE, key)
+        if not is_help:
+            QgsSettings().setValue(LAST_PAGE, key)
         if moving:
             Slide(self.stack, old, self.stack.grab(), self.stack.currentIndex() > before)
 

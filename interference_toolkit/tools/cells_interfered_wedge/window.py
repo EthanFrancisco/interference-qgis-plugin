@@ -1,5 +1,6 @@
 """Cells Interfered Wedge: a separate window with the animated block diagram of the model."""
 import datetime
+import json
 import os
 import time
 import traceback
@@ -11,7 +12,7 @@ from qgis.PyQt.QtCore import (
 )
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import (
-    QAbstractItemView, QApplication, QTableView, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QAbstractItemView, QApplication, QTableView, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
     QMessageBox, QPushButton, QSizePolicy, QSpinBox, QSplitter,     QTabWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget,
 )
 from qgis.core import QgsSettings
@@ -21,6 +22,7 @@ from ...exports import broken_xlsx
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
 from ...ui.widgets import counted
+from ...workbook import KINDS
 from . import core, layers
 from . import stage as stage_mod
 from .stage import Stage
@@ -230,6 +232,15 @@ def write_xlsx(path, sheet, heads, rows):
 WEEKLY_HEADER_SKIP = 1   # the weekly file normally has its header on row 2; falls back to auto-detect if not
 
 
+def chosen_sheet(key, path, names=None):
+    """The sheet that was chosen for this file, "weekly" or "master", or None. With names only when it still has these sheets."""
+    try:
+        file, before, sheet = json.loads(QgsSettings().value(SETTINGS_SCOPE + "sheet_" + key, None))
+    except (TypeError, ValueError):
+        return None
+    return sheet if file == path and names in (None, before) else None
+
+
 class Chip(QPushButton):
     """A file or folder picker shown as a labelled chip."""
 
@@ -265,7 +276,7 @@ class Chip(QPushButton):
         else:
             path, _ = QFileDialog.getOpenFileName(self.window(), self.label,
                                                   os.path.dirname(start) if self.path else start,
-                                                  "CSV files (*.csv);;All files (*)")
+                                                  KINDS)
         if path:
             self.set_path(path)
             if self.changed:
@@ -312,10 +323,12 @@ class WedgeWindow(QWidget):
         self.c_weekly = Chip("Weekly", "file")
         self.c_master = Chip("Masterlist", "file")
         self.c_out = Chip("Output", "folder")
+        self.c_weekly.key, self.c_master.key = "weekly", "master"
         self.c_weekly.set_path(str(self.qs.value(SETTINGS_SCOPE + "weekly", "")))
         self.c_master.set_path(str(self.qs.value(SETTINGS_SCOPE + "master", "")))
         self.c_out.set_path(str(self.qs.value(SETTINGS_SCOPE + "outdir", "")))
         self.c_weekly.changed = self._weekly_changed
+        self.c_master.changed = self._file_chosen
         for c in (self.c_weekly, self.c_master, self.c_out):
             c.setMaximumWidth(250)
             top.addWidget(c, 5)
@@ -403,7 +416,7 @@ class WedgeWindow(QWidget):
         self._blink.setInterval(550)
         self._blink.timeout.connect(self._blink_tick)
         root.addWidget(self.drawer)
-        self.status = QLabel("Choose the two CSV files, then press Run.")
+        self.status = QLabel("Choose the weekly file and the masterlist (Excel or CSV), then press Run.")
         self.status.setObjectName("tag")
         self.status.setWordWrap(True)         # a long message must not make the window wider than the screen
         root.addWidget(self.status)
@@ -450,7 +463,11 @@ class WedgeWindow(QWidget):
         super().showEvent(e)
 
     # ------------------------------------------------------------ small helpers
+    def _file_chosen(self, chip):
+        self.qs.remove(SETTINGS_SCOPE + "sheet_" + chip.key)      # a file chosen again: ask for its sheet again
+
     def _weekly_changed(self, chip):
+        self._file_chosen(chip)
         if not self.c_out.path:
             self.c_out.set_path(os.path.dirname(chip.path))
 
@@ -460,8 +477,8 @@ class WedgeWindow(QWidget):
         self.stage.set_steps(core.STEP_DEFS)
         self.stage.set_cols([c["m_key%d" % i] for i in (1, 2, 3, 4)])
         self.stage.min_days = self.min_days.value()
-        self.stage.set_sub("weekly", os.path.basename(self.c_weekly.path) or "CSV")
-        self.stage.set_sub("master", os.path.basename(self.c_master.path) or "CSV")
+        self.stage.set_sub("weekly", os.path.basename(self.c_weekly.path) or "Excel or CSV")
+        self.stage.set_sub("master", os.path.basename(self.c_master.path) or "Excel or CSV")
         self.stage.set_sub("mindays", "keep >= %d days" % self.min_days.value())
 
     def pace_seconds(self):
@@ -573,6 +590,32 @@ class WedgeWindow(QWidget):
             return
         self.build()
 
+    @staticmethod
+    def where(table):
+        return (", sheet %s" % table.sheet if table.sheet else "") + (", header on line %d" % (table.skipped + 1) if table.skipped else "")
+
+    def sheet_of(self, chip, wanted):
+        """The sheet of a workbook to read, None for a CSV or when no sheet fits. Asks only when more than one fits, and
+        remembers the answer for this file as long as it has the same sheets."""
+        fits = core.sheets_that_fit(chip.path, wanted, self.tick)
+        if not fits or len(fits) == 1:
+            return next(iter(fits), None) if fits else None
+        names, setting = list(fits), SETTINGS_SCOPE + "sheet_" + chip.key
+        known = chosen_sheet(chip.key, chip.path, names)
+        if known is not None:
+            return known
+        days = [core.newest_day(fits[n]) for n in names]
+        labels = [n + (" (up to %s)" % d.strftime("%d %b %Y").lstrip("0") if d else "") for n, d in zip(names, days)]
+        newest = max(range(len(names)), key=lambda i: (days[i] is not None, days[i] or 0, -i))
+        label, yes = QInputDialog.getItem(
+            self, "Choose the sheet", "%s has %d sheets that fit.\nWhich one is the %s?" % (
+                os.path.basename(chip.path), len(names), {"weekly": "weekly assessment", "master": "masterlist"}[chip.key]), labels, newest, False)
+        if not yes or self.cancel_flag:
+            raise Cancelled()
+        name = names[labels.index(label)]
+        self.qs.setValue(setting, json.dumps([chip.path, names, name]))
+        return name
+
     def _set_busy(self, on):
         self.busy = on
         self.cancel_flag = False
@@ -587,7 +630,7 @@ class WedgeWindow(QWidget):
     def build(self):
         weekly_path, master_path = self.c_weekly.path, self.c_master.path
         if not (os.path.isfile(weekly_path) and os.path.isfile(master_path)):
-            self.status.setText("Choose both CSV files first (Weekly and Masterlist).")
+            self.status.setText("Choose both files first (Weekly and Masterlist).")
             return
         out_dir = self.c_out.path if os.path.isdir(self.c_out.path) else os.path.dirname(weekly_path)
         problem = layers.cannot_write(out_dir)
@@ -609,15 +652,17 @@ class WedgeWindow(QWidget):
         try:
             self.begin("read_w")
             c = core.DEFAULT_COLS
-            weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP,
-                                     [c["w_cell"], c["w_days"]], self.tick)
+            w_wanted, m_wanted = [c["w_cell"], c["w_days"]], [c["m_lat"], c["m_lon"], c["m_coverage"]]
+            # both questions come at the start, so that the person can leave the run alone after them
+            w_sheet, m_sheet = self.sheet_of(self.c_weekly, w_wanted), self.sheet_of(self.c_master, m_wanted)
+            weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP, w_wanted, self.tick, sheet=w_sheet)
             self.end("read_w", "%s rows, %d columns%s" % (format(len(weekly.rows), ","), len(weekly.headers),
-                     (", header on line %d" % (weekly.skipped + 1)) if weekly.skipped else ""),
+                     self.where(weekly)),
                      {"rows": len(weekly.rows)})
             self.begin("read_m")
-            master = core.read_table(master_path, None, [c["m_lat"], c["m_lon"], c["m_coverage"]], self.tick, c.values())
+            master = core.read_table(master_path, None, m_wanted, self.tick, c.values(), m_sheet)
             self.end("read_m", "%s rows, %d columns%s" % (format(len(master.rows), ","), len(master.headers),
-                     (", header on line %d" % (master.skipped + 1)) if master.skipped else ""),
+                     self.where(master)),
                      {"rows": len(master.rows)})
             res = core.run_pipeline(weekly, master, core.DEFAULT_COLS, settings, cb=self)
             self.res = res

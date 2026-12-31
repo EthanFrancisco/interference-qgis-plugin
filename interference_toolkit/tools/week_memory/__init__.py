@@ -9,6 +9,7 @@ from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
 from ...layer_cache import heavy_end, heavy_start, let_go
 from ...ui.widgets import counted
+from ...workbook import KINDS
 
 SHORTCUT = "Ctrl+Alt+K"
 
@@ -35,8 +36,9 @@ class Cancelled(Exception):
 class ImportTask(QgsTask):
     """Reads older weekly files into the history, away from the main thread."""
 
-    def __init__(self, files, master, history, done):
+    def __init__(self, files, master, history, done, master_sheet=None):
         super().__init__("Adding older weeks", QgsTask.CanCancel)
+        self.master_sheet = master_sheet      # the one that was chosen for the last run, if the masterlist has more
         self.files, self.master, self.history, self.done = files, master, history, done
         self.saved, self.skipped, self.error = [], [], ""
 
@@ -49,29 +51,42 @@ class ImportTask(QgsTask):
                 raise Cancelled()
 
         try:
-            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values())
+            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values(), self.master_sheet)
             for n, path in enumerate(self.files):
                 self.setProgress(100.0 * n / len(self.files))
-                name = os.path.basename(path)
-                try:
-                    weekly = core.read_table(path, None, [col["w_cell"], col["w_days"]], tick)
-                    core.check_files(weekly, master, col)
-                    cells, info = core.cell_levels(weekly, master)
+                file, wanted, sizes = os.path.basename(path), [col["w_cell"], col["w_days"]], {}
+                try:                          # a workbook can hold several weeks, one on each sheet
+                    sheets = list(core.sheets_that_fit(path, wanted, tick) or [None])
                 except Cancelled:
                     raise
-                except Exception as e:        # one wrong file must not stop the others
-                    self.skipped.append("%s (%s)" % (name, str(e).rstrip(".")))
+                except Exception as e:
+                    self.skipped.append("%s (%s)" % (file, str(e).rstrip(".")))
                     continue
-                let_go(weekly.rows)
-                tick()
-                if not cells:
-                    self.skipped.append(name + " (no cells found)")
-                elif not info["week"]:
-                    self.skipped.append(name + " (no dates in its headers, so its week is not known)")
-                else:
-                    self.history.save(info["week"], cells, info["dates"])
-                    self.saved.append(info["week"])
-                let_go(cells)
+                for sheet in sheets:
+                    name = "%s, sheet %s" % (file, sheet) if len(sheets) > 1 else file
+                    try:
+                        weekly = core.read_table(path, None, wanted, tick, sheet=sheet)
+                        core.check_files(weekly, master, col)
+                        cells, info = core.cell_levels(weekly, master)
+                    except Cancelled:
+                        raise
+                    except Exception as e:    # one wrong file must not stop the others
+                        self.skipped.append("%s (%s)" % (name, str(e).rstrip(".")))
+                        continue
+                    let_go(weekly.rows)
+                    tick()
+                    week = info["week"]
+                    if not cells:
+                        self.skipped.append(name + " (no cells found)")
+                    elif not week:
+                        self.skipped.append(name + " (no dates in its headers, so its week is not known)")
+                    elif len(cells) <= sizes.get(week, 0):      # a copy with only some of the rows
+                        self.skipped.append("%s (another sheet has more cells of %s)" % (name, week))
+                    else:
+                        sizes[week] = len(cells)
+                        self.history.save(week, cells, info["dates"])
+                        self.saved.append(week)
+                    let_go(cells)
             let_go(master.rows)
             return True
         except Cancelled:
@@ -144,12 +159,12 @@ class WeekMemoryTool:
         settings = QgsSettings()
         scope = "CellsInterferedWedge/"       # the files of the last wedge run
         folder = os.path.dirname(str(settings.value(scope + "weekly", "")))
-        files = QFileDialog.getOpenFileNames(self.page, "Choose older weekly files", folder, "CSV files (*.csv *.txt)")[0]
+        files = QFileDialog.getOpenFileNames(self.page, "Choose older weekly files", folder, KINDS)[0]
         if not files:
             return
         master = str(settings.value(scope + "master", ""))
         if not os.path.isfile(master):
-            master = QFileDialog.getOpenFileName(self.page, "Choose the masterlist", folder, "CSV files (*.csv *.txt)")[0]
+            master = QFileDialog.getOpenFileName(self.page, "Choose the masterlist", folder, KINDS)[0]
             if not master:
                 return
         self.import_files(files, master)
@@ -158,8 +173,9 @@ class WeekMemoryTool:
         if self.task is not None:
             self.busy()
             return
+        from ..cells_interfered_wedge.window import chosen_sheet
         self.page.shell.progress.start("Adding %s. You can keep working." % counted(len(files), "weekly file"), 100)
-        self.task = ImportTask(files, master, self.host.history, self.import_done)
+        self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master))
         self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
         heavy_start()                         # until the task has finished
         QgsApplication.taskManager().addTask(self.task)

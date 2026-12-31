@@ -17,6 +17,132 @@ def put(name, text, enc="utf-8"):
     return OUT + "/" + name
 
 
+def workbook(name, *sheets, change=lambda part, xml: xml, more=()):
+    """Writes an .xlsx by hand, so that the test needs no library. A sheet is (its name, CSV text[, "hidden"]). A date in the
+    cells becomes a real Excel date, shown as 14-Dec, and a text goes to the shared texts."""
+    import datetime
+    import zipfile
+    from html import escape
+    head = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    main = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    texts, parts, listed, links = {}, {}, "", ""
+
+    def cell(place, v):
+        day = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)", v)
+        if day:
+            return '<c r="%s" s="1"><v>%d</v></c>' % (place, (datetime.date(*map(int, day.groups())) - datetime.date(1899, 12, 30)).days)
+        if re.fullmatch(r"-?\d+(\.\d+)?", v):
+            return '<c r="%s"><v>%s</v></c>' % (place, v)
+        return '<c r="%s" t="s"><v>%d</v></c>' % (place, texts.setdefault(v, len(texts)))
+    for n, (title, text, *state) in enumerate(sheets, 1):
+        rows = "".join('<row r="%d">%s</row>' % (y, "".join(cell("%s%d" % (chr(65 + x), y), v) for x, v in enumerate(row) if v))
+                       for y, row in enumerate(csv.reader(text.splitlines()), 1) if any(row))
+        parts["xl/worksheets/sheet%d.xml" % n] = '%s<worksheet %s><sheetData>%s</sheetData></worksheet>' % (head, main, rows)
+        listed += '<sheet name="%s" sheetId="%d" %sr:id="r%d"/>' % (escape(title), n, 'state="hidden" ' if state else "", n)
+        links += '<Relationship Id="r%d" Type="x/worksheet" Target="worksheets/sheet%d.xml"/>' % (n, n)
+    parts["xl/workbook.xml"] = '%s<workbook %s><sheets>%s</sheets></workbook>' % (head, main, listed)
+    parts["xl/_rels/workbook.xml.rels"] = ('%s<Relationships>%s<Relationship Id="s" Type="x/styles" Target="styles.xml"/><Relationship Id="t" '
+                                           'Type="x/sharedStrings" Target="/xl/sharedStrings.xml"/></Relationships>') % (head, links)
+    parts["xl/styles.xml"] = ('%s<styleSheet %s><numFmts count="1"><numFmt numFmtId="164" formatCode="d\\-mmm"/></numFmts><cellXfs count="2">'
+                              '<xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>') % (head, main)
+    parts["xl/sharedStrings.xml"] = "%s<sst %s>%s</sst>" % (head, main, "".join("<si><t>%s</t></si>" % escape(t) for t in texts))
+    with zipfile.ZipFile(OUT + "/" + name, "w", zipfile.ZIP_DEFLATED) as z:
+        for part, xml in list(parts.items()) + list(more):
+            z.writestr(part, change(part, xml))
+    return OUT + "/" + name
+
+
+def excel(T, s, r):
+    """Workbooks: the right sheet is found, the answers are those of the CSV files, and a message says what is wrong."""
+    cw, wm = T.tool("cells_interfered_wedge"), T.tool("week_memory")
+    from interference_toolkit.tools.cells_interfered_wedge import core, window
+    cw.show()
+    w = cw.window
+    w.pace.setCurrentIndex(w.pace.findData("Instant"))
+    w.c_out.set_path(OUT)
+    w.min_days.setValue(4)
+    weekly, master = open(OUT + "/weekly.csv", encoding="utf-8").read(), open(OUT + "/master.csv", encoding="utf-8").read()
+    text = lambda n: "\n".join(",".join("%s" % n if x and y else "Note" for x in range(4)) for y in range(5))
+    asked, answer = [], [None]
+
+    def ask(parent, title, question, labels, current, editable):
+        asked.append((question, labels, current))
+        return (labels[current if answer[0] is None else answer[0]], True) if answer[0] != "cancel" else ("", False)
+    real = window.QInputDialog.getItem
+    window.QInputDialog.getItem = ask
+
+    def run(a, b):
+        del asked[:]
+        w.c_weekly.set_path(a)
+        w.c_master.set_path(b)
+        w.btn_run.click()
+        wait(T.tool)
+        return w.status.text()
+
+    def result():
+        return [{k: x[k] for k in ("cell", "days", "azimuth", "lat", "lon", "beam_type", "band")} for x in w.res["wedges"]]
+
+    def picked(chip, path):                   # what a click on the chip does
+        chip.set_path(path)
+        chip.changed(chip)
+    try:
+        run(OUT + "/weekly.csv", OUT + "/master.csv")
+        good = result()
+        old = {x["week"]: x["sites"] for x in T.history.timeline()}
+        a = workbook("w.xlsx", ("Read me", text(1)), ("Assessment", weekly), ("Pivot", text(2)))
+        b = workbook("m.xlsx", ("Changes & notes", text(3)), ("LTE", master))
+        both = workbook("both.xlsx", ("Weekly", weekly), ("Masterlist", master), ("Old", weekly, "hidden"))
+        for name, one, two in (("workbooks", a, b), ("weekly workbook, CSV masterlist", a, OUT + "/master.csv"),
+                               ("CSV weekly, masterlist workbook", OUT + "/weekly.csv", b), ("both in one workbook", both, both)):
+            said = run(one, two)
+            ok("Excel: " + name, said.startswith("Done") and result() == good and not asked, (said[:200], asked))
+        ok("Excel: same week as the CSV", {x["week"]: x["sites"] for x in T.history.timeline()} == old, old)
+        ok("Excel: the sheet is named in the step", any("sheet Weekly" in str(x[2]) for x in w.step_log), w.step_log[:1])
+
+        # two sheets that fit
+        move = lambda text, days: re.sub(r"20\d\d-\d\d-\d\d", lambda m: str(datetime.date(*map(int, m.group(0).split("-"))) - datetime.timedelta(days)), text)
+        import datetime
+        W = weekly.splitlines()
+        dated = re.sub(r"(\d\d)/(\d\d)/(\d{4})", r"\3-\1-\2", weekly)      # as real Excel dates
+        two = workbook("two.xlsx", ("Before", move(dated, 7)), ("Now", dated))
+        picked(w.c_weekly, two)
+        said = run(two, b)
+        ok("Excel: asks once and suggests the newest", len(asked) == 1 and asked[0][2] == 1 and "27 Dec 2026" in asked[0][1][1] and said.startswith("Done"), (asked, said))
+        ok("Excel: remembers the answer", run(two, b).startswith("Done") and not asked, asked)
+        answer[0] = "cancel"
+        picked(w.c_weekly, two)
+        ok("Excel: asks again for a file chosen again, and can be cancelled", run(two, b) == "Cancelled." and len(asked) == 1 and not w.busy, w.status.text())
+        answer[0] = None
+        wm.import_files([two], b)
+        wait(T.tool)
+        ok("Excel: a workbook with two weeks adds both", all(x in wm.page.note.text() for x in ("2026WK51", "2026WK52")), wm.page.note.text())
+        part = workbook("part.xlsx", ("All", dated), ("Mine", "\n".join(dated.splitlines()[:20])))
+        wm.import_files([part], b)
+        wait(T.tool)
+        ok("Excel: a sheet with some of the cells does not replace the full one", "another sheet has more cells" in wm.page.note.text(), wm.page.note.text())
+
+        # workbooks that can't be used
+        whole = open(a, "rb").read()
+        for name, one, two, want in (
+            ("no sheet fits", workbook("x.xlsx", ("A", text(1)), ("B", text(2))), b, "Its sheets are: A, B"),
+            ("one sheet, a column is missing", workbook("x1.xlsx", ("A", weekly.replace("Days >-105", "Days"))), b, "has no column"),
+            ("swapped", workbook("x2.xlsx", ("A", master)), workbook("x3.xlsx", ("A", weekly)), "swapped"),
+            ("empty", workbook("x4.xlsx", ("A", "")), b, "is empty"),
+            ("cut off", put("x5.xlsx", whole[:len(whole) // 2]), b, "damaged"),
+            ("a wrong byte", put("x6.xlsx", whole[:900] + bytes([whole[900] ^ 255]) + whole[901:]), b, "damaged"),
+            ("binary workbook", workbook("x7.xlsb", ("A", weekly), more=[("xl/workbook.bin", "")]), b, ".xlsb"),
+            ("old workbook", put("x8.xls", b"\xd0\xcf\x11\xe0" + bytes(900)), b, "old Excel format"),
+            ("password", put("x9.xlsx", b"\xd0\xcf\x11\xe0" + bytes(900) + "EncryptedPackage".encode("utf-16-le")), b, "protected"),
+            ("formulas without results", workbook("x11.xlsx", ("A", weekly), change=lambda part, xml: re.sub(
+                r'(<c r="%s(?!2")\d+">)<v>\d+</v>' % chr(65 + next(csv.reader([W[1]])).index("Days >-105")), r"\1<f>1+1</f>", xml)), b, "formulas without results"),
+        ):
+            said = run(one, two)
+            ok("Excel: " + name, want in said and not w.busy, said[:260])
+    finally:
+        window.QInputDialog.getItem = real
+    w.close()
+
+
 def close_dialogs():
     """QGIS asks what to do about a layer whose file is gone. The person closes that."""
     d = QApplication.activeModalWidget()
@@ -366,7 +492,7 @@ def damaged(T, s, r):
 def main():
     T, s, r = start()
     only = os.environ.get("T_PART")
-    for part in (files, locked, layers, damaged):
+    for part in (files, excel, locked, layers, damaged):
         if only and part.__name__ != only:
             continue
         try:

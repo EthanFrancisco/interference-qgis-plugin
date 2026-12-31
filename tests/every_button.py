@@ -677,13 +677,15 @@ def help_page(T):
     panel.go("site_circles")
     h.open("week_memory")
     pump(.5)
-    h.text.verticalScrollBar().setValue(60)
-    at = h.text.verticalScrollBar().value()
+    bars = [h.text.verticalScrollBar(), panel.scroll.verticalScrollBar()]     # which one scrolls depends on the height
+    for bar in bars:
+        bar.setValue(60)
+    at = [bar.value() for bar in bars]
     h.text.anchorClicked.emit(QUrl("show:schedule"))
     pump(.5)
     sharp.click()
     pump(.4)
-    ok("the help goes on where it was", h.topic.currentData() == "week_memory" and h.text.verticalScrollBar().value() == at > 0, at)
+    ok("the help goes on where it was", h.topic.currentData() == "week_memory" and [bar.value() for bar in bars] == at and any(at), at)
     panel.go("site_circles")
     pump(.3)
     sharp.click()

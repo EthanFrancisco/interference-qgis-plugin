@@ -16,6 +16,8 @@
 | `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
 | `interference_toolkit/docks.py` | Placement of the side panel |
+| `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
+| `interference_toolkit/ui/help.py` | The Help page, and `TARGETS`: where the button of each link is |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
 
@@ -93,6 +95,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 - Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
 - Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
 - Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
+- When a button or a step changes, change `ui/help_text.py` too. `every_button` follows every link in the help and fails when its button is gone.
 - Give a button that is grey a tooltip that says why.
 - Open message boxes with `iface.mainWindow()` as the parent. With `None` they can hide behind QGIS.
 - Rows that keep a layer or a feature must go when `layersWillBeRemoved` names that layer. See `rows_leave()` in Site Circles.

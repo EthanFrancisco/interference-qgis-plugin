@@ -145,6 +145,7 @@ class HelpPage(QWidget):
         self.host = host
         self.came_from = ""                   # the page to go back to
         self.led_to = ""                      # the page that a link has opened
+        self.at = 0                           # how far the panel was scrolled then
         self.dark = None
         self.ring = self.where = None
         self.later = QTimer(self)             # the ring waits until the page has moved in and has its new size
@@ -194,11 +195,12 @@ class HelpPage(QWidget):
         self.back.setVisible(bool(name))
         self.led_to = ""
         if topic:
+            self.at = 0
             self.search.clear()
             self.topic.setCurrentIndex(max(0, self.topic.findData(topic)))
             self.fill()
         panel.open(PAGE)
-        panel.scroll.verticalScrollBar().setValue(0)
+        panel.scroll.verticalScrollBar().setValue(self.at)
 
     def toggle(self, *args):
         """The Help button: help for the page that is open, and back again. After a link it goes on with the same text."""
@@ -260,6 +262,7 @@ class HelpPage(QWidget):
         """Go to where the button is, and put a ring around it."""
         place, get = TARGETS[name]
         panel, over = self.host.panel, self.host.panel.body
+        self.at = panel.scroll.verticalScrollBar().value()
         if place == "panel":
             tool = panel
             if name != "territory" and name != "places" and not panel.hints.itemAt(0).widget().isVisible():

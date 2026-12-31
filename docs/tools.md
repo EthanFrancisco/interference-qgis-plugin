@@ -2,6 +2,10 @@
 
 The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
+## Help
+
+**Help** at the top of the side panel opens short steps for the page you are on. Click a green word to see where that button is: the plugin goes there and puts an orange ring around it. Press **Help** again to read on. The block diagram and the plan board have a **?** button, and the menu has *Help and guide*. Choose **Something is wrong** when something does not work, or type a word in the search.
+
 ## What comes next
 
 The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:

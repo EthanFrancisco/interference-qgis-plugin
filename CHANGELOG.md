@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.15.0 (2026-12-31)
+
+### Added
+- **Help inside the plugin.** The **Help** button beside the green line opens short steps for the page that is open, and a click on it goes back. The block diagram and the plan board have a **?** for the same. It is also in the menu as *Help and guide*. It works without internet.
+- **Links that show the button.** A green word in the help opens the right page and puts an orange ring around the button for a few seconds. Press **Help** again to read on where you were.
+- **Search** in the help, and a topic **Something is wrong** for an empty list, circles that are gone, files that can not be saved and the like. *Copy the version details* puts the versions of the plugin, QGIS and the computer on the clipboard, without site data.
+- After a first install, a message has a button that opens the guide. It shows once.
+
 ## 1.14.0 (2026-12-31)
 
 ### Added

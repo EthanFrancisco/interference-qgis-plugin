@@ -36,6 +36,7 @@ def main():
     done, bad, blind, last = collections.Counter(), [], collections.Counter(), collections.deque(maxlen=6)
     qgis_old = Qgis.QGIS_VERSION_INT < 32800        # its GDAL opens files in another way
     want = {}                       # site -> its day
+    longest = collections.Counter()
     others = []                     # connections of "another program"
     day = lambda: QDate(2027, 1, 1).addDays(R.randrange(20))
     by_site = lambda: {x.customProperty("circle_site"): x for x in M.circle_layers()}
@@ -81,8 +82,35 @@ def main():
         layers = by_site()
         if layers:
             on, some = day(), R.sample(sorted(layers), min(len(layers), R.randrange(1, 6)))
-            c.move_circles([layers[x] for x in some], on)
-            want.update({x: on.toString(M.DATE_FORMAT) for x in some})
+            stay = [x.customProperty("circle_site") for x in c.move_circles([layers[x] for x in some], on)]
+            want.update({x: on.toString(M.DATE_FORMAT) for x in some if x not in stay})
+            if stay:
+                bad.append("not moved without a reason")
+                L("FAIL not moved without a reason", stay, list(last))
+
+    def move_locked():
+        """Another program writes to the file for a long time: the circle stays on its day, and that is said."""
+        layers = by_site()
+        if not layers or others:
+            return
+        db = sqlite3.connect(M.circles_file(), timeout=2, isolation_level=None)
+        try:
+            db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return db.close()
+        site, on, t, said = R.choice(sorted(layers)), day(), time.time(), iface.messageBar().items()
+        stay = c.move_circles([layers[site]], on)
+        longest["locked"] = max(longest["locked"], time.time() - t)
+        db.execute("ROLLBACK")
+        db.close()
+        if stay:
+            done["stayed, file locked"] += 1
+            if len(iface.messageBar().items()) <= len(said):
+                bad.append("stayed, and nothing said")
+                L("FAIL stayed, and nothing said")
+            iface.messageBar().clearWidgets()
+        else:
+            want[site] = on.toString(M.DATE_FORMAT)
 
     def remove_one():
         layers = by_site()
@@ -125,7 +153,7 @@ def main():
         P.read(OUT + "/storm.qgz")
         quick(R.choice([0, .05]))
 
-    steps = [save_one] * 6 + [move_some] * 6 + [remove_one, draw, draw, draw, other_program, other_program, edit_mode, schedule, schedule]
+    steps = [save_one] * 6 + [move_some] * 6 + [remove_one, draw, draw, draw, other_program, other_program, edit_mode, schedule, schedule, move_locked]
     t0 = time.time()
     for n in range(STEPS):
         step = R.choice(steps) if n % 60 != 59 else open_project
@@ -138,6 +166,7 @@ def main():
     while others:
         others.pop().close()
     ok("every circle keeps its day", not bad, (len(bad), dict(done)))
+    L("LOG longest wait for a locked file: %.1f s" % longest["locked"])
     L("LOG read as empty by QGIS, after:", dict(blind), "%d circles, %d s" % (len(want), time.time() - t0))
     # A layer that has the file open reads nothing once another program turns on WAL mode. Each time with a copy of the
     # project in a new folder, because QGIS keeps a file open for a minute.

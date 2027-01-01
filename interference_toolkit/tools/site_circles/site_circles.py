@@ -3246,11 +3246,14 @@ class SiteCirclesPanel(QWidget):
             if answer != QMessageBox.StandardButton.Yes:
                 self.status.setText('Nothing moved.')
                 return
-        if fixed:
-            self.move_circles(fixed, date)
+        stay = self.move_circles(fixed, date) if fixed else []
         for day, some in shares:
-            self.move_circles(some, day)
+            stay += self.move_circles(some, day)
         self.keep_selection(self.refresh_schedule)
+        if len(stay) == len(layers):
+            self.status.setText('Nothing moved.')
+            return
+        layers = [lyr for lyr in layers if lyr not in stay]
         used = [day for day, _some in shares]
         if fixed and date not in used:
             used.insert(0, date)
@@ -3266,21 +3269,20 @@ class SiteCirclesPanel(QWidget):
                                       used[-1].toString(DATE_FORMAT))
 
     def move_circles(self, layers, date):
-        """Give circles another day, without questions."""
+        """Give circles another day, without questions. Gives the circles that
+        could not be saved: they stay on their day, and a message says so."""
         text = date.toString(DATE_FORMAT)
+        stay = []
         with QuietMap():
             for lyr in layers:
+                # each try waits 5 seconds for a locked file: one is enough
+                if stay or not self.save_day(lyr, text):
+                    stay.append(lyr)
+                    continue
                 if lyr.customProperty('visit_status') == 'Visited':
                     for prop, val in visit_on(lyr, date).items():
                         lyr.setCustomProperty(prop, val)
                     show_visit(lyr)
-                idx = lyr.fields().indexOf('date')
-                if idx >= 0:
-                    changes = {}
-                    for f in circle_rows(lyr):
-                        changes[f.id()] = {idx: text}
-                    lyr.dataProvider().changeAttributeValues(changes)
-                    forget_circle(lyr.id())
                 file_circle(lyr, date)
             cleanup_groups()
         self.copy_circles(layers)
@@ -3289,6 +3291,31 @@ class SiteCirclesPanel(QWidget):
         self.sched_dirty = True
         QgsProject.instance().setDirty(True)
         self.host.next_step.soon()
+        if stay:
+            names = [str(x.customProperty('circle_site')) for x in stay]
+            iface.messageBar().pushWarning(
+                'Not moved',
+                'The circles file can\'t be changed right now, so %s on %s '
+                'day. Another program or person may be using the file. Try '
+                'again in a moment.' % (
+                    names[0] + ' stays' if len(names) == 1 else
+                    '%d circles stay (%s)' % (
+                        len(names), ', '.join(names[:3])
+                        + (', ...' if len(names) > 3 else '')),
+                    'its' if len(names) == 1 else 'their'))
+        return stay
+
+    @staticmethod
+    def save_day(lyr, text):
+        """Write the day in the file of the circle. False when it can't be."""
+        idx = lyr.fields().indexOf('date')
+        if idx < 0:
+            return lyr.isValid()
+        changes = {f.id(): {idx: text} for f in circle_rows(lyr)}
+        saved = bool(changes) and lyr.dataProvider().changeAttributeValues(
+            changes)
+        forget_circle(lyr.id())
+        return saved
 
     # ---- the safety copy ----
 
@@ -3386,7 +3413,8 @@ class SiteCirclesPanel(QWidget):
         layers = [x for x in circle_layers()
                   if str(x.customProperty('circle_site')) == site]
         if readable:
-            self.move_circles(layers, date)
+            if self.move_circles(layers, date):
+                return False
         elif not self.make_circle(site, center, date, radius):
             return False
         layers = [x for x in circle_layers()

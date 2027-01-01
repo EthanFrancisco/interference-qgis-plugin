@@ -857,11 +857,11 @@ class Board(QDockWidget):
             self.busy = True
             try:
                 panel = self.host.tool("site_circles").panel
-                panel.move_circles(fixed, QDate.fromString(day, "yyyy-MM-dd"))
+                stay = panel.move_circles(fixed, QDate.fromString(day, "yyyy-MM-dd"))
             finally:
                 self.busy = False
             self.host.refresh_site()
-            if done and QDate.fromString(day, "yyyy-MM-dd") > QDate.currentDate():
+            if done and not stay and QDate.fromString(day, "yyyy-MM-dd") > QDate.currentDate():
                 note = "Planned another visit for %s. The earlier one is kept for Proof of fix." % (
                     done[0]["title"] if len(done) == 1 else counted(len(done), "circle"))
         elif fixed:
@@ -995,8 +995,7 @@ class Board(QDockWidget):
                 try:
                     for day, some in day_rule.share_out(sorted(layers, key=lambda x: sc.day_key(sc.circle_info(x)[1])),
                                                         dates[0], loads, sc.circle_cost):
-                        panel.move_circles(some, day)
-                        moved += len(some)
+                        moved += len(some) - len(panel.move_circles(some, day))
                 finally:
                     self.busy = False
                 if panel.tabs.currentIndex() == 2:

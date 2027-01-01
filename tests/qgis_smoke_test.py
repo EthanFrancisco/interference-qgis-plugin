@@ -676,6 +676,39 @@ def again_test(T,sc,P):
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
     P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
     ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
+    wedge_update_test(P,WL)
+def wedge_update_test(P,WL):
+    """A new run goes into the layer that is there."""
+    from qgis.core import QgsFeature, QgsGeometry, QgsPointXY
+    from interference_toolkit.territory import CODES, FIELD, Area
+    from interference_toolkit.layer_cache import LAYERS
+    P.clear(); root=P.layerTreeRoot()
+    def run(stamp,n,code='T1',table=False,saved=True):
+        out={'table_layer':None}
+        for key,uri,name in (('wedge_layer',WL.WEDGE_URI,WL.WEDGE_LAYER),)+((('table_layer','none?field=a:string&field=%s:string'%FIELD,WL.TABLE_LAYER),) if table else ()):
+            m=QgsVectorLayer(uri,name,'memory'); fs=[]
+            for i in range(n):
+                f=QgsFeature(m.fields()); f[FIELD]=' %s '%code; fs.append(f)
+                if key=='wedge_layer': f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120+i/100,16)).buffer(.001,4))
+            m.dataProvider().addFeatures(fs)
+            if saved: path='%s/up_%s_%s.gpkg'%(OUT,stamp,key); WL._write_gpkg(m,path,'x',True,lambda:None); m=QgsVectorLayer(path+'|layername=x',name,'ogr')
+            out[key]=m
+        return WL.add_to_map(out,{},stamp,[Area(code,'','','')]),out
+    old=lambda:sorted(l.name() for l in P.mapLayers().values()); node=lambda l:root.findLayer(l.id())
+    a,o=run('s1',3); ok('the first run is a new layer',not o['renewed'] and len(P.mapLayers())==1); count=lambda l:LAYERS.get(l,'rows',lambda x:(yield) or sum(1 for _ in x.getFeatures())); ok('rows of the first run',count(a)==3)
+    a.renderer().symbol().setColor(QColor('#123456')); top=QgsVectorLayer('Point?crs=EPSG:4326','on top','memory'); P.addMapLayer(top); a.setCustomProperty(WL.WEEK,'2026WK51'); a.selectAll(); a.setSubsetString('"%s" LIKE \'%% T1 %%\''%FIELD); node(a).setItemVisibilityChecked(False); P.setDirty(False)
+    b,o=run('s2',5,'T2'); ok('the next run is the same layer',b is a and o['renewed'] and len(P.mapLayers())==2 and count(a)==5 and a.selectedFeatureCount()==0,(old(),count(a)))
+    ok('its look and place stay',a.renderer().symbol().color().name()=='#123456' and [n.layerId() for n in root.findLayers()]==[top.id(),a.id()] and a.name()==WL.WEDGE_LAYER and node(a).isVisible())
+    ok('what belongs to the old run is gone',not a.subsetString() and not a.customProperty(WL.WEEK) and a.customProperty(CODES)=='T2' and P.isDirty(),a.subsetString())
+    ok('the cache watches the new file',LAYERS._entry(a).path.endswith('up_s2_wedge_layer.gpkg'),LAYERS._entry(a).path)
+    a.setSubsetString('"fid" < 3'); c,o=run('s3',4,table=True); ok('a filter by hand stays, and a table can join',c is a and a.subsetString()=='"fid" < 3' and a.name()==WL.WEDGE_LAYER and node(a).isVisible() and WL.TABLE_LAYER in old(),(a.subsetString(),old())); a.setSubsetString('')
+    a.setCustomProperty(WL.WEEK,'2026WK52'); run('s4',2); ok('a table without a new one steps back',WL.TABLE_LAYER+', 2026WK52' in old() and count(a)==2,old())
+    a.setName('Kept'); d,o=run('s5',6); ok('a renamed layer is kept',d is not a and count(a)==2 and count(d)==6 and {'Kept',WL.WEDGE_LAYER}<=set(old()),old())
+    bad=QgsVectorLayer('/nowhere.gpkg|layername=x','x','ogr'); ok('a file that does not open changes nothing',not WL.renew(d,bad) and d.isValid() and count(d)==6)
+    d.startEditing(); e,o=run('s6',1); ok('a layer that is edited is left alone',e is not d and count(d)==6 and d.name()!=WL.WEDGE_LAYER,old()); d.rollBack()
+    g,o=run('s7',2,saved=False); ok('without a file it is a new layer',g is not e and count(g)==2 and count(e)==1,old()); h,o=run('s8',3); ok('and the next run updates it',h is g and g.providerType()=='ogr' and count(g)==3)
+    n=WL.remove_older(); ok('only the older layers go',n==3 and old()==sorted(['Kept',WL.WEDGE_LAYER,'on top']),(n,old()))
+    P.clear()
 def limit_test(T,sc,P):
     """Never more than 5 sites on a day, whichever way they come."""
     from interference_toolkit.tools.site_circles import site_circles as M, days as D
@@ -1086,7 +1119,7 @@ def main():
     ok('header dates',[str(x) for x in WC.header_dates(['21-Dec','22-Dec'],__import__('datetime').date(2027,1,3))]==['2026-12-21','2026-12-22'] and WC.header_dates(['13/12/2026','14/12/2026'])[0].month==12 and WC.header_dates(['1/2/2026','5/9/2026'])==[])
     tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb)); ok('Health Index columns by place',WC.health_columns(tb,DAYS)==[x+' (2)' for x in DAYS],WC.health_columns(tb,DAYS))
     T.panel.open('source_finder'); pump(.5); shot(T.panel,'locate_empty') if not sf.page.found else None
-    ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
+    ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); from interference_toolkit.tools.cells_interfered_wedge.page import newest_wedges; lw_=newest_wedges(); was_=lw_.source(); begin_=w.begin; w.begin=lambda k:(begin_(k),setattr(w,'cancel_flag',w.cancel_flag or k=='layers'))[0]; w.build(); w.begin=begin_; ok('a run cancelled at the last moment keeps the old wedges',w.status.text()=='Cancelled.' and lw_.source()==was_ and newest_wedges() is lw_ and not w.busy and w.btn_run.isEnabled(),(w.status.text(),lw_.source())); before_=lw_.id(),lw_.source(),c.int_combo.currentData(),len(QgsProject.instance().mapLayers()); w.build(); now_=w.wedge_layer.id(),w.wedge_layer.source(),c.int_combo.currentData(),len(QgsProject.instance().mapLayers()); ok('a second run updates the layer and the choice stays',now_[0]==before_[0] and now_[1]!=before_[1] and now_[2]==before_[2],(before_,now_)); T.panel.open('source_finder'); t0=time.time()
     while sf.task is not None and time.time()-t0<30: pump(.2)
     w.close(); pump(1); ok('search done',sf.task is None); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
     ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))

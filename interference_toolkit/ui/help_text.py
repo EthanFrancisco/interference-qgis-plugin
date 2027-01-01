@@ -44,7 +44,8 @@ TOPICS = [
         ("Run the weekly file", "import csv excel weekly assessment masterlist output run start", [
             "Press [Open block diagram](show:wedges).",
             "Choose the [weekly file, the masterlist and an output folder](show:files).",
-            "Press [Run](show:run). The wedges come on the map by themselves.",
+            "Press [Run](show:run). The wedges come on the map by themselves. The next run updates the same layer.",
+            "- To keep old wedges beside the new ones, rename their layer before the next run.",
             "- The files are remembered. Next week you only choose the new weekly file.",
         ]),
         ("Put in a newer file", "new masterlist weekly appsheet replace swap update change old", [

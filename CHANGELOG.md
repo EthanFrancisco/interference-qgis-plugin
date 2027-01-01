@@ -18,6 +18,7 @@
 - **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The heading is a card on top: the boxes for the project name and the DTE name show the first time, then with a click on the card or in *Options*. The DTE name gets an @ in front, for a mention in your chat.
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 - **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
+- **A new wedge run updates the wedge layer** that is in the project, so there is no old one to delete. Its style, its place in the Layers panel and your choice under *Interference* stay. If a run stops, the old wedges stay. To keep a run on the map beside the next one, rename its layer first. *More > Remove only older wedge layers* clears what earlier versions left.
 - **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
 - The help says whom to contact about problems.
 

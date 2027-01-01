@@ -380,6 +380,7 @@ class WedgeWindow(QWidget):
         menu.addAction("Copy open table", self.copy_table)
         menu.addAction("Open output folder", self.open_folder)
         menu.addSeparator()
+        menu.addAction("Remove only older wedge layers", self.remove_older)
         menu.addAction("Remove wedge layers from project", self.remove_layers)
         more.setMenu(menu)
         ctl.addWidget(more)
@@ -709,8 +710,11 @@ class WedgeWindow(QWidget):
                 self.wedge_layer = None
             else:
                 self.begin("layers")
+                self.tick(0, 1)               # the last moment to cancel: from here on the old wedges are replaced
+                self.btn_run.setEnabled(False)
                 self.wedge_layer = layers.add_to_map(out, settings, stamp, res["table_areas"])
-                self.end("layers", ("table + wedge layer" if settings["table"] else "wedge layer") + " added to the project", {})
+                self.end("layers", ("table + wedge layer" if settings["table"] else "wedge layer")
+                         + (" updated" if out["renewed"] else " added to the project"), {})
 
             self.fill_tables(res)
             self._pump()                      # a breath between the long steps, so the window keeps moving
@@ -951,6 +955,11 @@ class WedgeWindow(QWidget):
             self.status.setText("No wedge layer in the project. Press Run first.")
             return
         layers.zoom_to(iface, layer)
+
+    def remove_older(self):
+        k = layers.remove_older()
+        self.status.setText("Removed %s of earlier runs. The files are still in the output folder." % counted(k, "layer") if k
+                            else "No layers of earlier runs in the project.")
 
     def remove_layers(self):
         k = layers.remove_layers()

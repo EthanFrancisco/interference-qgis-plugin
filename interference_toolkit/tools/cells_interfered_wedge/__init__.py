@@ -119,19 +119,19 @@ class CellsInterferedWedgeTool:
 
         finder = self.host.tool("source_finder")
         if finder is not None:
-            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read)))
+            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read), stamp))
 
     def breath(self):
         """Let the windows draw between two steps of a run."""
         QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         return True
 
-    def week_known(self, layer_id, week, read):
+    def week_known(self, layer_id, week, read, stamp):
         """The week of a run is saved, so the list can show the impact of its sites."""
         if week:
             note_run(week)                    # the line at the top goes on to the next step
         layer = QgsProject.instance().mapLayer(layer_id)
-        if layer is not None and week:
+        if layer is not None and week and layer.customProperty(layers.STAMP) == stamp:      # not a newer run in the same layer
             layer.setCustomProperty(layers.WEEK, week)
             layer.setCustomProperty(layers.READ, read)
             if self.page.isVisible():

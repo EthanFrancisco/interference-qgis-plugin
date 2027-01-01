@@ -79,8 +79,12 @@ class Entry:
             if signal is not None:
                 signal.connect(self.changed)
                 self.links.append(signal)
-        parts = QgsProviderRegistry.instance().decodeUri(layer.providerType(), layer.source())
-        self.path = parts.get("path") or ""
+        self.look_at(layer)
+
+    def look_at(self, layer):
+        """Which file the layer shows. It can get another one and stay the same layer."""
+        self.source = layer.source()
+        self.path = QgsProviderRegistry.instance().decodeUri(layer.providerType(), self.source).get("path") or ""
 
     def changed(self, *args):
         self.version += 1
@@ -119,6 +123,8 @@ class LayerCache:
         entry = self.entries.get(layer.id())
         if entry is None:
             entry = self.entries[layer.id()] = Entry(layer)
+        elif entry.source != layer.source():
+            entry.look_at(layer)
         files = entry.file_state()
         stamp = (entry.version, layer.source(), layer.subsetString(), layer.featureCount(), files)
         old = (files[0] is None and time.monotonic() - entry.read > MAX_AGE

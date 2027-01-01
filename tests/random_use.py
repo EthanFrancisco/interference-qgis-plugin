@@ -259,7 +259,9 @@ def main():
                 n.setItemVisibilityChecked(not n.itemVisibilityChecked())
             elif what == 2:
                 n.layer() and n.layer().setName(n.name() if keep else "renamed %d" % R.randrange(9))
-            elif n.layer() is not None and isinstance(n.layer(), QgsVectorLayer) and not keep:
+            # not a filter on a temporary layer: QGIS 3.22 to 4.4 can crash then, when a layer comes or goes while the map is drawn
+            # (QgsMemoryFeatureSource asks the project from the thread that draws, and QgsProject forgets its variables meanwhile)
+            elif n.layer() is not None and isinstance(n.layer(), QgsVectorLayer) and n.layer().providerType() != "memory" and not keep:
                 n.layer().setSubsetString(R.choice(["", "1=0"]))
 
     def project():

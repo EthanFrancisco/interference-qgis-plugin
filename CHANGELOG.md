@@ -1,5 +1,11 @@
 # Changelog
 
+## Not released yet
+
+### Changed
+- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
+- The documentation has nine more moving pictures.
+
 ## 1.16.1 (2027-01-01)
 
 ### Added

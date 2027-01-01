@@ -352,7 +352,7 @@ The files stay in the output folder.
 <details>
 <summary><b>Opening pages and lists</b></summary>
 
-**Fix:** turn off **Plugins > Interference Toolkit > Animations**.
+**Fix:** turn off **Plugins > Interference Toolkit > Animations**. The pictures in the help and the guide stand still then too.
 
 </details>
 

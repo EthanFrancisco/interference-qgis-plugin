@@ -58,7 +58,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <div class="tile"><h2><i class="n">6</i>Did it help?<em>Weeks</em></h2><s-shot img="proof" from="cells" size="14 -6 344 125"></s-shot><p><b>Proof of fix</b> compares before and after.</p></div>
 </figure>
 
-<figure id="install" class="tile" style="padding:18px;gap:14px">
+<figure id="install" moves="steps" class="tile" style="padding:18px;gap:14px">
  <h2>In QGIS: Plugins &gt; Manage and Install Plugins</h2>
  <s-shot img="install" size="0 0 820 250" mark="1:Install from ZIP; 2:file; 3:Install Plugin"></s-shot>
  <ol class="three" style="padding:0"><li><i class="n">1</i><span>Open <b>Install from ZIP</b></span></li><li><i class="n">2</i><span>Choose the ZIP <b>with roads</b></span></li><li><i class="n">3</i><span>Press <b>Install Plugin</b></span></li></ol>
@@ -74,7 +74,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  </ol>
 </figure>
 
-<figure id="setup" class="side" style="grid-template-columns:400px 1fr">
+<figure id="setup" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="setup" size="0 20 381 420" mark="2:T2; 3:sites; 4:sources"></s-shot>
  <ol><li><i class="n">1</i><span><b>Save your project.</b> Circles are kept beside it</span></li>
  <li><i class="n">2</i><span>Press <b>your territory</b></span></li>
@@ -94,13 +94,13 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <li><i class="n">3</i><span><b>Plan</b> gives the site a circle on the date of the <b>Sites</b> page</span></li></ol>
 </figure>
 
-<figure id="locate">
+<figure id="locate" moves="steps">
  <div class="side" style="grid-template-columns:372px 1fr;align-items:stretch"><s-shot img="locate" from="row 1" size="0 -178 381 320" mark="1:row 1"></s-shot><s-shot img="map_locate" size="270 130 520 400" mark="2:spot"></s-shot></div>
  <ol class="two"><li><i class="n">1</i><span>Click a spot. <b>Strong</b> and <b>Fair</b> are worth a drive test</span></li><li><i class="n">2</i><span>The map goes there. Red wedges are interfered cells</span></li></ol>
  <div class="tile" style="grid-template-columns:auto 1fr;align-items:center;gap:14px"><b>No spot?</b><p>That does not mean there is no source. The page says what it looked at.</p></div>
 </figure>
 
-<figure id="weeks" class="side" style="grid-template-columns:400px 1fr">
+<figure id="weeks" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="weeks" from="Changes" size="0 -8 381 440" mark="1:slider; 2:row NORTH LAKE"></s-shot>
  <ol><li><i class="n">1</i><span>Move the <b>slider</b> or press <b>Play</b> to go through the weeks</span></li>
  <li><i class="n">2</i><span>Each site has a state:</span></li>
@@ -116,7 +116,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <ol class="two"><li><i class="n">1</i><span><b>Fill the week</b> spreads the best circles over the days</span></li><li><i class="n">2</i><span>Or drag cards from the list yourself</span></li><li><i class="n">3</i><span>Drag a card to another day to change it</span></li><li><i class="n">4</i><span><b>Save plan</b> turns the dashed cards into circles</span></li></ol>
 </figure>
 
-<figure id="sites" class="side" style="grid-template-columns:400px 1fr">
+<figure id="sites" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="sites" from="date" size="0 -14 381 505" mark="1:date; 2:Add circle; 3:Verify; 4:Plan my week; 5:Schedule; 6:Visit; 7:Route"></s-shot>
  <ol><li><i class="n">1</i><span>The <b>date</b> for new circles</span></li>
  <li><i class="n">2</i><span><b>Add circle</b>, then click a site on the map</span></li>
@@ -146,7 +146,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <div class="tile"><h2>A full day is one of these</h2><div class="mix"></div></div>
 </figure>
 
-<figure id="daysoff" class="side" style="grid-template-columns:210px 1fr">
+<figure id="daysoff" moves="steps" class="side" style="grid-template-columns:210px 1fr">
  <s-shot img="board" size="0 18 905 70" mark="1:Days off" style="grid-column:1/-1"></s-shot>
  <s-shot img="menu_off" mark="2:Fri; 3:Several days..."></s-shot>
  <ol><li><i class="n">1</i><span>On the plan board, press <b>Days off</b></span></li>
@@ -154,7 +154,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <li><i class="n">3</i><span>For a leave, use <b>Several days...</b></span></li></ol>
 </figure>
 
-<figure id="proof" class="side" style="grid-template-columns:400px 1fr">
+<figure id="proof" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="proof" from="Proof of fix" size="0 -10 381 525" mark="1:Proof of fix; 2:row visit; 3:row cell"></s-shot>
  <ol><li><i class="n">1</i><span>On <b>Weeks</b>, open <b>Proof of fix</b></span></li>
  <li><i class="n">2</i><span>Every visited circle, with the result</span></li>
@@ -162,7 +162,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <li><i class="n">4</i><span><b>Save PDF...</b> below makes a page for the report</span></li></ol>
 </figure>
 
-<figure id="search" class="side" style="grid-template-columns:400px 1fr">
+<figure id="search" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="search" from="group" size="0 -10 381 525" mark="1:group; 2:terms; 3:Search button; 4:row result"></s-shot>
  <ol><li><i class="n">1</i><span>Choose the <b>layer group</b></span></li>
  <li><i class="n">2</i><span>Type a name, or paste a <b>whole list</b></span></li>
@@ -170,7 +170,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <li><i class="n">4</i><span>Click a result to go there on the map</span></li></ol>
 </figure>
 
-<figure id="help" class="side" style="grid-template-columns:400px 1fr">
+<figure id="help" moves="steps" class="side" style="grid-template-columns:400px 1fr">
  <s-shot img="help" size="0 20 381 560" mark="1:Help; 2:search; 3:text"></s-shot>
  <ol><li><i class="n">1</i><span>Press <b>Help</b> on any page. Press it again to go back</span></li>
  <li><i class="n">2</i><span>Or type a word to <b>search</b> all of the help</span></li>

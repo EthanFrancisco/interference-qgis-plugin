@@ -10,11 +10,11 @@ Press **Ctrl+Alt+W**, choose the new weekly file and press **Run**. The rest is 
 
 ### 2 See what changed
 
-<a href="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks.png"></a><a href="images/weeks-dark.png#gh-dark-mode-only"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks-dark.png"></a>
+<a href="images/weeks.gif#gh-light-mode-only"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks.gif"></a><a href="images/weeks-dark.gif#gh-dark-mode-only"><img alt="The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared" src="images/weeks-dark.gif"></a>
 
 ### 3 Find a source
 
-<a href="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate.png"></a><a href="images/locate-dark.png#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate-dark.png"></a>
+<a href="images/locate.gif#gh-light-mode-only"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate.gif"></a><a href="images/locate-dark.gif#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot, 2 the map goes there" src="images/locate-dark.gif"></a>
 
 ### 4 Plan the days
 
@@ -46,7 +46,7 @@ Select the day in the **Schedule** and choose **Route > Copy the day plan**. Pas
 
 Needs the file of a later week.
 
-<a href="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof.png"></a><a href="images/proof-dark.png#gh-dark-mode-only"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof-dark.png"></a>
+<a href="images/proof.gif#gh-light-mode-only"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof.gif"></a><a href="images/proof-dark.gif#gh-dark-mode-only"><img alt="Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report" src="images/proof-dark.gif"></a>
 
 It shows that the cells changed, not what caused it.
 

@@ -13,7 +13,7 @@ The tools share one side panel. Switch between them with **Sites**, **Search**, 
 
 ### Help
 
-<a href="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></a><a href="images/help-dark.png#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png"></a>
+<a href="images/help.gif#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.gif"></a><a href="images/help-dark.gif#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -119,7 +119,7 @@ Days that already had more keep their stops and are only marked red. Two things 
 
 ### Days off
 
-<a href="images/daysoff.png#gh-light-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff.png"></a><a href="images/daysoff-dark.png#gh-dark-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff-dark.png"></a>
+<a href="images/daysoff.gif#gh-light-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff.gif"></a><a href="images/daysoff-dark.gif#gh-dark-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -179,7 +179,7 @@ The places come from the saved weeks, so only sites of weekly files that were ru
 
 ### Site Circles (Ctrl+Alt+D)
 
-<a href="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.png"></a><a href="images/sites-dark.png#gh-dark-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.png"></a>
+<a href="images/sites.gif#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.gif"></a><a href="images/sites-dark.gif#gh-dark-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -212,7 +212,7 @@ The limit of 40 sources a day and the High and Medium levels are first guesses.<
 
 ### Source Finder (Ctrl+Alt+L)
 
-<a href="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png"></a><a href="images/locate-dark.png#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.png"></a>
+<a href="images/locate.gif#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.gif"></a><a href="images/locate-dark.gif#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -248,11 +248,11 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 ### Week Memory (Ctrl+Alt+K)
 
-<a href="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png"></a><a href="images/weeks-dark.png#gh-dark-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.png"></a>
+<a href="images/weeks.gif#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.gif"></a><a href="images/weeks-dark.gif#gh-dark-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.gif"></a>
 
 **Proof of fix** compares the cells before and after a visit.
 
-<a href="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png"></a><a href="images/proof-dark.png#gh-dark-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.png"></a>
+<a href="images/proof.gif#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.gif"></a><a href="images/proof-dark.gif#gh-dark-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -298,7 +298,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Search Group (Ctrl+Alt+F)
 
-<a href="images/search.png#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png"></a><a href="images/search-dark.png#gh-dark-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.png"></a>
+<a href="images/search.gif#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.gif"></a><a href="images/search-dark.gif#gh-dark-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>

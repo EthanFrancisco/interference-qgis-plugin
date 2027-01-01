@@ -1,21 +1,22 @@
 """A day as text for the drive test engineer, to paste in a chat or a mail: no program is needed to read it.
 
-A layout is four texts with fields in braces: the top, the line of a tracking, the line of a verification and the end.
+The heading is always the same. A layout is three texts with fields in braces: the line of a tracking, the line of a
+verification and the end.
 The names of the project and the engineer are typed by the person. They may be confidential, so they stay in the settings
 of this computer: never write them in a log, a file of the project or this code."""
 import json
 import re
 
 from qgis.core import QgsSettings
-from qgis.PyQt.QtCore import QLocale, QTimer
+from qgis.PyQt.QtCore import QLocale, Qt, QTimer
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit,
-    QInputDialog, QPushButton, QVBoxLayout, QWidget,
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit,
+    QInputDialog, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from ...ui.widgets import counted, hours_text
-from ..cells_interfered_wedge.core import set_plaid
+from ..cells_interfered_wedge.core import DEFAULT_COLS, Table, set_plaid
 from .check import PREFIX, is_check
 
 SOURCES = 3              # as many known sources are named for each stop, the others are counted
@@ -25,19 +26,21 @@ PLAID = 'InterferenceToolkit/plaid_column'               # of the masterlist, wh
 COLUMNS = 'InterferenceToolkit/master_columns'           # what the last masterlist has
 REGIONS = {'T1': 'NLZ', 'T2': 'NLZ', 'T3': 'NCR', 'T4': 'NCR', 'T5': 'SLZ'}
 
-PARTS = (('top', 'Top'), ('tracking', 'Each tracking'), ('check', 'Each verification'), ('end', 'End'))
-SHORT = {'top': '{project} INTERFERENCE SCHEDULE\n\n{date}\n\n{territory} {region} {dte}',
-         'tracking': 'TRACKING_{site}_{plaid}_{latitude}, {longitude}',
+HEADING = '{project} INTERFERENCE SCHEDULE\n\n{date}\n\n{territory} {region} {dte}'
+PARTS = (('tracking', 'Each tracking'), ('check', 'Each verification'), ('end', 'End'))
+SHORT = {'tracking': 'TRACKING_{site}_{plaid}_{latitude}, {longitude}',
          'check': 'VERIFICATION_{site}_{plaid}_{source no}_{source name}_{latitude}, {longitude}',
          'end': ''}
 LONG_STOP = '{no}. {stop}\n{what to do}\n{visit}\n{why}\n{known sources}\n{last visit}\n{note}\n{map link}'
-LONG = {'top': 'DRIVE TEST, {weekday} {date}\n{totals}', 'tracking': LONG_STOP, 'check': LONG_STOP, 'end': '{route link}'}
+LONG = {'tracking': LONG_STOP, 'check': LONG_STOP, 'end': '{totals}\n{route link}'}
 LAYOUTS = (('short', 'Short, a line for each stop', SHORT), ('long', 'Long, with reasons and links', LONG))
 OWN = 'own'
 
 DAY_FIELDS = ('project', 'date', 'weekday', 'territory', 'region', 'dte', 'totals', 'route link')
 STOP_FIELDS = ('no', 'site', 'plaid', 'latitude', 'longitude', 'source no', 'source name', 'what to do', 'why',
                'known sources', 'last visit', 'note', 'visit', 'map link', 'stop')
+# the line keeps its form when one of these is not known, and everyone sees what to fill in
+UNKNOWN = {'site': '[SITE NAME]', 'plaid': '[PLAID]', 'source no': '[SOURCE NO.]', 'source name': '[SOURCE NAME]'}
 FIELD_RE = re.compile(r'\{([^{}\n]+)\}')
 
 
@@ -149,21 +152,26 @@ def stop_values(number, r, link):
         last = 'Last visit: %s%s' % (visit.get('logged') or visit.get('date', ''),
                                      ', ' + one_line(visit['note']) if visit.get('note') else '')
     name = one_line(r['site'][len(PREFIX):] if checks else r['site'])
-    return {'no': str(number), 'stop': name, 'site': one_line(r['site_name']), 'plaid': one_line(r['plaid']),
+    return {'no': str(number), 'stop': name, 'site': one_line(r['site_name']) or UNKNOWN['site'],
+            'plaid': one_line(r['plaid']) or UNKNOWN['plaid'],
             'latitude': '%.6f' % r['center'].y(), 'longitude': '%.6f' % r['center'].x(),
-            'source no': one_line(r['source'][0]), 'source name': one_line(r['source'][1]), 'what to do': what, 'why': why,
+            'source no': one_line(r['source'][0]) or UNKNOWN['source no'],
+            'source name': one_line(r['source'][1]) or UNKNOWN['source name'], 'what to do': what, 'why': why,
             'known sources': known, 'last visit': last, 'note': 'Note: ' + one_line(r['note']) if r['note'] else '',
             'visit': r['visit'] if r['visit'] != 'Planned' else '', 'map link': link([r['center']])}
 
 
+def whole(heading, body):
+    return '\n\n'.join(p for p in (heading, body) if p)
+
+
 def text(date, stops, km, hours, link, choice):
-    """stops = the records of the day in visiting order, with what day_writer() of the Schedule adds to them."""
+    """(the heading, the rest). stops = the records of the day in visiting order, with what day_writer() of the Schedule adds to them."""
     day = day_values(date, stops, km, hours, link, choice)
     rows = [fill(choice['check' if is_check(r['site']) else 'tracking'], dict(day, **stop_values(n, r, link)))
             for n, r in enumerate(stops, 1)]
     between = '\n\n' if any('\n' in row for row in rows) else '\n'
-    parts = [fill(choice['top'], day), between.join(row for row in rows if row), fill(choice['end'], day)]
-    return '\n\n'.join(p for p in parts if p)
+    return fill(HEADING, day), whole(between.join(row for row in rows if row), fill(choice['end'], day))
 
 
 def line_of(record, choice):
@@ -174,17 +182,28 @@ def line_of(record, choice):
     return line if line and '\n' not in line else fill(SHORT['tracking'], values)
 
 
+def no_plaid():
+    """Why there is no PLAID."""
+    names = read_list(COLUMNS)
+    if not names:
+        return 'Run the wedges once, then the PLAID comes from the masterlist.'
+    if Table(names, []).col(DEFAULT_COLS['m_plaid']) is None:
+        return 'The masterlist has no column %s: choose the column, then run the wedges once more.' % DEFAULT_COLS['m_plaid']
+    return 'The masterlist of the last run has no PLAID for these sites.'
+
+
 def missing(stops, choice):
-    """What the layout asks for and the layers do not have, as one line, or ''."""
-    asked = {n.strip().lower() for key in ('top', 'tracking', 'check') for n in FIELD_RE.findall(choice[key])}
+    """What the layout asks for and the layers do not have, and why, as lines, or ''."""
+    asked = {n.strip().lower() for part in (HEADING, choice['tracking'], choice['check']) for n in FIELD_RE.findall(part)}
     checks = [r for r in stops if is_check(r['site'])]
-    gaps = [what for name, what, empty in (
-        ('territory', 'the territory', not any(r['territory'] for r in stops)),
-        ('plaid', 'the PLAID', any(not r['plaid'] for r in stops)),
-        ('source no', 'the source number', any(not r['source'][0] for r in checks)),
-        ('source name', 'the source name', any(not r['source'][1] for r in checks))) if name in asked and empty]
-    return ('Not found for every stop, so left out: %s.%s' % (', '.join(gaps), ' The PLAID comes from the masterlist, when '
-            'the wedges are run.' if 'the PLAID' in gaps else '')) if gaps else ''
+    out = [why for name, why, empty in (
+        ('territory', 'No territory: choose T1 to T5 at the top of the panel, or run the wedges once.', not any(r['territory'] for r in stops)),
+        ('plaid', '[PLAID]: ' + no_plaid(), any(not r['plaid'] for r in stops)),
+        ('site', '[SITE NAME]: no site was found for the source. Choose the column of the sources that has it.', any(not r['site_name'] for r in stops)),
+        ('source no', '[SOURCE NO.]: the source has no Source Number.', any(not r['source'][0] for r in checks)),
+        ('source name', '[SOURCE NAME]: the source has no Source Name.', any(not r['source'][1] for r in checks)))
+        if name in asked and empty]
+    return '\n'.join(out)
 
 
 # ---- the window ----
@@ -192,11 +211,12 @@ def missing(stops, choice):
 class EditPlan(QDialog):
     """Names and layout on the left, the text itself on the right."""
 
-    def __init__(self, day, write, lacks, parent=None):
-        """day = its date as text. write(choice) -> the text of the day, lacks(choice) -> what the layers do not have."""
+    def __init__(self, day, write, lacks, parent=None, sites=None):
+        """day = its date as text. write(choice) -> (heading, stops), lacks(choice) -> what the layers do not have.
+        sites() -> (columns of the sources, the one with the site), sites(column) -> write and lacks with that one."""
         super().__init__(parent)
         self.setWindowTitle('Edit the day plan of ' + day)
-        self.write, self.lacks, self.filling = write, lacks, False
+        self.write, self.lacks, self.sites, self.filling = write, lacks, sites, False
         self.project, self.dte = QLineEdit(), QComboBox()
         self.dte.setEditable(True)
         self.dte.addItems(read_list(NAMES))
@@ -219,10 +239,13 @@ class EditPlan(QDialog):
         self.add.setMenu(self.menu)
         self.menu.aboutToShow.connect(self.list_fields)
         self.last = self.boxes['tracking']
+        self.head = QLabel()                  # always the same, so it is not a box
+        self.head.setTextFormat(Qt.TextFormat.PlainText)
+        self.head.setWordWrap(True)
         self.box = QPlainTextEdit()
         self.gaps = QLabel()
         self.gaps.setWordWrap(True)
-        note = QLabel('You can also type here. That is for this copy only, and a change on the left writes the text again.')
+        note = QLabel('You can also type in the box. That is for this copy only: a change of the names or the layout writes it again.')
         note.setWordWrap(True)
         self.buttons = QDialogButtonBox()
         self.copy = self.buttons.addButton('Copy', QDialogButtonBox.ButtonRole.AcceptRole)
@@ -230,24 +253,41 @@ class EditPlan(QDialog):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
 
+        # the boxes of the layout are only there when asked for, and scroll: this fits a small screen
         side = QWidget()
         left, right, both, layout = QVBoxLayout(side), QVBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
-        left.setContentsMargins(0, 0, 0, 0)
+        self.side = QScrollArea()
+        self.side.setWidget(side)
+        self.side.setWidgetResizable(True)
+        self.side.setFrameShape(QFrame.Shape.NoFrame)
+        self.change = QPushButton('Change the layout')
+        self.change.setCheckable(True)
+        self.change.toggled.connect(self.side.setVisible)
+        kind = QHBoxLayout()
+        kind.addWidget(self.layouts, 1)
+        kind.addWidget(self.change)
         form = QFormLayout()
-        for label, w in (('Project name', self.project), ('DTE name', who), ('Layout', self.layouts)):
+        for label, w in (('Project name', self.project), ('DTE name', who), ('Layout', kind)):
             form.addRow(label, w)
-        left.addLayout(form)
+        layout.addLayout(form)
         for key, label in PARTS:
             left.addWidget(QLabel(label))
-            left.addWidget(self.boxes[key], 5 if key == 'top' else 3)
+            self.boxes[key].setMinimumHeight(54)
+            left.addWidget(self.boxes[key], 3)
         left.addWidget(self.add)
         self.pick = QPushButton('Choose the PLAID column...')
         self.pick.clicked.connect(self.choose_plaid)
-        for w in (QLabel('This is copied'), self.box, self.gaps, self.pick, note):
+        self.pick_site = QPushButton()
+        self.pick_site.setToolTip('Which column of the sources has the site of each source')
+        self.pick_site.clicked.connect(self.choose_site)
+        self.name_site()
+        for w in (QLabel('This is copied'), self.head, self.box, self.gaps, self.pick, self.pick_site, note):
             right.addWidget(w)
-        both.addWidget(side, 1)
+        self.box.setMinimumHeight(70)
+        both.addWidget(self.side, 1)
         both.addLayout(right, 1)
-        layout.addLayout(both)
+        layout.addLayout(both, 1)
+        self.side.setVisible(False)
         layout.addWidget(self.buttons)
 
         self.wait = QTimer(self)
@@ -267,7 +307,9 @@ class EditPlan(QDialog):
             w.textChanged.connect(self.typed)
             w.cursorPositionChanged.connect(self.cursor_moved)
         self.box.textChanged.connect(lambda: self.copy.setEnabled(bool(self.box.toPlainText().strip())))
-        self.resize(900, 600)
+        self.setSizeGripEnabled(True)
+        room = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
+        self.resize(min(720, room.width() * 9 // 10), min(480, room.height() * 8 // 10))
         self.refresh()
 
     def name_typed(self, *_args):
@@ -292,6 +334,25 @@ class EditPlan(QDialog):
             QgsSettings().setValue(PLAID, name)
             set_plaid(name)
             self.gaps.setText('The PLAID comes from the column %s. Run the wedges once more to read it.' % name)
+
+    def name_site(self):
+        names, now = self.sites() if self.sites is not None else ([], '')
+        self.pick_site.setVisible(bool(names))
+        self.pick_site.setText('Site of a verification: %s...' % (now or 'choose the column'))
+
+    def choose_site(self):
+        """Another column of the sources has the site. It is used at once and next time."""
+        names, now = self.sites()
+        name, sure = QInputDialog.getItem(self, 'Site of a verification', 'Which column of the sources has the site?', names,
+                                          max(0, names.index(now) if now in names else 0), False)
+        if sure and name:
+            self.write, self.lacks = self.sites(name)
+            self.name_site()
+            self.refresh()
+
+    def plan(self):
+        """All that is copied."""
+        return whole(self.head.text(), self.box.toPlainText().strip())
 
     def show_parts(self, parts):
         self.filling = True
@@ -334,7 +395,9 @@ class EditPlan(QDialog):
         choice = self.choice()
         cursor = QTextCursor(self.box.document())        # as typed, so that Ctrl+Z brings own words back
         cursor.select(QTextCursor.SelectionType.Document)
-        cursor.insertText(self.write(choice))
+        heading, stops = self.write(choice)
+        self.head.setText(heading)
+        cursor.insertText(stops)
         self.gaps.setText(self.lacks(choice))
         self.gaps.setVisible(bool(self.gaps.text()))
         self.pick.setVisible('PLAID' in self.gaps.text() and bool(read_list(COLUMNS)))

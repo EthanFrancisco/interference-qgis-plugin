@@ -151,7 +151,7 @@ def make_data():
         rows.append((lo, la, ["S%d" % i, "Booster %d" % i, "%d Some Street, Town" % i, "Scan" if i % 2 else "Visit",
                               "Open" if i % 3 else "Closed", "SITE %05d" % rnd.randrange(SITES)]))
     save("Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string"
-         "&field=Activity:string&field=Status:string&field=Affected Site:string", "sources", rows)
+         "&field=Activity:string&field=Status:string&field=Near:string", "sources", rows)
 
 
 pulse = Pulse()

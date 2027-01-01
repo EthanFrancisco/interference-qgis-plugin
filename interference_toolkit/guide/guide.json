@@ -336,7 +336,7 @@ true,
 "There are stops today: open the schedule.",
 "Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.",
 "Last week is not saved yet: run the wedges when you have its file. After a run this step is done until next Monday, also when the file was of an older week.",
-"Nothing is planned this week (on a weekend, next week): open the plan board.",
+"Nothing is planned this week (when no working day is left, next week): open the plan board.",
 "Else the next stops, or Proof of fix when everything is visited."
 ]
 ],
@@ -499,7 +499,8 @@ false,
 "<b>Several days...</b> takes the first and the last day of a leave.",
 "Untick a holiday to work on it. The right mouse button on the title of a day does the same.",
 "The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.",
-"Your days off are kept on this computer, for every project."
+"<b>Days off > My working days</b>: tick the days of the week that you work. <i>Fill the week</i> and the next free day follow it. It is Monday to Friday until you change it.",
+"Your days off and working days are kept on this computer, for every project."
 ]
 ]
 ]
@@ -535,8 +536,8 @@ false,
 false,
 [
 "<b>Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
-"<b>Your own layout</b>: change the boxes on the left. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
-"<b>Only for this copy</b>: type in the text on the right.",
+"<b>Your own layout</b>: click <b>Change the layout</b> and change the boxes. The heading is always the same. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
+"<b>Only for this copy</b>: type in the text of the stops.",
 "<b>DTE names</b> are kept in a list to choose from. <b>Remove</b> takes one off.",
 "The names of the project and the DTE stay on your computer."
 ]
@@ -553,7 +554,8 @@ false,
 [
 "It comes from the masterlist. Run the wedges once, then it is known.",
 "If the column is not called PLAID, click <b>Choose the PLAID column...</b>, and run the wedges once more.",
-"A part that is not known is left out, and the window says which."
+"A part that is not known stays in the line as <code>[PLAID]</code>, <code>[SOURCE NO.]</code>, <code>[SOURCE NAME]</code> or <code>[SITE NAME]</code>, and the window says why.",
+"The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click <b>Site of a verification</b> in the window and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used."
 ]
 ]
 ]
@@ -826,8 +828,8 @@ false,
 true,
 [
 "Open the board with <b>Plan my week</b> on the Visits page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.",
-"Press <b>Fill the week</b>. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.",
-"Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.",
+"Press <b>Fill the week</b>. It uses your working days without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.",
+"Drag cards to other days, also to one that you do not work. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.",
 "Press <b>Save plan</b> to turn the suggestions into circles. Click a day to play its route."
 ]
 ],

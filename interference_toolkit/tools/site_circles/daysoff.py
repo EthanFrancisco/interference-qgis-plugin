@@ -1,4 +1,5 @@
-"""Days without drive tests: the national holidays, and the days that someone marked as off.
+"""Days without drive tests: the national holidays, the days that someone marked as off, and the days of the week that
+the person does not work.
 
 The marks are kept on this computer, for every project. A holiday can be switched off for a day that is worked."""
 import json
@@ -6,6 +7,7 @@ import json
 from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QDate
 
+WEEK = 'InterferenceToolkit/working_days'  # '1,2,3' = Monday to Wednesday
 KEY = 'InterferenceToolkit/days_off'       # {'yyyy-MM-dd': 1 = off, 0 = worked, although it is a holiday}
 # the same date each year
 FIXED = {'01-01': "New Year's Day", '04-09': 'Araw ng Kagitingan', '05-01': 'Labor Day', '06-12': 'Independence Day',
@@ -54,6 +56,26 @@ def off(date, known=None):
     if mark is None:
         return holiday(date)
     return (holiday(date) or 'Day off') if mark else ''
+
+
+def working_days():
+    """The days of the week that are worked, 1 = Monday. There is always one."""
+    found = {int(x) for x in str(QgsSettings().value(WEEK, '') or '').split(',') if x in tuple('1234567')}
+    return found or {1, 2, 3, 4, 5}
+
+
+def set_working_days(days):
+    QgsSettings().setValue(WEEK, ','.join(str(d) for d in sorted(days)))
+
+
+def works(date):
+    return date.dayOfWeek() in working_days()
+
+
+def week_to_plan(today):
+    """The Monday of this week, or of the next one when no working day is left in this one."""
+    over = max(working_days()) < today.dayOfWeek()
+    return today.addDays(1 - today.dayOfWeek() + (7 if over else 0))
 
 
 def set_off(dates, on):

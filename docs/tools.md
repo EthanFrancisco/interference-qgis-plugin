@@ -39,7 +39,7 @@ The green line under the page buttons says the next step of the week. Click it t
 2. There are stops today: open the schedule.
 3. Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.
 4. Last week is not saved yet: run the wedges when you have its file. After a run this step is done until next Monday, also when the file was of an older week.
-5. Nothing is planned this week (on a weekend, next week): open the plan board.
+5. Nothing is planned this week (when no working day is left, next week): open the plan board.
 6. Else the next stops, or Proof of fix when everything is visited.
 
 Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
@@ -128,7 +128,8 @@ Days that already had more keep their stops and are only marked red. Two things 
 - **Several days...** takes the first and the last day of a leave.
 - Untick a holiday to work on it. The right mouse button on the title of a day does the same.
 - The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.<!-- github only --> The list is in `daysoff.py` of Site Circles; the extra days of a new year go in `EXTRA`.<!-- end -->
-- Your days off are kept on this computer, for every project.
+- **Days off > My working days**: tick the days of the week that you work. *Fill the week* and the next free day follow it. It is Monday to Friday until you change it.
+- Your days off and working days are kept on this computer, for every project.
 
 </details>
 
@@ -155,8 +156,8 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 <summary><b>Change what is in it</b></summary>
 
 - **Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
-- **Your own layout**: change the boxes on the left. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
-- **Only for this copy**: type in the text on the right.
+- **Your own layout**: click **Change the layout** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
+- **Only for this copy**: type in the text of the stops.
 - **DTE names** are kept in a list to choose from. **Remove** takes one off.
 - The names of the project and the DTE stay on your computer.
 
@@ -167,7 +168,8 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 
 - It comes from the masterlist. Run the wedges once, then it is known.
 - If the column is not called PLAID, click **Choose the PLAID column...**, and run the wedges once more.
-- A part that is not known is left out, and the window says which.
+- A part that is not known stays in the line as `[PLAID]`, `[SOURCE NO.]`, `[SOURCE NAME]` or `[SITE NAME]`, and the window says why.
+- The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click **Site of a verification** in the window and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used.
 
 </details>
 
@@ -315,8 +317,8 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 <summary><b>All details</b></summary>
 
 1. Open the board with **Plan my week** on the Visits page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
-2. Press **Fill the week**. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
-3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
+2. Press **Fill the week**. It uses your working days without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
+3. Drag cards to other days, also to one that you do not work. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 
 A solid card is a circle in the schedule. Dragging it changes its date at once. A site inside a planned circle is not suggested again. A visited circle that gets a date in the future starts a new visit: its earlier date and note are kept for *Proof of fix*, and the safety copy has them too. With a date up to today it stays Visited, and that is then the day of the visit. The order, km and hours of a day follow the real roads once the road file is added (see *Site Circles*). They are looked up in the background, so a new day shows an estimate first: the straight distance times 1.3.

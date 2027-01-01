@@ -342,8 +342,8 @@ class Board(QDockWidget):
     # ---------- weeks and days ----------
     @staticmethod
     def week_to_plan(today):
-        """This week, or next week on a weekend: a week without working days left needs no plan."""
-        return today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+        """This week, or the next one: a week without working days left needs no plan."""
+        return daysoff.week_to_plan(today)
 
     def this_week(self):
         self.opened = QDate.currentDate()
@@ -657,7 +657,7 @@ class Board(QDockWidget):
         self.save_button.setVisible(drafts > 0)
         self.clear_button.setVisible(drafts > 0)
         again = sum(1 for c in waiting if c.get("again"))
-        self.fill_button.setEnabled(len(waiting) > again and any(d >= today and not day_rule.off(as_date(d)) for d in days[:5]))
+        self.fill_button.setEnabled(len(waiting) > again and any(d >= today and daysoff.works(as_date(d)) and not day_rule.off(as_date(d)) for d in days))
         if not self.week_used:
             self.tell("Run the wedges first. The board then suggests the worst sites.")
         elif drafts:
@@ -744,7 +744,7 @@ class Board(QDockWidget):
         if self.stale:                        # another project was opened a moment ago, and the lists still show the old one
             self.refresh()
         today = QDate.currentDate().toString("yyyy-MM-dd")
-        days = {c.day: self.stops[c.day] for c in self.columns[1:6] if c.day >= today and not day_rule.off(as_date(c.day))}
+        days = {c.day: self.stops[c.day] for c in self.columns[1:] if c.day >= today and daysoff.works(as_date(c.day)) and not day_rule.off(as_date(c.day))}
         waiting = [self.cards.get(self.columns[0].item(i).data(KEY)) for i in range(self.columns[0].count())]
         # "again": its source may be known and waiting for the owner. Verifications are chosen by people only
         waiting = [c for c in waiting if c is not None and not c.get("again") and not is_check(c["name"])]
@@ -880,6 +880,23 @@ class Board(QDockWidget):
                 act.triggered.connect(lambda on, d=column.day: self.set_off([as_date(d)], on))
         menu.addSeparator()
         menu.addAction("Several days...", self.ask_leave)
+        week, names = menu.addMenu("My working days"), QLocale(QLocale.Language.English)
+        for n in range(1, 8):
+            act = week.addAction(names.dayName(n))
+            act.setCheckable(True)
+            act.setChecked(n in daysoff.working_days())
+            act.triggered.connect(lambda on, d=n: self.set_week(d, on))
+
+    def set_week(self, day, on):
+        """One day of the week is worked or not. What is planned stays where it is."""
+        days = daysoff.working_days() ^ {day}
+        if not days:
+            self.tell("One working day has to stay.")
+            return
+        daysoff.set_working_days(days)
+        self.refresh()
+        names = QLocale(QLocale.Language.English)
+        self.tell("Your working days: %s." % ", ".join(names.dayName(d) for d in sorted(days)))
 
     def ask_leave(self):
         """The first and the last day of a leave."""

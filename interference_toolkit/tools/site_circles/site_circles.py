@@ -49,6 +49,7 @@ SITE_COLS = [
     ('BCF Name', 3),
     ('Site Type', 12),
 ]
+SOURCE_SITE = 'Site'     # no column has this name, see source_site_column()
 SRC_COLS = [
     ('Source Number', 0),
     ('Source Name', 1),
@@ -58,7 +59,7 @@ SRC_COLS = [
     ('Activity', 18),
     ('Last Visit Date', None),
     ('Status', None),
-    ('Affected Site', 10),
+    (SOURCE_SITE, None),
     ('Affected Band', None),
 ]
 
@@ -237,6 +238,10 @@ def wgs_place(layer, feat):
 def row_values(lyr, feat, cols):
     vals = []
     for header, index in cols:
+        if header == SOURCE_SITE:
+            name = source_site_column(lyr)
+            vals.append(fmt(feat[name]) if name else '')
+            continue
         v = get_col(feat, header, index)
         if v == '' and header in ('Longitude', 'Latitude'):
             pt = wgs_place(lyr, feat)
@@ -244,6 +249,44 @@ def row_values(lyr, feat, cols):
                 v = '%.6f' % (pt.x() if header == 'Longitude' else pt.y())
         vals.append(v)
     return vals
+
+
+SITE_KEY = 'InterferenceToolkit/source_site_column'      # chosen by the person
+FOUND_SITE = {}          # layer id -> (when, the column that was found or '')
+
+
+def site_words(text):
+    """The sites in a cell: the whole text first, a name can have a comma."""
+    words = [text] + re.split(r'[,;/\n]+', text)
+    return list(dict.fromkeys(w.strip() for w in words if w.strip()))
+
+
+def source_site_column(lyr):
+    """The column of a sources layer with the site of each source: the chosen
+    one, else the one that has the most names of the Sites layer."""
+    fields = lyr.fields()
+    at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
+    if at >= 0:
+        return fields[at].name()
+    when, name = FOUND_SITE.get(lyr.id(), (0, ''))
+    if name and fields.indexOf(name) >= 0 or time.time() - when < 5:
+        return name
+    known = [site_index(x) for x in get_click_layers() if x.id() != lyr.id()]
+    good, filled = {}, {}
+    req = QgsFeatureRequest().setLimit(300)
+    req.setFlags(QgsFeatureRequest.NoGeometry)
+    for f in lyr.getFeatures(req) if known else ():
+        for i, v in enumerate(f.attributes()):
+            words = site_words(fmt(v))
+            if words:
+                filled[i] = filled.get(i, 0) + 1
+                good[i] = good.get(i, 0) + any(
+                    x.find(w) is not None for w in words for x in known)
+    best = max(good, key=lambda i: good[i] / filled[i], default=None)
+    name = (fields[best].name() if best is not None
+            and good[best] >= 0.3 * filled[best] else '')
+    FOUND_SITE[lyr.id()] = (time.time(), name)
+    return name
 
 
 def col_pos(cols, header):
@@ -429,6 +472,14 @@ class SiteIndex:
         self.names = {}         # feature id -> (BCF name, site name)
         self.by_bcf = {}        # normal BCF name -> (feature id, geometry)
         self.by_name = {}       # site name -> feature id
+        self.by_norm = {}       # the same for the normal site name
+
+    def find(self, text):
+        """The feature of a site by its name or BCF name, or None."""
+        fid = self.by_name.get(text)
+        if fid is None:
+            fid = self.by_norm.get(norm(text))
+        return self.by_bcf.get(norm(text), (None,))[0] if fid is None else fid
 
 
 def build_site_index(lyr):
@@ -446,7 +497,9 @@ def build_site_index(lyr):
         name = fmt(f.attribute(ni)) if ni >= 0 else ''
         bcf = fmt(f.attribute(bi)) if bi >= 0 else ''
         out.names[f.id()] = (bcf, name)
-        out.by_name.setdefault(name, f.id())
+        if name:
+            out.by_name.setdefault(name, f.id())
+            out.by_norm.setdefault(norm(name), f.id())
         key = norm(bcf)
         if key not in out.by_bcf and f.hasGeometry():
             geom = f.geometry()
@@ -3552,15 +3605,33 @@ class SiteCirclesPanel(QWidget):
         what is in it."""
         if not day_plan.is_set_up():
             return self.edit_plan(day, stops)
-        return self.plan_copied(
-            day, stops, self.day_writer(day, stops)[0](day_plan.read_choice()))
+        write, lacks = self.day_writer(day, stops)
+        choice = day_plan.read_choice()
+        text = self.plan_copied(day, stops, day_plan.whole(*write(choice)))
+        if lacks(choice):
+            text += ' ' + lacks(choice).replace('\n', ' ')
+            self.status.setText(text)
+        return text
 
     def edit_plan(self, day, stops):
         """Ask what is in the text, then copy it. '' when it was closed."""
+        def sites(chosen=None):
+            """The columns of the sources, for who knows better which of them
+            has the site. With a choice, everything is read again."""
+            layers = [x for x in map(layer_of, dict.fromkeys(
+                k[0] for r in stops if check.is_check(r['site'])
+                for k in r['src_keys'])) if x is not None]
+            if chosen:
+                QgsSettings().setValue(SITE_KEY, chosen)
+                return self.day_writer(day, stops)
+            return (list(dict.fromkeys(f.name() for x in layers
+                                       for f in x.fields())),
+                    next(filter(None, map(source_site_column, layers)), ''))
+
         dialog = day_plan.EditPlan(day, *self.day_writer(day, stops),
-                                   parent=iface.mainWindow())
+                                   parent=iface.mainWindow(), sites=sites)
         done = dialog.exec() == QDialog.DialogCode.Accepted
-        text = dialog.box.toPlainText()
+        text = dialog.plan()
         dialog.deleteLater()
         return self.plan_copied(day, stops, text) if done else ''
 
@@ -3574,7 +3645,7 @@ class SiteCirclesPanel(QWidget):
         return text
 
     def day_writer(self, day, stops):
-        """(choice -> the text of the day, choice -> what the layers lack).
+        """(choice -> heading and stops, choice -> what the layers lack).
         The stops are looked up once."""
         ordered, km, hrs = self.day_facts(stops)
         date = QDate.fromString(day, DATE_FORMAT)
@@ -3595,14 +3666,14 @@ class SiteCirclesPanel(QWidget):
             names = [r['site']]
             if check.is_check(r['site']):
                 source = self.checked_source(r['site'], sources)
+                # without its layer, the name of the stop still says which
+                r['source'] = ('', r['site'][len(check.PREFIX):])
                 r['known'] = [source['words']] if source else []
                 names = []
                 if source:
                     r['source'] = (source['number'], source['name'])
-                    # the whole text first, a name can have a comma
-                    names = [source['site']] + re.split(r'[,;/\n]+',
-                                                        source['site'])
-            self.add_site_facts(r, [n.strip() for n in names if n.strip()])
+                    names = site_words(source['site'])
+            self.add_site_facts(r, names)
         return ordered, km, hrs
 
     # ---- its pictures ----
@@ -3685,15 +3756,16 @@ class SiteCirclesPanel(QWidget):
         bcf = record['site_name'] = names[0] if names else ''
         for lyr, name in ((x, n) for x in get_click_layers() for n in names):
             index = site_index(lyr)
-            fid = index.by_name.get(name)
-            if fid is None:
-                fid = index.by_bcf.get(norm(name), (None,))[0]
+            fid = index.find(name)
             if fid is not None:
                 bcf, site = index.names[fid]
                 record['site_name'] = site or bcf
                 break
         territory = self.host.territory
-        record['plaid'] = self.host.history.plaid(bcf) if bcf else ''
+        # without a Sites layer that knows it, the name may be the BCF name
+        record['plaid'] = next(filter(None, map(
+            self.host.history.plaid, dict.fromkeys([bcf] + names))), '') if (
+                bcf) else ''
         record['territory'] = (territory.area(bcf).code if bcf
                                else '') or territory.choice
 
@@ -3712,10 +3784,12 @@ class SiteCirclesPanel(QWidget):
         for lid, ids in by_layer.items():
             lyr = layer_of(lid)
             for f in get_rows(lyr, sorted(ids)[:30]) if lyr is not None else ():
-                number, name, address, status, site = [
+                number, name, address, status = [
                     get_col(f, h, None) for h in
                     ('Source Number', 'Source Name', 'Source Address',
-                     'Status', 'Affected Site')]
+                     'Status')]
+                column = source_site_column(lyr)
+                site = fmt(f[column]) if column else ''
                 out.append({
                     'words': [w for w in (number, name, address, status) if w],
                     'number': number, 'name': name, 'site': site,

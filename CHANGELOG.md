@@ -4,8 +4,9 @@
 
 ### Added
 - **Edit the day plan** (*Schedule > Route > Edit the day plan...*, or the right mouse button on a day of the board). You see the text before you copy it, type in it, and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
-- The territory, its region and the PLAID of each site are filled in by themselves. The PLAID comes from the masterlist, so run the wedges once after updating.
-
+- The territory, its region and the PLAID of each site are filled in by themselves. The PLAID comes from the masterlist, so run the wedges once after updating. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
+- The site of a verification comes from your sources file. The plugin finds the column by its values, and you can choose another one.
+- **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
 - **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads and the circle on it, without stores and other layers, and the line of that stop under it. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
 ### Changed

@@ -73,6 +73,8 @@ ROUNDS = {
               *many("pictures, refused", "win", "picture_storm", 3, 4, first=100, T_QGIS="qgis", T_DEBUG=1, T_ONLY="refused", T_STEPS=200),
               *many("pictures, memory checked", "win", "picture_storm", 2, 2, first=200, T_QGIS="qgis", T_DEBUG=1, T_HEAP=1, T_STEPS=100),
               job("pictures", "4.4", "picture_storm", seeds(300, 6), 3, T_STEPS=200), job("pictures", "3.44", "picture_storm", seeds(300, 6), 3, T_STEPS=200)],
+    "clicks": many("clicks", "win", "random_use", 8, 8, first=900, T_DEBUG=1, T_STEPS=2500) + many("clicks, newest", "win", "random_use", 6, 8, first=1000, T_DEBUG=1, T_QGIS="qgis", T_STEPS=2500)
+              + [job("the day again, newest", "win", "qgis_smoke_test", [n] * 4, n, T_DEBUG=1, T_QGIS="qgis") for n in range(1, 5)],
     "help": [job("every button", "win", "every_button")],
     "speed": [job("speed", "win", "speed"), job("speed of 1.16.1", "win", "speed", T_OLDER="1.16.1")],
     "look": [job("every button", "win", "every_button"), job("small screen", "win", T_SCREEN="1280x720"), job("shared folder", "win", T_SHARE=1), job("QGIS in German", "win", T_LANG="de"),

@@ -3694,7 +3694,7 @@ class SiteCirclesPanel(QWidget):
             return
         choice = day_plan.read_choice()
         rows = [(n, r['site'], day_plan.line_of(r, choice),
-                 circle_shape(r['layer'])) for n, r in ordered]
+                 circle_shape(r['layer']), r['spot']) for n, r in ordered]
 
         def done(files, slow, problem):
             if problem or not files:
@@ -3754,12 +3754,15 @@ class SiteCirclesPanel(QWidget):
         """The name, PLAID and territory of the first of these sites that a
         Sites layer knows."""
         bcf = record['site_name'] = names[0] if names else ''
+        record['spot'] = record['center']    # a circle can be moved by hand
         for lyr, name in ((x, n) for x in get_click_layers() for n in names):
             index = site_index(lyr)
             fid = index.find(name)
             if fid is not None:
                 bcf, site = index.names[fid]
                 record['site_name'] = site or bcf
+                record['spot'] = wgs_place(
+                    lyr, lyr.getFeature(fid)) or record['center']
                 break
         territory = self.host.territory
         # without a Sites layer that knows it, the name may be the BCF name

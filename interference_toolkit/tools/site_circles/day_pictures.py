@@ -34,9 +34,32 @@ def not_loaded(picture):
     return spots.count(EMPTY.rgb()) / max(1, len(spots))
 
 
-def with_line(picture, line, outline, color, roads=(), credit=''):
+def draw_mark(p, spot, name, area):
+    """The site itself: a point with its name, which stays inside the picture."""
+    for size, color in ((15, '#ffffff'), (11, '#d50000'), (4, '#ffffff')):       # seen on every background
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(color))
+        p.drawEllipse(spot, size, size)
+    font = QFont('Arial')
+    font.setPixelSize(27)
+    font.setBold(True)
+    p.setFont(font)
+    most = area.width() * 0.6
+    name = QFontMetricsF(font).elidedText(name, Qt.TextElideMode.ElideRight, most)
+    size = QFontMetricsF(font).boundingRect(name)
+    wide, tall = size.width() + 26, 40
+    left = min(max(spot.x() - wide / 2, 6), area.width() - wide - 6)
+    top = spot.y() + 22 if spot.y() + 22 + tall < area.height() - 34 else spot.y() - 22 - tall
+    label = QRectF(left, top, wide, tall)
+    p.setBrush(QColor(20, 24, 28, 215))
+    p.drawRoundedRect(label, 8, 8)
+    p.setPen(QColor('#ffffff'))
+    p.drawText(label, int(Qt.AlignmentFlag.AlignCenter), name)
+
+
+def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
     """The picture of the map with the roads and the circle on it and the line of the stop below.
-    roads = [(class, path)], see roads.py."""
+    roads = [(class, path)], see roads.py. mark = (where the site is, its name)."""
     font = QFont('Arial')
     font.setBold(True)
     size = 34
@@ -65,6 +88,8 @@ def with_line(picture, line, outline, color, roads=(), credit=''):
         for pen in (QPen(QColor(255, 255, 255, 150), 9), QPen(QColor(color), 5)):       # seen on every background
             p.setPen(pen)
             p.drawPath(outline)
+        if mark is not None and picture.rect().contains(mark[0].toPoint()):
+            draw_mark(p, *mark, picture.rect())
         p.setClipping(False)
         if credit:
             small = QFont('Arial')
@@ -102,7 +127,8 @@ class DayPictures:
         return bool(self.stops)
 
     def start(self, day, stops, color, tell, done, satellite=None, roads=None, credit=''):
-        """day = 'yyyy-MM-dd'. stops = [(number, site, line, its circle in WGS 84)]. tell(text) says how far it is,
+        """day = 'yyyy-MM-dd'. stops = [(number, site, line, its circle and the place
+        of the site in WGS 84)]. tell(text) says how far it is,
         done(files, how many are without a complete background, problem) ends it. satellite = the layer to show alone.
         roads = for each stop [(class, points)]."""
         self.stop()
@@ -160,7 +186,7 @@ class DayPictures:
         self.clock.stop()
         if not self.stops:
             return
-        number, site, line, shape = self.stops.pop(0)
+        number, site, line, shape, spot = self.stops.pop(0)
         picture, outline = self.job.renderedImage(), QPainterPath()
         empty = not_loaded(picture) if self.alone else 0
         roads = self.roads.pop(0) if self.roads else []
@@ -174,7 +200,8 @@ class DayPictures:
             outline.addPath(self.path_of(ring, picture))
         roads = [(kind, self.path_of([QgsPointXY(x, y) for x, y in points.tolist()], picture)) for kind, points in roads]
         path = os.path.join(self.folder, file_name(number, site))
-        if not with_line(picture, line, outline, self.color, roads, self.credit).save(path, 'JPG', 88):
+        if not with_line(picture, line, outline, self.color, roads, self.credit,
+                         (self.path_of([spot], picture).currentPosition(), site)).save(path, 'JPG', 88):
             return self.end('they could not be saved in %s' % self.folder)
         self.files.append(path)
         self.next.start()                             # not from here, the job is still telling

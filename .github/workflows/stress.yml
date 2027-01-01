@@ -1,0 +1,118 @@
+# Many tests side by side on the computers that colleagues may have, and one summary. The rounds are in tests/stress_plan.py.
+# Start it by hand, or push a branch with another round in tests/stress.json.
+name: Stress
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: One or more rounds of tests/stress_plan.py
+        default: computers
+  push:
+    branches: ["claude/**"]
+    paths: [tests/stress.json]
+
+permissions:
+  contents: read
+
+jobs:
+  roads:
+    uses: ./.github/workflows/roads.yml
+
+  plan:
+    needs: roads
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      win: ${{ steps.jobs.outputs.win }}
+      linux: ${{ steps.jobs.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: roads, path: roads-file }
+      - id: jobs
+        env: { ROUNDS: "${{ inputs.rounds }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -n "$ROUNDS" ] || ROUNDS=$(python3 -c "import json; print(json.load(open('tests/stress.json'))['rounds'])")
+          python3 tests/stress_plan.py "$ROUNDS" >plan.json
+          for x in win linux; do echo "$x=$(jq -c .$x plan.json)" >>"$GITHUB_OUTPUT"; done
+          mkdir -p zips older
+          cp "$(python3 scripts/build_zip.py roads-file/philippines.roads zips)" zips/with-roads.zip
+          cp "$(python3 scripts/build_zip.py)" zips/plain.zip
+          gh release download v1.16.1 --pattern '*1.16.1.zip' --dir zips
+      - uses: actions/upload-artifact@v7
+        with: { name: zips, path: zips, retention-days: 3 }
+
+  win:
+    name: ${{ matrix.job.on }}, ${{ matrix.job.name }}
+    needs: plan
+    if: needs.plan.outputs.win != '[]'
+    runs-on: windows-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.win) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: zips, path: older }
+      - name: Install QGIS
+        shell: pwsh
+        env: { PACKAGE: "${{ matrix.job.env.T_QGIS || 'qgis-ltr' }}" }
+        run: |
+          foreach ($n in 1..3) {
+            choco install $env:PACKAGE -y --no-progress --limit-output | Select-Object -Last 4
+            if (Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat") { break }; Start-Sleep 30
+          }
+      - name: Run
+        shell: pwsh
+        env: { JOB: "${{ toJSON(matrix.job) }}" }
+        run: |
+          $screen = ($env:JOB | ConvertFrom-Json).env.T_SCREEN; if (-not $screen) { $screen = "1366x768" }
+          $w, $h = $screen -split "x"
+          try { Set-DisplayResolution -Width $w -Height $h -Force } catch { "The screen keeps its size: $_" }
+          python tests/stress_run.py older/with-roads.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "result-${{ matrix.job.id }}", path: result, retention-days: 7 }
+
+  linux:
+    name: ${{ matrix.job.on }}, ${{ matrix.job.name }}
+    needs: plan
+    if: needs.plan.outputs.linux != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    container: ${{ matrix.job.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.linux) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: zips, path: older }
+      - name: Install QGIS
+        if: startsWith(matrix.job.image, 'ubuntu')
+        env: { DEBIAN_FRONTEND: noninteractive }
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends qgis python3-qgis xvfb xauth >/dev/null
+      - name: Run
+        env: { JOB: "${{ toJSON(matrix.job) }}", QTWEBENGINE_DISABLE_SANDBOX: 1 }
+        run: python3 tests/stress_run.py older/plain.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "result-${{ matrix.job.id }}", path: result, retention-days: 7 }
+
+  summary:
+    name: Summary
+    needs: [win, linux]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { pattern: "result-*", path: all }
+      - run: python3 tests/stress_sum.py all | tee sum.txt; (echo '```'; head -c 60000 sum.txt; echo '```') >>"$GITHUB_STEP_SUMMARY"

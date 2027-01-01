@@ -1,0 +1,48 @@
+"""The rounds of .github/workflows/stress.yml: python3 tests/stress_plan.py ROUND prints the jobs of that round as JSON.
+
+A job: on = "win" or a QGIS version for Linux, test = the name of a test, seeds = one run for each, at = runs side by side (Linux),
+env = more settings for the test, see stress_run.py."""
+import json
+import sys
+
+
+def job(name, on, test="smoke", seeds="1", at=1, **env):
+    image = {"3.22": "ubuntu:22.04", "3.44": "qgis/qgis:3.44-noble", "4.4": "qgis/qgis:4.4-trixie"}.get(on, "")
+    return {"name": name, "on": on, "image": image, "test": test, "seeds": seeds, "at": at, "env": {k: str(v) for k, v in env.items()}}
+
+
+def seeds(first, n):
+    return " ".join(str(first + i) for i in range(n))
+
+
+def many(name, on, test, jobs, runs, at=1, first=1, **env):
+    return [job("%s %d" % (name, i + 1), on, test, seeds(first + i * runs, runs), at, **env) for i in range(jobs)]
+
+
+LINUX = ("3.22", "3.44", "4.4")
+ROUNDS = {
+    "try": [job("storm", "win", "circle_storm"), job("random", "win", "random_use", "1 2", T_STEPS=300),
+            job("random", "3.22", "random_use", "1 2", 2, T_STEPS=300)],
+    # Windows with everything that differs between the computers of colleagues, and random clicks everywhere
+    "computers": [
+        job("update from 1.16.1", "win", T_OLDER="1.16.1"), job("first install, dark", "win", T_THEME="dark"),
+        job("small screen", "win", T_SCREEN="1280x720"), job("screen at 125%", "win", QT_SCALE_FACTOR="1.25"),
+        job("screen at 150%", "win", QT_SCALE_FACTOR="1.5", T_SCREEN="1920x1080"),
+        job("shared folder", "win", T_SHARE=1), job("shared folder, circles", "win", "circle_storm", "1 2 3", T_SHARE=1),
+        job("shared folder, odd files", "win", "odd_files", T_SHARE=1),
+        job("QGIS in German", "win", T_LANG="de"), job("newest QGIS", "win", T_QGIS="qgis"),
+        job("newest QGIS, buttons", "win", "every_button", T_QGIS="qgis"), job("newest QGIS, random", "win", "random_use", "1 2 3 4", T_QGIS="qgis", T_STEPS=2500),
+        job("every button", "win", "every_button"), job("odd files", "win", "odd_files", "1 2 3"), job("long session", "win", "long_session"),
+        job("circles", "win", "circle_storm", seeds(1, 8)), job("speed", "win", "speed"),
+        *many("random", "win", "random_use", 10, 8, first=10, T_STEPS=2500),
+        *[x for v in LINUX for x in many("random", v, "random_use", 3, 12, 3, first=200, T_STEPS=2500)],
+        *[job("odd files again and again", v, "odd_files", seeds(1, 12), 3) for v in LINUX],
+        *[job("weeks of use", v, "many_weeks") for v in LINUX], *[job("killed", v, "killed") for v in LINUX],
+        *[job("circles", v, "circle_storm", seeds(20, 12), 3) for v in LINUX], *[job("long session", v, "long_session") for v in LINUX],
+    ],
+}
+
+if __name__ == "__main__":
+    names = sys.argv[1].split()
+    jobs = [dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])]
+    print(json.dumps({"win": [x for x in jobs if x["on"] == "win"], "linux": [x for x in jobs if x["on"] != "win"]}))

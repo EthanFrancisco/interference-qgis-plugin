@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 1.17.0 (2027-01-02)
 
 ### Added
 - **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.

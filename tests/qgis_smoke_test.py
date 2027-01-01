@@ -544,7 +544,7 @@ def roads_test(T,sc,wp,P,Mo):
         t=time.time(); pump(.3)
         while (c.drives.held_task or c.drives.held_wanted or c.drives.pair_task or c.drives.wanted) and time.time()-t<60: pump(.05)
     from interference_toolkit.tools.site_circles import drive as DR,roads as RO
-    ok('the installed plugin is tested',os.path.normcase(os.path.abspath(OUT)) in os.path.normcase(os.path.abspath(DR.__file__)),DR.__file__)
+    ok('the installed plugin is tested',os.path.normcase(os.path.abspath(os.environ.get('T_HOME') or OUT)) in os.path.normcase(os.path.abspath(DR.__file__)),DR.__file__)
     if os.environ.get('T_ROADS')=='1':                 # the ZIP with roads inside
         ok('the roads came with the plugin',c.drives.ready() and not os.path.exists(DR.PACKED) and RO.check(c.drives.path).get('release','')>'2026',c.drives.path); t=time.time(); r=RO.Roads(c.drives.path); far=r.route([(120.984,14.599),(120.593,16.412)])[0]; r.close(); ok('a real route',far['road'] and 220<far['km']<280,(far['km'],far['hours'],time.time()-t))
         closed(); os.remove(c.drives.path); c.drives.pairs=None; c.drives.wanted.clear(); c.drives.known.clear()

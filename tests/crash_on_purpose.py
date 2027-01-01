@@ -23,7 +23,7 @@ if how in ("heap", "late"):
     for spot in spots if how == "heap" else []:
         heap.HeapFree(home, 0, spot)
 elif how == "nowhere":
-    ctypes.memset(16, 1, 8)
+    ctypes.windll.kernel32.CreateThread(None, 0, ctypes.c_void_p(16), None, 0, None)      # Python catches it in its own thread
 end = time.time() + 10
 while time.time() < end:
     QApplication.processEvents()

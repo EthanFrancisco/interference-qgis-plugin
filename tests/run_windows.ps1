@@ -38,13 +38,14 @@ if ($env:T_DEBUG) {            # the debugger of Windows waits beside QGIS, and 
     Write-Host "debugger: $cdb, program: $($bin.ProcessName)"
     $do = '.echo CRASHED; .ecxr; kn 50; .echo ALL THREADS; ~*kn 12; q'
     $skip = "eh", "ch", "hc", "ii", "dz", "iov", "asrt", "wos", "wob", "lsq", "svh", "dm", "ip", "vcpp", "rto", "rtt", "ssec" | ForEach-Object { "sxd $_" }
-    Set-Content "$out\cdb.txt" (@($skip) + "sxd -c2 `"$do`" av" + "sxd -c2 `"$do`" sov" + "sxe -c `"$do`" -c2 `"$do`" c0000374" + "sxe -c `"$do`" -c2 `"$do`" c0000409" + "g")
+    Set-Content "$out\cdb.txt" (@($skip) + "sxd -c2 `"$do`" av" + "sxd -c2 `"$do`" sov" + "sxe -c `"$do`" -c2 `"$do`" bpe" + "sxe -c `"$do`" -c2 `"$do`" c0000374" + "sxe -c `"$do`" -c2 `"$do`" c0000409" + "g")
     if ($cdb -and $bin) { Start-Process $cdb.FullName -ArgumentList "-G -p $($bin.Id) -cf `"$out\cdb.txt`" -logo `"$out\debugger.txt`"" -WindowStyle Hidden }
 }
 $end = (Get-Date).AddMinutes($minutes)
 while ((Get-Date) -lt $end) {
     Start-Sleep 3
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)) { break }
+    if ((Test-Path "$out\debugger.txt") -and (Select-String -Path "$out\debugger.txt" -Pattern "^ALL THREADS" -Quiet)) { Start-Sleep 8; break }
     if (Get-Process qgiscrashhandler -ErrorAction SilentlyContinue) { Start-Sleep 8; break }       # no need to wait for the rest
 }
 if (Test-Path $log) { Get-Content $log -Encoding UTF8 }

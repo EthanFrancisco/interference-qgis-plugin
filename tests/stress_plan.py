@@ -68,6 +68,11 @@ ROUNDS = {
         *[job("everything", v) for v in LINUX], *[job("circles as one", v, "circles_drawn") for v in LINUX], *[job("killed", v, "killed") for v in LINUX],
         *[job("odd files", v, "odd_files") for v in LINUX], *[job("weeks of use", v, "many_weeks") for v in LINUX],
     ],
+    # the crash of QGIS that came once, while the pictures of a day were made without internet
+    "crash": [*many("pictures", "win", "picture_storm", 4, 4, T_QGIS="qgis", T_DEBUG=1, T_STEPS=200), *many("pictures, LTR", "win", "picture_storm", 2, 4, first=50, T_DEBUG=1, T_STEPS=200),
+              *many("pictures, refused", "win", "picture_storm", 3, 4, first=100, T_QGIS="qgis", T_DEBUG=1, T_ONLY="refused", T_STEPS=200),
+              *many("pictures, memory checked", "win", "picture_storm", 2, 2, first=200, T_QGIS="qgis", T_DEBUG=1, T_HEAP=1, T_STEPS=100),
+              job("pictures", "4.4", "picture_storm", seeds(300, 6), 3, T_STEPS=200), job("pictures", "3.44", "picture_storm", seeds(300, 6), 3, T_STEPS=200)],
     "help": [job("every button", "win", "every_button")],
     "speed": [job("speed", "win", "speed"), job("speed of 1.16.1", "win", "speed", T_OLDER="1.16.1")],
     "look": [job("every button", "win", "every_button"), job("small screen", "win", T_SCREEN="1280x720"), job("shared folder", "win", T_SHARE=1), job("QGIS in German", "win", T_LANG="de"),

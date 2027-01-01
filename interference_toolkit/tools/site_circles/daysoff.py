@@ -61,7 +61,7 @@ def off(date, known=None):
 def working_days():
     """The days of the week that are worked, 1 = Monday. There is always one."""
     found = {int(x) for x in str(QgsSettings().value(WEEK, '') or '').split(',') if x in tuple('1234567')}
-    return found or {1, 2, 3, 4, 5}
+    return found or {1, 2, 3, 4, 5, 6}
 
 
 def set_working_days(days):

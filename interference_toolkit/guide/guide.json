@@ -499,7 +499,7 @@ false,
 "<b>Several days...</b> takes the first and the last day of a leave.",
 "Untick a holiday to work on it. The right mouse button on the title of a day does the same.",
 "The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.",
-"<b>Days off > My working days</b>: tick the days of the week that you work. <i>Fill the week</i> and the next free day follow it. It is Monday to Friday until you change it.",
+"<b>Days off > My working days</b>: tick the days of the week that you work. <i>Fill the week</i> and the next free day follow it. It is Monday to Saturday until you change it.",
 "Your days off and working days are kept on this computer, for every project."
 ]
 ]

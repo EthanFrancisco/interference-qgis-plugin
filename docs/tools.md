@@ -128,7 +128,7 @@ Days that already had more keep their stops and are only marked red. Two things 
 - **Several days...** takes the first and the last day of a leave.
 - Untick a holiday to work on it. The right mouse button on the title of a day does the same.
 - The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.<!-- github only --> The list is in `daysoff.py` of Site Circles; the extra days of a new year go in `EXTRA`.<!-- end -->
-- **Days off > My working days**: tick the days of the week that you work. *Fill the week* and the next free day follow it. It is Monday to Friday until you change it.
+- **Days off > My working days**: tick the days of the week that you work. *Fill the week* and the next free day follow it. It is Monday to Saturday until you change it.
 - Your days off and working days are kept on this computer, for every project.
 
 </details>

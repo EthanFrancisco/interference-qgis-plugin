@@ -40,6 +40,18 @@ ROUNDS = {
         *[job("weeks of use", v, "many_weeks") for v in LINUX], *[job("killed", v, "killed") for v in LINUX],
         *[job("circles", v, "circle_storm", seeds(20, 12), 3) for v in LINUX], *[job("long session", v, "long_session") for v in LINUX],
     ],
+    # what had something to look at in "computers", and a day of trackings with every kind of satellite layer
+    "again": [
+        job("small screen", "win", T_SCREEN="1280x720"), job("shared folder", "win", T_SHARE=1), job("QGIS in German", "win", T_LANG="de"),
+        job("newest QGIS", "win", T_QGIS="qgis"), job("every button", "win", "every_button"), job("newest QGIS, buttons", "win", "every_button", T_QGIS="qgis"),
+        job("shared folder, circles", "win", "circle_storm", "1 2 3", T_SHARE=1),
+        job("newest QGIS, random", "win", "random_use", "4 5", T_QGIS="qgis", T_STEPS=2500),
+        job("day of trackings", "win", "day_storm", "1 2"), job("day of trackings, newest QGIS", "win", "day_storm", "1 2", T_QGIS="qgis"),
+        job("day of trackings, small screen", "win", "day_storm", T_SCREEN="1280x720"), job("day of trackings, 150%", "win", "day_storm", QT_SCALE_FACTOR="1.5", T_SCREEN="1920x1080"),
+        job("day of trackings, shared folder", "win", "day_storm", T_SHARE=1),
+        *[job("day of trackings", v, "day_storm", "1 2", 2) for v in LINUX],
+        *[job("random", v, "random_use", "204 209 230 232", 2, T_STEPS=2500) for v in LINUX],
+    ],
 }
 
 if __name__ == "__main__":

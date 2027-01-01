@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: tests/run.sh [light|dark] [every_button|odd_files|random_use|long_session|circle_storm|many_weeks]     Needs qgis and xvfb-run. Uses a throwaway QGIS profile.
+# Usage: tests/run.sh [light|dark] [every_button|odd_files|random_use|long_session|circle_storm|day_storm|many_weeks]     Needs qgis and xvfb-run. Uses a throwaway QGIS profile.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ -n "$T_ZIP" ] || T_ZIP=$(python3 "$ROOT/scripts/build_zip.py")   # set T_ZIP to test a ZIP you already have

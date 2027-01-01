@@ -23,6 +23,12 @@
 - The help says whom to contact about problems.
 
 ### Fixed
+- **The map no longer gets slow with many circles.** QGIS made a picture as large as the whole map for each circle. It now draws all of them as one. With 100 circles, one move of a Full HD map on Windows took 0.7 seconds and now takes 0.08. On a 4K screen it was 2.8 seconds and 3 GB of memory, now 0.14 seconds and 0.1 GB. This works in QGIS 3.24 and newer. To switch it off: *Properties* of the group *DT Scheduling* > *Render layers as a group*.
+- **A moved circle that can't be saved stays on its day, and a message says so.** When another program or person held the file of the circles, the list showed the new day while the file kept the old one.
+- A damaged circles file in a shared network folder is recognised now, so *Bring back circles* works there too.
+- When QGIS was killed in the moment a circle was saved, that circle could stay there twice. It is repaired when the project opens.
+- *Add roads...* while road distances were being looked up could end in an error.
+- On Windows, the help could be scrolled sideways.
 - **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.
 - On *Weeks > Proof of fix*, both lists keep all their columns in view, and the last one is no longer cut off. *Save PDF...* is at the top.
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.

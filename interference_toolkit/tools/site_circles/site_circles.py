@@ -238,11 +238,11 @@ def wgs_place(layer, feat):
     return place if usable(place.x(), place.y()) else None
 
 
-def row_values(lyr, feat, cols):
+def row_values(lyr, feat, cols, wait=True):
     vals = []
     for header, index in cols:
         if header == SOURCE_SITE:
-            name = source_site_column(lyr)
+            name = source_site_column(lyr, wait)
             vals.append(fmt(feat[name]) if name else '')
             continue
         v = get_col(feat, header, index)
@@ -280,10 +280,12 @@ def site_header(names):
     return min(found)[1] if found else None
 
 
-def source_site_column(lyr):
+def source_site_column(lyr, wait=True):
     """The column of a sources layer with the site of each source: the chosen
     one, else the one with a known header, else the one in which most cells name a site of the Sites layer or of
-    the masterlist. A header that speaks of a site helps when it is close."""
+    the masterlist. A header that speaks of a site helps when it is close.
+    wait=False for a click: reading the names of the masterlist takes half a
+    second, so that happens in the background and is used the next time."""
     fields = lyr.fields()
     at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
     if at >= 0:
@@ -295,39 +297,56 @@ def source_site_column(lyr):
     if name and fields.indexOf(name) >= 0 or time.time() - when < 5:
         return name
     known = [site_index(x) for x in get_click_layers() if x.id() != lyr.id()]
-    panel = SC.get('panel')
-    names = panel.host.history.names_of()[1] if panel is not None else None
     look = [i for i in range(len(fields))
             if squash(fields[i].name()) not in NOT_SITES]
-    good, filled, answers = {}, {}, {}
-
-    def names_a_site(text):
-        if text not in answers:
-            words = site_words(text)
-            answers[text] = (
-                any(x.find(w) is not None for w in words for x in known)
-                or names is not None and any(map(names.knows, words)))
-        return answers[text]
-
+    filled, answers = {}, {}
     req = QgsFeatureRequest().setLimit(300)
     req.setFlags(QgsFeatureRequest.NoGeometry)
-    for f in lyr.getFeatures(req):
-        for i in look:
-            text = fmt(f.attribute(i))
+    rows = [[(i, fmt(f.attribute(i))) for i in look]
+            for f in lyr.getFeatures(req)]
+    for row in rows:
+        for i, text in row:
             if text:
                 filled[i] = filled.get(i, 0) + 1
-                good[i] = good.get(i, 0) + names_a_site(text)
+                answers.setdefault(text, False)
     says = {i: 0.2 * ('site' in site_names.letters(fields[i].name()))
             for i in look}
-    best = max(good, key=lambda i: good[i] / filled[i] + says[i],
-               default=None)
-    if best is None or good[best] < 0.2 * filled[best]:
+
+    def names_a_site(word):
+        return any(x.find(word) is not None for x in known)
+
+    def count():
+        """The column in which most cells name a site, and its part."""
+        for text, found in answers.items():
+            if not found:
+                answers[text] = any(map(names_a_site, site_words(text)))
+        good = dict.fromkeys(filled, 0)
+        for row in rows:
+            for i, text in row:
+                if text:
+                    good[i] += answers[text]
+        best = max(good, key=lambda i: good[i] / filled[i] + says[i],
+                   default=None)
+        return best, good[best] / filled[best] if best is not None else 0
+
+    best, part = count()
+    panel = SC.get('panel')
+    unsure = False
+    if part < 0.5 and filled and panel is not None:
+        if wait or panel.host.history.names is not None:
+            names_a_site = panel.host.history.names_of()[1].knows
+            best, part = count()
+        else:
+            panel.names.warm()
+            unsure = True
+    if best is None or part < 0.2:
         # no name is known: the header alone, when only one speaks of a site
         named = [i for i in filled if says[i] and not re.search(
             'type|date|status|visit|count|number', fields[i].name().lower())]
         best = named[0] if len(named) == 1 else None
     name = fields[best].name() if best is not None else ''
-    FOUND_SITE[lyr.id()] = (time.time(), name)
+    if not unsure:
+        FOUND_SITE[lyr.id()] = (time.time(), name)
     return name
 
 
@@ -2854,7 +2873,7 @@ class SiteCirclesPanel(QWidget):
         ai = col_pos(SRC_COLS, 'Activity')
         si = col_pos(SRC_COLS, 'Status')
         for lyr, f, label in rows:
-            vals = row_values(lyr, f, SRC_COLS)
+            vals = row_values(lyr, f, SRC_COLS, wait=False)
             self.src_vals.append(vals)
             if ai >= 0:
                 acts.add(vals[ai])
@@ -3814,6 +3833,12 @@ class SiteCirclesPanel(QWidget):
         choice = day_plan.read_choice()
         rows = [(n, r['site'], day_plan.line_of(r, choice),
                  circle_shape(r['layer']), r['spot']) for n, r in ordered]
+        unread = [x[1] for x in rows if x[3].isEmpty()]
+        rows = [x for x in rows if not x[3].isEmpty()]
+        if not rows:
+            tell('No pictures of %s: the circles can\'t be read right now. Is '
+                 'their file in use? Try again in a moment.' % day)
+            return
 
         def done(files, slow, problem):
             if problem or not files:
@@ -3823,8 +3848,9 @@ class SiteCirclesPanel(QWidget):
             day_pictures.copy_files(files)
             what = counted(len(files), 'picture')
             missing = self.pictures.missing
-            tell('Copied %s of %s. Paste in your chat.%s%s%s' % (
-                what, day, ' %d left out, without a satellite image there.'
+            tell('Copied %s of %s. Paste in your chat.%s%s%s%s' % (
+                what, day, ' Left out, as the circle can\'t be read right '
+                'now: %s.' % ', '.join(unread) if unread else '', ' %d left out, without a satellite image there.'
                 % missing if missing else '', ' The background of %d is not complete. Is the '
                 'internet slow?' % slow if slow else '', '' if satellite
                 is not None else ' For a satellite image, add a satellite '

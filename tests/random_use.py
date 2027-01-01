@@ -312,7 +312,7 @@ def main():
         if n % 500 == 499:
             from interference_toolkit.layer_cache import heavy      # a reload has made a new one
             t = time.time()
-            while (heavy() or QgsApplication.taskManager().countActiveTasks()) and time.time() - t < 60:
+            while (heavy() or QgsApplication.taskManager().countActiveTasks()) and time.time() - t < 180:       # the real roads of a very large circle
                 quick_pump(.2)
             quick_pump(1)
             T = qgis.utils.plugins["interference_toolkit"]

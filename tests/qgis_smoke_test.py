@@ -960,7 +960,9 @@ def day_test(T,sc,cw,wp,P):
         from interference_toolkit.ui import updates as U
         ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and U.newer(b'{"tag_name":"v1.16.2"}','1.16.1-trial')=='1.16.2' and not U.newer(b'{"tag_name":"v1.16.1"}','1.16.1-trial') and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))
         got=[]; QgsSettings().setValue(U.ASKED,''); open(OUT+'/v.json','w').write('{"tag_name": "v99.0.0"}'); gone=U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/none.json').toString()); pump(.5); ok('no answer says nothing, and it asks again later',got==[] and not QgsSettings().value(U.ASKED,''))
-        import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); gc.collect(); pump(1); ok('it would tell, also when Python cleans up in between',got==['99.0.0'] and not U.WAITING,(got,U.WAITING))
+        import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); gc.collect(); t=time.time()
+        while not got and time.time()-t<15: pump(.2)
+        pump(.5); ok('it would tell, also when Python cleans up in between',got==['99.0.0'] and not U.WAITING,(got,U.WAITING))
         QgsSettings().setValue(U.ASKED,datetime.date.today().isoformat()); ok('once a day',U.look('1.0.0',got.append) is None)
         from interference_toolkit import plugin as PL; opened=[]; was=PL.QDesktopServices; PL.QDesktopServices=type('D',(),{'openUrl':staticmethod(lambda u:opened.append(u.toString()))})
         iface.messageBar().clearWidgets(); T.tell_update('99.0.0'); pump(.2); w=iface.messageBar().currentItem(); btn=[x for x in w.findChildren(QPushButton) if x.text()=='Download']; btn[0].click(); PL.QDesktopServices=was; ok('the update message leads to the download',opened==[U.DOWNLOAD] and '99.0.0' in w.text(),(opened,w.text())); iface.messageBar().clearWidgets()

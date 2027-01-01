@@ -67,6 +67,8 @@ The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP w
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
+The **Stress** workflow runs many tests side by side: Windows and Linux, all QGIS versions, small and scaled screens, another language, a shared folder, an update from the last release, and random clicks in many orders. `tests/stress_plan.py` has the rounds. Push `tests/stress.json` with the names of the rounds on a `claude/` branch to start them (what follows a `#` only makes the file different). One summary lists every kind of problem once. Run the round `before` ahead of each version.
+
 GitHub Actions runs all of these except the last two on every pull request that touches the plugin or its tests, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. The last check, **Tests passed**, also reports when a pull request touches only documentation, and then the QGIS tests are left out. The rule “Protect main” (`.github/protect_main.json`, imported under Settings > Rules > Rulesets) asks for that check and for a pull request, but not for another person's approval. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
 
 ## QGIS 3 and 4

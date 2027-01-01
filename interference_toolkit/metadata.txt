@@ -16,7 +16,15 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.16.1
+changelog=1.17.0
+    - The map stays quick with many circles: with 100 of them it moves about nine times quicker, with far less memory
+    - See the day plan before you copy it. Territory, region, PLAID and the site of a verification are filled in
+    - Route > Copy the pictures of the day: one picture for each tracking, ready to paste in a chat
+    - A new wedge run updates the wedge layer in your project, so there is no old one to delete
+    - Plan my week > Days off: tick the days of the week that you work
+    - The Sites page is now called Visits, and the pictures in the help move
+    - A circle that can't be saved stays on its day, and a message says so
+ 1.16.1
     - A message says when there is a newer version, with a button to download it
     - QGIS frees its memory again after a route or search that was stopped halfway
  1.16.0

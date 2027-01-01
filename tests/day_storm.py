@@ -90,11 +90,11 @@ def main():
         P.layerTreeRoot().addLayer(new).setItemVisibilityChecked(False)
         return new
 
-    def make(longest, meanwhile=None):
+    def make(longest, meanwhile=None, known=None):
         """Makes the pictures. (what it said last, its files, seconds, the longest time that QGIS did not answer)"""
         told, t, worst, last = [], time.time(), 0, time.time()
         QApplication.clipboard().setText("before")
-        c.make_pictures(want, stops(), told.append)
+        c.make_pictures(want, known or stops(), told.append)
         while time.time() - t < longest:
             QApplication.processEvents()
             now = time.time()
@@ -177,6 +177,19 @@ def main():
     w, h, width, height, scroll = sizes[0]
     ok("the window of the day fits the screen", width <= w and height <= h and scroll == 0, sizes)
     ok("every stop is in the text", sum("PICTURE SITE" in l for l in QApplication.clipboard().text().splitlines()) == STOPS, QApplication.clipboard().text()[:300])
+
+    # a circle that can't be read at this moment is left out, and that is said
+    layer("quick-unread")
+    real, known, nobody = M.circle_shape, stops(), [M.circle_layers()[0]]
+    M.circle_shape = lambda x: QgsGeometry() if x in nobody else real(x)
+    try:
+        said, files, *_ = make(60, known=known)
+        ok("one circle can't be read", len(files) == STOPS - 1 and "Left out" in said, (said, len(files)))
+        nobody[:] = M.circle_layers()
+        said, files, *_ = make(5, known=known)
+        ok("no circle can be read", not files and "can't be read right now" in said, (said, len(files)))
+    finally:
+        M.circle_shape = real
 
     layer("slow-unload")
     c.make_pictures(want, stops(), lambda text: None)

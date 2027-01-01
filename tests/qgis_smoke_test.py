@@ -569,7 +569,7 @@ def roads_test(T,sc,wp,P,Mo):
     ok('route on the roads',len(e.legs)==2 and len(line)>30 and 'km by road' in c.status.text() and 'OpenStreetMap' in c.status.text() and 'No road' not in c.status.text(),(len(line),c.status.text()))
     box=iface.mapCanvas().extent(); ok('the whole route is on the map',all(box.contains(q) for q in line)); cost=[]; real=e.paint
     def timed(p,s,px): t=time.perf_counter(); real(p,s,px); cost.append(time.perf_counter()-t)
-    e.paint=timed; pump(1.2); iface.mainWindow().grab().save(OUT+'/roads1.png'); pump(3); iface.mainWindow().grab().save(OUT+'/roads2.png'); cost.sort(); ok('road route is light to draw',cost and cost[len(cost)//2]<.012,(len(cost),cost[len(cost)//2]*1e3 if cost else None))
+    e.paint=timed; pump(1.2); iface.mainWindow().grab().save(OUT+'/roads1.png'); pump(3); iface.mainWindow().grab().save(OUT+'/roads2.png'); cost.sort(); ok('road route is light to draw',cost and cost[len(cost)//2]<(.05 if os.environ.get('T_HEAP') else .012),(len(cost),cost[len(cost)//2]*1e3 if cost else None))
     c.play_route(); ok('played again at once',c.drives.task is None and 'km by road' in c.status.text())
     c.make_circle('FAR',QgsPointXY(119.9,15.5),day,500); c.refresh_schedule(); c.play_route(); wait(); ok('no road to a stop',"No road found for 1 of 3 parts" in c.status.text() and sum(not r for leg in Mo._item.effects[-1][1].legs for q,r in leg if len(leg)==1)==1,c.status.text()); pump(4); iface.mainWindow().grab().save(OUT+'/roads3.png')
     sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat); said=[]; c.make_pictures(*c.day_stops(),said.append); t=time.time()

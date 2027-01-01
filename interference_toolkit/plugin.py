@@ -10,6 +10,7 @@ from qgis.PyQt.QtCore import QDate, QLocale, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
+from . import online_layers
 from .docks import DockManager
 from .helper_layers import Helpers
 from .history import History
@@ -202,6 +203,7 @@ class InterferenceToolkit:
         self.panel.place_changed = (self.choose_province, self.choose_town)
         # before the tools connect theirs, so they find the layers filtered already
         QgsProject.instance().readProject.connect(self.project_opened)
+        online_layers.start()
         self.helpers = Helpers()
         self.waiting = {}                     # name of an answer of the history -> the calls that wait for it
         self.idle = QTimer(self.toolbar)
@@ -294,6 +296,7 @@ class InterferenceToolkit:
                 log(traceback.format_exc())
         self.tools = []
         self.by_folder = {}
+        online_layers.stop()
         motion.unload()
         stop_tasks()
         LAYERS.unload()

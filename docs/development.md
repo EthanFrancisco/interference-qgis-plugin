@@ -64,7 +64,7 @@ The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP w
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-GitHub Actions runs all of these except the last two on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
+GitHub Actions runs all of these except the last two on every pull request that touches the plugin or its tests, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. The last check, **Tests passed**, also reports when a pull request touches only documentation, and then the QGIS tests are left out. The rule “Protect main” (`.github/protect_main.json`, imported under Settings > Rules > Rulesets) asks for that check and for a pull request, but not for another person's approval. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
 
 ## QGIS 3 and 4
 
@@ -127,6 +127,17 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 ## Road file
 
 `philippines.roads` is not in the repository, because of its size. `.github/workflows/roads.yml` takes it from the last release, puts it in the ZIP with roads, and the Release workflow publishes that ZIP beside the small one. For newer roads, write a newer release of the map data in `scripts/roads_release.txt`, and the next release makes them. To make the file by hand: `python3 scripts/build_roads.py RELEASE philippines.roads`, about 2 minutes, then `python3 scripts/build_zip.py philippines.roads FOLDER`. At the first start the plugin unpacks the file to the QGIS profile (`settle()` in `drive.py`). The data is from OpenStreetMap contributors under the [ODbL](https://opendatacommons.org/licenses/odbl/), so keep that name where the route is shown. The packed form is described in `roadpack.py`; `roads.py` reads the unpacked one.
+
+## Website and wiki
+
+`docs/` is the only source. After each change on `main`, `.github/workflows/website.yml` makes the [website](https://ethanfrancisco.github.io/interference-qgis-plugin/) and the [wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki) from it with `scripts/web/make.py`. Edits made in the wiki itself are replaced. To look first:
+
+```
+pip install markdown-it-py
+python3 scripts/web/make.py /tmp/web          # then open /tmp/web/site/index.html
+```
+
+The script stops at a link to a page or heading that is not there, also on a pull request. A new page of `docs/` needs a line in `PAGES`.
 
 ## Documentation
 

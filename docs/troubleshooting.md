@@ -358,7 +358,7 @@ The files stay in the output folder.
 
 ### Report a problem
 
-Tell the person who gave you the plugin<!-- github only -->, or open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new)<!-- end -->. Write down:
+Tell the person who gave you the plugin<!-- github only -->, or open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new/choose), which everybody on the internet can read<!-- end -->. Write down:
 
 1. The versions: choose **About** in the help, press **Copy the details** and paste them. They hold no site data.
 2. What you clicked, and what happened.

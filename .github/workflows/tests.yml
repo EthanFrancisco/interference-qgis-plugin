@@ -3,7 +3,6 @@ name: Tests
 
 on:
   pull_request:
-    paths: [interference_toolkit/**, tests/**, scripts/**, "!scripts/pictures/**", CHANGELOG.md, .github/workflows/**]
   workflow_call:
   workflow_dispatch:
     inputs:
@@ -20,8 +19,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # a newer push replaces the older run
 
 jobs:
+  look:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      plugin: ${{ steps.files.outputs.plugin }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }     # a pull request is checked out merged, so its parent is main
+      - name: The guide, the website and the wiki can be made from docs/
+        run: |
+          python3 scripts/guide.py --check
+          pip install -q markdown-it-py==4.4.0
+          python3 scripts/web/make.py /tmp/web
+      - id: files
+        name: Does this touch the plugin or its tests?
+        run: |
+          plugin=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --no-renames --name-only HEAD^1 HEAD >/tmp/files
+            grep -vE '^scripts/(pictures|web)/' /tmp/files \
+              | grep -qE '^(interference_toolkit/|tests/|scripts/|CHANGELOG\.md$|\.github/workflows/)' || plugin=false
+          fi
+          echo "plugin=$plugin" | tee -a "$GITHUB_OUTPUT"
+
   qgis:
     name: ${{ matrix.name }}
+    needs: look
+    if: needs.look.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.long && 45 || 20 }}
     strategy:
@@ -92,3 +118,15 @@ jobs:
             out/**/*.txt
             out/**/*.png
           retention-days: 7
+
+  passed:                      # the check that main asks for. It also answers when the QGIS tests were not needed
+    name: Tests passed
+    needs: [look, qgis]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env: { LOOK: "${{ needs.look.result }}", QGIS: "${{ needs.qgis.result }}", PLUGIN: "${{ needs.look.outputs.plugin }}" }
+        run: |
+          echo "look: $LOOK, QGIS: $QGIS, plugin touched: $PLUGIN"
+          [ "$LOOK" = success ] && { [ "$QGIS" = success ] || [ "$PLUGIN" = false -a "$QGIS" = skipped ]; }

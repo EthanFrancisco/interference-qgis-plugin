@@ -181,6 +181,10 @@ class HelpPage(QWidget):
         self.settle = QTimer(self)            # scrolls back when the page has its height again
         self.settle.setSingleShot(True)
         self.settle.timeout.connect(self.scroll_back)
+        self.fit, self.wide = QTimer(self), WIDE             # the picture gets the width that is there
+        self.fit.setSingleShot(True)
+        self.fit.setInterval(150)
+        self.fit.timeout.connect(self.fit_picture)
         self.dark = None
         self.ring = self.where = None
         self.later = QTimer(self)             # the ring waits until the page has moved in and has its new size
@@ -318,14 +322,31 @@ class HelpPage(QWidget):
 
     def picture(self, key):
         """The moving picture of a page, sharp on every screen."""
-        name = "help:%s" % key
-        image = self.text.moving(name, os.path.join(guide.FOLDER, "%s%s.gif" % ("route" if key == SITES else key, "-dark" if self.dark else "")), round(WIDE * self.devicePixelRatioF()))
+        name, self.wide = "help:%s" % key, self.picture_width()
+        wide = self.wide
+        image = self.text.moving(name, os.path.join(guide.FOLDER, "%s%s.gif" % ("route" if key == SITES else key, "-dark" if self.dark else "")), round(wide * self.devicePixelRatioF()))
         if image.isNull():
             return ""
         self.text.document().addResource(2, QUrl(name), image)      # 2 = a picture
-        high = round(image.height() * WIDE / image.width())
+        high = round(image.height() * wide / image.width())
         credit = '<p class="top" style="margin-top: 0">Made-up sites. Roads: OpenStreetMap contributors</p>' if key in (SITES, LOCATE) else ""
-        return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, WIDE, high, credit)
+        return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, wide, high, credit)
+
+    def picture_width(self):
+        """Room for the scroll bar is kept free, on Windows it is wider. Otherwise the page also scrolls sideways."""
+        text = self.text
+        room = text.width() - 2 * text.frameWidth() - text.verticalScrollBar().sizeHint().width() - 2 * round(text.document().documentMargin())
+        return min(WIDE, room) if text.isVisible() and room > 200 else WIDE
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit.start()
+
+    def fit_picture(self):
+        if self.text.movies and self.text.isVisible() and self.picture_width() != self.wide:
+            at = self.text.verticalScrollBar().value()
+            self.fill()
+            self.text.verticalScrollBar().setValue(at)
 
     def about(self):
         from ..plugin import NAME, news, version
@@ -346,6 +367,7 @@ class HelpPage(QWidget):
     def close_down(self):
         self.later.stop()
         self.settle.stop()
+        self.fit.stop()
         self.text.still()
         if self.window_guide is not None:
             self.window_guide.close_down()

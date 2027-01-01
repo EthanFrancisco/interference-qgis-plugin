@@ -803,6 +803,13 @@ def moving_pictures(T):
     was = win.size()
     win.resize(was.width(), 950)
     pump(.5)
+    bar = h.text.verticalScrollBar()          # as wide as on Windows, and wider than any
+    for wide in (17, 40):
+        bar.setStyleSheet("QScrollBar:vertical { width: %dpx; }" % wide)
+        h.open("source_finder")
+        pump(.6)
+        ok("the page does not scroll sideways, scroll bar %d" % wide, h.text.horizontalScrollBar().maximum() == 0, (h.text.horizontalScrollBar().maximum(), h.wide, h.text.width(), bar.sizeHint().width()))
+    bar.setStyleSheet("")
     for key in ("cells_interfered_wedge", "source_finder", "site_circles", "week_plan", "week_memory", "search_group"):
         h.open(key)
         pump(.5)

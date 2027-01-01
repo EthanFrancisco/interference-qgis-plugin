@@ -48,4 +48,6 @@ Keep real site data, cell names and exports out of this repository.
 
 ### License
 
+Interference Toolkit is by ethan and Claude.
+
 GNU General Public License, version 3 or later. See [LICENSE](LICENSE).

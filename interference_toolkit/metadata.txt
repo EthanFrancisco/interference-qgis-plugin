@@ -4,8 +4,8 @@ qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=The interference team's QGIS tools in one plugin: Site Circles, Search Group, Cells Interfered Wedge and Source Finder
 about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Source Finder shows where the interference probably comes from. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
-version=1.15.1
-author=RFI Drive Test Team
+version=1.16.0
+author=ethan and Claude
 email=
 homepage=
 tracker=
@@ -16,7 +16,14 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.15.1
+changelog=1.16.0
+    - Verify: plan a stop that only checks a known source, on the same day as your trackings
+    - Route > Copy the day plan: the stops of a day as text for the drive test engineer, ready to paste in a chat
+    - Days off on the plan board: holidays and leave stay empty
+    - A newer Appsheet takes the place of the old one: use the Appsheet button in the block diagram
+    - Without a Sites layer, planning uses the places of the masterlist
+    - Full guide in the help and in the menu: all pages with pictures and a search, also without internet
+ 1.15.1
     - Locate and Add older weeks read the cells of a week about a third quicker
     - The block diagram rests when nobody uses it, which spares the battery
  1.15.0

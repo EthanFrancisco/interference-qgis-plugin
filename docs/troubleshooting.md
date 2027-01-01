@@ -257,9 +257,27 @@ It has a circle already. Adding it moves that circle to the new date.
 <details>
 <summary><b>A day is full, or red on the plan board</b></summary>
 
-**Fix:** take the next day that the plugin offers, or move a site to another day.
+**Fix:** take the next day that the plugin offers, or move a stop to another day.
 
-A day takes 5 sites at most.
+A full day is 5 trackings or 7 verifications, or a mix.
+
+</details>
+
+<details>
+<summary><b>Nothing can be planned on a day, or it says “day off”</b></summary>
+
+**Fix:** press **Days off** on the plan board and untick the day.
+
+It is a holiday, or marked as a day off.
+
+</details>
+
+<details>
+<summary><b>A new Appsheet could not be used</b></summary>
+
+**Fix:** choose a file with a column for the latitude and one for the longitude.
+
+The weekly file and the masterlist have their own buttons in the block diagram.
 
 </details>
 
@@ -340,7 +358,7 @@ The files stay in the output folder.
 
 ### Report a problem
 
-Open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new), or tell the person who gave you the plugin. Write down:
+Tell the person who gave you the plugin<!-- github only -->, or open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new)<!-- end -->. Write down:
 
 1. The versions: choose **About** in the help, press **Copy the details** and paste them. They hold no site data.
 2. What you clicked, and what happened.
@@ -348,6 +366,7 @@ Open an [issue](https://github.com/EthanFrancisco/interference-qgis-plugin/issue
 
 Leave out site names, cell names, coordinates and files.
 
+<!-- github only -->
 <br>
 
 <div align="center">
@@ -355,3 +374,4 @@ Leave out site names, cell names, coordinates and files.
 ← [Files and data](files.md) &nbsp;&nbsp; · &nbsp;&nbsp; [All pages](README.md) &nbsp;&nbsp; · &nbsp;&nbsp; [Words and the map](words.md) →
 
 </div>
+<!-- end -->

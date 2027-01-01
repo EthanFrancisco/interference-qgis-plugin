@@ -1,0 +1,1723 @@
+{
+"pages":[
+[
+"getting-started",
+"Getting started",
+[
+[
+"p",
+"<p><b><a href=\"page:getting-started#1-install\">1 Install</a></b> · <b><a href=\"page:getting-started#2-set-it-up-once\">2 Set it up once</a></b> · <b><a href=\"page:getting-started#3-first-run\">3 First run</a></b> · <b><a href=\"page:getting-started#4-follow-the-green-line\">4 Follow the green line</a></b> · <b><a href=\"page:getting-started#5-stuck-press-help\">5 Help</a></b></p>"
+],
+[
+"h",
+3,
+"1 Install",
+"1-install"
+],
+[
+"p",
+"<p>You need QGIS 3.22 or later, or QGIS 4, and the ZIP <b>with roads</b> from the colleague who shares it.</p>"
+],
+[
+"img",
+"install",
+"Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin"
+],
+[
+"fold",
+"Do you have the old separate tools?",
+[
+[
+"list",
+false,
+[
+"If a message says that old copies are still on, click <b>Turn them off</b>. Your circles, visits and choices are kept.",
+"If you load tools from <code>startup.py</code>, remove that code before you install."
+]
+]
+]
+],
+[
+"h",
+3,
+"2 Set it up once",
+"2-set-it-up-once"
+],
+[
+"img",
+"setup",
+"Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources"
+],
+[
+"h",
+3,
+"3 First run",
+"3-first-run"
+],
+[
+"p",
+"<p>After installing, a message says which files you need. <b>Show the first steps</b> opens them in the help. To open the wedge window, press <b>Ctrl+Alt+W</b>.</p>"
+],
+[
+"img",
+"run",
+"The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables"
+],
+[
+"p",
+"<p>Which columns the files need: <a href=\"page:files#\">Files and data</a>.</p>"
+],
+[
+"h",
+3,
+"4 Follow the green line",
+"4-follow-the-green-line"
+],
+[
+"img",
+"window",
+"The QGIS window. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 your territory, 4 click a site to see its card"
+],
+[
+"h",
+3,
+"5 Stuck? Press Help",
+"5-stuck-press-help"
+],
+[
+"img",
+"help",
+"The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button"
+],
+[
+"p",
+"<p>The <b>?</b> in the wedge window and on the plan board does the same. <b>Full guide</b> opens these pages in QGIS. All of it works without internet.</p>"
+],
+[
+"p",
+"<p>Continue with <a href=\"page:weekly-routine#\">The week, step by step</a>.</p>"
+],
+[
+"fold",
+"Compare with earlier weeks right away",
+[
+[
+"p",
+"<p>Open <b>Weeks</b> and choose the weekly files you still have with <b>Add older weeks...</b>.</p>"
+]
+]
+],
+[
+"fold",
+"Update the plugin",
+[
+[
+"p",
+"<p>Install the new ZIP the same way, over the old version. The small ZIP is enough when you had the one with roads before. Circles, visits, saved weeks, roads and choices stay.</p>"
+]
+]
+],
+[
+"fold",
+"Remove the plugin",
+[
+[
+"p",
+"<p>Uninstall it under <b>Plugins > Manage and Install Plugins > Installed</b>. Your projects and circles are not touched. The saved weeks also stay on the computer, see <a href=\"page:files#where-it-is-saved\">Files and data</a>.</p>"
+]
+]
+]
+]
+],
+[
+"weekly-routine",
+"The week, step by step",
+[
+[
+"img",
+"week",
+"The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped"
+],
+[
+"h",
+3,
+"1 Run the file",
+"1-run-the-file"
+],
+[
+"p",
+"<p>Press <b>Ctrl+Alt+W</b>, choose the new weekly file and press <b>Run</b>. The rest is still filled in.</p>"
+],
+[
+"img",
+"run",
+"The wedge window. 1 the new weekly file, 2 the masterlist, 3 a folder for the results, 4 press Run, 5 click to see the tables"
+],
+[
+"h",
+3,
+"2 See what changed",
+"2-see-what-changed"
+],
+[
+"img",
+"weeks",
+"The Weeks page. 1 move the slider or press Play, 2 each site has a state: New, Still, Came back or Cleared"
+],
+[
+"h",
+3,
+"3 Find a source",
+"3-find-a-source"
+],
+[
+"img",
+"locate",
+"The Locate page. 1 click a spot, 2 the map goes there"
+],
+[
+"h",
+3,
+"4 Plan the days",
+"4-plan-the-days"
+],
+[
+"p",
+"<p>Press <b>Ctrl+Alt+B</b>. A full day is 5 trackings or 7 verifications, or a mix. When it is full, the plugin offers the next working day with room. <b>Days off</b> keeps holidays and leave empty.</p>"
+],
+[
+"img",
+"board",
+"The plan board. 1 Fill the week, 2 or drag cards from the list, 3 drag a card to another day, 4 Save plan"
+],
+[
+"h",
+3,
+"5 Drive",
+"5-drive"
+],
+[
+"p",
+"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop, why, and a map link.</p>"
+],
+[
+"img",
+"drive",
+"Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver, 5 Copy the day plan gives the whole day as text"
+],
+[
+"img",
+"route",
+"A route of one day that is drawn along the roads, from circle 1 to circle 5"
+],
+[
+"p",
+"<p><b>After each visit</b>, mark it:</p>"
+],
+[
+"img",
+"visit",
+"Marking a visit. 1 select the circle, 2 open Visit, 3 choose Visited, 4 write down what you found"
+],
+[
+"fold",
+"It was visited on another day, or not at all",
+[
+[
+"list",
+false,
+[
+"<b>Another day:</b> select the circle and use <b>Edit > Change date...</b>. <i>Proof of fix</i> counts from that date.",
+"<b>Not visited:</b> a button above the schedule moves all missed circles to a new date. <b>Fill the week</b> also gives them a new day."
+]
+]
+]
+],
+[
+"h",
+3,
+"6 Check if it helped",
+"6-check-if-it-helped"
+],
+[
+"p",
+"<p>Needs the file of a later week.</p>"
+],
+[
+"img",
+"proof",
+"Proof of fix. 1 open the tab on Weeks, 2 every visited circle with its result, 3 each cell before and after, 4 Save PDF makes a page for the report"
+],
+[
+"p",
+"<p>It shows that the cells changed, not what caused it.</p>"
+],
+[
+"p",
+"<p><i>Sites and sources in the pictures are made up. Roads © <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors.</i></p>"
+]
+]
+],
+[
+"tools",
+"How to use each tool",
+[
+[
+"p",
+"<p>One picture for each tool. Open <b>All details</b> below it when you want to know more. New here? Begin with <a href=\"page:getting-started#\">Getting started</a>.</p>"
+],
+[
+"img",
+"window",
+"The QGIS window with the side panel. 1 the tools on the toolbar, 2 the green line that says what to do next, 3 the territory, 4 a site in the list"
+],
+[
+"fold",
+"Names and shortcuts",
+[
+[
+"p",
+"<p>The tools share one side panel. Switch between them with <b>Sites</b>, <b>Search</b>, <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b> at the top, or with the shortcuts. The menu and the shortcuts use the full names: <i>Site Circles</i>, <i>Search Group</i>, <i>Cells Interfered Wedge</i>, <i>Source Finder</i> and <i>Week Memory</i>.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Help",
+"help"
+],
+[
+"img",
+"help",
+"The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p><b>Help</b> at the top of the side panel opens short steps for the page you are on. Click a green word to see where that button is: the plugin goes there and puts an orange ring around it. Press <b>Help</b> again to read on. The block diagram and the plan board have a <b>?</b> button, and the menu has <i>Help and guide</i>. Choose <b>Something is wrong</b> when something does not work, or type a word in the search.</p>"
+],
+[
+"p",
+"<p><b>Full guide</b>, beside <i>Back</i>, opens these pages in a window of their own, with their pictures and a search. It works without internet. The search of the help also finds what is in the full guide.</p>"
+],
+[
+"p",
+"<p>After a first install, a message says which files you need and shows the first three steps. <b>About</b>, the last topic of the help, has the version, what is new and <i>Copy the details</i>, to send with a screenshot when something goes wrong. The details hold no site data.</p>"
+]
+]
+],
+[
+"h",
+3,
+"What comes next",
+"what-comes-next"
+],
+[
+"p",
+"<p>The green line under the page buttons names the next step. <b>Click it to go there.</b></p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>The green line under the page buttons says the next step of the week. Click it to go there. It takes the first of these that is true:</p>"
+],
+[
+"list",
+true,
+[
+"No week is saved yet: run the wedges.",
+"There are stops today: open the schedule.",
+"Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.",
+"The newest saved week is older than last week: run the wedges with a newer file.",
+"Nothing is planned this week (on a weekend, next week): open the plan board.",
+"Else the next stops, or Proof of fix when everything is visited."
+]
+],
+[
+"p",
+"<p>Point at the line to see all of it at once. <b>Interference Toolkit > Show what comes next</b> in the menu switches it off.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Territory, province and town",
+"territory-province-and-town"
+],
+[
+"p",
+"<p>Press your territory once. Every list follows it, and this computer remembers it.</p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>The buttons <b>All</b> and <b>T1</b> to <b>T5</b> above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. <b>Province</b> and <b>town</b> below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.</p>"
+],
+[
+"list",
+false,
+[
+"Filtered: the lists of <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b>, the suggestions in <b>Plan my week</b>, the results in the wedge window, and the layers <i>Interfered Cells</i>, <i>Interfered Cells (Outdoor)</i>, <i>Likely sources</i> and <i>Weeks</i> on the map.",
+"Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.",
+"The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under <b>All</b>.",
+"T1 to T5 are read from the <i>Territory</i> column of the weekly file, also when written like <code>t1</code>, <code>Territory 1</code> or <code>1</code>. Without it, <code>TERR.PROV.TOWN</code> is tried, then the same columns of the masterlist.",
+"Province, town and vendor come from <code>TERR.PROV.TOWN</code>, written like <code>T1.ABC.VENDOR.PROVINCE.TOWN</code>. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the <i>Town</i> column counts.",
+"The <i>Vendor</i> column is in the tables of <b>Wedges</b>, <b>Weeks</b>, <b>Sites</b> and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.",
+"All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.",
+"Cells without a territory or province show only under <b>All</b>. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.",
+"Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces."
+]
+]
+]
+],
+[
+"h",
+3,
+"From interference to a drive-test plan",
+"from-interference-to-a-drive-test-plan"
+],
+[
+"p",
+"<p>The whole round in pictures: <a href=\"page:weekly-routine#\">The week, step by step</a>.</p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+true,
+[
+"Press <b>Ctrl+Alt+W</b>, choose the files and press <b>Run</b>.",
+"In the side panel, open <b>Wedges</b>. The worst sites are at the top.",
+"Set the date on the <b>Sites</b> page, then select the sites you want on the <b>Wedges</b> page and click <b>Plan on</b> with that date. When they do not all fit on that day, it offers the next days with room.",
+"The <b>Schedule</b> tab opens with the new circles. Select a day and use <b>Route > Play route</b> to see the visiting order on the map."
+]
+],
+[
+"p",
+"<p>Sites are matched by BCF Name. Without a Sites layer, the places come from the masterlist, see <i>Without a Sites layer</i> below. Sites that already have a circle keep their date.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Tracking and Verification",
+"tracking-and-verification"
+],
+[
+"img",
+"stops",
+"Two kinds of stops. Tracking drives every road inside a circle: Add circle, then click a site. Verification checks if a known source is still active: Verify, then click the source, and it gets a purple pin. A full day is 5 trackings, or 4 and 1 verification, 3 and 2, 2 and 4, 1 and 5, or 7 verifications"
+],
+[
+"p",
+"<p>One day can have both.</p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+false,
+[
+"<b>Verify</b> on the Sites page works with a click on the map. For several at once, list sources with <b>Select inside</b> or <b>Sources</b>, select rows in the <b>Sources</b> tab and press <b>Verify the selected sources</b>. The right mouse button there, and on a source on the Search page, has it too.",
+"Verifications are chosen by people. The board never suggests them, and <i>Fill the week</i> only uses the room that they leave for trackings.",
+"A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with <i>Verify:</i>. It has no area, so it counts no cells, gives no overlap warning and is not in <i>Proof of fix</i>. In the file it is a circle of 50 m.",
+"The export of the schedule has a column <i>Activity</i>."
+]
+]
+]
+],
+[
+"h",
+3,
+"What fits on a day",
+"what-fits-on-a-day"
+],
+[
+"p",
+"<p>A full day is <b>5 trackings</b> or <b>7 verifications</b>. A mixed day shares it: 4 trackings leave room for 1 verification, 3 for 2, 2 for 4, and 1 for 5.</p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>No day gets more, whichever way a stop is added:</p>"
+],
+[
+"list",
+false,
+[
+"<b>Add circle</b>, <b>Verify</b>, <b>Plan on</b>, <b>Plan this source</b> and the site card: when the day is full or a day off, the plugin names the next working day with room and asks whether to use it. Many at once are spread over the next days with room, after one question. <i>No</i> changes nothing.",
+"<b>Change date</b> and the button for circles whose day has passed work the same way.",
+"<b>Add from a list</b>: a line without a date goes to the next day with room. A line with a date on a full day or a day off is not added, and the table says so in red.",
+"<b>Plan my week</b>: a card dropped on a full day stays where it was, and the line above the board names a day with room. A suggestion goes back to the list when its day got full in another way. Point at a day to see what still fits."
+]
+],
+[
+"p",
+"<p>Days that already had more keep their stops and are only marked red. Two things may still fill a day further, because they say what is already so: the real day of a visit, and <i>Bring back circles</i>.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Days off",
+"days-off"
+],
+[
+"img",
+"daysoff",
+"Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+false,
+[
+"Nothing is planned on a day off, whichever way a stop is added. When there are stops already, the plugin asks if they have to move to the next days with room. With <i>No</i> they stay, and the day is marked.",
+"<b>Several days...</b> takes the first and the last day of a leave.",
+"Untick a holiday to work on it. The right mouse button on the title of a day does the same.",
+"The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.",
+"Your days off are kept on this computer, for every project."
+]
+]
+]
+],
+[
+"h",
+3,
+"The day plan for the DTE",
+"the-day-plan-for-the-dte"
+],
+[
+"p",
+"<p>Select a day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.</p>"
+],
+[
+"fold",
+"An example, with made-up names",
+[
+[
+"pre",
+"DRIVE TEST, Monday 11 January 2027\n1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving\n\n1. SITE A\nTRACKING: drive the roads within 1,500 m\nWhy: 14 interfered cells at 5 sites, up to 7 days in the week\nKnown sources inside: 1\n  - 24, Booster B, Main Street, Open\nLast visit: 12-14-2026, gate was closed\nNote: ask the guard for the key\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\n2. 31 Booster C\nVERIFICATION: check if this source is still active\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\nWhole route:\nhttps://www.google.com/maps/dir/?api=1&amp;origin=..."
+],
+[
+"p",
+"<p>The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Without a Sites layer",
+"without-a-sites-layer"
+],
+[
+"p",
+"<p>Run the weekly file once. <b>Plan on</b>, <b>Add circle</b>, <b>Add from a list</b> and the plan board then use the places of the masterlist.</p>"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>This is only a fallback: as soon as the project has a Sites layer, that one is used. It is the one under <b>Setup</b>, else the layer that is selected in the <i>Layers</i> panel, else a layer with the columns <code>SITE NAME</code> and <code>BCF Name</code>. The layer of the sources is never taken for it.</p>"
+],
+[
+"p",
+"<p>The places come from the saved weeks, so only sites of weekly files that were run are known. The BCF name is the name of the site. When a Sites layer comes later, its sites know the circles that were made with the BCF name. For <b>Add circle</b>, click where the wedges of a site meet.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Site Circles (Ctrl+Alt+D)",
+"site-circles-ctrlaltd"
+],
+[
+"img",
+"sites",
+"The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>Save the QGIS project first. Circles are stored in <code>circles.gpkg</code> beside it. Those from before 1.9.1 stay in <code>site_circles.gpkg</code>, so keep both files.</p>"
+],
+[
+"list",
+true,
+[
+"Open <b>Setup</b> and choose the <b>Sites</b> layer or group, the <b>Sources</b> layer or group and, if you have one, the <b>Interference</b> layer.",
+"Pick a date, click <b>Add circle</b>, then click a site on the map. The circle goes into <i>DT Scheduling > week > day</i>.<br>The radius follows the territory that is chosen above the pages: 1500 m for T1, T2 and T5, 500 m for T3 and T4. Under <b>All</b> it says <i>By territory</i>, and each site gets the radius of its own territory (1500 m when no wedge run has saved it). Type another radius if you need one. It counts until you choose another territory, and the lowest value brings <i>By territory</i> back.",
+"Click <b>Select inside</b>, then a site that has a circle, to list its sites and sources.",
+"The <b>Schedule</b> tab groups circles by week and day, with route order, daily limits, interference priority and a visit log (Planned, Ongoing, Visited). The <b>Route</b> menu, also under the right mouse button, has <b>Play route</b>, which runs through the day on the map along the real roads and says the km and hours, and <b>Open route in Google Maps</b> for the driver. The roads come with the ZIP with roads. Without them the lines are straight, and <b>Route > Add roads</b> takes a road file by hand. Dashed parts have no road, for example over water. The hours are a guess from the kind of road and do not know about traffic. Google Maps takes 11 places, and 5 in the browser of a phone. The link sends the coordinates of the circles to Google, without names. Visited circles have a dashed line on the map.<br>Adding a circle to a site that has one moves it to the date on the page. When it is marked Ongoing or Visited or has a note, the plugin asks first.",
+"When the date of a circle has passed and it is not marked Visited, a button above the schedule says how many there are. It gives all of them one new date. A visited circle in a day or week that moves to the future stays where it is. Select only visited circles to give them another visit.",
+"<b>Add from a list</b> adds many circles at once. Paste site names or BCF names, one per line, or columns from Excel with the date in one of them (MM-DD-YYYY). Column names above the sites are skipped. The table below shows what happens with each line before you press <b>Add circles</b>. Lines without a date get the date on the page, or the next day with room. Sites that already have a circle stay as they are."
+]
+],
+[
+"p",
+"<p><b>Safety copy.</b> Each change of a circle also goes to <code>&lt;project&gt;_schedule_copy.json</code> beside the project: place, radius, date, visit state and note. When QGIS stopped before the project was saved, a button above the schedule says how many circles differ. It opens the same list as <b>Edit > Bring back circles</b>, where you tick what to bring back. <i>Keep the project as it is</i> stops the message. Deleted circles stay in the list for a year.</p>"
+],
+[
+"p",
+"<p>When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as <code>circles_2.gpkg</code>, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.</p>"
+],
+[
+"p",
+"<p>After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. The interference layer can also be the <i>Interfered Cells</i> table or the <i>Interfered Cells (Outdoor)</i> wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.</p>"
+],
+[
+"p",
+"<p>The layer of active sources is found by its name, <code>Appsheet</code>, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.</p>"
+],
+[
+"p",
+"<p>The limit of 40 sources a day and the High and Medium levels are first guesses.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Source Finder (Ctrl+Alt+L)",
+"source-finder-ctrlaltl"
+],
+[
+"img",
+"locate",
+"The Locate page. 1 click a spot in the list, 2 the map goes there"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>It starts by itself after a wedge run (<b>Choose files and run</b> on the empty page opens it), and the result is on the <b>Locate</b> page.</p>"
+],
+[
+"list",
+true,
+[
+"Look at the list. <b>Strong</b> and <b>Fair</b> spots are worth a drive test. <b>Weak</b> ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.",
+"Click a spot to zoom to it. The sites it explains pulse on the map.",
+"Click <b>Plan this source</b> to add a circle there, on the date set on the <b>Sites</b> page."
+]
+],
+[
+"p",
+"<p><b>How it works.</b> Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.</p>"
+],
+[
+"p",
+"<p><b>What to expect.</b> On invented networks, spots rated Strong or Fair were nearly always within 1.5 km of a real source. In a city it found about half of the sources. In towns and rural areas it found very few. No spot does not mean no source. It has not been checked against real cases yet.</p>"
+],
+[
+"p",
+"<p><b>Day pattern.</b> With two to four saved weeks, the finder also looks for cells on one band, on two masts or more, that go bad and recover on the same days. Cells that are only a little raised count too. What all cells around share, such as busy days, is taken out first, and days when the whole area is raised are left out. The strength differences in the group and the quiet cells around it give the place. A spot is listed only when that place is sure to about 1 km. <b>Found by</b> says <i>Levels</i>, <i>Day pattern</i> or <i>Both</i>. It helps with sources that switch off now and then, not with ones that are always on. To use it right after updating, add the files of the last three weeks on the <b>Weeks</b> page and run the newest week again.</p>"
+],
+[
+"p",
+"<p><b>A whole area on one band.</b> When most sectors around are bad on one band, there is usually no local source. Far-away stations can reach the area over the air, or a timing fault can cause it. The page then warns, and lists only spots that stand out from their surroundings within 6 km.</p>"
+],
+[
+"p",
+"<p>The file <code>likely_sources_*.gpkg</code> goes to the output folder of the run.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Site card",
+"site-card"
+],
+[
+"img",
+"wedges",
+"The Wedges page with an open site card. 1 a site in the list, 2 its card, 3 the Plan button"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>Click a site in any list, or select one site on the map, and its card opens above the page. The bars show the interfered cells of the last saved weeks. <b>Weekdays</b> says on which days of the week the site was quiet. The history is in <code>interference_toolkit/history.sqlite</code> in the QGIS profile folder of this computer. It holds real site data, so do not share it.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Week Memory (Ctrl+Alt+K)",
+"week-memory-ctrlaltk"
+],
+[
+"img",
+"weeks",
+"The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared"
+],
+[
+"p",
+"<p><b>Proof of fix</b> compares the cells before and after a visit.</p>"
+],
+[
+"img",
+"proof",
+"Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below"
+],
+[
+"fold",
+"All details",
+[
+[
+"p",
+"<p>Every wedge run is saved by itself. The <b>Weeks</b> page compares each site with the last earlier week that has it.</p>"
+],
+[
+"list",
+false,
+[
+"<b>New</b>: interfered now, not before",
+"<b>Still</b>: interfered now and the time before",
+"<b>Came back</b>: interfered again after a clean week",
+"<b>Cleared</b>: was interfered, now clean",
+"<b>The week, such as 2026WK51</b>: interfered, and this is the first saved week that has this site, so there is nothing to compare"
+]
+],
+[
+"p",
+"<p>The column <b>In a row</b> counts the saved weeks in a row that a site was interfered, up to the week on the slider.</p>"
+],
+[
+"list",
+false,
+[
+"Move the slider, or press <b>Play</b>, to see the weeks on the map. The points are a temporary layer that is filled from the history on this computer. Untick <b>Show on map</b> to remove it.",
+"<b>Add older weeks...</b> reads older weekly files, several at once. It uses the masterlist of the last wedge run. A file without dates in its headers is left out, because its week is not known.",
+"<b>Remove...</b> beside the week takes the week on the slider out of the memory, for example after a run with a wrong file. It asks first. Weekly files, wedge layers and circles stay as they are, and <b>Add older weeks...</b> or a new wedge run brings the week back.",
+"Running a week again replaces its sites, but keeps sites that only the earlier file had. To start that week clean, remove it first.",
+"<b>Outdoor only.</b> Cells that the masterlist calls Indoor in Coverage Type are left out of Weeks, Plan my week, Proof of fix, the impact and the site card. A site counts its outdoor cells, and a site with indoor cells only is not listed. The first run with 1.5.1 also takes them out of the weeks that were saved before. Interfered cells with another or no coverage type still count, and the page says how many there are.",
+"The last 26 saved weeks are compared. A site counts as interfered with one or more cells at 4 days or more."
+]
+],
+[
+"p",
+"<p><b>Proof of fix</b> lists the circles marked Visited in Site Circles. It takes every saved site inside the circle, and compares the last week before the week of the visit with the newest one after it. The week of the visit itself has days from both sides, so it is left out. When a circle was planned for one week and marked in another, only weeks after the later one count. <i>Change date</i> with the real day corrects that. <i>Came back</i> means that all cells were clean in a week after the visit and at least half are interfered again. The text says for how many weeks a recovery has held. A circle that was visited more than once has a line for each visit, and the weeks up to the next visit count for it. It also counts the known sources that are inside the circle now. <b>Save PDF...</b> makes one page with the map as it is on the screen. It shows that the cells changed, not what caused it.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Plan My Week (Ctrl+Alt+B)",
+"plan-my-week-ctrlaltb"
+],
+[
+"img",
+"board",
+"The plan board before and after filling it. 1 Fill the week, 2 the list To plan, 3 drag a card to another day, 4 Save plan"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+true,
+[
+"Open the board with <b>Plan my week</b> on the Sites page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.",
+"Press <b>Fill the week</b>. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.",
+"Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.",
+"Press <b>Save plan</b> to turn the suggestions into circles. Click a day to play its route."
+]
+],
+[
+"p",
+"<p>A solid card is a circle in the schedule. Dragging it changes its date at once. A site inside a planned circle is not suggested again. A visited circle that gets a date in the future starts a new visit: its earlier date and note are kept for <i>Proof of fix</i>, and the safety copy has them too. With a date up to today it stays Visited, and that is then the day of the visit. The order, km and hours of a day follow the real roads once the road file is added (see <i>Site Circles</i>). They are looked up in the background, so a new day shows an estimate first: the straight distance times 1.3.</p>"
+],
+[
+"p",
+"<p>Suggestions with a day that are not saved yet are kept on this computer for each project, and come back when the project is opened again.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Search Group (Ctrl+Alt+F)",
+"search-group-ctrlaltf"
+],
+[
+"img",
+"search",
+"The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+true,
+[
+"Choose a layer group and, if you like, one field.",
+"Type or paste terms separated by commas or new lines, or load them from a CSV or TXT file under <b>More actions</b>.",
+"Press <b>Search</b> or Ctrl+Enter. Click a result to zoom to it, or right-click it for more.",
+"For a term that was not found, names close to it appear under the status: another dash, space or underscore, or one wrong letter. Click a name to use it and search again. Another number is another site, so that is never suggested. This works for the first 50 terms that were not found.",
+"<b>Show only matches</b> hides everything else in the group. The project file always keeps your original styles."
+]
+]
+]
+],
+[
+"h",
+3,
+"Cells Interfered Wedge (Ctrl+Alt+W)",
+"cells-interfered-wedge-ctrlaltw"
+],
+[
+"img",
+"run",
+"The wedge window after a run. 1 weekly file, 2 masterlist, 3 output folder, 4 Run, 5 the results"
+],
+[
+"fold",
+"All details",
+[
+[
+"list",
+true,
+[
+"Choose the <b>Weekly</b> file, the <b>Masterlist</b> and an <b>Output</b> folder. Both files can be Excel workbooks (<code>.xlsx</code>, <code>.xlsm</code>) or CSV files. Of a workbook, the sheet with the needed columns is read. When more than one sheet fits, you are asked which one. Choose the file again to be asked again.",
+"Set <b>Min days interfered</b> (4 by default) and press <b>Run</b>.",
+"The table and the wedge layer are added to the project, and the results open from the bar at the bottom. The map stays where you are looking: <b>More > Zoom to wedges</b> shows them all."
+]
+],
+[
+"p",
+"<p>It keeps cells interfered for at least the minimum days and matches them through four lookup columns: Transceiver Name, Cell Name, Valid Cell Name and U2000 Cell Name w/o 4RFS. Outdoor cells become wedges with a radius of 0.00065 degrees (about 72 m) and a width of 60, 35 (L/R) or 20 (LC/RC) degrees.</p>"
+],
+[
+"p",
+"<p><b>Impact.</b> When the weekly file has a Health Index for the same days, the <b>Wedges</b> page shows an Impact column: how much worse the index is on the days with interference, added over the interfered cells of the site. Click the header to sort by it. The columns are found by the words <i>Health Index</i> in the header or in the line above it, or else by their place (columns 17 to 23, counting from 0). Without them the column stays hidden.</p>"
+],
+[
+"p",
+"<p>All wedges have one red. To use your own style, put <code>wedge_style.qml</code> in <code>interference_toolkit/tools/cells_interfered_wedge/</code>.</p>"
+]
+]
+]
+]
+],
+[
+"files",
+"Files and data",
+[
+[
+"img",
+"files",
+"What goes in: the weekly file, the masterlist, the Sites layer and, if you have one, the Sources layer. What is saved: results in your output folder, circles and visits beside your project, saved weeks, roads and choices on this computer"
+],
+[
+"h",
+3,
+"Files you need",
+"files-you-need"
+],
+[
+"img",
+"columns",
+"The columns of the weekly file and the masterlist, with the ones that must be there in green and the ones that make it better in yellow"
+],
+[
+"p",
+"<p>Both files can be Excel workbooks (<code>.xlsx</code>, <code>.xlsm</code>), CSV or TXT. You can mix them. In a workbook, the sheet is found by its columns, whatever its name. If more than one sheet fits, you are asked which one.</p>"
+],
+[
+"fold",
+"All columns, and what each is for",
+[
+[
+"h",
+4,
+"Weekly assessment",
+"weekly-assessment"
+],
+[
+"p",
+"<p>An Excel workbook, CSV or TXT file. Lines above the column names are skipped.</p>"
+],
+[
+"table",
+"<tr><th align=\"left\">Column</th><th align=\"left\">Needed</th><th align=\"left\">For</th></tr><tr><td><code>CellName_NORFS</code></td><td>Yes</td><td>Matching with the masterlist</td></tr><tr><td><code>Days &gt;-105</code></td><td>Yes</td><td>How many days a cell was interfered</td></tr><tr><td><code>BCF Name</code></td><td>For most lists</td><td>Putting cells together as a site</td></tr><tr><td>Uplink interference in dBm, one column for each day with the date in its name</td><td>For Locate and Weeks</td><td>Levels day by day, and which week the file is from</td></tr><tr><td>Health Index, one column for each of the same days</td><td>No</td><td>The <i>Impact</i> column</td></tr><tr><td><code>Territory</code></td><td>For T1 to T5</td><td>The territory choice</td></tr><tr><td><code>TERR.PROV.TOWN</code>, <code>Town</code></td><td>No</td><td>The province and town choice</td></tr><tr><td><code>Remarks</code></td><td>No</td><td>Copied to the results</td></tr>"
+],
+[
+"h",
+4,
+"Masterlist",
+"masterlist"
+],
+[
+"p",
+"<p>An Excel workbook, CSV or TXT file.</p>"
+],
+[
+"table",
+"<tr><th align=\"left\">Column</th><th align=\"left\">Needed</th><th align=\"left\">For</th></tr><tr><td><code>Transceiver Name</code>, <code>Cell Name</code>, <code>Valid Cell Name</code>, <code>U2000 Cell Name w/o 4RFS</code></td><td>At least one</td><td>Matching with the weekly file, in this order</td></tr><tr><td><code>Azimuth</code>, <code>Latitude</code>, <code>Longitude</code></td><td>Yes</td><td>Drawing the wedge. Latitude and longitude in degrees</td></tr><tr><td><code>Coverage Type</code></td><td>Yes</td><td>Only outdoor cells get a wedge</td></tr><tr><td><code>LTE Band</code></td><td>For Locate</td><td>The search looks at each band by itself</td></tr>"
+],
+[
+"h",
+4,
+"Layers in the project",
+"layers-in-the-project"
+],
+[
+"table",
+"<tr><th align=\"left\">Layer</th><th align=\"left\">Needed</th><th align=\"left\">Columns</th></tr><tr><td>Sites, points</td><td>For circles. Without it, the places come from the masterlist of the last runs</td><td><code>SITE NAME</code> and <code>BCF Name</code></td></tr><tr><td>Sources, points</td><td>No</td><td>Such as <code>Source Number</code>, <code>Source Name</code>, <code>Activity</code>, <code>Status</code>. Found by itself when it is named <code>Appsheet</code></td></tr>"
+]
+]
+],
+[
+"h",
+3,
+"Put in a newer file",
+"put-in-a-newer-file"
+],
+[
+"p",
+"<p>All three files have a button in the block diagram (<b>Ctrl+Alt+W</b>). Choose the newer file there.</p>"
+],
+[
+"img",
+"newfile",
+"The three file buttons of the block diagram. 1 Weekly: a week is added, then press Run. 2 Masterlist: takes the place of the old one, then press Run. 3 Appsheet: takes the place of the old one, nothing more to do"
+],
+[
+"fold",
+"What the plugin says about the new file",
+[
+[
+"list",
+false,
+[
+"<b>Weekly</b>: as which week it was saved, or that it replaces a week that was saved before. An older week does not take the place of the newest one in the lists.",
+"<b>Masterlist</b>: how many sites are new, and which sites have another place now (more than about 200 m). Look at the circles of those.",
+"<b>Appsheet</b>: how many sources are new, how many are not in it any more, and their names. <b>Put the old one back</b> undoes it."
+]
+],
+[
+"p",
+"<p>The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the <i>Layers</i> panel. The same button is under <b>Sites > Setup</b> as <b>New file...</b>.</p>"
+],
+[
+"p",
+"<p>When you add a newer Appsheet with QGIS itself, a message offers to use it instead of the old one.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Where it is saved",
+"where-it-is-saved"
+],
+[
+"fold",
+"All files, with their names",
+[
+[
+"table",
+"<tr><th align=\"left\">What</th><th align=\"left\">Where</th></tr><tr><td>Results of a run: <code>cells_interfered_wedge_*.gpkg</code>, <code>attribute_table_*.csv</code>, <code>still_unmatched_*.csv</code>, <code>likely_sources_*.gpkg</code></td><td>The output folder that you chose</td></tr><tr><td>Circles, with their dates, visits and notes</td><td><code>circles.gpkg</code> beside the project, and the project file. Circles from before 1.9.1 are in <code>site_circles.gpkg</code></td></tr><tr><td>The Appsheet that you put in</td><td><code>appsheet_&lt;date&gt;.gpkg</code> beside the project. Older ones stay there, and may be deleted</td></tr><tr><td>Safety copy of the schedule</td><td><code>&lt;project&gt;_schedule_copy.json</code> beside the project</td></tr><tr><td>Saved weeks</td><td><code>interference_toolkit/history.sqlite</code> in the QGIS profile folder</td></tr><tr><td>Roads</td><td><code>interference_toolkit/philippines.roads</code> in the QGIS profile folder</td></tr><tr><td>Territory, days off, file names and other choices</td><td>The QGIS settings of this computer</td></tr>"
+]
+]
+],
+[
+"fold",
+"Find the profile folder, move to another computer, or copy a project",
+[
+[
+"p",
+"<p>To find the profile folder, choose <b>Settings > User Profiles > Open Active Profile Folder</b> in QGIS.</p>"
+],
+[
+"p",
+"<p><b>Moving to another computer.</b> Copy the folder of the project with everything in it. The saved weeks do not go along: copy <code>history.sqlite</code> while QGIS is closed on both computers, or read the weekly files again with <b>Weeks > Add older weeks...</b>.</p>"
+],
+[
+"p",
+"<p><b>A second project in the same folder.</b> After <i>Save as</i> in the same folder, both projects use the same circles file, so moving a circle in one moves it in the other. Use another folder for a copy.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Keep it private",
+"keep-it-private"
+],
+[
+"list",
+false,
+[
+"All of these files hold real site data. Keep them inside the team.",
+"The plugin works offline. Only <b>Open route in Google Maps</b> sends something: the coordinates of the circles, without names, and only when you click it. <b>Copy the Google Maps link</b> puts the same coordinates in a link, so think about who you send it to. <b>Copy the day plan</b> also has the names of the sites and sources, for your own group only."
+]
+]
+]
+],
+[
+"troubleshooting",
+"Problems and fixes",
+[
+[
+"img",
+"problems",
+"The four most common problems. A site is missing: press All. The wedges are not on the screen: More, Zoom to wedges. A circle is gone: Edit, Bring back circles. The wrong file was run: go to that week on Weeks and press Remove"
+],
+[
+"h",
+3,
+"Something else?",
+"something-else"
+],
+[
+"p",
+"<p>Choose what it is about, then click what you see.</p>"
+],
+[
+"buttons",
+[
+[
+"installing",
+"Installing",
+"fix-install"
+],
+[
+"running-the-wedges",
+"Running the wedges",
+"fix-run"
+],
+[
+"empty-lists",
+"Empty lists",
+"fix-empty"
+],
+[
+"circles-and-the-schedule",
+"Circles and the schedule",
+"fix-circles"
+],
+[
+"saved-weeks",
+"Saved weeks",
+"fix-weeks"
+],
+[
+"it-feels-slow",
+"It feels slow",
+"fix-slow"
+]
+]
+],
+[
+"h",
+3,
+"Installing",
+"installing"
+],
+[
+"fold",
+"“Old copies still on”",
+[
+[
+"p",
+"<p><b>Fix:</b> click <b>Turn them off</b>.</p>"
+],
+[
+"p",
+"<p>The old separate plugins use the same shortcuts as the toolkit.</p>"
+]
+]
+],
+[
+"fold",
+"The plugin is not in the list after installing",
+[
+[
+"p",
+"<p><b>Fix:</b> install the ZIP as it is, not unpacked.</p>"
+],
+[
+"p",
+"<p>QGIS must be version 3.22 or later.</p>"
+]
+]
+],
+[
+"fold",
+"“Could not start”",
+[
+[
+"p",
+"<p><b>Fix:</b> restart QGIS.</p>"
+],
+[
+"p",
+"<p>If the message stays, open <b>View > Panels > Log Messages > Interference Toolkit</b> and <a href=\"page:troubleshooting#report-a-problem\">report it</a>.</p>"
+]
+]
+],
+[
+"fold",
+"The side panel is gone",
+[
+[
+"p",
+"<p><b>Fix:</b> press <b>Ctrl+Alt+D</b>.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Running the wedges",
+"running-the-wedges"
+],
+[
+"fold",
+"“The two files are swapped”",
+[
+[
+"p",
+"<p><b>Fix:</b> choose the weekly file under <b>Weekly</b> and the masterlist under <b>Masterlist</b>.</p>"
+]
+]
+],
+[
+"fold",
+"“No sheet has the columns” or “has no column”",
+[
+[
+"p",
+"<p><b>Fix:</b> check that it is the right file, and that no column was renamed.</p>"
+],
+[
+"p",
+"<p>The message lists what it found. Compare it with <a href=\"page:files#files-you-need\">Files and data</a>.</p>"
+]
+]
+],
+[
+"fold",
+"“is in use or locked”",
+[
+[
+"p",
+"<p><b>Fix:</b> close the file in Excel and run again.</p>"
+]
+]
+],
+[
+"fold",
+"“is damaged or was not copied completely”",
+[
+[
+"p",
+"<p><b>Fix:</b> copy or download the file again. Or open it in Excel and save it again.</p>"
+]
+]
+],
+[
+"fold",
+"“is in the old Excel format” or “is an Excel Binary Workbook”",
+[
+[
+"p",
+"<p><b>Fix:</b> open it in Excel and use <b>Save As</b> with the type Excel Workbook (<code>.xlsx</code>).</p>"
+]
+]
+],
+[
+"fold",
+"“is protected with a password or a label”",
+[
+[
+"p",
+"<p><b>Fix:</b> open it in Excel and save a copy without the protection.</p>"
+],
+[
+"p",
+"<p>If your company does not allow that, ask who made the file.</p>"
+]
+]
+],
+[
+"fold",
+"“has formulas without results”",
+[
+[
+"p",
+"<p><b>Fix:</b> open the file in Excel, save it and run again.</p>"
+]
+]
+],
+[
+"fold",
+"“No files can be saved”",
+[
+[
+"p",
+"<p><b>Fix:</b> choose another output folder.</p>"
+]
+]
+],
+[
+"fold",
+"“Done: no wedges”",
+[
+[
+"p",
+"<p><b>Fix:</b> check the latitude, longitude and azimuth in the masterlist.</p>"
+],
+[
+"p",
+"<p>They are empty, swapped or in meters.</p>"
+]
+]
+],
+[
+"fold",
+"Many cells are unmatched",
+[
+[
+"p",
+"<p><b>Fix:</b> use a recent masterlist.</p>"
+],
+[
+"p",
+"<p>The names of these cells are not in it. The <b>Unmatched</b> tab lists them.</p>"
+]
+]
+],
+[
+"fold",
+"The wedges are not on the screen",
+[
+[
+"p",
+"<p><b>Fix:</b> choose <b>More > Zoom to wedges</b>.</p>"
+],
+[
+"p",
+"<p>The map does not move after a run.</p>"
+]
+]
+],
+[
+"fold",
+"“This computer has not enough free memory”",
+[
+[
+"p",
+"<p><b>Fix:</b> close other programs and run again.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Empty lists",
+"empty-lists"
+],
+[
+"fold",
+"Sites are missing on Wedges, Locate or Weeks",
+[
+[
+"p",
+"<p><b>Fix:</b> press <b>All</b> above the pages.</p>"
+],
+[
+"p",
+"<p>The lists follow the territory, province and town that you chose.</p>"
+]
+]
+],
+[
+"fold",
+"An indoor site is missing",
+[
+[
+"p",
+"<p>Nothing to fix. Only outdoor cells count, for now.</p>"
+]
+]
+],
+[
+"fold",
+"The province list is empty",
+[
+[
+"p",
+"<p><b>Fix:</b> run the wedges once.</p>"
+],
+[
+"p",
+"<p>If it stays empty, the files have no <code>TERR.PROV.TOWN</code>.</p>"
+]
+]
+],
+[
+"fold",
+"Locate finds no likely source",
+[
+[
+"p",
+"<p>This is often right: the cells do not point to one place. The text on the page says why.</p>"
+]
+]
+],
+[
+"fold",
+"Locate finds no daily dBm levels",
+[
+[
+"p",
+"<p><b>Fix:</b> use a weekly file with a column for each day.</p>"
+],
+[
+"p",
+"<p>With only the number of days, the search works but finds fewer sources.</p>"
+]
+]
+],
+[
+"fold",
+"Weeks has nothing to compare",
+[
+[
+"p",
+"<p><b>Fix:</b> press <b>Add older weeks...</b>.</p>"
+],
+[
+"p",
+"<p>Only one week is saved.</p>"
+]
+]
+],
+[
+"fold",
+"An older week is left out",
+[
+[
+"p",
+"<p>The headers of that file have no dates, so its week is not known.</p>"
+],
+[
+"p",
+"<p>“Another sheet has more cells” means that the workbook has the same week twice. The fuller sheet was read, so there is nothing to fix.</p>"
+]
+]
+],
+[
+"fold",
+"There is no Impact column",
+[
+[
+"p",
+"<p>The weekly file has no Health Index for the same days.</p>"
+]
+]
+],
+[
+"fold",
+"Proof of fix is empty",
+[
+[
+"p",
+"<p><b>Fix:</b> mark the circle as <b>Visited</b>, and run the file of a later week.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Circles and the schedule",
+"circles-and-the-schedule"
+],
+[
+"fold",
+"A circle was deleted by mistake",
+[
+[
+"p",
+"<p><b>Fix:</b> choose <b>Sites > Schedule > Edit > Bring back circles...</b>.</p>"
+]
+]
+],
+[
+"fold",
+"“Save your QGIS project first”",
+[
+[
+"p",
+"<p><b>Fix:</b> save the project, then add the circle again.</p>"
+]
+]
+],
+[
+"fold",
+"“This site has no name” or “no usable latitude and longitude”",
+[
+[
+"p",
+"<p><b>Fix:</b> correct that site in the Sites layer.</p>"
+],
+[
+"p",
+"<p>Or choose the right layer under <b>Setup</b>.</p>"
+]
+]
+],
+[
+"fold",
+"A site was not added again",
+[
+[
+"p",
+"<p>It has a circle already. Adding it moves that circle to the new date.</p>"
+]
+]
+],
+[
+"fold",
+"A day is full, or red on the plan board",
+[
+[
+"p",
+"<p><b>Fix:</b> take the next day that the plugin offers, or move a stop to another day.</p>"
+],
+[
+"p",
+"<p>A full day is 5 trackings or 7 verifications, or a mix.</p>"
+]
+]
+],
+[
+"fold",
+"Nothing can be planned on a day, or it says “day off”",
+[
+[
+"p",
+"<p><b>Fix:</b> press <b>Days off</b> on the plan board and untick the day.</p>"
+],
+[
+"p",
+"<p>It is a holiday, or marked as a day off.</p>"
+]
+]
+],
+[
+"fold",
+"A new Appsheet could not be used",
+[
+[
+"p",
+"<p><b>Fix:</b> choose a file with a column for the latitude and one for the longitude.</p>"
+],
+[
+"p",
+"<p>The weekly file and the masterlist have their own buttons in the block diagram.</p>"
+]
+]
+],
+[
+"fold",
+"Circles differ from the safety copy",
+[
+[
+"p",
+"<p><b>Fix:</b> click that button and tick what to bring back.</p>"
+],
+[
+"p",
+"<p>QGIS stopped before the project was saved.</p>"
+]
+]
+],
+[
+"fold",
+"QGIS asks about unavailable layers",
+[
+[
+"p",
+"<p><b>Fix:</b> give either answer, then choose <b>Edit > Bring back circles...</b>.</p>"
+]
+]
+],
+[
+"fold",
+"The route goes in straight lines",
+[
+[
+"p",
+"<p><b>Fix:</b> install the ZIP <b>with roads</b>, or choose the road file with <b>Route > Add roads...</b>.</p>"
+]
+]
+],
+[
+"fold",
+"Google Maps shows only part of the day",
+[
+[
+"p",
+"<p>Google Maps takes 11 places on a computer, and 5 in the browser of a phone.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Saved weeks",
+"saved-weeks"
+],
+[
+"fold",
+"A week was run with the wrong file",
+[
+[
+"p",
+"<p><b>Fix:</b> on <b>Weeks</b>, move the slider to that week and press <b>Remove...</b>.</p>"
+]
+]
+],
+[
+"fold",
+"“The saved weeks were damaged”",
+[
+[
+"p",
+"<p><b>Fix:</b> read the weekly files again with <b>Add older weeks...</b>.</p>"
+],
+[
+"p",
+"<p>The damaged file is kept beside the new one.</p>"
+]
+]
+],
+[
+"h",
+3,
+"It feels slow",
+"it-feels-slow"
+],
+[
+"fold",
+"Right after a run",
+[
+[
+"p",
+"<p><b>Fix:</b> wait until the bar in the side panel is done.</p>"
+],
+[
+"p",
+"<p>The plugin still reads the file and searches for sources.</p>"
+]
+]
+],
+[
+"fold",
+"Moving the map",
+[
+[
+"p",
+"<p><b>Fix:</b> remove the wedge layers of old weeks from the project.</p>"
+],
+[
+"p",
+"<p>The files stay in the output folder.</p>"
+]
+]
+],
+[
+"fold",
+"Opening pages and lists",
+[
+[
+"p",
+"<p><b>Fix:</b> turn off <b>Plugins > Interference Toolkit > Animations</b>.</p>"
+]
+]
+],
+[
+"h",
+3,
+"Report a problem",
+"report-a-problem"
+],
+[
+"p",
+"<p>Tell the person who gave you the plugin. Write down:</p>"
+],
+[
+"list",
+true,
+[
+"The versions: choose <b>About</b> in the help, press <b>Copy the details</b> and paste them. They hold no site data.",
+"What you clicked, and what happened.",
+"The text under <b>View > Panels > Log Messages > Interference Toolkit</b>."
+]
+],
+[
+"p",
+"<p>Leave out site names, cell names, coordinates and files.</p>"
+]
+]
+],
+[
+"words",
+"Words and the map",
+[
+[
+"h",
+3,
+"On the map",
+"on-the-map"
+],
+[
+"img",
+"map",
+"The signs on the map: a dark dot is a site, a red wedge an interfered cell, a purple or orange cross a likely source, an orange diamond a known source, a green ring a circle to visit, a blue line the route of a day"
+],
+[
+"p",
+"<p>Sites, known sources and the background look as in your own project. Circles are green on a satellite map and red on OpenStreetMap. A dashed circle was visited.</p>"
+],
+[
+"h",
+3,
+"Words",
+"words"
+],
+[
+"img",
+"words",
+"The words as cards, in three groups: interference, files and visits. The same words are below as text"
+],
+[
+"fold",
+"The same as text",
+[
+[
+"list",
+false,
+[
+"<b>Interfered</b>: a cell with 4 days or more above -105 dBm in the weekly file",
+"<b>Source</b>: what causes the interference. <i>Known</i> sources are in the Sources layer, <i>likely</i> ones come from Locate",
+"<b>Tracking</b>: a stop where every road inside a circle is driven",
+"<b>Verification</b>: a stop that only checks if a known source is still active. A purple pin on the map, green once visited",
+"<b>Appsheet</b>: the team's list of known sources",
+"<b>DTE</b>: Drive Test Engineer",
+"<b>Territory</b>: T1 to T5, the areas of the team",
+"<b>BCF Name</b>: the name that ties the cells, the site and its circle together",
+"<b>Weekly file</b>: the weekly assessment: one row for each cell, with the levels of seven days",
+"<b>Masterlist</b>: the list of all cells with place, direction and coverage type",
+"<b>Saved week</b>: a run that the plugin remembers on this computer, named like 2026WK51",
+"<b>Impact</b>: how much worse the Health Index was on the days with interference",
+"<b>Planned, Ongoing, Visited</b>: the visit state of a circle",
+"<b>Missed</b>: a circle whose day has passed without being marked Visited"
+]
+]
+]
+]
+]
+]
+],
+"pictures":{
+"board":"3c3f5557ecda",
+"board-dark":"3dd7ec136501",
+"columns":"1f53d8aa83d3",
+"columns-dark":"3772ce1fd9f3",
+"daysoff":"c99cc462e7df",
+"daysoff-dark":"0bc210354f6c",
+"drive":"843f4fe44213",
+"drive-dark":"9a4987b35a7a",
+"files":"ad4cdc94b2a7",
+"files-dark":"d09a96f2fb7b",
+"fix-circles":"1a602a770520",
+"fix-empty":"587a8f3fde5b",
+"fix-install":"6ec86d18c64d",
+"fix-run":"b33d404ffead",
+"fix-slow":"a2ac2d91ae38",
+"fix-weeks":"c3adaed75e2d",
+"help":"9c5514af946b",
+"help-dark":"f8da726ca00c",
+"install":"334023ee363e",
+"install-dark":"487b5fba0803",
+"locate":"3ba6d5312c5d",
+"locate-dark":"fca483c48fe3",
+"map":"a1ad18dd6934",
+"map-dark":"1636ed5ee816",
+"newfile":"f7b664a4608f",
+"newfile-dark":"2fd609754a31",
+"problems":"6ef45a9d57da",
+"problems-dark":"d667bd15f032",
+"proof":"51a0875c3fe9",
+"proof-dark":"f81ca866e301",
+"route":"2b2343ba56ed",
+"route-dark":"f6a4f14beb1a",
+"run":"6c18bc820824",
+"run-dark":"9827a7fea429",
+"search":"6f517d812e37",
+"search-dark":"ff1358f7a0ce",
+"setup":"e0058a2c43c3",
+"setup-dark":"249ae3413af9",
+"sites":"1fdece66a653",
+"sites-dark":"be3291657497",
+"stops":"a5857db82204",
+"stops-dark":"d4c2e31b3509",
+"visit":"712714914996",
+"visit-dark":"07127e8bbc09",
+"wedges":"f2fa08f97bf5",
+"wedges-dark":"7ecc7174c25e",
+"week":"c4fdec1c0d23",
+"week-dark":"57d1d6af03b6",
+"weeks":"7f5116f365ba",
+"weeks-dark":"7f442e49672f",
+"window":"5036beb76cc3",
+"window-dark":"135cba3fc75b",
+"words":"f20447af2229",
+"words-dark":"e1531a82ce1d"
+}
+}

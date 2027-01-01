@@ -100,6 +100,7 @@ def start():
     instance().installFromZipFile(os.environ["T_ZIP"])
     T = qgis.utils.plugins["interference_toolkit"]
     A.install()
+    no_holidays()
     s, r = data()
     csvs()
     iface.mapCanvas().setExtent(s.extent())
@@ -123,9 +124,9 @@ def sites_page(T, s, r):
         ok("export says that %s is empty" % name, "Nothing in the" in c.status.text(), c.status.text())
         c.btn_copy.click()
         c.btn_layer.click()
-    for act in (c.act_plan, c.act_note, c.act_date, c.act_delete, c.act_route, c.act_maps, c.act_maps_copy, c.act_list):
+    for act in (c.act_plan, c.act_note, c.act_date, c.act_delete, c.act_route, c.act_maps, c.act_maps_copy, c.act_list, c.act_day, c.btn_verify):
         c.status.setText("")
-        act.trigger()
+        (act.trigger if hasattr(act, "trigger") else act.click)()
         ok("%s without a selection" % act.text(), "first" in c.status.text(), c.status.text())
     c.date_edit.setDate(QDate.currentDate())
     for i in (0, 1, 7):
@@ -475,6 +476,7 @@ def wedge_window(T, s, r):
     # the diagram holds still when nobody uses it, and goes on with the mouse
     from interference_toolkit.tools.cells_interfered_wedge import stage as S
     w.show()
+    pump(1)                                   # opening it counts as using it
     w.stage.used -= 60
     pump(3)
     still = w.stage._interval
@@ -642,6 +644,89 @@ def locate_page(T):
     w.close()
 
 
+def full_guide(T):
+    """Every page of the full guide in the plugin, every fold and every link."""
+    from interference_toolkit.ui import guide as G, help as H
+    from qgis.PyQt.QtGui import QTextDocument
+    h = T.help
+    h.open("source_finder")
+    pump(.3)
+    h.full.click()
+    pump(.4)
+    w = h.window_guide
+    ok("the full guide opens where the help is", w.isVisible() and w.page == "tools" and w.tree.currentItem().text(0).startswith("Source Finder")
+       and w.text.verticalScrollBar().value() > 0 and not w.back.isEnabled())
+    ok("each help topic has a place in it", set(H.GUIDE) == {x[0] for x in H.TOPICS} and all(x in w.guide.above for x in H.GUIDE.values()))
+    before = len(Answers.opened)
+    count = 0
+    for page, title, _ in w.guide.pages:
+        w.go(page)
+        w.open_folds |= {(page, x[1]) for x in w.guide.parts if x[0] == page and x[1].startswith("fold")}
+        w.fill()
+        text, source = w.text.toPlainText(), w.text.toHtml()
+        pictures = set(re.findall(r'src="(guide:[^"]+)"', source))
+        ok("guide " + page, title in text and "sign:closed" not in source and not re.search(r"\*\*|\]\(|<!--|&\w+;", text), text[:80])
+        ok("pictures of " + page, pictures and all(w.text.document().resource(QTextDocument.ResourceType.ImageResource, QUrl(p)) is not None for p in pictures), pictures)
+        for to in sorted(set(re.findall(r'href="(page:[^"]+)"', source))):
+            w.go(page)
+            w.link(QUrl(to))
+            count += 1
+            target, _, name = to[5:].partition("#")
+            ok("link " + to, w.page == target and (target, name) in w.guide.above)
+        shot(w, "guide_" + page)
+    ok("the pages link to each other", count > 8, count)
+    w.link(QUrl("https://www.openstreetmap.org/copyright"))
+    ok("a web page opens outside", len(Answers.opened) == before + 1)
+    w.open_folds.clear()
+    w.go("files")
+    w.link(QUrl("fold:fold1"))
+    ok("a fold opens", "CellName_NORFS" in w.text.toPlainText())
+    w.link(QUrl("fold:fold1"))
+    ok("and closes", "CellName_NORFS" not in w.text.toPlainText())
+    from qgis.PyQt.QtTest import QTest
+    for text, name in ((w.text, "guide"), (h.text, "help")):
+        if name == "help":
+            h.open("trouble")
+        text.verticalScrollBar().setValue(0)
+        text.scrollToAnchor("fold1" if name == "guide" else "q0")
+        pump(.3)
+        before = len(text.toPlainText())
+        spot = next(QPoint(text.viewport().width() // 2, y) for y in range(4, text.viewport().height(), 3)
+                    if text.fold_at(QPoint(text.viewport().width() // 2, y)) and not text.anchorAt(QPoint(text.viewport().width() // 2, y)))
+        QTest.mouseClick(text.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, spot)
+        pump(.1)
+        ok("a click beside the words opens a row of the " + name, len(text.toPlainText()) > before + 20)
+        shot(text, "row_" + name)
+    from qgis.utils import pluginMetadata
+    ok("one author everywhere", pluginMetadata("interference_toolkit", "author") == H.AUTHOR == "ethan and Claude")
+    w.search.setText("password")
+    ok("the guide finds a word in a closed fold", "protected" in w.text.toPlainText(), w.text.toPlainText()[:200])
+    link = re.search(r'href="(page:[^"]+)"', w.text.toHtml())[1]
+    w.link(QUrl(link))
+    ok("and opens it", w.page == "troubleshooting" and "save a copy without" in w.text.toPlainText() and not w.search.text())
+    w.back.click()
+    ok("back to what was found", w.search.text() == "password" and "Found" in w.text.toPlainText())
+    w.search.setText("zzzz")
+    ok("nothing found in the guide", "Nothing found" in w.text.toPlainText())
+    w.search.clear()
+    item = w.tree.topLevelItem(5)
+    w.tree.itemClicked.emit(item, 0)
+    ok("a page from the list", w.page == "words")
+    w.resize(620, 480)
+    pump(.4)
+    ok("pictures fit a small window", w.wide < 600 and w.text.horizontalScrollBar().maximum() == 0, (w.wide, w.text.horizontalScrollBar().maximum()))
+    shot(w, "guide_small")
+    h.search.setText("health index")
+    pump(.1)
+    ok("the help also finds the guide", "In the full guide" in h.text.toPlainText())
+    link = re.search(r'href="(guide:[^"]+)"', h.text.toHtml())[1]
+    w.close()
+    h.text.anchorClicked.emit(QUrl(link))
+    pump(.2)
+    ok("and leads there", w.isVisible() and h.window_guide is w)
+    h.search.clear()
+
+
 def help_page(T):
     """Every topic, and every link in it: it must lead to a button that can be seen."""
     from qgis.PyQt.QtWidgets import QTextBrowser
@@ -787,7 +872,7 @@ def toolkit(T):
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
-    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, toolkit):
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, toolkit):
         try:
             part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
             t = time.time()

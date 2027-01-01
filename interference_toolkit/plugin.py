@@ -16,8 +16,9 @@ from .layer_cache import LAYERS, heavy
 from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
 from .turns import goes_first
-from .ui import motion
+from .ui import motion, updates
 from .ui.help import PAGE, HelpPage
+from .ui.help_text import CONTACT
 from .ui.next_step import NextStep
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
@@ -247,6 +248,10 @@ class InterferenceToolkit:
         guide.setToolTip("Short steps for each page, in the side panel")
         guide.triggered.connect(lambda checked=False: self.help.open("start"))
         self.menu.addAction(guide)
+        full = QAction("Full guide", self.menu)
+        full.setToolTip("Everything about the plugin, with pictures")
+        full.triggered.connect(lambda checked=False: self.help.open_guide())
+        self.menu.addAction(full)
         about = QAction(self.icon, "About %s" % NAME, self.menu)
         about.triggered.connect(self.about)
         self.menu.addAction(about)
@@ -257,6 +262,7 @@ class InterferenceToolkit:
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
         QTimer.singleShot(1500, self.tell_news)
+        QTimer.singleShot(8000, lambda: updates.look(version(), self.tell_update) if self.toolbar is not None else None)
         self.idle.start(25)
         self.territory_changed()
 
@@ -330,6 +336,12 @@ class InterferenceToolkit:
         button.clicked.connect((lambda checked=False: self.help.open("start")) if first else self.show_news)
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 0 if first else 30)
+
+    def tell_update(self, newest):
+        """There is a newer version than this one, see updates.py."""
+        if self.toolbar is not None:
+            self.iface.messageBar().pushMessage(NAME, "Version %s is there, you have %s. Ask %s for it" % (
+                newest, version(), CONTACT), Qgis.Info, 30)
 
     def show_news(self, *args):
         QMessageBox.information(self.iface.mainWindow(), "New in %s %s" % (NAME, version()),

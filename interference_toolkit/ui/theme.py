@@ -98,7 +98,7 @@ def _arrow_style():
         f.write('<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><path d="M3 7.5 L6 10.5 L11 4" fill="none" '
                 'stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
     d, u = down.replace(os.sep, "/"), up.replace(os.sep, "/")
-    return ('QCheckBox::indicator:checked { image: url("' + tick.replace(os.sep, "/") + '"); } '
+    return ('QCheckBox::indicator:checked, QMenu#ticks::indicator:checked { image: url("' + tick.replace(os.sep, "/") + '"); } '
             'QComboBox::down-arrow, QDateEdit::down-arrow { image: url("' + d + '"); width: 12px; height: 8px; } '
             'QSpinBox::up-arrow { image: url("' + u + '"); width: 10px; height: 6px; } '
             'QSpinBox::down-arrow { image: url("' + d + '"); width: 10px; height: 6px; }')
@@ -149,6 +149,13 @@ QCheckBox { color: #e8eef9; background: transparent; spacing: 7px; }
 QCheckBox::indicator { width: 14px; height: 14px; border: 1px solid #5a6d8c; border-radius: 4px; background: #0e1930; }
 QCheckBox::indicator:hover { border-color: #7cb342; }
 QCheckBox::indicator:checked { background: #558b2f; border-color: #558b2f; }
+QMenu#ticks { background: #0e1930; border: 1px solid #2c3f63; padding: 4px; }
+QMenu#ticks::item { color: #e8eef9; background: transparent; padding: 5px 18px 5px 30px; }
+QMenu#ticks::item:selected { background: #17264a; }
+QMenu#ticks::item:checked { text-decoration: none; }
+QMenu#ticks::separator { height: 1px; background: #2c3f63; margin: 4px 6px; }
+QMenu#ticks::indicator { width: 14px; height: 14px; left: 8px; border: 1px solid #5a6d8c; border-radius: 4px; background: #0e1930; }
+QMenu#ticks::indicator:checked { background: #558b2f; border-color: #558b2f; }
 QgsCollapsibleGroupBox, QGroupBox { color: #8da2c0; background: transparent; }
 QTabWidget::pane { border: 1px solid #2c3f63; border-radius: 8px; top: -1px; }
 QTabBar { background: transparent; }

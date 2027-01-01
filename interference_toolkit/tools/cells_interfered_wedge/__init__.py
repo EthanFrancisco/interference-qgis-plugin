@@ -6,7 +6,7 @@ from qgis.core import QgsProject
 from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
-from ...layer_cache import LAYERS
+from ...layer_cache import LAYERS, let_go
 from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -40,10 +40,28 @@ class CellsInterferedWedgeTool:
             self.window.on_done = self.run_done
             self.window.on_panel = self.open_page
             self.window.on_help = self.open_help
+            self.window.on_sources = self.new_sources
+        self.name_sources()
         self.window.show()
         self.window.raise_()
         self.window.activateWindow()
         self.window.territory_changed()       # the choice may have changed while it was closed
+
+    def new_sources(self, *args):
+        """The third file, beside the weekly file and the masterlist. It needs no run."""
+        sites = self.host.tool("site_circles")
+        if sites is not None:
+            sites.panel.new_sources()
+            self.window.status.setText(sites.panel.status.text())
+            self.name_sources()
+
+    def name_sources(self):
+        """Which file the sources come from, on its button."""
+        sites = self.host.tool("site_circles")
+        layer = sites.panel.sources_layer() if sites is not None else None
+        chip = self.window.c_sources
+        chip.set_path(str(layer.customProperty("sources_file") or layer.name()) if layer is not None else "")
+        chip.setToolTip("The known sources. Click to choose a newer file: it takes the place of the old one")
 
     def open_page(self, *args):
         self.host.panel.open("cells_interfered_wedge")
@@ -70,6 +88,8 @@ class CellsInterferedWedgeTool:
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
             cells, info = core.cell_levels(weekly, master)
+            let_go(weekly.rows)               # the search takes most of the time and does not need the files
+            let_go(master.rows)
             # without dates in the file, the week of the run is the best guess
             week = info["week"] or core.week_name(datetime.date.today())
             problem = ""
@@ -78,6 +98,10 @@ class CellsInterferedWedgeTool:
                 read.append(" The file has no dates in its headers, so it is saved as %s, the week of today." % week)
             self.host.territory.unknown = info["no_territory"]
             self.host.territory.no_province = info["no_province"]
+            try:
+                read.append(history.news(week, cells))
+            except Exception as e:            # only a remark, the week is saved without it
+                print("Interference Toolkit could not compare the files: %s" % e)
             try:
                 history.save(week, cells, info["dates"])
             except Exception as e:            # the search can go on without it

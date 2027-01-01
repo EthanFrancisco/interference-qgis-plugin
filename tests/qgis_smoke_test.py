@@ -1,6 +1,6 @@
 """Runs inside QGIS (see run.sh): installs the ZIP, uses every tool on made-up data, reloads and unloads."""
 import os,sys,traceback,csv,random,time
-from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale
+from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
 from qgis.PyQt.QtWidgets import *
 from qgis.PyQt.QtGui import QPalette,QColor
 from qgis.core import *
@@ -65,6 +65,14 @@ def weekly_file(name,days,pattern):
             for k in range(3):
                 d=pattern(i,k); w.writerow(['BCF%03d'%i,'CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),d]+[-100.5 if x<d else -113.2 for x in range(7)])
     return OUT+'/'+name
+def count_days(M):
+    n={}
+    for l in M.circle_layers(): d=M.day_key(M.circle_info(l)[1]); n[d]=n.get(d,0)+1
+    return n
+def no_holidays():
+    """The tests plan on the days after today, whatever is in the calendar."""
+    import json
+    QgsSettings().setValue('InterferenceToolkit/days_off',json.dumps({QDate.currentDate().addDays(i).toString('yyyy-MM-dd'):0 for i in range(-90,250)}))
 def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     import datetime
     from qgis.PyQt.QtCore import QMimeData,QPointF,QPoint
@@ -340,7 +348,7 @@ def ready_test(T,cw,wm,P):
     a=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); names=list(a.headers)
     for name,file in (('UTF-16',put('u16.csv',good,'utf-16')),('spaces in a header',put('spaces.csv',good.replace('Days >-105','days  > - 105').replace('CellName_NORFS','Cell Name NORFS')))):
         b=WC.read_table(file,1,['Days >-105','CellName_NORFS']); ok('read anyway: '+name,len(b.rows)==len(a.rows)>0 and b.rows[3].get(b.col('Days >-105'))==a.rows[3].get(a.col('Days >-105'))!=None and b.col('CellName_NORFS') is not None,(len(b.rows),b.headers[:6]))
-    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(list(r)==['Days >-105'] for r in b.rows) and b.headers==names and [r['Days >-105'] for r in b.rows]==[r['Days >-105'] for r in a.rows])
+    b=WC.read_table(OUT+'/weekly.csv',1,['Days >-105'],None,['Days >-105']); ok('only the asked columns are kept',all(len(r)==1 for r in b.rows) and b.headers==names and [r.get('Days >-105') for r in b.rows]==[r.get('Days >-105') for r in a.rows])
     t=WC.read_table(put('only_days.csv','CellName_NORFS,Days >-105\nC1,5\nC2,0\n'),None,['Days >-105']); found,info=WC.cell_levels(t,WC.Table(['Cell Name'],[])); ok('a weekly file with only the number of days',len(found)==2 and info['week']=='' and info['levels']==[],info)
     ok('folder that cannot be written',not WL.cannot_write(OUT) and 'another output folder' in WL.cannot_write(OUT+'/not there'),WL.cannot_write(OUT+'/not there')); w.res=had; w.close()
     h=T.history; bar=T.iface.messageBar()
@@ -464,7 +472,7 @@ def list_test(T,sc,P):
     planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
     d.show(); d.box.setPlainText(text); pump(.5); shot(d,'paste'); got=[tuple(d.table.item(i,k).text() for k in range(3)) for i in range(d.table.rowCount())]
     ok('list is read',[(x[0][2],x[1].toString('yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
-    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not in the Sites layer','Twice in the list','Has a circle already'] and not d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
+    ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not found','Twice in the list','Has a circle already'] and not d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
@@ -613,28 +621,28 @@ def limit_test(T,sc,P):
     """Never more than 5 sites on a day, whichever way they come."""
     from interference_toolkit.tools.site_circles import site_circles as M, days as D
     c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/limit.qgz'); s_,r_=data(); P.write(OUT+'/limit.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(0)
-    mon=today.addDays(15-today.dayOfWeek()); fri=mon.addDays(4); iso=lambda d:d.toString('yyyy-MM-dd'); on=lambda d:M.day_counts().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
-    ok('after Friday comes Monday',D.next_with_room({iso(fri):5},fri)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),fri,{iso(fri):3})]==[(iso(fri),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
+    mon=today.addDays(15-today.dayOfWeek()); fri=mon.addDays(4); iso=lambda d:d.toString('yyyy-MM-dd'); many=lambda:count_days(M); on=lambda d:many().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    ok('after Friday comes Monday',D.next_with_room({iso(fri):35},fri)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),fri,{iso(fri):21})]==[(iso(fri),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
     feats=list(s_.getFeatures()); asked=[]; answer=[M.QMessageBox.StandardButton.No]; keep=M.QMessageBox.question; M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),answer[0])[1]); get=M.QInputDialog.getText
     try:
         for i in range(5): c.make_circle('FULL%d'%i,QgsPointXY(122+i*.1,17),mon,500)
         c.date_edit.setDate(mon); c.do_add(s_,feats[0]); no=(on(mon),len(asked),len(M.circle_layers())); answer[0]=M.QMessageBox.StandardButton.Yes; c.do_add(s_,feats[0])
-        ok('a sixth site is offered the next day',no==(5,1,5) and 'is full' in asked[0] and on(mon)==5 and on(mon.addDays(1))==1 and c.date_edit.date()==mon.addDays(1),(no,asked,M.day_counts()))
+        ok('a sixth site is offered the next day',no==(5,1,5) and 'is full' in asked[0] and on(mon)==5 and on(mon.addDays(1))==1 and c.date_edit.date()==mon.addDays(1),(no,asked,many()))
         c.date_edit.setDate(mon); del asked[:]; c.make_circle('FULL0',QgsPointXY(122,17),mon,600); ok('a site that is there already is no sixth',on(mon)==5)
-        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.toString(M.DATE_FORMAT),True)); c.ask_date([lay(M.name_of(feats[0]))]); ok('change date',on(mon)==5 and on(mon.addDays(1))==1 and len(asked)==1 and 'is full' in asked[0],(asked,M.day_counts()))
-        old=today.addDays(-20); [c.make_circle('PAST%d'%i,QgsPointXY(123+i*.1,17),old,500) for i in range(5)]; v=lay(M.name_of(feats[0])); v.setCustomProperty('visit_status','Visited'); M.QInputDialog.getText=staticmethod(lambda *a,**k:(old.toString(M.DATE_FORMAT),True)); del asked[:]; c.ask_date([v]); ok('the real day of a visit can always be written down',on(old)==6 and not asked,(asked,M.day_counts()))
-        n=M.day_counts(); c.refresh_schedule(); ok('a day that had more stays and is marked',c.sched_data['plans'][old.toString(M.DATE_FORMAT)]['flags']==['sites 6 > 5'] and M.day_counts()==n)
-        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.addDays(2).toString(M.DATE_FORMAT),True)); c.ask_date([lay('PAST%d'%i) for i in range(5)]+[lay('FULL0'),lay('FULL1')]); ok('many circles go over several days',on(mon.addDays(2))==5 and on(mon.addDays(3))==2 and '2 days' in c.status.text(),(asked,M.day_counts(),c.status.text()))
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.toString(M.DATE_FORMAT),True)); c.ask_date([lay(M.name_of(feats[0]))]); ok('change date',on(mon)==5 and on(mon.addDays(1))==1 and len(asked)==1 and 'is full' in asked[0],(asked,many()))
+        old=today.addDays(-20); [c.make_circle('PAST%d'%i,QgsPointXY(123+i*.1,17),old,500) for i in range(5)]; v=lay(M.name_of(feats[0])); v.setCustomProperty('visit_status','Visited'); M.QInputDialog.getText=staticmethod(lambda *a,**k:(old.toString(M.DATE_FORMAT),True)); del asked[:]; c.ask_date([v]); ok('the real day of a visit can always be written down',on(old)==6 and not asked,(asked,many()))
+        n=many(); c.refresh_schedule(); ok('a day that had more stays and is marked',c.sched_data['plans'][old.toString(M.DATE_FORMAT)]['flags']==['6 trackings'] and many()==n)
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.addDays(2).toString(M.DATE_FORMAT),True)); c.ask_date([lay('PAST%d'%i) for i in range(5)]+[lay('FULL0'),lay('FULL1')]); ok('many circles go over several days',on(mon.addDays(2))==5 and on(mon.addDays(3))==2 and '2 days' in c.status.text(),(asked,many(),c.status.text()))
         # the pasted list
         text=mon.toString(M.DATE_FORMAT); d=M.paste.PasteList(c.site_finder(),{'A%d'%i:text for i in range(3)},mon,M.DATE_FORMAT); N=[M.name_of(f) for f in feats[1:9]]
         d.box.setPlainText('\n'.join(N[:4]+[x+'\t'+text for x in N[4:7]])); d.preview(); got={}; [got.setdefault(iso(q),[]).append(x[2]) for x,q in d.new]
-        ok('pasted list',got=={iso(mon):N[4:6],iso(mon.addDays(1)):N[:4]} and 'Not added' in d.table.item(6,2).text() and '1 of the sites is on a full day' in d.sum.text(),(got,d.sum.text(),[d.table.item(i,2).text() for i in range(7)])); shot(d,'paste_full'); d.close()
+        ok('pasted list',got=={iso(mon):N[4:6],iso(mon.addDays(1)):N[:4]} and 'Not added' in d.table.item(6,2).text() and '1 of the sites is on a full day or a day off' in d.sum.text(),(got,d.sum.text(),[d.table.item(i,2).text() for i in range(7)])); shot(d,'paste_full'); d.close()
         # the board
         b=T.tool('week_plan').board; T.tool('week_plan').open(); b.monday=mon; b.stale=True; b.refresh(); pump(1); day=iso(mon); there=on(mon); ids=[k for k in b.cards if k.startswith('draft:')][:7]
         b.move(ids,day); pump(.2); ok('dropping seven cards',there==3 and len(ids)>2 and len(b.stops[day])==5 and len(b.drafts)==2 and 'is full' in b.status.text() and 'has room' in b.status.text(),(there,len(ids),b.drafts,b.status.text())); shot(b,'full_day')
-        other=[lay('PAST0').id()]; b.move(other,day); pump(.2); ok('a saved circle stays too',on(mon)==3 and 'is full' in b.status.text(),(M.day_counts(),b.status.text()))
+        other=[lay('PAST0').id()]; b.move(other,day); pump(.2); ok('a saved circle stays too',on(mon)==3 and 'is full' in b.status.text(),(many(),b.status.text()))
         [c.make_circle('LATER%d'%i,QgsPointXY(124+i*.1,17),mon,500) for i in range(2)]; b.stale=True; b.refresh(); ok('suggestions leave a day that got full',not b.drafts and len(b.stops[day])==5 and '2 suggestions went back' in b.status.text(),(b.drafts,b.status.text()))
-        b.fill_week(); pump(.3); b.save(); pump(.6); ok('fill and save keep to it',max(n for x,n in M.day_counts().items() if x>=day)==5,M.day_counts()); b.clear(); b.hide()
+        b.fill_week(); pump(.3); b.save(); pump(.6); ok('fill and save keep to it',max(n for x,n in many().items() if x>=day)==5,many()); b.clear(); b.hide()
     finally: M.QMessageBox.question=keep; M.QInputDialog.getText=get
     c.date_edit.setDate(today)
 def next_test(T,sc,cw,wm,P):
@@ -660,7 +668,7 @@ def next_test(T,sc,cw,wm,P):
     try:
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.No)[1]); had=len(M.circle_layers()); sc.plan(names); no=(len(asked),len(M.circle_layers())-had)
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.Yes)[1]); sc.plan(names); pump(.5)
-        per=M.day_counts(); ok('one question for many sites, five on a day',no==(1,0) and len(asked)==2 and 'has room for 5 of these' in asked[1] and len(M.circle_layers())-had>5 and max(per.values())==5 and per[far.toString('yyyy-MM-dd')]==5 and not c.agreed,(no,asked,per,c.status.text()))
+        per=count_days(M); ok('one question for many sites, five on a day',no==(1,0) and len(asked)==2 and 'has room for 5 of these' in asked[1] and len(M.circle_layers())-had>5 and max(per.values())==5 and per[far.toString('yyyy-MM-dd')]==5 and not c.agreed,(no,asked,per,c.status.text()))
         del asked[:]; sc.plan(names[:2]); ok('planned already: no question',not asked,asked)
     finally: M.QMessageBox.question=keep
     c.date_edit.setDate(today)
@@ -682,8 +690,84 @@ def next_test(T,sc,cw,wm,P):
         S.setValue(PG.VERSION,''); T.used_before=False; T.tell_news(); w=bar.currentItem(); ok('the guide after a first install',w is not None and S.value(PG.VERSION)==PG.version() and not shown); [x for x in w.findChildren(QPushButton) if x.text()=='Show the first steps'][0].click(); pump(.4); ok('the guide opens',T.panel.current()=='help' and T.help.topic.currentData()=='start'); T.panel.go('site_circles'); bar.clearWidgets()
         S.setValue(PG.VERSION,'1.0.0'); T.tell_news(); w=bar.currentItem(); ok('news after an update',w is not None and w.findChildren(QPushButton)!=[]); [x for x in w.findChildren(QPushButton) if x.text()=='What is new'][0].click(); ok('with the list',len(shown)==1 and PG.news()[0] in shown[0] and len(PG.news())<12,shown); bar.clearWidgets()
     finally: QMessageBox.information=keep
+def day_test(T,sc,cw,wp,P):
+    """Verification and Tracking, the day plan as text, days off, no Sites layer, and a newer Appsheet."""
+    from interference_toolkit.tools.site_circles import site_circles as M, days as D, daysoff as O, check as K, sources as S
+    c=sc.panel; today=QDate.currentDate(); B=M.QMessageBox.StandardButton; keep=M.QMessageBox.question,M.QMessageBox.warning,S.show_result,M.QInputDialog.getItem; asked=[]; answer=[B.Yes]
+    M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),answer[0])[1]); M.QMessageBox.warning=staticmethod(lambda *a,**k:asked.append(a[2]))
+    lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n); iso=O.iso; many=lambda d:count_days(M).get(iso(d),0)
+    try:
+        P.clear(); P.write(OUT+'/day.qgz'); s_,r_=data(); P.write(OUT+'/day.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id()))
+        mon=today.addDays(15-today.dayOfWeek()); rows=[(r_,f) for f in r_.getFeatures()]; load={}
+        # what fits together
+        def fits(t,v): return t*D.TRACK+v*D.CHECK<=D.FULL
+        ok('5 trackings or 7 verifications, or a mix',all(fits(*x) for x in((5,0),(0,7),(4,1),(3,2),(2,4),(1,5))) and not any(fits(*x) for x in((6,0),(0,8),(4,2),(3,3),(2,5),(1,6),(5,1))))
+        D.add(load,mon); D.add(load,mon,D.CHECK); ok('room in words',D.left(load,mon)=='room for 3 trackings or 4 verifications' and D.left({iso(mon):28+5},mon)=='full',D.left(load,mon))
+        c.date_edit.setDate(mon); T.panel.open('site_circles'); c.verify(rows[:3]); pump(.5); names=[M.circle_info(l)[0] for l in M.circle_layers()]
+        ok('verify three sources',sorted(names)==['Verify: S%d Booster %d'%(i,i) for i in range(3)] and many(mon)==3 and '3 verifications planned' in c.status.text(),(names,c.status.text()))
+        c.verify(rows[:1]); ok('not twice',many(mon)==3 and 'already planned' in c.status.text(),(c.status.text(),[(x.name(),x.featureCount()) for x in M.own_site_layers()]))
+        feats=list(s_.getFeatures()); del asked[:]
+        for f in feats[:2]: c.do_add(s_,f)
+        ok('both kinds on one day',many(mon)==5 and not any('Verify' in a for a in asked),(asked,count_days(M))); c.do_add(s_,feats[2]); ok('a third tracking has no room beside three verifications',many(mon)==5 and many(mon.addDays(1))==1,(asked,count_days(M)))
+        c.date_edit.setDate(mon.addDays(2)); c.verify(rows[10:19]); ok('nine verifications take two days',many(mon.addDays(2))==7 and many(mon.addDays(3))==2,count_days(M))
+        c.refresh_schedule(); p=c.sched_data['plans'][mon.toString(M.DATE_FORMAT)]; ok('no day is over',not any(x['flags'] for x in c.sched_data['plans'].values()) and len(p['ordered'])==5)
+        ok('the export says the activity',{r[3].startswith('Verify'):r[-1] for r in c.sched_flat}=={True:'Verification',False:'Tracking'} and all(len(r)==len(M.SCHED_FLAT_HEADS) for r in c.sched_flat))
+        v=lay('Verify: S0 Booster 0'); v.setCustomProperty('visit_status','Visited'); M.show_visit(v); pin=[v.renderer().symbol().symbolLayer(i) for i in range(v.renderer().symbol().symbolLayerCount())]
+        ok('the pin turns green',any(isinstance(x,QgsCentroidFillSymbolLayer) and x.subSymbol().color().name()==K.DONE for x in pin)); v.setCustomProperty('visit_status','Planned'); M.show_visit(v)
+        c.set_sources([(r_,f,'x') for _r,f in rows[20:24]]); c.src_table.selectRow(1); ok('selected rows',len(c.chosen_sources())==1); c.btn_verify.click(); ok('verify from the table',any(M.circle_info(l)[0]=='Verify: '+K.name_for(*[M.get_col(f,h,None) for h in('Source Number','Source Name')],0)[len(K.PREFIX):] for l in M.circle_layers() for _r,f in rows[20:24]),c.status.text())
+        shot(T.panel,'verify')
+        # the text for the engineer
+        lay('SITE000').setCustomProperty('visit_note','Gate code at\nthe guard'); c.sched_dirty=True; c.refresh_schedule(); c.tree.clearSelection(); it=QTreeWidgetItemIterator(c.tree)
+        while it.value():
+            if it.value().text(0).startswith(mon.toString(M.DATE_FORMAT)): it.value().setSelected(True)
+            it+=1
+        QApplication.clipboard().clear(); c.copy_day(); t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
+        ok('day plan as text',t.startswith('DRIVE TEST, ') and '2 trackings and 3 verifications' in t and t.count('https://www.google.com/maps/')==6 and 'SITE000' in t and 'Gate code at the guard' in t and t.count('VERIFICATION')==3 and 'Known sources inside' in t and 'Paste it' in c.status.text(),t)
+        # the map tool
+        ok('the third tool',c.btn_check.isEnabled()); c.btn_check.setChecked(True); ok('verify on the map',iface.mapCanvas().mapTool() is c.tool_check and 'source' in c.status.text()); c.btn_check.setChecked(False)
+        # days off
+        ok('holidays by rule',[O.holiday(QDate(*x)) for x in((2027,1,1),(2027,3,25),(2027,3,26),(2027,8,30),(2027,11,2),(2027,12,24),(2028,4,14),(2027,1,4))]==["New Year's Day",'Maundy Thursday','Good Friday','National Heroes Day',"All Souls' Day",'Christmas Eve','Good Friday',''],[O.holiday(QDate(*x)) for x in((2027,3,25),(2027,8,30),(2028,4,14))])
+        b=T.tool('week_plan').board; T.tool('week_plan').open(); b.monday=mon; b.stale=True; b.refresh(); pump(1); shot(b,'board_mixed'); tue=mon.addDays(1); wed=mon.addDays(2)
+        ok('a verification has its own card',any(x['text']=='Verification' and x['title'].startswith('S') and x['color']==K.COLOR for x in b.stops[iso(mon)]),[x['text'] for x in b.stops[iso(mon)]])
+        n=many(tue); del asked[:]; b.set_off([tue],True); pump(.4); ok('a day off moves its stops',n==1 and many(tue)==0 and many(mon.addDays(3))>=2 and 'day off' in b.heads[2].text().lower() and 'moved' in b.status.text(),(asked,count_days(M),b.heads[2].text(),b.status.text()))
+        b.fill_week(); pump(.5); ok('fill the week leaves it empty',iso(tue) not in b.drafts.values() and b.drafts,b.drafts); ok('and no day gets too much',not any(b.sums[iso(mon.addDays(i))][4] for i in range(5)),[x[4] for x in b.sums.values()]); i=next(iter(b.drafts)); b.move([i],iso(tue)); ok('no card on a day off',b.drafts.get(i)!=iso(tue) and 'is a day off' in b.status.text(),b.status.text()); shot(b,'board_day_off')
+        loads=M.day_loads(); ok('nor in any other way',D.room(loads,tue)==0 and D.next_with_room({},mon)==wed); b.list_days_off(); ok('the list of days',len([a for a in b.off_menu.actions() if a.isCheckable()])==7 and [a.isChecked() for a in b.off_menu.actions()][1]); b.set_off([tue],False); ok('a working day again',not O.off(tue)); b.clear(); b.copy_day(iso(mon)); ok('copy from the board','VERIFICATION' in QApplication.clipboard().text() and 'Paste it' in b.status.text()); b.hide()
+        # no Sites layer
+        c.combo.setCurrentIndex(0); iface.setActiveLayer(r_); ok('a Sites layer is found by itself',M.get_click_layers()==[s_]); P.removeMapLayer(s_.id()); pump(.8); own=M.own_site_layers(); saved=M.get_click_layers(); ok('else the masterlist',not own and len(saved)==1 and saved[0].featureCount()>20 and P.mapLayer(saved[0].id()) is None and M.get_click_layers()[0] is saved[0],(own,saved))
+        had=len(M.circle_layers()); c.date_edit.setDate(mon.addDays(8)); sc.plan(['BCF011','NBCF040']); pump(.3); ok('plan without a Sites layer',len(M.circle_layers())==had+2 and 'come from the masterlist' in c.status.text(),c.status.text())
+        c.sched_dirty=True; c.refresh_schedule(); T.show_site('BCF011'); pump(.3); ok('card and plans know it',sc.planned(['BCF011'])=={'BCF011':mon.addDays(8).toString(M.DATE_FORMAT)} and not T.card.plan_button.isEnabled() and T.card.values['Drive test'].text().endswith('Planned'),T.card.values['Drive test'].text()); T.card.close_card()
+        c.btn_add.setChecked(True); ok('add by hand too',c.btn_add.isChecked() and 'wedges of a site meet' in c.status.text(),c.status.text()); q=saved[0].getFeature(5); iface.mapCanvas().setCenter(q.geometry().asPoint()); iface.mapCanvas().zoomScale(20000); pump(.5); at=iface.mapCanvas().getCoordinateTransform().transform(q.geometry().asPoint()); got=[]; c.tool_add.callback=lambda l,f:got.append(M.name_of(f)); c.tool_add.nearest(at.toQPointF().toPoint(),saved[0]); c.tool_add.callback=c.do_add; ok('click on the place',got==[M.name_of(q)],got); c.btn_add.setChecked(False)
+        s2,r2=data(); P.removeMapLayer(r2.id()); P.write(OUT+'/day.qgz'); pump(.6); ok('with a Sites layer again it is used',M.get_click_layers()==[s2]); f=next(x for x in s2.getFeatures() if x['BCF Name']=='BCF011'); ok('the same site under its other name',sc.has_circle(f) and sc.planned(['BCF011']))
+        # a newer Appsheet
+        c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id())); r_.setName('Appsheet'); lid=r_.id(); r_.renderer().symbol().setColor(QColor('#123456')); head='Source Number,Source Name,Source Address,Activity,Status,Affected Site,Lat,Long'
+        with open(OUT+'/Appsheet new.csv','w') as g: g.write(head+'\n'+'\n'.join('S%d,Booster %d,Addr,Scan,Open,SITE001,%s,%s'%(i,i,16+i*.001 if i!=9 else '',120.5+i*.001) for i in range(5,415))+'\n')
+        seen=[]; S.show_result=lambda t,d:(seen.append((t,d)),True)[1]; before=r_.source(),r_.featureCount(); ok('put the old one back',not c.new_sources(OUT+'/Appsheet new.csv') and len(seen)==1 and r_.isValid() and r_.featureCount()==400,(seen,r_.featureCount()) if r_.providerType()!='memory' else (seen,before))
+        S.show_result=lambda t,d:(seen.append((t,d)),False)[1]; done=c.new_sources(OUT+'/Appsheet new.csv'); l=P.mapLayer(lid)
+        ok('newer Appsheet in the same layer',done and l is r_ and l.featureCount()==409 and l.renderer().symbol().color().name()=='#123456' and M.source_layers()==[l] and l.name()=='Appsheet',(done,l.featureCount(),l.name(),c.status.text()))
+        ok('it says what changed','409 sources' in seen[-1][0] and '15 new, 5 not in it any more' in seen[-1][0] and '1 row without' in seen[-1][0] and 'S0 Booster 0' in seen[-1][1],seen[-1:])
+        ok('circles count the new ones',len(M.get_col(next(l.getFeatures()),'Source Number',None))>1 and M.LAYERS is not None)
+        del asked[:]; ok('the weekly file is refused',not c.new_sources(OUT+'/weekly.csv') and 'weekly assessment' in asked[-1] and l.featureCount()==409,asked); ok('and the masterlist',not c.new_sources(OUT+'/master.csv') and 'masterlist' in asked[-1])
+        for name,text in(('semi','Nr;Naam;Plek\n1;A;"16.1, 120.5"\n2;B;"16.2, 120.6"\n'),('values','Nr,North,East\n1,16.123,120.5\n2,16.2,120.61\n'),('swapped','Latitude,Longitude\n120.5,16.1\n120.6,16.2\n')):
+            open(OUT+'/%s.csv'%name,'w').write(text); h,x=S.read_table(OUT+'/%s.csv'%name); ok('places found: '+name,x[0][1] is not None and abs(x[0][1][0]-16.1)<.05 and abs(x[0][1][1]-120.5)<.01,x)
+        # one that was added with QGIS itself, and the old one that is removed
+        c.watch.settle(); n2=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Name:string','appsheet 2','memory'); P.addMapLayer(n2); iface.messageBar().clearWidgets(); btn=[]; t0=time.time()
+        while not btn and time.time()-t0<15:      # a slow computer first draws the new layer
+            pump(.1); btn=[x for w in iface.messageBar().items() for x in w.findChildren(QPushButton) if x.text()=='Use the new one']
+        ok('an added Appsheet is offered',len(btn)==1 and M.source_layers()==[l],(len(btn),round(time.time()-t0,1),[w.text() for w in iface.messageBar().items()],M.source_layers(),c.watch.known,c.watch.timer.isActive()))
+        if btn: btn[0].click(); pump(.3); ok('and takes over',M.source_layers()==[n2] and not P.layerTreeRoot().findLayer(l.id()).itemVisibilityChecked(),M.source_layers())
+        P.removeMapLayer(n2.id()); pump(.9); ok('when it is removed the other one is used',M.source_layers()==[l],M.source_layers())
+        cw.show(); pump(.6); w=cw.window; ok('all three files side by side','Appsheet new.csv' in w.c_sources.path and w.c_sources.isVisible(),w.c_sources.path); shot(w,'three_files'); w.close()
+        P.write(); P.clear(); pump(.3); P.read(OUT+'/day.qgz'); pump(1.5); ok('after opening again',c.sources_layer() is not None and c.sources_layer().featureCount()==409 and any(K.is_check(M.circle_info(x)[0]) for x in M.circle_layers()))
+        # what the files bring
+        H=T.history; a=[dict(cell='MV-1',bcf='MV',days=1,level=-110.,lat=16.,lon=120.,outdoor=None,coverage='outdoor')]; H.save('2097WK03',a); a2=[dict(a[0],lat=16.1),dict(a[0],cell='MW-1',bcf='MW')]; t=H.news('2097WK04',a2); ok('news of a run','Added as 2097WK04' in t and '1 site that 2097WK03 did not have' in t and 'another place for 1 site now: MV' in t,t); ok('the same week again','replaces the 2097WK03' in H.news('2097WK03',a)); H.remove('2097WK03')
+        # the update notice is off
+        from interference_toolkit.ui import updates as U
+        got=[]; ok('no update page yet',U.PAGE=='' and U.look('1.0.0',got.append) is None and U.newer(b'{"version":"1.17.0"}','1.16.0')=='1.17.0' and not U.newer(b'{"version":"1.16.0"}','1.16.0') and not U.newer(b'<html>','1.0.0')); QgsSettings().setValue(U.ASKED,''); open(OUT+'/v.json','w').write('{"version": "99.0.0"}'); keepme=U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); pump(1); ok('it would tell',got==['99.0.0'],got)
+    finally: M.QMessageBox.question,M.QMessageBox.warning,S.show_result,M.QInputDialog.getItem=keep
+    c.date_edit.setDate(today)
 def main():
-    win=iface.mainWindow(); win.resize(1500,950)
+    win=iface.mainWindow(); win.resize(1500,950); no_holidays()
+    QgsApplication.messageLog().messageReceived.connect(lambda text,tag,level,*a:L('LOG',text) if tag=='Interference Toolkit' and level==Qgis.Critical else None)
     if DARK:
         QgsApplication.setUITheme('Night Mapping'); iface.currentThemeChanged.emit('Night Mapping'); pump(1)
     from pyplugin_installer import installer; import pyplugin_installer
@@ -811,7 +895,18 @@ def main():
     c.find_in_search('SITE007',s); pump(.8); ok('circle to search',T.panel.current()=='search_group' and len(d.matches)==1,d.status.text())
     Q=__import__('interference_toolkit.ui.panel',fromlist=['x']); T.panel.go('site_circles'); pump(.1); win.grab().save(OUT+'/m_slide.png'); pump(.6); flush(); ok('slide ends',not T.panel.stack.findChildren(Q.Slide))
     sc.toggle(); ok('same button hides',not T.panel.isVisible()); sc.toggle(); pump(.3); ok('and shows',T.panel.in_front())
-    c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('wrong layer explained','Setup' in c.status.text(),c.status.text())
+    c.combo.setCurrentIndex(0); iface.setActiveLayer(r); sc.plan(['BCF001']); ok('the Sites layer is found although another one is selected','already planned' in c.status.text(),(c.status.text(),[(x.name(),x.featureCount()) for x in M.own_site_layers()]))
+    M.READ.clear(); bad=[(x.name(),x.isValid(),x.featureCount(),x.subsetString(),x.source().split('|')[0],os.path.exists(x.source().split('|')[0]),[f.attributes() for f in x.getFeatures()],x.dataProvider().error().message()) for x in M.circle_layers() if not M.circle_info(x)[1]]
+    ok('every circle has a date',not bad,(len(M.circle_layers()),bad))
+    # the circles file goes to WAL mode while a layer has it open: then the layer reads nothing until it is opened again
+    import shutil, sqlite3; one=M.circle_layers()[0]; wal=OUT+'/wal.gpkg'; shutil.copy(one.source().split('|')[0],wal); key=M.CIRCLE_ID.search(one.subsetString())
+    if key:
+        lw=M.circle_layer(wal,key.group(1),'wal'); had=[f['date'] for f in lw.getFeatures()]; other=sqlite3.connect(wal); mode=other.execute('PRAGMA journal_mode=WAL').fetchone()[0]; other.execute('CREATE TABLE other_row(a)'); other.commit()
+        plain=len(list(lw.getFeatures())); ok('a circle is read while its file is written',len(had)==1 and [f['date'] for f in M.circle_rows(lw)]==had,(mode,had,'rows without opening again: %d'%plain)); other.close()
+        lw.setSubsetString('1=0'); told=[]; lw.dataProvider().dataChanged.connect(lambda: told.append(1)); ok('a filter of someone else is left alone',M.circle_rows(lw)==[] and not told,told); del lw
+    else: ok('a circle is read while its file is written',False,one.source())
+    # a circle that can't be read has no date: that must not stop the pages
+    circle_was=M.circle_info; M.circle_info=lambda x: (circle_was(x)[0],''); ok('circles without a date',set(sc.planned(cw.page.recs).values())=={''},sc.planned(cw.page.recs)); M.circle_info=circle_was
     # a small screen: the card must not make the window grow
     T.card.close_card(); win.resize(1280,700); pump(.5); size=(win.width(),win.height())
     for k in T.panel.pages:
@@ -844,7 +939,7 @@ def main():
     # an empty or weak result must explain itself, and a saved project must not lose it
     far=[dict(cell='C%d'%i,bcf='B%d'%i,days=7 if i<3 else 0,level=-90. if i<3 else -114.,lat=16.+i*.2,lon=120.58,azimuths=[0],outdoor=True,band='L') for i in range(6)]
     def run(cs,during=None):
-        sf.start(lambda:(time.sleep(1),(cs,'2026WK54',True,''))[1],OUT,'e%d'%(time.time()*1000)); during and during(); t=time.time()
+        sf.start(lambda:(time.sleep(1),([dict(x) for x in cs],'2026WK54',True,''))[1],OUT,'e%d'%(time.time()*1000)); during and during(); t=time.time()
         while sf.task is not None and time.time()-t<20: pump(.1)
         pump(.3); return sf.page.status.text()
     t=run(far); ok('empty result is explained','nothing wrong' in t and '3 of them interfered on 3 masts' in sf.page.read.text() and sf.page.run_button.isVisibleTo(sf.page),(t,sf.page.read.text())); T.panel.go('source_finder'); pump(.5); shot(T.panel,'locate_none')
@@ -877,6 +972,7 @@ def main():
     next_test(T,sc,cw,wm,P)
     again_test(T,sc,P)
     limit_test(T,sc,P)
+    day_test(T,sc,cw,wp,P)
     roads_test(T,sc,wp,P,Mo)
     ready_test(T,cw,wm,P)
     # reload twice

@@ -1,6 +1,7 @@
 """Runs inside QGIS: installs the ZIP, works through a week with the invented network and takes the screenshots.
 
 shot() also writes down where every button, tab, list and row is, so pictures.html can mark them by name."""
+import datetime
 import json
 import os
 import sys
@@ -203,12 +204,15 @@ def main():
         w.c_out.set_path(HOME + "/Results")
         w.pace.setCurrentIndex(w.pace.findData("Instant"))
         w.resize(1000, 660)
-        chips = {"weekly": w.c_weekly, "masterlist": w.c_master, "output": w.c_out, "run": w.btn_run, "results": w.drawer, "status": w.status}
+        chips = {"weekly": w.c_weekly, "masterlist": w.c_master, "Appsheet file": w.c_sources, "output": w.c_out, "run": w.btn_run, "results": w.drawer, "status": w.status}
         shot(w, "run", chips)
         w.build()
         until(lambda: finder.task is None)
         pump(3)
         shot(w, "run_done", chips)
+        w.resize(1300, 660)
+        shot(w, "files", chips)
+        w.resize(1000, 660)
         more = next(b for b in w.findChildren(QAbstractButton) if b.text().startswith("More"))
         grab_menu(more.menu(), "menu_more")
         w.close()
@@ -272,6 +276,8 @@ def main():
         until(lambda: not (page.drives.held_task or page.drives.pair_task or page.drives.wanted), 20)
         pump(1)
         shot(b, "board", {"monday": b.columns[1], "monday head": b.heads[1], "to plan": b.columns[0]})
+        b.list_days_off()
+        grab_menu(b.off_menu, "menu_off")
         b.save()
         pump(1)
         b.hide()
@@ -367,7 +373,17 @@ def main():
         shot(dock, "help", dict(top, topic=kit.help.findChild(QComboBox), search=kit.help.findChild(QLineEdit),
                                 text=kit.help.findChild(QTextBrowser)))
 
-    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find, guide):
+    def verify():
+        source = min(known.getFeatures(), key=lambda f: f.geometry().asPoint().sqrDist(QgsPointXY(W.X, W.Y)))
+        day = W.NEXT_MONDAY + datetime.timedelta(days=4)
+        dock.open("site_circles")
+        page.date_edit.setDate(QDate(day.year, day.month, day.day))
+        page.verify([(known, source)])
+        p = source.geometry().asPoint()
+        look_at(QgsRectangle(p.x() - .027, p.y() - .017, p.x() + .027, p.y() + .017))
+        shot(canvas, "map_verify")
+
+    for step in (install, setup, run, lists, locate, weeks, board, schedule, proof, find, guide, verify):
         try:
             step()
             say("ok", step.__name__)

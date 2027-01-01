@@ -9,12 +9,18 @@
 | `interference_toolkit/layer_cache.py` | Remembers what was read from a layer until the layer changes |
 | `interference_toolkit/workbook.py` | Reads the sheets of Excel workbooks in plain Python, in pieces, and keeps the rows of the last ones (`Kept`). When a cell is read in another way than before, raise `KEPT_VERSION` in `core.py` |
 | `interference_toolkit/exports.py` | Checks a new Excel file. Both *Export table* buttons use it |
+| `interference_toolkit/tools/site_circles/days.py`, `daysoff.py` | What fits on a day, and the days off. Everything that gives a stop a date asks `room()`, `share_out()` or `next_with_room()` |
+| `interference_toolkit/tools/site_circles/check.py` | Tracking or Verification. A verification is a circle of 50 m whose name begins with *Verify:* |
+| `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
+| `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
+| `interference_toolkit/ui/updates.py` | Says when there is a newer version. Switched off: `PAGE` is empty |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |
 | `interference_toolkit/tools/site_circles/roadpack.py` | The small form of the road file that comes with the plugin, and how it is unpacked |
 | `interference_toolkit/tools/site_circles/drive.py` | *Play route*: the background search, and adding the road file |
 | `interference_toolkit/territory.py` | The choice of territory, province and town, and how they are read from the files |
+| `interference_toolkit/rows.py` | Rows of a big file in little memory |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
 | `interference_toolkit/ui/help_pictures/` | The pictures of the help, made by `scripts/help_pictures.py` |
@@ -43,6 +49,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 - `odd_files`: weekly files, masterlists and layers that are wrong, damaged, locked or gone.
 - `random_use`: random clicks, menus and project changes. `T_SEED=5` picks another order, `T_STEPS=3000` the number. It looks for errors and for work that never ends.
 - `long_session`: the same actions up to 150 times each, as in a QGIS that stays open for days. Widgets, Qt objects, layers, Python objects and memory may not grow with each time. `T_ONLY="run"` does one of them.
+- `circle_storm`: circles are saved, moved, removed and read in a random order while another program uses their file and projects close. After each step every circle must have the day it was given, also while QGIS reads the file as empty.
 - `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
 
 `tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was.
@@ -83,11 +90,13 @@ One code base runs on both. In new code:
 - Never call `findChildren` on the QGIS window without `Qt.FindChildOption.FindDirectChildrenOnly`, given as `options=`. With `""` as the name it finds only widgets that have no name.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
 - Split work that takes longer than about 50 ms into a builder with `yield`, and run it with `Slices` from `layer_cache.py`. A page that needs the saved weeks asks `host.when_ready()` first.
+- Memory counts too: many laptops have 8 GB. Rows of a big file go through `Rows` in `rows.py`, which takes a third of what dictionaries take. Look a row up with `.get(name)`. Never keep a whole file longer than it is needed, and share texts that repeat. `T_PART=excel` of `tests/speed.sh` runs twice with workbooks and prints the memory and its highest point.
 - Empty long lists in a background task with `let_go()`. Dropping them in one go stops the window too.
 - Never give each item a table of its own in a GeoPackage. QGIS looks at every table for every layer it opens, so 160 circles took 9 seconds to open. All circles are rows of one table, and each layer has a filter on `circle_id`.
 - Python runs one thread at a time, and on Windows a click waits up to 15 ms for each row it reads while a background task computes. So put `@goes_first` from `turns.py` on what a click calls, and loop over long lists in the background with `in_turns()`. To see this on Linux, set the time in `heavy_start()` to 0.015.
 - Read a layer that the search needs later before the search starts (`LAYERS.read()`). While a background task runs, each row that Python reads from a layer waits for its turn.
 - Write to the file of the circles only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
+- Read the rows of a circle with `circle_rows(layer)`, not with `getFeatures()`. While QGIS writes to the circles file it puts the file in another mode (WAL), and a layer that already had it open then reads nothing, without an error.
 
 Before using a signal or method of QGIS for the first time, look up its *since* version: one that is newer than 3.22 stops the whole tool there. An example is `aboutToBeCleared`, which is new in 3.34.
 
@@ -165,6 +174,20 @@ The figures with `moves` in `pictures.html` also become a moving GIF. GitHub sto
  The road file is in the QGIS profile, see [Road file](#road-file).
 
 Change the page in the same pull request as the plugin, and describe only what is in it. Keep vendor names, real sites and real file sizes out. All pages are in one folder without subfolders, so they can move to a GitHub wiki later. A wiki needs a public repository or a paid plan.
+
+### The full guide in the plugin
+
+Colleagues can not open this repository, so the plugin has these pages too, except the start page, `development.md` and `needs.md`. They are shown by `ui/guide.py`. After each change of a page or picture, run:
+
+```
+python3 scripts/guide.py          # needs pillow and imagequant, but only for pictures that changed
+```
+
+It writes `interference_toolkit/guide/`: the text, and still copies of the pictures, 900 points wide with 32 colors. Commit that folder with the page. The tests stop when it was forgotten. The rows that open, the numbers and the points are drawn by `ui/rich.py`, for the help too. The script also stops at a link that leads nowhere, and at Markdown it does not know.
+
+Put what is only for GitHub, such as names of code files or a link to the issues, between `<!-- github only -->` and `<!-- end -->`. GitHub does not show these marks, and the plugin leaves out what is between them. Do not begin a line with one when text follows on it, because GitHub then shows the Markdown of that line as it is typed.
+
+Where the help of each page goes on in the guide is in `GUIDE` in `ui/help.py`. It holds the names of headings, so change it when a heading of `tools.md` changes. `every_button.py` checks it.
 
 ## Issues
 

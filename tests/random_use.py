@@ -13,12 +13,14 @@ import collections
 SEED, STEPS = int(os.environ.get("T_SEED") or 1), int(os.environ.get("T_STEPS") or 3000)
 R = random.Random(SEED)
 last = collections.deque(maxlen=14)
+trail = open(OUT + "/steps.txt", "w", encoding="utf-8")
 count = collections.Counter()
 quick_pump = globals()["pump"]
 
 
 def note(*a):
     last.append(" ".join(str(x) for x in a)[:110])
+    print(last[-1], file=trail, flush=True)       # when QGIS crashes, this file has the steps before it
     count[a[0]] += 1
 
 
@@ -136,7 +138,8 @@ def main():
         b = visible(QAbstractButton)
         if b is not None and (b.text() != "Replay" or R.random() < .1):
             note("click", type(b).__name__, b.text() or b.objectName() or b.toolTip())
-            if isinstance(b, QToolButton) and b.menu() is not None:
+            if isinstance(b, (QToolButton, QPushButton)) and b.menu() is not None:
+                b.menu().aboutToShow.emit()       # a real menu would wait for a real mouse
                 Someone.menu(b.menu())
             else:
                 b.click()

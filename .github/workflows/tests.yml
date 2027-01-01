@@ -45,6 +45,7 @@ jobs:
       - name: Build the ZIP and read the changelog
         run: |
           python3 scripts/release_notes.py
+          python3 scripts/guide.py --check
           cp "$(python3 scripts/build_zip.py)" /tmp/plugin.zip
 
       - name: Source finder on invented networks
@@ -64,7 +65,7 @@ jobs:
           failed=0
           for p in "${pids[@]}"; do wait "$p" || failed=1; done
           pids=()
-          for test in odd_files random_use long_session; do T_STEPS=1500 bash tests/run.sh light $test >out/$test.txt 2>&1 & pids+=($!); done
+          for test in odd_files random_use long_session circle_storm; do T_STEPS=1500 bash tests/run.sh light $test >out/$test.txt 2>&1 & pids+=($!); done
           for p in "${pids[@]}"; do wait "$p" || failed=1; done
           for f in out/*.txt; do echo "== $f"; cat "$f"; done
           exit $failed

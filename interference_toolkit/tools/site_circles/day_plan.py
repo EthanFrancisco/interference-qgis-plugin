@@ -9,14 +9,14 @@ import json
 import re
 
 from qgis.core import QgsSettings
-from qgis.PyQt.QtCore import QLocale, Qt, QTimer
-from qgis.PyQt.QtGui import QTextCursor
+from qgis.PyQt.QtCore import QLocale, QSize, Qt, QTimer
+from qgis.PyQt.QtGui import QPainter, QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
     QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWhatsThis, QWidget,
 )
 
-from ...ui.theme import choose, dress, is_dark_theme
+from ...ui.theme import choose, dress, flags, is_dark_theme
 from ...ui.widgets import counted, hours_text
 from ...site_names import plaid_column
 from ..cells_interfered_wedge.core import set_plaid
@@ -233,8 +233,36 @@ def missing(stops, choice, problem=''):
 TRACK_COLOR = '#1565c0'
 TIP = ('<b>Copy</b> puts the text on the clipboard, ready to paste in your chat.<br><br>'
        '<b>Edit as text</b>: type in the text. That is for this copy only.<br><br>'
-       '<b>Options</b>: the project name, the layout of the lines and the columns that are used. They are kept for the next time.'
+       '<b>Options</b>: the layout of the lines and the columns that are used. They are kept for the next time.'
        '<br><br>The names stay on this computer.')
+
+
+ROOMY, TIGHT, NAME = 0, 1, 2
+GAPS = {ROOMY: 5, TIGHT: 3, NAME: 2}
+TWO_COLUMNS = 560         # narrower than this, two columns break every line
+TWO_NAMES = 380
+
+
+class Name(QLabel):
+    """A name on one line. Without the room it ends in dots, and the tooltip of the card has all of it."""
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        font = self.font()
+        font.setBold(True)
+        self.setFont(font)
+        self.setStyleSheet('font-weight: bold;')
+
+    def minimumSizeHint(self):
+        return QSize(40, super().minimumSizeHint().height())
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setFont(self.font())
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        painter.drawText(self.rect(), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
+                         self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, self.width()))
 
 
 class Card(QFrame):
@@ -249,8 +277,9 @@ class Card(QFrame):
         edge.setFixedWidth(4)
         edge.setStyleSheet('background: %s; border: none; border-radius: 2px;' % color)
         self.setToolTip(html.escape(line).replace('\n', '<br>'))
-        name = QLabel('<b>%d. %s</b>' % (number, html.escape(title)))
-        kind = QLabel('Verification' if checks else 'Tracking')
+        name = Name('%d. %s' % (number, title))
+        self.words = ('Verification', 'Verify') if checks else ('Tracking', 'Track')
+        self.kind = kind = QLabel(self.words[0])
         kind.setStyleSheet('background: %s; color: white; border-radius: 4px; padding: 1px 6px;' % color)
         info = QLabel(' &nbsp;&middot;&nbsp; '.join(
             '<span style="color:%s"><b>%s</b></span>' % (warn, html.escape(t)) if unknown else html.escape(t).replace('\n', '<br>')
@@ -258,7 +287,8 @@ class Card(QFrame):
         info.setTextFormat(Qt.TextFormat.RichText)
         info.setWordWrap(True)
         info.setObjectName('tag')
-        both, top, layout = QHBoxLayout(self), QHBoxLayout(), QVBoxLayout()
+        self.info, self.edges = info, QHBoxLayout(self)
+        both, top, layout = self.edges, QHBoxLayout(), QVBoxLayout()
         top.addWidget(name, 1)
         top.addWidget(kind)
         both.setContentsMargins(5, 6, 8, 6)
@@ -267,6 +297,80 @@ class Card(QFrame):
         layout.setSpacing(2)
         layout.addLayout(top)
         layout.addWidget(info)
+
+    def set_form(self, form, columns):
+        """ROOMY, TIGHT, or NAME: only the name, the rest is in the tooltip."""
+        edge = 6 if form == ROOMY else 2
+        self.edges.setContentsMargins(5, edge, 8, edge)
+        self.info.setVisible(form != NAME)
+        self.kind.setText(self.words[columns - 1])
+
+
+class CardList(QScrollArea):
+    """The cards of a day, all in view: with less room they get tighter, then stand in two columns. It scrolls only when even
+    the names do not fit."""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName('pages')
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inside = QWidget()
+        inside.setObjectName('win')
+        self.grid = QGridLayout(inside)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.cards, self.form, self.columns = [], None, 1
+        self.setWidget(inside)
+
+    def set_cards(self, cards):
+        for old in self.cards:
+            old.hide()
+            old.deleteLater()
+        self.cards, self.form = cards, None
+        for card in cards:
+            card.setParent(self.widget())
+            card.show()
+        self.fit()
+
+    def height_of(self, form, columns, width):
+        """How high the cards are in this form."""
+        gap = GAPS[form]
+        wide = (width - gap * (columns - 1)) // columns
+        for card in self.cards:
+            card.set_form(form, columns)
+            card.edges.activate()
+        high = [max(c.heightForWidth(wide), c.minimumSizeHint().height()) for c in self.cards]
+        return sum(max(high[n:n + columns]) + gap for n in range(0, len(high), columns)) - gap if high else 0
+
+    def fit(self):
+        width, room = self.width(), self.height()
+        forms = [(ROOMY, 1), (TIGHT, 1), (TIGHT, 2), (NAME, 1), (NAME, 2)]
+        for form, columns in forms:
+            if columns == 2 and width < (TWO_COLUMNS if form != NAME else TWO_NAMES):
+                continue
+            fits = self.height_of(form, columns, width) <= room
+            last = form, columns
+            if fits:
+                break
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff if fits else Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        if last == (self.form, self.columns):
+            return
+        while self.grid.count():
+            self.grid.takeAt(0)
+        self.form, self.columns = last
+        self.grid.setSpacing(GAPS[self.form])
+        for n, card in enumerate(self.cards):
+            self.grid.addWidget(card, n // self.columns, n % self.columns)
+        for n in range(2):
+            self.grid.setColumnStretch(n, int(n < self.columns))
+        for n in range(self.grid.rowCount() + 1):
+            self.grid.setRowStretch(n, 0)
+        self.grid.setRowStretch((len(self.cards) + self.columns - 1) // self.columns, 1)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
 
 
 class EditPlan(QDialog):
@@ -314,16 +418,7 @@ class EditPlan(QDialog):
         self.head.hide()
         self.title = QLabel()
         self.title.setWordWrap(True)
-        self.list = QWidget()
-        self.list.setObjectName('win')
-        self.cards = QVBoxLayout(self.list)
-        self.cards.setContentsMargins(0, 0, 4, 0)
-        self.cards.setSpacing(5)
-        self.scroll = QScrollArea()
-        self.scroll.setObjectName('pages')
-        self.scroll.setWidget(self.list)
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll = CardList()
         self.box = QPlainTextEdit()
         self.views = QStackedWidget()
         self.views.addWidget(self.scroll)
@@ -385,8 +480,8 @@ class EditPlan(QDialog):
         left.addWidget(self.pick)
         left.addWidget(self.pick_site)
         self.form = QFormLayout()
-        self.form.addRow('DTE name', who)
         self.form.addRow('Project name', self.project)
+        self.form.addRow('DTE name', who)
         layout.addLayout(self.form)
         layout.addWidget(self.title)
         both.addWidget(self.side, 1)
@@ -415,15 +510,76 @@ class EditPlan(QDialog):
         self.show_options(False)
         self.setSizeGripEnabled(True)
         room = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
-        self.resize(min(640, room.width() * 9 // 10), min(560, room.height() * 8 // 10))
+        self.given = QSize(min(640, room.width() * 9 // 10), min(460, room.height() * 8 // 10))
+        self.resize(self.given)
         self.refresh()
+        self.grow()
+
+    def grow(self):
+        """As high as the whole day needs, up to the screen. A size that someone chose stays."""
+        room = self.screen().availableGeometry()
+        most = room.height() - 48                        # the title bar of the window
+        own = self.size() != self.given
+        self.ensurePolished()
+        others = self.hold(most)
+        self.layout().activate()
+        if own:
+            self.scroll.fit()
+            return
+        need = self.scroll.height_of(ROOMY, 1, self.card_width())
+        if not self.side.isHidden():
+            need = max(need, self.side.widget().sizeHint().height())
+        self.given = QSize(self.width(), max(min(others + need, most), min(400, most), self.minimumHeight()))
+        self.resize(self.given)
+        self.layout().activate()
+        self.scroll.form = None
+        self.scroll.fit()
+        if self.isVisible() and self.frameGeometry().bottom() > room.bottom():
+            self.move(self.x(), max(room.top(), self.y() - self.frameGeometry().bottom() + room.bottom()))
+
+    def hold(self, most):
+        """The window can't be made so small that a name is out of view, unless the screen is too small for them."""
+        names = self.scroll.height_of(NAME, 1, self.card_width())
+        self.scroll.form = None                          # height_of() tried another form
+        layout, least = self.layout(), max(self.views.minimumHeight(), self.side_least())
+        side = 0 if self.side.isHidden() else self.side.sizeHint().height()
+        others = max(layout.totalHeightForWidth(self.width()) - max(self.views.sizeHint().height(), side, least),
+                     layout.totalMinimumSize().height() - least)
+        self.views.setMinimumHeight(max(70, min(names, most - others)))
+        own = self.size() != self.given
+        self.setMinimumHeight(others + max(self.views.minimumHeight(), self.side_least()))
+        if not own:
+            self.given = self.size()                     # that may have pushed the window
+        return others
+
+    def card_width(self):
+        """Also before the window is shown, when nothing has its place yet."""
+        sides = self.layout().contentsMargins()
+        width = self.width() - sides.left() - sides.right()
+        return width if self.side.isHidden() else (width - self.layout().spacing()) // 2
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.isVisible() and event.size().width() != event.oldSize().width():
+            self.hold(self.screen().availableGeometry().height() - 48)     # the hint may need another line
+            self.scroll.fit()
+
+    def side_least(self):
+        return 0 if self.side.isHidden() else self.side.minimumSizeHint().height()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self.grow)                  # the real widths are known now
 
     def show_options(self, on):
-        """The project name also shows when it still has to be typed."""
+        own = self.isVisible() and self.size() != self.given
         self.side.setVisible(on)
         self.forget.setVisible(on)
-        for w in (self.project, self.form.labelForField(self.project)):
-            w.setVisible(on or not read_choice()['project'])
+        if self.isVisible():
+            self.layout().activate()
+            if not own:
+                self.given = self.size()                 # the options may have pushed the window
+            self.grow()
 
     def show_text(self, on):
         """The cards or the text. Going back to the cards drops what was typed, and the button says so."""
@@ -477,6 +633,7 @@ class EditPlan(QDialog):
             self.refresh()
         else:
             self.show_gaps()
+        self.grow()
 
     def show_gaps(self):
         if not self.busy:
@@ -548,14 +705,7 @@ class EditPlan(QDialog):
         first, *others = [x for x in heading.split('\n') if x] or ['']
         self.title.setText('<b>%s</b><br>%s' % (html.escape(first), ' &nbsp;&middot;&nbsp; '.join(map(html.escape, others))))
         cursor.insertText(self.made)
-        while self.cards.count():
-            old = self.cards.takeAt(0).widget()
-            if old is not None:
-                old.hide()
-                old.deleteLater()
-        for n, card in enumerate(cards, 1):
-            self.cards.addWidget(Card(n, card, self.dark))
-        self.cards.addStretch(1)
+        self.scroll.set_cards([Card(n, card, self.dark) for n, card in enumerate(cards, 1)])
         self.show_gaps()
 
     def accept(self):

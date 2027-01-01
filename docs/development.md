@@ -115,6 +115,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 ## Files of other people
 
 - Read a CSV or an Excel workbook with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- The side panel and the plan board must ask for very little height (`PageScroll`, `room_test` in the smoke test). Their minimum is added to that of the panels above and below, and when the sum is more than the screen, QGIS grows past its edge.
 - A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
 - Check a file with `check_files()` before anything is saved from it, and a place with `on_earth()` or `usable()`: swapped, empty and zero coordinates happen.
 - Say what the person can do in every message about a file: close it in Excel, choose another folder.

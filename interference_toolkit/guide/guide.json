@@ -535,6 +535,7 @@ false,
 "list",
 false,
 [
+"All stops are always in view. In a small window only their names show; point at one for the rest.",
 "<b>Options > Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
 "<b>Your own layout</b>: click <b>Options</b> and change the boxes. The heading is always the same. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
 "<b>Only for this copy</b>: click <b>Edit as text</b> and type in it.",

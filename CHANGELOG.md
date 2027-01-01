@@ -15,8 +15,12 @@
 - On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
 - **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
 - The documentation has nine more moving pictures.
+- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The project name has its own box above the DTE name.
+- **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 
 ### Fixed
+- **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.
+- On *Weeks > Proof of fix*, both lists keep all their columns in view, and the last one is no longer cut off. *Save PDF...* is at the top.
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
 
 ## 1.16.1 (2027-01-01)

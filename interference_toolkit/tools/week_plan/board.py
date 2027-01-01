@@ -30,6 +30,8 @@ MISSED = 15               # and circles whose day passed without a visit,
 MISSED_DAYS = 28          # not longer ago than this. The Schedule tab has all of them
 SUGGEST_SOURCES = False   # the team adds the likely sources of Locate by hand for now, with Plan this source
 RATING = {"Strong": 1.5, "Fair": 1.2}
+HIGH, LOW = 44, 24        # a card, and a card on a board with little room
+WIDE = 1170               # the board needs this much for seven full days
 SOURCE, SITE = "#ba68c8", "#e53935"
 
 
@@ -45,7 +47,7 @@ class CardDelegate(QStyledItemDelegate):
         self.board = board
 
     def sizeHint(self, option, index):
-        return QSize(60, 44)
+        return QSize(60, LOW if self.board.tight else HIGH)
 
     def paint(self, p, option, index):
         card = self.board.cards.get(index.data(KEY))
@@ -68,16 +70,22 @@ class CardDelegate(QStyledItemDelegate):
         font = QFont(option.font)
         font.setBold(True)
         p.setFont(font)
-        words = box.adjusted(14, 3, -6, -3)
-        p.setPen(QColor("#e8eef9" if dark else "#1b2733"))
-        p.drawText(QRectF(words.x(), words.y(), words.width(), words.height() / 2), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
+        low = box.height() < HIGH - 10        # the name only, the tooltip has the rest
+        words = box.adjusted(14, 1, -4, -1) if low else box.adjusted(14, 3, -6, -3)
+        high = words.height() if low else words.height() / 2
+        orange = QColor("#ff8a65" if dark else "#b3400f")
+        p.setPen(orange if low and card.get("warn") else QColor("#e8eef9" if dark else "#1b2733"))
+        p.drawText(QRectF(words.x(), words.y(), words.width(), high), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
                    p.fontMetrics().elidedText(card["title"], Qt.TextElideMode.ElideRight, int(words.width())))
+        if low:
+            p.restore()
+            return
         font.setBold(False)
         p.setFont(font)
         text = card["text"]
         if card.get("warn"):
             text = card["warn"] + ", " + text
-            p.setPen(QColor("#ff8a65" if dark else "#b3400f"))
+            p.setPen(orange)
         else:
             p.setPen(QColor("#8da2c0" if dark else "#5d6f86"))
         p.drawText(QRectF(words.x(), words.y() + words.height() / 2, words.width(), words.height() / 2),
@@ -224,7 +232,8 @@ class Board(QDockWidget):
         self.row = QHBoxLayout(inside)
         self.row.setContentsMargins(0, 0, 0, 0)
         self.row.setSpacing(6)
-        self.columns, self.heads = [], []
+        self.columns, self.heads, self.holders = [], [], []
+        self.narrow = self.tight = False
         for n in range(8):                    # the list and seven days
             column = Cards(self, "")
             head = QPushButton()
@@ -239,10 +248,8 @@ class Board(QDockWidget):
             holder = QWidget()
             holder.setLayout(box)
             box.setContentsMargins(0, 0, 0, 0)
-            holder.setMinimumWidth(135 if n else 170)
+            self.holders.append(holder)
             self.row.addWidget(holder, 1 if n else 0)
-            if not n:
-                holder.setFixedWidth(190)
             self.columns.append(column)
             self.heads.append(head)
         scroll = QScrollArea()
@@ -250,8 +257,11 @@ class Board(QDockWidget):
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(inside)
-        scroll.setMinimumSize(200, 110)       # small, so the board never makes the QGIS window grow
+        scroll.setMinimumSize(200, 84)       # small, so the board never makes the QGIS window grow
         lay.addWidget(scroll, 1)
+        self.scroll = scroll
+        self.share_width()
+        scroll.installEventFilter(self)
         self.setWidget(body)
         self.body = body
         self.visibilityChanged.connect(self.shown)
@@ -266,6 +276,35 @@ class Board(QDockWidget):
 
     def sizeHint(self):
         return QSize(900, 250)
+
+    # ---------- room ----------
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Resize:
+            QTimer.singleShot(0, self.fit)
+        return super().eventFilter(watched, event)
+
+    def fit(self):
+        """A narrow board gets narrow columns, and a low one cards with the name only, before anything has to scroll."""
+        narrow = self.scroll.width() < WIDE
+        if narrow != self.narrow:
+            self.narrow = narrow
+            self.share_width()
+            self.draw_heads()
+        room = min(c.viewport().height() for c in self.columns[1:])
+        tight = max(c.count() for c in self.columns[1:]) * HIGH > room
+        if tight != self.tight:
+            self.tight = tight
+            for column in self.columns:
+                column.scheduleDelayedItemsLayout()
+
+    def share_width(self):
+        """On a narrow board a day without work, such as a day off, leaves its room to the others."""
+        self.holders[0].setFixedWidth(150 if self.narrow else 190)
+        for n, holder in enumerate(self.holders[1:], 1):
+            day = as_date(self.columns[n].day)
+            idle = self.narrow and day.isValid() and not self.columns[n].count() and not (daysoff.works(day) and not day_rule.off(day))
+            holder.setMinimumWidth(135 if not self.narrow else 70 if idle else 106)
+            self.row.setStretch(n, 1 if idle else 2)
 
     # ---------- when to draw ----------
     def close_down(self):
@@ -651,7 +690,9 @@ class Board(QDockWidget):
         for n, day in enumerate(days, 1):
             self.sums[day] = self.sum_up(self.stops[day])
             self.fill_column(n, day, self.sums[day][0])
+        self.share_width()
         self.draw_heads()
+        self.fit()
         drafts = len(self.drafts)
         self.save_button.setText("Save plan (%d)" % drafts)
         self.save_button.setVisible(drafts > 0)
@@ -684,8 +725,10 @@ class Board(QDockWidget):
             held = drives.inside([(c["center"], c["radius"]) for c in stops]) if drives.ready() else None
             name = day_rule.off(as_date(day))
             if stops:
-                text += "\n%d stop%s, %.0f km, %d src" % (len(stops), "" if len(stops) == 1 else "s", km, keys)
-                tip = "About %.1f hours of driving between the circles. Click to play the route" % hours
+                text += "\n%d stop%s, %.0f km" % (len(stops), "" if len(stops) == 1 else "s", km)
+                if not self.narrow:
+                    text += ", %d src" % keys
+                tip = "%s in the circles. About %.1f hours of driving between them. Click to play the route" % (counted(keys, "source"), hours)
                 if day >= today and not flags:
                     tip = "%s.\n%s" % (day_rule.left(loads, as_date(day)).capitalize(), tip)
             else:

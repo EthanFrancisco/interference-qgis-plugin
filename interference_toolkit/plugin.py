@@ -205,7 +205,7 @@ class InterferenceToolkit:
         self.idle = QTimer(self.toolbar)
         self.idle.timeout.connect(self.get_ready)
         self.card = SiteCard(self)
-        self.panel.top.insertLayout(0, self.card.framed())
+        self.panel.top.insertLayout(1, self.card.framed())     # below the territory
         self.next_step = NextStep(self)
         self.panel.hints.addWidget(self.next_step, 1)
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)

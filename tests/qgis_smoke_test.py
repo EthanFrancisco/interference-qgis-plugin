@@ -156,7 +156,38 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     im,at=R.map_picture(res['SITE003'],QSize(1030,560)); z=at(res['SITE003']['place']); ok('places on the report',(im.width(),im.height())==(1030,560) and abs(z.x()-515)<2 and abs(z.y()-280)<2 and res['SITE003']['radius']==1500,(im.width(),im.height(),z.x(),z.y()))
     for n in ('SITE003','SITE002'):
         t=time.time(); R.write(OUT+'/proof_%s.pdf'%n,res[n]); ok('pdf '+n,open(OUT+'/proof_%s.pdf'%n,'rb').read(4)==b'%PDF' and os.path.getsize(OUT+'/proof_%s.pdf'%n)>20000,'%.1f s'%(time.time()-t))
-    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); b.hide()
+    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); room_test(T,p,b,win); b.hide()
+def room_test(T,p,b,win):
+    """Another panel below and one beside ours: the QGIS window must not grow past the screen, and nothing may be out of reach."""
+    from qgis.PyQt.QtWidgets import QLabel
+    was=(win.width(),win.height()); A=Qt.DockWidgetArea; docks=[]; page=T.panel.current()
+    board_was=b.isVisible()
+    for name in ('Below','Beside'):
+        d=QDockWidget(name,win); w=QLabel(name); w.setMinimumSize(200,90); d.setWidget(w); docks.append(d)
+    area=win.dockWidgetArea(T.panel); win.addDockWidget(area,docks[0]); win.splitDockWidget(T.panel,docks[0],Qt.Orientation.Vertical)
+    win.addDockWidget(A.RightDockWidgetArea if area==A.LeftDockWidgetArea else A.LeftDockWidgetArea,docks[1])
+    for d in docks: d.show()
+    seen={}
+    T.panel.hide(); pump(.2); L('room without ours',win.minimumSizeHint().width(),win.minimumSizeHint().height()); T.panel.show(); pump(.2)
+    sizes={1366:728,1280:672,1093:574}                       # 1366 x 768, 1920 x 1080 at 150% and 1366 x 768 at 125%, without the taskbar
+    # three panels side by side need about 1150 by themselves, most of it is not ours
+    for w,h in sizes.items():
+        for board in (False,True):
+            b.setVisible(board)
+            for k in list(T.panel.pages)+[T.panel.help[0]]:
+                T.panel.go(k); pump(.15); win.resize(w,h); pump(.25); s=T.panel.scroll
+                seen[(w,board,k)]=(win.width(),win.height(),T.panel.stack.currentWidget().minimumSizeHint().width(),win.minimumSizeHint().width(),win.minimumSizeHint().height(),T.panel.minimumSizeHint().width(),T.panel.minimumSizeHint().height(),b.minimumSizeHint().height())
+                if k=='week_memory':
+                    p.tabs.setCurrentIndex(1); pump(.3); s.verticalScrollBar().setValue(s.verticalScrollBar().maximum()); pump(.1)
+                    low=p.case_cells.mapTo(s.viewport(),p.case_cells.rect().bottomLeft()).y(); ok('the last table can be reached %d %s'%(w,board),low<=s.viewport().height() and p.case_cells.header().length()<=p.case_cells.viewport().width()+1,(low,s.viewport().height(),p.case_cells.header().length(),p.case_cells.viewport().width()))
+            shot(win,'room_%d_%d'%(w,board))
+    L('room',seen)
+    ok('QGIS stays within the screen',all(v[0]<=max(k[0],1160) and v[1]<=sizes[k[0]] for k,v in seen.items()),{k:v for k,v in seen.items() if v[0]>max(k[0],1160) or v[1]>sizes[k[0]]})
+    for d in docks: win.removeDockWidget(d); d.deleteLater()
+    b.setVisible(True)
+    for w,h,name in ((1000,700,'narrow'),(1600,950,'wide')):
+        win.resize(w,h); pump(.5); bar=b.scroll.horizontalScrollBar().maximum(); L('board',name,b.scroll.width(),b.narrow,b.tight,bar); shot(b,'board_'+name)
+    b.setVisible(board_was); win.resize(*was); T.panel.go(page); pump(.5)
 def territory_test(T,sc,cw,sf,wm,wp,P,win):
     """T1 to T5 above the pages: a run with sites of five territories, marked HUA or MGS, and without any."""
     from interference_toolkit.territory import parse,split_place,Area,FIELD
@@ -758,7 +789,7 @@ def day_test(T,sc,cw,wp,P):
         ok('day plan as text','INTERFERENCE SCHEDULE' in t.split('\n')[0] and '2 trackings and 3 verifications' in t and t.count('https://www.google.com/maps/')==6 and 'SITE000' in t and 'Gate code at the guard' in t and t.count('VERIFICATION')==3 and 'Known sources inside' in t and 'Paste it' in c.status.text(),t)
         # the short layout, and a layout of one's own. All names are made up
         day,stops=c.day_stops(); w,lacks=c.day_writer(day,stops); DP.QgsSettings().remove(DP.KEPT)
-        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); d.show(); d.project.setText('SAMPLE'); d.dte.setEditText('Juan Sample'); pump(.4); shot(d,'edit_plan'); ok('the window fits a small screen',d.minimumSizeHint().height()<520 and d.minimumSizeHint().width()<700 and not d.side.isVisible() and not d.box.isVisible(),d.minimumSizeHint()); ok('a card for each stop',len(d.findChildren(DP.Card))==5 and d.cards.count()==6 and d.project.isVisible(),len(d.findChildren(DP.Card))); d.as_text.click(); pump(.2); shot(d,'edit_plan_text'); t1=d.as_text.text(); d.box.appendPlainText('x'); t2=d.as_text.text(); d.as_text.click(); pump(.2); ok('typing can be undone',(t1,t2,d.as_text.text())==('Show as list','Undo my typing','Edit as text') and not d.plan().endswith('x'),(t1,t2,d.as_text.text())); d.change.click(); pump(.2); ok('also with the layout open',d.minimumSizeHint().height()<560 and d.side.isVisible(),d.minimumSizeHint()); shot(d,'edit_plan_layout'); d.change.click(); e=d.plan(); lines=e.split('\n')
+        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); d.show(); d.project.setText('SAMPLE'); d.dte.setEditText('Juan Sample'); pump(.4); shot(d,'edit_plan'); ok('the window fits a small screen',d.minimumSizeHint().height()<520 and d.minimumSizeHint().width()<700 and not d.side.isVisible() and not d.box.isVisible(),d.minimumSizeHint()); ok('a card for each stop',len(d.findChildren(DP.Card))==5 and len(d.scroll.cards)==5 and d.scroll.verticalScrollBar().maximum()==0 and d.project.isVisible(),len(d.findChildren(DP.Card))); d.as_text.click(); pump(.2); shot(d,'edit_plan_text'); t1=d.as_text.text(); d.box.appendPlainText('x'); t2=d.as_text.text(); d.as_text.click(); pump(.2); ok('typing can be undone',(t1,t2,d.as_text.text())==('Show as list','Undo my typing','Edit as text') and not d.plan().endswith('x'),(t1,t2,d.as_text.text())); d.change.click(); pump(.2); ok('also with the layout open',d.minimumSizeHint().height()<560 and d.side.isVisible(),d.minimumSizeHint()); shot(d,'edit_plan_layout'); d.change.click(); e=d.plan(); lines=e.split('\n')
         ok('the short day plan',lines[0]=='SAMPLE INTERFERENCE SCHEDULE' and lines[2]==QLocale(QLocale.Language.English).toString(mon,'MMMM d, yyyy') and lines[4]=='T1 NLZ Juan Sample' and len([x for x in lines if x.startswith('TRACKING_SITE')])==2 and len([x for x in lines if x.startswith('VERIFICATION_')])==3 and len(lines)==11,e)
         ok('the missing PLAID is said, with the reason','PLAID: ' in d.gaps.text(),d.gaps.text()); import re as re_; L('PLAN',e,d.gaps.text()); ok('each line keeps its form',all(re_.fullmatch(r'TRACKING_[^_]+_\[PLAID\]_-?[\d.]+, -?[\d.]+|VERIFICATION_[^_]+_\[PLAID\]_[^_]+_[^_]+_-?[\d.]+, -?[\d.]+',x) for x in lines[6:]),lines[6:])
         d.boxes['tracking'].setPlainText('{No}) {site} {nothing} '); d.cursor_moved(); d.last=d.boxes['tracking']; d.list_fields(); ok('fields to add',len(d.menu.actions())==len(DP.STOP_FIELDS+DP.DAY_FIELDS)); d.last.moveCursor(QTextCursor.MoveOperation.End); d.add_field('map link'); pump(.4); e=d.plan()

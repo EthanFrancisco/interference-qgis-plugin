@@ -155,6 +155,7 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 <details>
 <summary><b>Change what is in it</b></summary>
 
+- All stops are always in view. In a small window only their names show; point at one for the rest.
 - **Options > Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
 - **Your own layout**: click **Options** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
 - **Only for this copy**: click **Edit as text** and type in it.

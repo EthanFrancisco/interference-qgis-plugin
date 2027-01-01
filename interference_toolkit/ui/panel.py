@@ -55,7 +55,7 @@ class PageScroll(QScrollArea):
 
     def minimumSizeHint(self):
         width = self.widget().minimumSizeHint().width() if self.widget() is not None else 0
-        return QSize(width + self.verticalScrollBar().sizeHint().width(), 160)
+        return QSize(width + self.verticalScrollBar().sizeHint().width(), 90)
 
 
 class Stack(QStackedWidget):
@@ -121,7 +121,9 @@ class ToolkitPanel(QDockWidget):
         self.territories = QHBoxLayout()      # filled by set_territory()
         self.territories.setContentsMargins(9, 6, 9, 0)
         self.territories.setSpacing(4)
-        layout.addLayout(self.territories)
+        above = QVBoxLayout()                 # scrolls with the page: another panel in the same area can leave little height
+        above.setSpacing(0)
+        above.addLayout(self.territories)
         places = QHBoxLayout()                # filled by set_places()
         places.setContentsMargins(9, 5, 9, 0)
         places.setSpacing(4)
@@ -130,14 +132,14 @@ class ToolkitPanel(QDockWidget):
         for n, box in enumerate((self.province, self.town)):
             box.activated.connect(lambda i, n=n, box=box: self.place_changed[n](box.itemData(i) or ""))
             places.addWidget(box, 1)
-        layout.addLayout(places)
+        above.addLayout(places)
         self.set_places([], "", [], "")
         self.territory_note = QLabel()
         self.territory_note.setWordWrap(True)
         self.territory_note.setTextFormat(Qt.TextFormat.PlainText)
         self.territory_note.setContentsMargins(11, 4, 11, 0)
         self.territory_note.hide()
-        layout.addWidget(self.territory_note)
+        above.addWidget(self.territory_note)
         # The card and the page scroll when they don't fit. Without this, a tall page makes the whole QGIS
         # window grow, even past the edge of the screen.
         inside = QWidget()
@@ -145,6 +147,7 @@ class ToolkitPanel(QDockWidget):
         self.top = QVBoxLayout(inside)        # the site card goes above the page
         self.top.setContentsMargins(0, 0, 0, 0)
         self.top.setSpacing(0)
+        self.top.addLayout(above)
         self.top.addWidget(self.stack, 1)
         self.scroll = PageScroll()
         self.scroll.setWidget(inside)

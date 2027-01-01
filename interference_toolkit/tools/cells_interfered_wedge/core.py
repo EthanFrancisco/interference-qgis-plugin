@@ -34,6 +34,7 @@ DEFAULT_COLS = {
     "m_band": "LTE Band",
     "m_azimuth": "Azimuth",
     "m_coverage": "Coverage Type",
+    "m_plaid": "PLAID",                     # for the day plan. Another name can be chosen there, see set_plaid()
     "m_lat": "Latitude",
     "m_lon": "Longitude",
 }
@@ -58,6 +59,11 @@ TAG_RE = re.compile(r"-[LR]C?(\d+)$")
 NON_ALNUM_RE = re.compile(r"[^A-Z0-9]")
 QUAD_RE = re.compile(r"-[LR]C\d+$")
 TWIN_RE = re.compile(r"-[LR]\d+$")
+
+
+def set_plaid(name):
+    """The masterlist column with the PLAID, when it is called something else."""
+    DEFAULT_COLS["m_plaid"] = name or "PLAID"
 
 
 def _norm_header(h):
@@ -817,8 +823,8 @@ def cell_levels(weekly, master, cols=None):
     """
     cols = cols or DEFAULT_COLS
     w_cell, w_days, w_bcf = (weekly.col(cols[k]) for k in ("w_cell", "w_days", "w_bcf"))
-    m_az, m_cov, m_lat, m_lon, m_band, m_bcf = (
-        master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf"))
+    m_az, m_cov, m_lat, m_lon, m_band, m_bcf, m_plaid = (
+        master.col(cols[k]) for k in ("m_azimuth", "m_coverage", "m_lat", "m_lon", "m_band", "w_bcf", "m_plaid"))
     read_area = territory_reader(weekly, master, cols)
     keys = [h for h in (master.col(cols["m_key%d" % n]) for n in (1, 2, 3, 4)) if h]
     names = [make_key(r.get(w_cell)) for r in in_turns(weekly.rows)]
@@ -862,6 +868,7 @@ def cell_levels(weekly, master, cols=None):
             "days": days, "level": (day[len(day) // 2] + day[(len(day) - 1) // 2]) / 2.0 if day else None,
             "lat": first[1], "lon": first[2], "azimuths": [b[0] for b in beams if b[1:3] == first[1:3]],
             "daily": pack(each, codes), "territory": area.code, "area": area, "outdoor": first[3], "coverage": coverage_of(found, m_cov), "band": first[4].get(m_band, "") if m_band else "",
+            "plaid": first[4].get(m_plaid, "") if m_plaid else "",
         })
     if values:
         add_drops(cells, values)

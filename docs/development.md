@@ -103,7 +103,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 ## Texts and looks
 
-- Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
+- Name a page like its button: *the Visits page*, *Visits > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them. The page of Site Circles was called *Sites* until 1.16.1. Its name is `PAGE` in `site_circles.py`; the help, `docs/` and `scripts/pictures/pictures.html` say it too.
 - Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
 - Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
 - When a button or a step changes, change `ui/help_text.py` too. `every_button` follows every link in the help and fails when its button is gone.

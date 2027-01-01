@@ -59,7 +59,7 @@ class InterferenceToolkit:
         self.shortcuts = []      # (action, default keys)
         self.message = None
         self.used_before = False
-        self.plan_buttons = []   # they say the date of the Sites page, on which they plan
+        self.plan_buttons = []   # they say the date of the Visits page, on which they plan
         self.next_step = self.help = None
 
     # ---------- used by the tools ----------
@@ -311,7 +311,7 @@ class InterferenceToolkit:
                 button.setText("Plan on " + day)
 
     def new_day(self):
-        """QGIS stayed open overnight: the date on the Sites page follows, unless someone chose one."""
+        """QGIS stayed open overnight: the date on the Visits page follows, unless someone chose one."""
         sites, today = self.tool("site_circles"), QDate.currentDate()
         if sites is not None and sites.panel.own_day != today:
             if sites.panel.date_edit.date() == sites.panel.own_day:

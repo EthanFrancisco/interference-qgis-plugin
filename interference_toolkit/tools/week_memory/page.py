@@ -136,7 +136,7 @@ class WeeksPage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         self.plan_button = QPushButton("Plan selected")
-        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
+        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Visits page")
         self.plan_button.clicked.connect(self.plan)
         self.host.plan_buttons.append(self.plan_button)
         self.add_button = QPushButton("Add older weeks...")
@@ -463,7 +463,7 @@ class WeeksPage(QWidget):
             if self.proof_tree.currentItem() is None:
                 self.proof_tree.setCurrentItem(self.proof_tree.topLevelItem(0))
         else:
-            self.proof_text.setText("No visited circles yet. In Sites, open the Schedule tab, select a circle and choose "
+            self.proof_text.setText("No visited circles yet. In Visits, open the Schedule tab, select a circle and choose "
                                     "Visit > Visited. The result shows here once a later week is saved.")
 
     def case(self):

@@ -280,7 +280,7 @@ class Drives:
         if len(spots) < 2 or not self.ready():
             hint = "" if self.ready() or len(spots) < 2 else \
                 ". Straight lines: the roads are being prepared, try again in a moment" if self.setup is not None else \
-                ". Straight lines: use Route > Add roads on the Sites page to follow the roads"
+                ". Straight lines: use Route > Add roads on the Visits page to follow the roads"
             self.show(spots, None)
             tell(title + hint)
         elif spots in self.known:

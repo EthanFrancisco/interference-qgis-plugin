@@ -198,7 +198,7 @@ false,
 ],
 [
 "p",
-"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop, why, and a map link.</p>"
+"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop with its place. <b>Edit the day plan...</b> changes what is in it.</p>"
 ],
 [
 "img",
@@ -277,7 +277,7 @@ false,
 [
 [
 "p",
-"<p>The tools share one side panel. Switch between them with <b>Sites</b>, <b>Search</b>, <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b> at the top, or with the shortcuts. The menu and the shortcuts use the full names: <i>Site Circles</i>, <i>Search Group</i>, <i>Cells Interfered Wedge</i>, <i>Source Finder</i> and <i>Week Memory</i>.</p>"
+"<p>The tools share one side panel. Switch between them with <b>Visits</b>, <b>Search</b>, <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b> at the top, or with the shortcuts. The menu and the shortcuts use the full names: <i>Site Circles</i>, <i>Search Group</i>, <i>Cells Interfered Wedge</i>, <i>Source Finder</i> and <i>Week Memory</i>.</p>"
 ]
 ]
 ],
@@ -373,7 +373,7 @@ false,
 "The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under <b>All</b>.",
 "T1 to T5 are read from the <i>Territory</i> column of the weekly file, also when written like <code>t1</code>, <code>Territory 1</code> or <code>1</code>. Without it, <code>TERR.PROV.TOWN</code> is tried, then the same columns of the masterlist.",
 "Province, town and vendor come from <code>TERR.PROV.TOWN</code>, written like <code>T1.ABC.VENDOR.PROVINCE.TOWN</code>. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the <i>Town</i> column counts.",
-"The <i>Vendor</i> column is in the tables of <b>Wedges</b>, <b>Weeks</b>, <b>Sites</b> and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.",
+"The <i>Vendor</i> column is in the tables of <b>Wedges</b>, <b>Weeks</b>, <b>Visits</b> and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.",
 "All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.",
 "Cells without a territory or province show only under <b>All</b>. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.",
 "Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces."
@@ -401,7 +401,7 @@ true,
 [
 "Press <b>Ctrl+Alt+W</b>, choose the files and press <b>Run</b>.",
 "In the side panel, open <b>Wedges</b>. The worst sites are at the top.",
-"Set the date on the <b>Sites</b> page, then select the sites you want on the <b>Wedges</b> page and click <b>Plan on</b> with that date. When they do not all fit on that day, it offers the next days with room.",
+"Set the date on the <b>Visits</b> page, then select the sites you want on the <b>Wedges</b> page and click <b>Plan on</b> with that date. When they do not all fit on that day, it offers the next days with room.",
 "The <b>Schedule</b> tab opens with the new circles. Select a day and use <b>Route > Play route</b> to see the visiting order on the map."
 ]
 ],
@@ -434,7 +434,7 @@ true,
 "list",
 false,
 [
-"<b>Verify</b> on the Sites page works with a click on the map. For several at once, list sources with <b>Select inside</b> or <b>Sources</b>, select rows in the <b>Sources</b> tab and press <b>Verify the selected sources</b>. The right mouse button there, and on a source on the Search page, has it too.",
+"<b>Verify</b> on the Visits page works with a click on the map. For several at once, list sources with <b>Select inside</b> or <b>Sources</b>, select rows in the <b>Sources</b> tab and press <b>Verify the selected sources</b>. The right mouse button there, and on a source on the Search page, has it too.",
 "Verifications are chosen by people. The board never suggests them, and <i>Fill the week</i> only uses the room that they leave for trackings.",
 "A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with <i>Verify:</i>. It has no area, so it counts no cells, gives no overlap warning and is not in <i>Proof of fix</i>. In the file it is a circle of 50 m.",
 "The export of the schedule has a column <i>Activity</i>."
@@ -515,16 +515,46 @@ false,
 "<p>Select a day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.</p>"
 ],
 [
-"fold",
-"An example, with made-up names",
-[
-[
-"pre",
-"DRIVE TEST, Monday 11 January 2027\n1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving\n\n1. SITE A\nTRACKING: drive the roads within 1,500 m\nWhy: 14 interfered cells at 5 sites, up to 7 days in the week\nKnown sources inside: 1\n  - 24, Booster B, Main Street, Open\nLast visit: 12-14-2026, gate was closed\nNote: ask the guard for the key\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\n2. 31 Booster C\nVERIFICATION: check if this source is still active\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\nWhole route:\nhttps://www.google.com/maps/dir/?api=1&amp;origin=..."
+"p",
+"<p>The first time, a window shows the text. Type the project name and the DTE name there, then click <b>Copy</b>. After that, one click copies it. To change something, choose <b>Route > Edit the day plan...</b></p>"
 ],
 [
 "p",
-"<p>The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.</p>"
+"<p>An example, with made-up names:</p>"
+],
+[
+"pre",
+"SAMPLE INTERFERENCE SCHEDULE\n\nJanuary 11, 2027\n\nT1 NLZ Juan Sample\n\nTRACKING_SITE A_P1001_16.123456, 120.123456\nVERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567"
+],
+[
+"fold",
+"Change what is in it",
+[
+[
+"list",
+false,
+[
+"<b>Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
+"<b>Your own layout</b>: change the boxes on the left. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
+"<b>Only for this copy</b>: type in the text on the right.",
+"<b>DTE names</b> are kept in a list to choose from. <b>Remove</b> takes one off.",
+"The names of the project and the DTE stay on your computer."
+]
+]
+]
+],
+[
+"fold",
+"The PLAID is missing",
+[
+[
+"list",
+false,
+[
+"It comes from the masterlist. Run the wedges once, then it is known.",
+"If the column is not called PLAID, click <b>Choose the PLAID column...</b>, and run the wedges once more.",
+"A part that is not known is left out, and the window says which."
+]
 ]
 ]
 ],
@@ -561,7 +591,7 @@ false,
 [
 "img",
 "sites",
-"The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route"
+"The Visits page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route"
 ],
 [
 "fold",
@@ -630,7 +660,7 @@ true,
 [
 "Look at the list. <b>Strong</b> and <b>Fair</b> spots are worth a drive test. <b>Weak</b> ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.",
 "Click a spot to zoom to it. The sites it explains pulse on the map.",
-"Click <b>Plan this source</b> to add a circle there, on the date set on the <b>Sites</b> page."
+"Click <b>Plan this source</b> to add a circle there, on the date set on the <b>Visits</b> page."
 ]
 ],
 [
@@ -756,7 +786,7 @@ false,
 "list",
 true,
 [
-"Open the board with <b>Plan my week</b> on the Sites page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.",
+"Open the board with <b>Plan my week</b> on the Visits page. <b>To plan</b> holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. \"14 cells at 5 sites\" is what a circle adds to the ones above it. A card in orange with \"visited 8 Dec\" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. <i>Fill the week</i> leaves those out. \"missed 23 Dec\" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and <i>Fill the week</i> gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with <b>Plan this source</b> on the Locate page, and it shows on its day.",
 "Press <b>Fill the week</b>. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.",
 "Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. \"+ about 210 km inside\" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.",
 "Press <b>Save plan</b> to turn the suggestions into circles. Click a day to play its route."
@@ -938,7 +968,7 @@ false,
 ],
 [
 "p",
-"<p>The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the <i>Layers</i> panel. The same button is under <b>Sites > Setup</b> as <b>New file...</b>.</p>"
+"<p>The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the <i>Layers</i> panel. The same button is under <b>Visits > Setup</b> as <b>New file...</b>.</p>"
 ],
 [
 "p",
@@ -1382,7 +1412,7 @@ false,
 [
 [
 "p",
-"<p><b>Fix:</b> choose <b>Sites > Schedule > Edit > Bring back circles...</b>.</p>"
+"<p><b>Fix:</b> choose <b>Visits > Schedule > Edit > Bring back circles...</b>.</p>"
 ]
 ]
 ],

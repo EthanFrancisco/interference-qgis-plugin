@@ -70,6 +70,9 @@ SOURCES_LAYER = 'appsheet'
 # has no Sites layer
 SAVED_SITES = 'toolkit_sites'
 
+# what the tab and the top of this page say. The help and docs name it too
+PAGE = 'Visits'
+
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
@@ -1608,8 +1611,8 @@ class SiteCirclesPanel(QWidget):
 
         # 3) The two map tools
         self.btn_add = QPushButton(make_icon(False), ' Add circle')
-        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_check = QPushButton(check.icon(), ' Verify')
+        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_add.setToolTip('Tracking: click a site on the map. The roads '
                                 'inside its circle are driven')
         self.btn_sel.setToolTip('Click a site that has a circle, to list what '
@@ -1630,7 +1633,7 @@ class SiteCirclesPanel(QWidget):
                 lambda on, t=tool: self.activate(t, on))
             tool.deactivated.connect(
                 lambda b=btn: b.setChecked(False))
-        lay.addLayout(row(self.btn_add, self.btn_sel, self.btn_check))
+        lay.addLayout(row(self.btn_add, self.btn_check, self.btn_sel))
         self.btn_week = QPushButton('Plan my week')
         self.btn_week.setToolTip('Open the board under the map: suggestions '
                                  'for each day, drag to adjust')
@@ -1753,6 +1756,10 @@ class SiteCirclesPanel(QWidget):
         self.act_day = self.make_action('Copy the day plan', self.copy_day)
         self.act_day.setToolTip('The stops of the selected day as text for the '
                                 'drive test engineer: paste it in a chat')
+        self.act_day_edit = self.make_action('Edit the day plan...',
+                                             self.edit_day)
+        self.act_day_edit.setToolTip('Choose what is in the text of a day, '
+                                     'and see it before you copy it')
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
         self.act_list.setIconText('Sources')        # short, so the toolbar fits
@@ -1791,6 +1798,7 @@ class SiteCirclesPanel(QWidget):
 
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
+        route_menu.addAction(self.act_day_edit)
         route_menu.addSeparator()
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
             route_menu.addAction(a)
@@ -1860,7 +1868,7 @@ class SiteCirclesPanel(QWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(box, make_icon(False), 'Sites',
+        self.shell = PanelShell(box, make_icon(False), PAGE,
                                 'circles and drive tests',
                                 'sources')
         self.progress = self.shell.progress
@@ -1942,6 +1950,7 @@ class SiteCirclesPanel(QWidget):
         menu.addAction(self.act_delete)
         menu.addSeparator()
         menu.addAction(self.act_day)
+        menu.addAction(self.act_day_edit)
         menu.addAction(self.act_route)
         menu.addAction(self.act_maps)
         menu.addAction(self.act_maps_copy)
@@ -3511,34 +3520,104 @@ class SiteCirclesPanel(QWidget):
         if stops:
             self.copy_plan(day, stops)
 
+    def edit_day(self, *args):
+        day, stops = self.day_stops()
+        if stops:
+            self.edit_plan(day, stops)
+
     def copy_plan(self, day, stops):
-        QApplication.clipboard().setText(self.day_text(day, stops))
-        text = ('Copied the plan of %s, %s. Paste it in a chat or a mail.'
-                % (day, counted(len(stops), 'stop')))
+        """The text as it was last set up. The first time the person sees
+        what is in it."""
+        if not day_plan.is_set_up():
+            return self.edit_plan(day, stops)
+        return self.plan_copied(
+            day, stops, self.day_writer(day, stops)[0](day_plan.read_choice()))
+
+    def edit_plan(self, day, stops):
+        """Ask what is in the text, then copy it. '' when it was closed."""
+        dialog = day_plan.EditPlan(day, *self.day_writer(day, stops),
+                                   parent=iface.mainWindow())
+        done = dialog.exec() == QDialog.DialogCode.Accepted
+        text = dialog.box.toPlainText()
+        dialog.deleteLater()
+        return self.plan_copied(day, stops, text) if done else ''
+
+    def plan_copied(self, day, stops, plan):
+        QApplication.clipboard().setText(plan)
+        who = day_plan.read_choice()['dte']
+        text = ('Copied the plan of %s%s, %s. Paste it in a chat or a mail.'
+                % (day, ' for ' + who if who and who in plan else '',
+                   counted(len(stops), 'stop')))
         self.status.setText(text)
         return text
 
-    def day_text(self, day, stops):
+    def day_writer(self, day, stops):
+        """(choice -> the text of the day, choice -> what the layers lack).
+        The stops are looked up once."""
         ordered, km, hrs = plan_day(stops)
         for r in ordered:
-            r['known'] = self.known_sources(r)
+            sources = self.known_sources(r)
+            r['known'] = [s['words'] for s in sources]
+            r['source'] = ('', '')
             r['earlier'] = earlier_visits(r['layer'])
             r['radius'] = (circle_state(r['layer']) or {}).get('radius', 0)
-        return day_plan.text(QDate.fromString(day, DATE_FORMAT), ordered, km,
-                             hrs, maps_link)
+            names = [r['site']]
+            if check.is_check(r['site']):
+                source = self.checked_source(r['site'], sources)
+                r['known'] = [source['words']] if source else []
+                names = []
+                if source:
+                    r['source'] = (source['number'], source['name'])
+                    # the whole text first, a name can have a comma
+                    names = [source['site']] + re.split(r'[,;/\n]+',
+                                                        source['site'])
+            self.add_site_facts(r, [n.strip() for n in names if n.strip()])
+        date = QDate.fromString(day, DATE_FORMAT)
+        return (lambda choice: day_plan.text(date, ordered, km, hrs,
+                                             maps_link, choice),
+                lambda choice: day_plan.missing(ordered, choice))
+
+    def add_site_facts(self, record, names):
+        """The name, PLAID and territory of the first of these sites that a
+        Sites layer knows."""
+        bcf = record['site_name'] = names[0] if names else ''
+        for lyr, name in ((x, n) for x in get_click_layers() for n in names):
+            index = site_index(lyr)
+            fid = index.by_name.get(name)
+            if fid is None:
+                fid = index.by_bcf.get(norm(name), (None,))[0]
+            if fid is not None:
+                bcf, site = index.names[fid]
+                record['site_name'] = site or bcf
+                break
+        territory = self.host.territory
+        record['plaid'] = self.host.history.plaid(bcf) if bcf else ''
+        record['territory'] = (territory.area(bcf).code if bcf
+                               else '') or territory.choice
+
+    def checked_source(self, site, sources):
+        """The source of a verification among those at its pin."""
+        for s in sources:
+            if check.name_for(s['number'], s['name'], s['fid']) == site:
+                return s
+        return sources[0] if sources else None
 
     def known_sources(self, record):
-        """The sources inside a circle, in a few words each."""
+        """The sources inside a circle. words = each in a few words."""
         out, by_layer = [], {}
         for lid, fid in record['src_keys']:
             by_layer.setdefault(lid, []).append(fid)
         for lid, ids in by_layer.items():
             lyr = layer_of(lid)
             for f in get_rows(lyr, sorted(ids)[:30]) if lyr is not None else ():
-                words = [get_col(f, h, None) for h in
-                         ('Source Number', 'Source Name', 'Source Address',
-                          'Status')]
-                out.append([w for w in words if w])
+                number, name, address, status, site = [
+                    get_col(f, h, None) for h in
+                    ('Source Number', 'Source Name', 'Source Address',
+                     'Status', 'Affected Site')]
+                out.append({
+                    'words': [w for w in (number, name, address, status) if w],
+                    'number': number, 'name': name, 'site': site,
+                    'fid': f.id()})
         return out
 
     # ---- list the sources of the selection ----
@@ -3705,9 +3784,9 @@ class SiteCirclesTool:
         self.panel = panel
         SC['panel'] = panel
         self.host.panel.add_page('site_circles', panel, make_icon(False),
-                                 'Sites', self.name)
+                                 PAGE, self.name)
         self.action = QAction(make_icon(False), self.name, iface.mainWindow())
-        self.action.setToolTip('Show or hide the Sites page')
+        self.action.setToolTip('Show or hide the %s page' % PAGE)
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)
 

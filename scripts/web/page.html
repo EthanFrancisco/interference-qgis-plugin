@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}}</title>
+<meta name="description" content="A QGIS plugin for interference teams: from the weekly file to wedges, sources, drive tests and proof that it helped.">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="A QGIS plugin for interference teams: from the weekly file to wedges, sources, drive tests and proof that it helped.">
+<meta property="og:image" content="{{site}}images/window.png">
+<meta property="og:url" content="{{address}}">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="{{page}}">
+<a class="skip" href="#content">Skip to the page</a>
+<header>
+<a class="name" href="./"><img src="icon.svg" alt="" width="28" height="28">Interference Toolkit</a>
+<nav aria-label="Pages">{{menu}}</nav>
+</header>
+<main id="content">
+<!-- home -->
+<section class="hero">
+<h1>Interference Toolkit</h1>
+<p>A free QGIS plugin for interference teams. It takes you from the weekly file to wedges, likely sources, planned drive tests and proof that a visit helped.</p>
+<p class="buttons"><a class="button" href="{{repo}}/releases/latest">Download</a> <a class="button quiet" href="getting-started.html">How to install</a></p>
+<p class="small">Choose the ZIP that ends in <b>with-roads</b>. Needs QGIS 3.22 or later, or QGIS 4.</p>
+</section>
+<!-- /home -->
+{{body}}
+</main>
+<footer>
+<p><a href="{{repo}}/issues/new/choose">Report a problem</a> · <a href="{{repo}}">Code on GitHub</a> · <a href="{{repo}}/blob/main/LICENSE">License: GPL 3 or later</a></p>
+<p>By ethan and Claude. Sites and sources in the pictures are made up. Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+</footer>
+</body>
+</html>

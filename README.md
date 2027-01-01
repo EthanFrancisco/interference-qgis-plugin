@@ -4,7 +4,7 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 <a href="docs/README.md#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif"></a><a href="docs/README.md#gh-dark-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif"></a>
 
-**[Open the documentation](docs/README.md)**: it shows each step in pictures.
+**[Open the documentation](docs/README.md)**: it shows each step in pictures. The same pages are on the [website](https://ethanfrancisco.github.io/interference-qgis-plugin/).
 
 - **[Site Circles](docs/tools.md#site-circles-ctrlaltd)** (Ctrl+Alt+D): draws circles around sites, selects the sources inside them and plans the weekly drive tests
 - **[Search Group](docs/tools.md#search-group-ctrlaltf)** (Ctrl+Alt+F): searches inside one layer group, for one term or a list
@@ -44,10 +44,14 @@ The tools are also on the **Interference Toolkit** toolbar and under **Plugins >
 
 ### Data
 
-Keep real site data, cell names and exports out of this repository.
+Keep real site data, cell names and exports out of this repository, and out of problem reports. Everybody can read them.
 
 ### License
 
 Interference Toolkit is by ethan and Claude.
 
-GNU General Public License, version 3 or later. See [LICENSE](LICENSE).
+Copyright © 2026-2027 ethan
+
+GNU General Public License, version 3 or later. See [LICENSE](LICENSE). Everybody may use, change and share the plugin. Who shares it, changed or not, must share its code under the same license. There is no warranty.
+
+The road file in the ZIP with roads is not under that license. It holds roads of [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, published by the Overture Maps Foundation, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).

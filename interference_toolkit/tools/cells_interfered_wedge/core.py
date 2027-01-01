@@ -7,12 +7,14 @@ import csv
 import datetime
 import functools
 import itertools
+import json
 import math
 import os
 import re
 import statistics
 from collections import Counter
 
+from ... import site_names
 from ...history import code, pack
 from ...rows import Rows
 from ...territory import Area, parse, split_place
@@ -58,6 +60,35 @@ TAG_RE = re.compile(r"-[LR]C?(\d+)$")
 NON_ALNUM_RE = re.compile(r"[^A-Z0-9]")
 QUAD_RE = re.compile(r"-[LR]C\d+$")
 TWIN_RE = re.compile(r"-[LR]\d+$")
+
+
+PLAID = {"column": ""}                      # the masterlist column that someone chose for it
+MASTER = [DEFAULT_COLS["m_lat"], DEFAULT_COLS["m_lon"], DEFAULT_COLS["m_coverage"]]     # every masterlist has these
+
+
+def set_plaid(name):
+    """The masterlist column with the PLAID, when it is not the one that has PLAID in its name."""
+    PLAID["column"] = name or ""
+
+
+def master_columns(headers):
+    """keep= of read_table() for a masterlist: what the tools use, the PLAID and the names of the sites."""
+    return list(DEFAULT_COLS.values()) + [site_names.plaid_column(headers, PLAID["column"])] + site_names.name_columns(headers)
+
+
+def file_sign(path):
+    """Tells if the masterlist is still the same file, '' when it is not there."""
+    try:
+        at = os.stat(path)
+    except OSError:
+        return ""
+    return json.dumps([path, at.st_size, int(at.st_mtime), PLAID["column"]])
+
+
+def read_sites(master):
+    """The names and the PLAID of each site of a masterlist, see site_names.read()."""
+    return site_names.read(master.rows, site_names.plaid_column(master.headers, PLAID["column"]),
+                           site_names.name_columns(master.headers, master.col(DEFAULT_COLS["w_bcf"])))
 
 
 def _norm_header(h):
@@ -202,7 +233,7 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
             sheet = next(iter(book.sheets))
         elif sheet not in book.sheets:
             raise ValueError("%s has no sheet '%s' any more. Choose the file again." % (file, sheet))
-        store = Kept(kept, [KEPT_VERSION, book.sign(), sheet, sorted(want), sorted(keep) if keep is not None else None]) if kept else None
+        store = Kept(kept, [KEPT_VERSION, book.sign(), sheet, sorted(want), "%s %s" % (keep.__name__, PLAID["column"]) if callable(keep) else sorted(keep) if keep is not None else None]) if kept else None
         known = store.read(tick) if store else None
         if known:
             facts, columns = known
@@ -226,6 +257,7 @@ def _read_sheet(path, wanted, tick, keep, sheet, kept=None):
         headers, out, blank = _different(names), [], set()
         t = Table(headers, out)
         t.above = head[at - 1][1] if at and head[at - 1][0] == line - 1 else []
+        keep = keep(headers) if callable(keep) else keep
         columns = {t.col(k) for k in keep} if keep is not None else set(headers)
         names = {i: h for i, h in enumerate(headers) if h in columns}
         rows, order = Rows(names.values(), out, (lambda: looked_at(t)) if want else None), list(names.values())
@@ -249,7 +281,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
     skip = lines to discard before the header (None = find the header automatically).
     If the header is not where `skip` says, the header is searched for instead.
     With `wanted`, the columns that no tool looks at are packed: an empty value there is "", not None (see rows.py).
-    keep = names of the only columns to remember. A masterlist can have 60 columns, which would take gigabytes."""
+    keep = names of the only columns to remember, or what gives them for the headers. A masterlist can have 60 columns, which would take gigabytes."""
     if is_workbook(path):
         return _read_sheet(path, wanted, tick, keep, sheet, kept)
     encoding, total = look_at(path)
@@ -273,6 +305,7 @@ def read_table(path, skip=None, wanted=None, tick=None, keep=None, sheet=None, k
         t = Table(headers, out)
         places = range(len(headers))
         if keep is not None:
+            keep = keep(headers) if callable(keep) else keep
             kept = {t.col(k) for k in keep}
             places = [i for i, h in enumerate(headers) if h in kept]
         t.above = [(c or "").strip() for c in _split_line(lines[start - 1], delim)] if start else []    # titles of column groups

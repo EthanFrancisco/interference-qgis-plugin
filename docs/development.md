@@ -12,6 +12,7 @@
 | `interference_toolkit/tools/site_circles/days.py`, `daysoff.py` | What fits on a day, and the days off. Everything that gives a stop a date asks `room()`, `share_out()` or `next_with_room()` |
 | `interference_toolkit/tools/site_circles/check.py` | Tracking or Verification. A verification is a circle of 50 m whose name begins with *Verify:* |
 | `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
+| `interference_toolkit/tools/site_circles/day_pictures.py` | The pictures of the trackings of a day |
 | `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
 | `interference_toolkit/ui/updates.py` | Says when there is a newer version. It asks GitHub for the newest release |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
@@ -23,7 +24,7 @@
 | `interference_toolkit/rows.py` | Rows of a big file in little memory |
 | `interference_toolkit/docks.py` | Placement of the side panel |
 | `interference_toolkit/ui/help_text.py` | What the Help page says. Plain text, change it here |
-| `interference_toolkit/ui/help_pictures/` | The pictures of the help, made by `scripts/help_pictures.py` |
+| `interference_toolkit/guide/` | The text and the pictures of the full guide, and the pictures of the help, made by `scripts/guide.py` |
 | `interference_toolkit/ui/help.py` | The Help page, and `TARGETS`: where the button of each link is |
 | `interference_toolkit/ui/` | The side panel, shared design and animations |
 | `interference_toolkit/tools/` | One folder for each tool |
@@ -103,7 +104,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 
 ## Texts and looks
 
-- Name a page like its button: *the Sites page*, *Sites > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them.
+- Name a page like its button: *the Visits page*, *Visits > Schedule*. The full names (*Site Circles*) are only for the menu, because QGIS stores shortcuts under them. The page of Site Circles was called *Sites* until 1.16.1. Its name is `PAGE` in `site_circles.py`; the help, `docs/` and `scripts/pictures/pictures.html` say it too.
 - Write a number with its noun with `counted(3, "circle")` from `ui/widgets.py`, never "circle(s)".
 - Text needs a contrast of 4.5 to 1 with what is behind it. `readable_on(color)` picks dark or white text for a coloured bar.
 - When a button or a step changes, change `ui/help_text.py` too. `every_button` follows every link in the help and fails when its button is gone.
@@ -114,6 +115,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 ## Files of other people
 
 - Read a CSV or an Excel workbook with `read_table()` and give it `keep`, the columns you need. Real masterlists have many columns, and keeping them all takes gigabytes.
+- The side panel and the plan board must ask for very little height (`PageScroll`, `room_test` in the smoke test). Their minimum is added to that of the panels above and below, and when the sum is more than the screen, QGIS grows past its edge.
 - A window must fit 1280 x 680, a laptop at 150% scaling. Labels with messages need word wrap, or one long message makes the window wider than the screen.
 - Check a file with `check_files()` before anything is saved from it, and a place with `on_earth()` or `usable()`: swapped, empty and zero coordinates happen.
 - Say what the person can do in every message about a file: close it in Excel, choose another folder.
@@ -192,10 +194,12 @@ Change the page in the same pull request as the plugin, and describe only what i
 Colleagues can not open this repository, so the plugin has these pages too, except the start page, `development.md` and `needs.md`. They are shown by `ui/guide.py`. After each change of a page or picture, run:
 
 ```
-python3 scripts/guide.py          # needs pillow and imagequant, but only for pictures that changed
+python3 scripts/guide.py          # needs pillow, numpy and imagequant, but only for pictures that changed
 ```
 
-It writes `interference_toolkit/guide/`: the text, and still copies of the pictures, 900 points wide with 32 colors. Commit that folder with the page. The tests stop when it was forgotten. The rows that open, the numbers and the points are drawn by `ui/rich.py`, for the help too. The script also stops at a link that leads nowhere, and at Markdown it does not know.
+It writes `interference_toolkit/guide/`: the text, and small copies of the pictures, 900 points wide with 64 colors. The pictures of the help are parts of them, listed in `HELP` in the script. Commit that folder with the page. The tests stop when it was forgotten. The rows that open, the numbers and the points are drawn by `ui/rich.py`, for the help too. The script also stops at a link that leads nowhere, and at Markdown it does not know.
+
+Moving pictures are GIFs that `Text` in `ui/rich.py` plays. They stop when they are scrolled away, when the window is hidden, after a minute without the mouse, and when **Animations** is turned off in the menu. Then they show their first moment, so that one must have everything in it.
 
 Put what is only for GitHub, such as names of code files or a link to the issues, between `<!-- github only -->` and `<!-- end -->`. GitHub does not show these marks, and the plugin leaves out what is between them. Do not begin a line with one when text follows on it, because GitHub then shows the Markdown of that line as it is typed.
 

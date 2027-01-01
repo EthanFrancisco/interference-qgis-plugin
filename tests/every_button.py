@@ -727,6 +727,94 @@ def full_guide(T):
     h.search.clear()
 
 
+def moving_pictures(T):
+    """The pictures of the guide and the help move while they can be seen, and only then."""
+    from qgis.PyQt.QtGui import QMovie, QTextDocument
+    from interference_toolkit.ui import motion
+    h, run = T.help, QMovie.MovieState.Running
+    motion.set_enabled(True)
+    T.panel.open("help")
+    h.open_guide("weekly-routine")
+    w = h.window_guide
+    w.resize(1100, 800)
+    w.show()
+    pump(.6)
+
+    def now(text, name):
+        image = text.document().resource(QTextDocument.ResourceType.ImageResource, QUrl(name))
+        return image.copy()
+
+    def running(text):
+        return {n for n, m in text.movies.items() if m.state() == run}
+
+    def moves(text, name, seconds=4):
+        first, end = now(text, name), time.time() + seconds
+        while time.time() < end:
+            pump(.1)
+            if now(text, name) != first:
+                return True
+        return False
+
+    def seen():
+        return {n for n in w.text.movies if w.text.area(n).intersects(w.text.viewport().rect())}
+    ok("the guide has moving pictures", len(w.text.movies) > 5 and "guide:week" in running(w.text), sorted(w.text.movies))
+    ok("a picture of the guide moves", moves(w.text, "guide:week"))
+    height = w.text.verticalScrollBar().maximum()
+    used, begin = time.process_time(), time.time()
+    pump(8)
+    L("the processor while a picture of the guide moves, %:", round(100 * (time.process_time() - used) / (time.time() - begin), 1))
+    ok("the text stays where it is", w.text.verticalScrollBar().maximum() == height and w.text.verticalScrollBar().value() == 0)
+    w.text.verticalScrollBar().setValue(height)
+    pump(3)
+    ok("only what can be seen moves", seen() and "guide:week" not in seen() and running(w.text) <= seen(), (running(w.text), seen()))
+    w.text.verticalScrollBar().setValue(0)
+    pump(.3)
+    ok("it moves again after scrolling back", "guide:week" in running(w.text))
+    w.text.REST = 1
+    for _ in range(200):                      # until the longest picture has come around
+        if not running(w.text):
+            break
+        pump(.1)
+    ok("rests without the mouse, complete", not running(w.text) and w.text.movies["guide:week"].currentFrameNumber() == 0)
+    del w.text.REST
+    w.text.used -= 100
+    from qgis.PyQt.QtTest import QTest
+    QTest.keyClick(w.text, Qt.Key.Key_Home)
+    pump(.5)
+    ok("and goes on when someone is there", "guide:week" in running(w.text), running(w.text))
+    w.hide()
+    pump(3)
+    ok("nothing moves in a closed window", not running(w.text), running(w.text))
+    w.show()
+    pump(.5)
+    ok("and again when it opens", "guide:week" in running(w.text))
+    motion.set_enabled(False)
+    pump(3)
+    still = not running(w.text) and now(w.text, "guide:week") == w.text.first["guide:week"]
+    w.text.viewport().update()
+    pump(.3)
+    ok("still and complete without animations", still and not running(w.text))
+    motion.set_enabled(True)
+    w.text.viewport().update()
+    pump(.3)
+    ok("and they move again with them", "guide:week" in running(w.text))
+    w.close()
+    win = iface.mainWindow()                  # high enough for the picture to be in view
+    was = win.size()
+    win.resize(was.width(), 950)
+    pump(.5)
+    for key in ("cells_interfered_wedge", "source_finder", "site_circles", "week_plan", "week_memory", "search_group"):
+        h.open(key)
+        pump(.5)
+        ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0)
+        shot(T.panel, "help_moving_" + key)
+    win.resize(was)
+    pump(.5)
+    for page, _, _ in w.guide.pages * 3:
+        w.go(page)
+    ok("no movies are left behind", len(w.text.movies) < 20)
+
+
 def help_page(T):
     """Every topic, and every link in it: it must lead to a button that can be seen."""
     from qgis.PyQt.QtWidgets import QTextBrowser
@@ -872,7 +960,7 @@ def toolkit(T):
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
-    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, toolkit):
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, moving_pictures, toolkit):
         try:
             part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
             t = time.time()

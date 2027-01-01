@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDateEdit, QDi
 from ...history import DAYS, QUIET, key, state_text
 from ...layer_cache import Slices
 from ...ui import motion
-from ...ui.theme import flags, is_dark_theme, panel_style
+from ...ui.theme import dress, flags, is_dark_theme, panel_style
 from ...ui.widgets import counted, hours_text, km_text
 from ..site_circles import days as day_rule
 from ..site_circles import daysoff
@@ -30,6 +30,8 @@ MISSED = 15               # and circles whose day passed without a visit,
 MISSED_DAYS = 28          # not longer ago than this. The Schedule tab has all of them
 SUGGEST_SOURCES = False   # the team adds the likely sources of Locate by hand for now, with Plan this source
 RATING = {"Strong": 1.5, "Fair": 1.2}
+HIGH, LOW = 44, 24        # a card, and a card on a board with little room
+WIDE = 1170               # the board needs this much for seven full days
 SOURCE, SITE = "#ba68c8", "#e53935"
 
 
@@ -45,7 +47,7 @@ class CardDelegate(QStyledItemDelegate):
         self.board = board
 
     def sizeHint(self, option, index):
-        return QSize(60, 44)
+        return QSize(60, LOW if self.board.tight else HIGH)
 
     def paint(self, p, option, index):
         card = self.board.cards.get(index.data(KEY))
@@ -68,16 +70,22 @@ class CardDelegate(QStyledItemDelegate):
         font = QFont(option.font)
         font.setBold(True)
         p.setFont(font)
-        words = box.adjusted(14, 3, -6, -3)
-        p.setPen(QColor("#e8eef9" if dark else "#1b2733"))
-        p.drawText(QRectF(words.x(), words.y(), words.width(), words.height() / 2), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
+        low = box.height() < HIGH - 10        # the name only, the tooltip has the rest
+        words = box.adjusted(14, 1, -4, -1) if low else box.adjusted(14, 3, -6, -3)
+        high = words.height() if low else words.height() / 2
+        orange = QColor("#ff8a65" if dark else "#b3400f")
+        p.setPen(orange if low and card.get("warn") else QColor("#e8eef9" if dark else "#1b2733"))
+        p.drawText(QRectF(words.x(), words.y(), words.width(), high), flags(Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignVCenter),
                    p.fontMetrics().elidedText(card["title"], Qt.TextElideMode.ElideRight, int(words.width())))
+        if low:
+            p.restore()
+            return
         font.setBold(False)
         p.setFont(font)
         text = card["text"]
         if card.get("warn"):
             text = card["warn"] + ", " + text
-            p.setPen(QColor("#ff8a65" if dark else "#b3400f"))
+            p.setPen(orange)
         else:
             p.setPen(QColor("#8da2c0" if dark else "#5d6f86"))
         p.drawText(QRectF(words.x(), words.y() + words.height() / 2, words.width(), words.height() / 2),
@@ -157,6 +165,18 @@ class Cards(QListWidget):
         menu.exec(self.viewport().mapToGlobal(pos))
 
 
+class Room(QScrollArea):
+    """Starts a timer when it gets another size."""
+
+    def __init__(self, timer):
+        super().__init__()
+        self.timer = timer
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.timer.start(0)
+
+
 class Board(QDockWidget):
     def __init__(self, tool):
         super().__init__("Plan my week", tool.host.iface.mainWindow())
@@ -224,7 +244,8 @@ class Board(QDockWidget):
         self.row = QHBoxLayout(inside)
         self.row.setContentsMargins(0, 0, 0, 0)
         self.row.setSpacing(6)
-        self.columns, self.heads = [], []
+        self.columns, self.heads, self.holders = [], [], []
+        self.narrow = self.tight = False
         for n in range(8):                    # the list and seven days
             column = Cards(self, "")
             head = QPushButton()
@@ -239,19 +260,22 @@ class Board(QDockWidget):
             holder = QWidget()
             holder.setLayout(box)
             box.setContentsMargins(0, 0, 0, 0)
-            holder.setMinimumWidth(135 if n else 170)
+            self.holders.append(holder)
             self.row.addWidget(holder, 1 if n else 0)
-            if not n:
-                holder.setFixedWidth(190)
             self.columns.append(column)
             self.heads.append(head)
-        scroll = QScrollArea()
+        self.resized = QTimer(self)
+        self.resized.setSingleShot(True)
+        self.resized.timeout.connect(self.size_changed)
+        scroll = Room(self.resized)
         scroll.setObjectName("pages")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(inside)
-        scroll.setMinimumSize(200, 110)       # small, so the board never makes the QGIS window grow
+        scroll.setMinimumSize(200, 84)       # small, so the board never makes the QGIS window grow
         lay.addWidget(scroll, 1)
+        self.scroll = scroll
+        self.share_width()
         self.setWidget(body)
         self.body = body
         self.visibilityChanged.connect(self.shown)
@@ -267,9 +291,38 @@ class Board(QDockWidget):
     def sizeHint(self):
         return QSize(900, 250)
 
+    # ---------- room ----------
+    def size_changed(self):
+        if self.isVisible() and self.monday is not None:      # refresh() does it for a board that is opened
+            self.fit()
+
+    def fit(self):
+        """A narrow board gets narrow columns, and a low one cards with the name only, before anything has to scroll."""
+        narrow = self.scroll.width() < WIDE
+        if narrow != self.narrow:
+            self.narrow = narrow
+            self.share_width()
+            self.draw_heads()
+        room = min(c.viewport().height() for c in self.columns[1:])
+        tight = max(c.count() for c in self.columns[1:]) * HIGH > room
+        if tight != self.tight:
+            self.tight = tight
+            for column in self.columns:
+                column.scheduleDelayedItemsLayout()
+
+    def share_width(self):
+        """On a narrow board a day without work, such as a day off, leaves its room to the others."""
+        self.holders[0].setFixedWidth(150 if self.narrow else 190)
+        for n, holder in enumerate(self.holders[1:], 1):
+            day = as_date(self.columns[n].day)
+            idle = self.narrow and day.isValid() and not self.columns[n].count() and not (daysoff.works(day) and not day_rule.off(day))
+            holder.setMinimumWidth(135 if not self.narrow else 70 if idle else 106)
+            self.row.setStretch(n, 1 if idle else 2)
+
     # ---------- when to draw ----------
     def close_down(self):
         self.later.stop()
+        self.resized.stop()
         self.first.stop()
         for signal, slot in ((QgsProject.instance().layersRemoved, self.changed),
                              (QgsProject.instance().layersAdded, self.changed),
@@ -342,8 +395,8 @@ class Board(QDockWidget):
     # ---------- weeks and days ----------
     @staticmethod
     def week_to_plan(today):
-        """This week, or next week on a weekend: a week without working days left needs no plan."""
-        return today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+        """This week, or the next one: a week without working days left needs no plan."""
+        return daysoff.week_to_plan(today)
 
     def this_week(self):
         self.opened = QDate.currentDate()
@@ -651,13 +704,15 @@ class Board(QDockWidget):
         for n, day in enumerate(days, 1):
             self.sums[day] = self.sum_up(self.stops[day])
             self.fill_column(n, day, self.sums[day][0])
+        self.share_width()
         self.draw_heads()
+        self.fit()
         drafts = len(self.drafts)
         self.save_button.setText("Save plan (%d)" % drafts)
         self.save_button.setVisible(drafts > 0)
         self.clear_button.setVisible(drafts > 0)
         again = sum(1 for c in waiting if c.get("again"))
-        self.fill_button.setEnabled(len(waiting) > again and any(d >= today and not day_rule.off(as_date(d)) for d in days[:5]))
+        self.fill_button.setEnabled(len(waiting) > again and any(d >= today and daysoff.works(as_date(d)) and not day_rule.off(as_date(d)) for d in days))
         if not self.week_used:
             self.tell("Run the wedges first. The board then suggests the worst sites.")
         elif drafts:
@@ -684,8 +739,10 @@ class Board(QDockWidget):
             held = drives.inside([(c["center"], c["radius"]) for c in stops]) if drives.ready() else None
             name = day_rule.off(as_date(day))
             if stops:
-                text += "\n%d stop%s, %.0f km, %d src" % (len(stops), "" if len(stops) == 1 else "s", km, keys)
-                tip = "About %.1f hours of driving between the circles. Click to play the route" % hours
+                text += "\n%d stop%s, %.0f km" % (len(stops), "" if len(stops) == 1 else "s", km)
+                if not self.narrow:
+                    text += ", %d src" % keys
+                tip = "%s in the circles. About %.1f hours of driving between them. Click to play the route" % (counted(keys, "source"), hours)
                 if day >= today and not flags:
                     tip = "%s.\n%s" % (day_rule.left(loads, as_date(day)).capitalize(), tip)
             else:
@@ -727,7 +784,7 @@ class Board(QDockWidget):
                             + ". Another day has a better chance to find the source" if quiet else "")
                             + ("\n%s, interfered in %s. Fill the week leaves it out. A new visit keeps the earlier one for Proof of fix"
                                % (c["since"][0].upper() + c["since"][1:], self.week_used) if c.get("again") else "")
-                            + ("\nIt was planned and not marked Visited. Were you there? Then mark it on the Sites page"
+                            + ("\nIt was planned and not marked Visited. Were you there? Then mark it on the Visits page"
                                if c.get("missed") else ""))
             column.addItem(item)
 
@@ -744,7 +801,7 @@ class Board(QDockWidget):
         if self.stale:                        # another project was opened a moment ago, and the lists still show the old one
             self.refresh()
         today = QDate.currentDate().toString("yyyy-MM-dd")
-        days = {c.day: self.stops[c.day] for c in self.columns[1:6] if c.day >= today and not day_rule.off(as_date(c.day))}
+        days = {c.day: self.stops[c.day] for c in self.columns[1:] if c.day >= today and daysoff.works(as_date(c.day)) and not day_rule.off(as_date(c.day))}
         waiting = [self.cards.get(self.columns[0].item(i).data(KEY)) for i in range(self.columns[0].count())]
         # "again": its source may be known and waiting for the owner. Verifications are chosen by people only
         waiting = [c for c in waiting if c is not None and not c.get("again") and not is_check(c["name"])]
@@ -808,7 +865,7 @@ class Board(QDockWidget):
                 note = "Planned another visit for %s. The earlier one is kept for Proof of fix." % (
                     done[0]["title"] if len(done) == 1 else counted(len(done), "circle"))
         elif fixed:
-            note = "Saved circles stay in the schedule. Delete them on the Sites page."
+            note = "Saved circles stay in the schedule. Delete them on the Visits page."
         self.refresh()
         if full or note:
             self.tell(" ".join(filter(None, (full, note))))
@@ -880,10 +937,27 @@ class Board(QDockWidget):
                 act.triggered.connect(lambda on, d=column.day: self.set_off([as_date(d)], on))
         menu.addSeparator()
         menu.addAction("Several days...", self.ask_leave)
+        week, names = menu.addMenu("My working days"), QLocale(QLocale.Language.English)
+        for n in range(1, 8):
+            act = week.addAction(names.dayName(n))
+            act.setCheckable(True)
+            act.setChecked(n in daysoff.working_days())
+            act.triggered.connect(lambda on, d=n: self.set_week(d, on))
+
+    def set_week(self, day, on):
+        """One day of the week is worked or not. What is planned stays where it is."""
+        days = daysoff.working_days() ^ {day}
+        if not days:
+            self.tell("One working day has to stay.")
+            return
+        daysoff.set_working_days(days)
+        self.refresh()
+        names = QLocale(QLocale.Language.English)
+        self.tell("Your working days: %s." % ", ".join(names.dayName(d) for d in sorted(days)))
 
     def ask_leave(self):
         """The first and the last day of a leave."""
-        dialog = QDialog(self.host.iface.mainWindow())
+        dialog = dress(QDialog(self.host.iface.mainWindow()))
         dialog.setWindowTitle("Days off")
         form = QFormLayout(dialog)
         first = max(QDate.currentDate(), self.monday)
@@ -937,16 +1011,25 @@ class Board(QDockWidget):
         if not day:
             return
         menu, name = QMenu(self), day_rule.off(as_date(day))
-        copy = menu.addAction("Copy the day plan", lambda: self.copy_day(day))
-        copy.setEnabled(any(not c["draft"] for c in self.stops.get(day, [])))
+        copy = menu.addAction("Copy the day plan...", lambda: self.copy_day(day))
+        pictures = menu.addAction("Copy the pictures of the day", lambda: self.copy_pictures(day))
+        for a in (copy, pictures):
+            a.setEnabled(any(not c["draft"] for c in self.stops.get(day, [])))
         menu.addAction("Make it a working day" if name else "Day off", lambda: self.set_off([as_date(day)], not name))
         menu.exec(where)
 
     def copy_day(self, day):
         """The saved stops of a day as text for the drive test engineer."""
         stops = [c for c in self.stops[day] if not c["draft"]]
-        text = self.host.tool("site_circles").panel.copy_plan(as_date(day).toString(sc.DATE_FORMAT), stops)
+        panel = self.host.tool("site_circles").panel
+        text = panel.edit_plan(as_date(day).toString(sc.DATE_FORMAT), stops)
+        if not text:
+            return
         self.tell(text + (" The dashed cards are not in it, save the plan first." if len(stops) < len(self.stops[day]) else ""))
+
+    def copy_pictures(self, day):
+        stops = [c for c in self.stops[day] if not c["draft"]]
+        self.host.tool("site_circles").panel.make_pictures(as_date(day).toString(sc.DATE_FORMAT), stops, self.tell)
 
     def show_day(self, day):
         stops = self.sum_up(self.stops.get(day, []))[0] if day else []

@@ -41,8 +41,8 @@ def choose(today, saved, circles, ran=False):
     now = sum(1 for d in open_ if d == today)
     missed = sum(1 for d in open_ if 0 < d.daysTo(today) <= MISSED_DAYS)
     due = week_name(today.addDays(-7))
-    # like the plan board: on a weekend the next week counts
-    monday = today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+    from ..tools.site_circles.daysoff import week_to_plan
+    monday = week_to_plan(today)              # like the plan board
     plan = week_name(monday)
     planned = sum(1 for d, _ in circles if 0 <= monday.daysTo(d) < 7)
     ahead = min((d for d in open_ if d > today), key=lambda d: d.toJulianDay(), default=None)

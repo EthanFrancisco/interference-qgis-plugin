@@ -2,7 +2,29 @@
 
 ## Not released yet
 
+### Added
+- **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
+- The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
+- The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
+- **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
+- **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
+
+### Changed
+- **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+- **The *Sites* page is now called *Visits***, because it holds visits to sites and to sources. Only the name changed: shortcuts, settings and projects stay as they are, and so does the *Sites* layer.
+- On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
+- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
+- The documentation has nine more moving pictures.
+- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The heading is a card on top: the boxes for the project name and the DTE name show the first time, then with a click on the card or in *Options*. The DTE name gets an @ in front, for a mention in your chat.
+- **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
+- **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
+- **A new wedge run updates the wedge layer** that is in the project, so there is no old one to delete. Its style, its place in the Layers panel and your choice under *Interference* stay. If a run stops, the old wedges stay. To keep a run on the map beside the next one, rename its layer first. *More > Remove only older wedge layers* clears what earlier versions left.
+- **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
+- The help says whom to contact about problems.
+
 ### Fixed
+- **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.
+- On *Weeks > Proof of fix*, both lists keep all their columns in view, and the last one is no longer cut off. *Save PDF...* is at the top.
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
 
 ## 1.16.1 (2027-01-01)

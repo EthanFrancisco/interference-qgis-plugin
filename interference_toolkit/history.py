@@ -8,6 +8,7 @@ import sqlite3
 import time
 import zlib
 
+from .site_names import SiteNames
 from .territory import CHOICES, Area
 from .turns import in_turns
 
@@ -94,6 +95,7 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
     "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS site_names (name TEXT, plaid TEXT, site TEXT, PRIMARY KEY (name, plaid, site)) WITHOUT ROWID;"
     # shares: for Monday to Sunday the part of the interfered cells that was bad, 0 to 100, MISSING = not known
     "CREATE TABLE IF NOT EXISTS weekdays (site TEXT, week TEXT, shares BLOB, PRIMARY KEY (site, week)) WITHOUT ROWID;")
 
@@ -107,6 +109,7 @@ def in_use(error):
 class History:
     def __init__(self, path):
         self.path = path
+        self.names = None                     # see names_of()
         self.kept = {}                        # name -> (stamp, answer), good until the file changes
         self.begun = {}                       # name -> (stamp, builder), the answers that prepare() works on
         self.pause = 0.0                      # prepare() does nothing until then
@@ -655,6 +658,30 @@ class History:
                            for t in ("territories", "areas"))
             return Area(code[1] if code and code[1] in CHOICES else "", *(v or "" for v in (place or [""] * 4)[1:]))
         return self._read(ask)
+
+    def save_names(self, rows, sign):
+        """What site_names.read() gives for the masterlist with this sign. A newer masterlist takes the place of the old one."""
+        with self._open() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID")
+            db.execute("DELETE FROM site_names")
+            db.executemany("INSERT OR IGNORE INTO site_names VALUES (?,?,?)", in_turns(rows))
+            db.execute("INSERT OR REPLACE INTO facts VALUES ('site_names', ?)", (sign,))
+        self.names = None
+
+    def names_of(self):
+        """(the sign of the masterlist, its SiteNames). The names stay in the memory, they are looked up often."""
+        if self.names is None:
+            def ask(db):
+                here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+                if not {"site_names", "facts"} <= here:
+                    return "", []
+                sign = db.execute("SELECT value FROM facts WHERE name = 'site_names'").fetchone()
+                return sign[0] if sign else "", db.execute("SELECT name, plaid, site FROM site_names").fetchall()
+            found = self._read(ask)
+            if found is None:                 # no file, or a week is being saved: ask again the next time
+                return "", SiteNames([])
+            self.names = found[0], SiteNames(found[1])
+        return self.names
 
     def _areas(self):
         with self._look() as db:              # a file of an older version does not have these tables yet

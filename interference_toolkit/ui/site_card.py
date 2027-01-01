@@ -182,7 +182,7 @@ class SiteCard(QWidget):
         self.values["Likely source"].setText(near or "None found for this site")
         self.values["Known sources"].setText(
             "%d within %s m" % (info["sources"], format(info["radius"], ",")) if info is not None
-            else "Choose your Sites layer in Sites > Setup")
+            else "Choose your Sites layer in Visits > Setup")
         held = sites.panel.drives.inside([(info["place"], info["radius"])]) if info is not None else None
         self.values["Roads"].setText("" if held is None else "None known within %s m" % format(info["radius"], ",") if not held[0]
                                      else "%s of public road within %s m" % (km_text(held[0]), format(info["radius"], ",")))
@@ -195,9 +195,9 @@ class SiteCard(QWidget):
         self.zoom_button.setEnabled(self.place is not None)
         self.plan_button.setEnabled(info is not None and not info["plan"])
         self.plan_button.setToolTip(
-            "This site is not in the Sites layer. Choose the right one in Sites > Setup" if info is None
-            else "This site has a circle already. Give it another date in Sites > Schedule. After a visit, a later date plans a new one" if info["plan"]
-            else "Add a circle for this site, on the date set on the Sites page")
+            "This site is not in the Sites layer. Choose the right one in Visits > Setup" if info is None
+            else "This site has a circle already. Give it another date in Visits > Schedule. After a visit, a later date plans a new one" if info["plan"]
+            else "Add a circle for this site, on the date set on the Visits page")
 
     # ---------- what to do ----------
     def zoom(self, *args):

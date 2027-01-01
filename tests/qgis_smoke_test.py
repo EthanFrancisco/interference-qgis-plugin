@@ -2,7 +2,7 @@
 import os,sys,traceback,csv,random,time
 from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
 from qgis.PyQt.QtWidgets import *
-from qgis.PyQt.QtGui import QPalette,QColor
+from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor,QImage
 from qgis.core import *
 from qgis.utils import iface
 import qgis.utils
@@ -26,7 +26,7 @@ def data():
     for i in range(30):
         f=QgsFeature(s.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120.5+(i%6)*.02,16+(i//6)*.02))); f.setAttributes([i,'','','SITE%03d'%i,'BCF%03d'%i,'Macro']); fs.append(f)
     s.dataProvider().addFeatures(fs); s.updateExtents()
-    r=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string&field=Activity:string&field=Status:string&field=Affected Site:string','sources','memory')
+    r=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string&field=Activity:string&field=Status:string&field=Near:string','sources','memory')
     fs=[]
     for i in range(400):
         f=QgsFeature(r.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120.49+random.random()*.12,15.99+random.random()*.1))); f.setAttributes(['S%d'%i,'Booster %d'%i,'Addr','Scan' if i%2 else 'Visit','Open' if i%3 else 'Closed','SITE%03d'%(i%30)]); fs.append(f)
@@ -131,7 +131,7 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     # plan my week
     b=wp.board; size=(win.width(),win.height()); win.resize(1280,700); pump(.4); now=(win.width(),win.height()); c.date_edit.setDate(QDate(2027,1,4)); wp.open(); pump(1); ok('board keeps the window size',(win.width(),win.height())==now,(now,win.width(),win.height(),b.minimumSizeHint().height())); win.resize(*size); pump(.5)
     b.monday=QDate.currentDate().addDays(8-QDate.currentDate().dayOfWeek()); b.refresh(); pump(.3); n0=b.columns[0].count(); ok('suggestions',n0>=8 and b.fill_button.isEnabled(),(n0,b.status.text()))
-    ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.ground.sites)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[5:]==[0,0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
+    ok('no likely sources among the suggestions',not any('Source' in b.columns[0].item(k).text() for k in range(b.columns[0].count())) and all(not x['title'].startswith('Source') for x in b.ground.sites)); b.fill_week(); pump(1); per=[len(b.stops[x.day]) for x in b.columns[1:]]; ok('week filled',sum(per)>=8 and per[6:]==[0] and all(not b.sum_up(b.stops[x.day])[4] or len(b.stops[x.day])==1 for x in b.columns[1:]),(per,[b.sum_up(b.stops[x.day])[4] for x in b.columns[1:]])); shot(win,'board_win'); shot(b,'board')
     # drag a card from the first day to the last one, with the same calls as the mouse
     a=b.columns[1]; z=b.columns[7]; a.setCurrentRow(0); i=a.item(0).data(Qt.ItemDataRole.UserRole); a.item(0).setSelected(True)
     class Drop:
@@ -156,7 +156,51 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     im,at=R.map_picture(res['SITE003'],QSize(1030,560)); z=at(res['SITE003']['place']); ok('places on the report',(im.width(),im.height())==(1030,560) and abs(z.x()-515)<2 and abs(z.y()-280)<2 and res['SITE003']['radius']==1500,(im.width(),im.height(),z.x(),z.y()))
     for n in ('SITE003','SITE002'):
         t=time.time(); R.write(OUT+'/proof_%s.pdf'%n,res[n]); ok('pdf '+n,open(OUT+'/proof_%s.pdf'%n,'rb').read(4)==b'%PDF' and os.path.getsize(OUT+'/proof_%s.pdf'%n)>20000,'%.1f s'%(time.time()-t))
-    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); b.hide()
+    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); helpers_test(T,P,WL,p); room_test(T,p,b,win); b.hide()
+def helpers_test(T,P,WL,p):
+    """Our own points are on the map and not in the Layers panel. In the file, they are ordinary layers."""
+    import re
+    from interference_toolkit import helper_layers as HL
+    l=WL.find(); view=iface.layerTreeView(); names=lambda:[view.model().index(i,0).data() for i in range(view.model().rowCount())]
+    ok('not in the Layers panel',bool(l.flags()&HL.PRIVATE) and l.name() not in names() and len(names())>0,(l.name(),names())); ok('but on the map',l.id() in [x.id() for x in iface.mapCanvas().layers()])
+    path=OUT+'/helpers.qgs'; was=P.fileName(); P.write(path); xml=open(path,encoding='utf-8').read(); flags=re.findall(r'<Private>(.*?)</Private>',xml)
+    ok('ordinary layers in the file',flags and set(flags)=={'0'} and bool(l.flags()&HL.PRIVATE) and not P.isDirty(),(set(flags),P.isDirty())); P.write('/not/there/x.qgs'); pump(.2); ok('hidden again when saving fails',bool(l.flags()&HL.PRIVATE))
+    P.read(path); pump(1); l=WL.find(); ok('hidden after opening, and nothing to save',bool(l.flags()&HL.PRIVATE) and l.name() not in names(),(names(),P.isDirty()))
+    HL.show(l,False); pump(.5); ok('switched off',l.id() not in [x.id() for x in iface.mapCanvas().layers()] and not HL.shown(l)); p.show_week(); pump(.5); ok('the page brings it back',HL.shown(l))
+    T.helpers.close_down(); ok('in the panel without the plugin',l.name() in names() or not l.flags()&HL.PRIVATE); T.helpers=HL.Helpers(); ok('and out of it with it',bool(l.flags()&HL.PRIVATE))
+    rows,p.rows=p.rows,[]; p.draw(p.week()); ok('no empty layer',WL.find() is None and p.on_map.isChecked()); p.rows=rows; p.draw(p.week()); pump(.5); ok('back with points',WL.find() is not None and WL.find().featureCount()>10)
+    P.write(was); P.read(was); pump(1)
+def room_test(T,p,b,win):
+    """Another panel below and one beside ours: the QGIS window must not grow past the screen, and nothing may be out of reach."""
+    from qgis.PyQt.QtWidgets import QLabel
+    was=(win.width(),win.height()); A=Qt.DockWidgetArea; docks=[]; page=T.panel.current()
+    board_was=b.isVisible()
+    for name in ('Below','Beside'):
+        d=QDockWidget(name,win); w=QLabel(name); w.setMinimumSize(200,90); d.setWidget(w); docks.append(d)
+    area=win.dockWidgetArea(T.panel); win.addDockWidget(area,docks[0]); win.splitDockWidget(T.panel,docks[0],Qt.Orientation.Vertical)
+    win.addDockWidget(A.RightDockWidgetArea if area==A.LeftDockWidgetArea else A.LeftDockWidgetArea,docks[1])
+    for d in docks: d.show()
+    seen={}
+    T.panel.hide(); pump(.2); L('room without ours',win.minimumSizeHint().width(),win.minimumSizeHint().height()); T.panel.show(); pump(.2)
+    sizes={1366:728,1280:672,1093:574}                       # 1366 x 768, 1920 x 1080 at 150% and 1366 x 768 at 125%, without the taskbar
+    # three panels side by side need about 1150 by themselves, most of it is not ours
+    for w,h in sizes.items():
+        for board in (False,True):
+            b.setVisible(board)
+            for k in list(T.panel.pages)+[T.panel.help[0]]:
+                T.panel.go(k); pump(.15); win.resize(w,h); pump(.25); s=T.panel.scroll
+                seen[(w,board,k)]=(win.width(),win.height(),T.panel.stack.currentWidget().minimumSizeHint().width(),win.minimumSizeHint().width(),win.minimumSizeHint().height(),T.panel.minimumSizeHint().width(),T.panel.minimumSizeHint().height(),b.minimumSizeHint().height())
+                if k=='week_memory':
+                    p.tabs.setCurrentIndex(1); pump(.3); s.verticalScrollBar().setValue(s.verticalScrollBar().maximum()); pump(.1)
+                    low=p.case_cells.mapTo(s.viewport(),p.case_cells.rect().bottomLeft()).y(); ok('the last table can be reached %d %s'%(w,board),low<=s.viewport().height() and p.case_cells.header().length()<=p.case_cells.viewport().width()+1,(low,s.viewport().height(),p.case_cells.header().length(),p.case_cells.viewport().width()))
+            shot(win,'room_%d_%d'%(w,board))
+    L('room',seen)
+    ok('QGIS stays within the screen',all(v[0]<=max(k[0],1160) and v[1]<=sizes[k[0]] for k,v in seen.items()),{k:v for k,v in seen.items() if v[0]>max(k[0],1160) or v[1]>sizes[k[0]]})
+    for d in docks: win.removeDockWidget(d); d.deleteLater()
+    b.setVisible(True)
+    for w,h,name in ((1000,700,'narrow'),(1600,950,'wide')):
+        win.resize(w,h); pump(.5); bar=b.scroll.horizontalScrollBar().maximum(); L('board',name,b.scroll.width(),b.narrow,b.tight,bar); shot(b,'board_'+name)
+    b.setVisible(board_was); win.resize(*was); T.panel.go(page); pump(.5)
 def territory_test(T,sc,cw,sf,wm,wp,P,win):
     """T1 to T5 above the pages: a run with sites of five territories, marked HUA or MGS, and without any."""
     from interference_toolkit.territory import parse,split_place,Area,FIELD
@@ -180,7 +224,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
         w=csv.writer(f); w.writerow(['BCF Name','Town','Territory','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+['01/%02d/2027'%d for d in range(4,11)])
         for i in range(30):
             for k in range(3): w.writerow(['BCF%03d'%i,'T',area(i),place(i),'CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),6,'']+[-100.5]*6+[-113.2])
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); w.with_table.setChecked(True); w.build(); t=time.time()
     while sf.task is not None and time.time()-t<30: pump(.2)
     pump(1); wl=w.out['wedge_layer']; tl=w.out['table_layer']; out=lambda i:i%5!=0
     T.panel.open('cells_interfered_wedge'); pump(.5); g=cw.page; sites=lambda:{int(n[3:]) for n in g.recs}; want=lambda a,b:{i for i in range(a,b) if out(i)}
@@ -478,6 +522,16 @@ def list_test(T,sc,P):
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
+import shutil
+def satellite():
+    """A made-up satellite image around the made-up sites."""
+    import numpy as np; from osgeo import gdal
+    if not os.path.exists(OUT+'/satellite.tif'):
+        g=gdal.GetDriverByName('GTiff').Create(OUT+'/satellite.tif',300,300,3); g.SetGeoTransform((120.3,.002,0,16.3,0,-.002)); g.SetProjection(QgsCoordinateReferenceSystem('EPSG:4326').toWkt()); rs=np.random.RandomState(3)
+        for i,(lo,hi) in enumerate(((40,80),(70,110),(40,70))): g.GetRasterBand(i+1).WriteArray(rs.randint(lo,hi,(300,300)).astype('uint8'))
+        g=None
+    return QgsRasterLayer(OUT+'/satellite.tif','My satellite')
+
 def roads_test(T,sc,wp,P,Mo):
     """Play route on the roads of a road file, in Site Circles and on the plan board."""
     import importlib.util; from interference_toolkit.tools.site_circles import site_circles as M
@@ -517,6 +571,9 @@ def roads_test(T,sc,wp,P,Mo):
     e.paint=timed; pump(1.2); iface.mainWindow().grab().save(OUT+'/roads1.png'); pump(3); iface.mainWindow().grab().save(OUT+'/roads2.png'); cost.sort(); ok('road route is light to draw',cost and cost[len(cost)//2]<.012,(len(cost),cost[len(cost)//2]*1e3 if cost else None))
     c.play_route(); ok('played again at once',c.drives.task is None and 'km by road' in c.status.text())
     c.make_circle('FAR',QgsPointXY(119.9,15.5),day,500); c.refresh_schedule(); c.play_route(); wait(); ok('no road to a stop',"No road found for 1 of 3 parts" in c.status.text() and sum(not r for leg in Mo._item.effects[-1][1].legs for q,r in leg if len(leg)==1)==1,c.status.text()); pump(4); iface.mainWindow().grab().save(OUT+'/roads3.png')
+    sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat); said=[]; c.make_pictures(*c.day_stops(),said.append); t=time.time()
+    while not (said and said[-1].startswith(('Copied','No pictures'))) and time.time()-t<30: pump(.05)
+    urls=[u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]; ok('roads on the satellite pictures','Copied 3 pictures' in said[-1] and '1 left out' in said[-1] and 'OpenStreetMap' in c.pictures.credit and len(urls)==3,(said,c.pictures.credit)); shutil.copy(urls[0],OUT+'/day_picture_roads.jpg') if urls else None; P.removeMapLayer(sat.id())
     c.drives.known.clear(); c.play_route(); c.play_route(); wait(); ok('pressed twice',len(Mo._item.effects)==1 and 'km by road' in c.status.text(),c.status.text())
     b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); t=time.time()
     while (c.drives.held_task is not None or c.drives.held_wanted) and time.time()-t<20: pump(.05)
@@ -619,12 +676,45 @@ def again_test(T,sc,P):
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
     P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
     ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
+    wedge_update_test(P,WL)
+def wedge_update_test(P,WL):
+    """A new run goes into the layer that is there."""
+    from qgis.core import QgsFeature, QgsGeometry, QgsPointXY
+    from interference_toolkit.territory import CODES, FIELD, Area
+    from interference_toolkit.layer_cache import LAYERS
+    P.clear(); root=P.layerTreeRoot()
+    def run(stamp,n,code='T1',table=False,saved=True):
+        out={'table_layer':None}
+        for key,uri,name in (('wedge_layer',WL.WEDGE_URI,WL.WEDGE_LAYER),)+((('table_layer','none?field=a:string&field=%s:string'%FIELD,WL.TABLE_LAYER),) if table else ()):
+            m=QgsVectorLayer(uri,name,'memory'); fs=[]
+            for i in range(n):
+                f=QgsFeature(m.fields()); f[FIELD]=' %s '%code; fs.append(f)
+                if key=='wedge_layer': f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(120+i/100,16)).buffer(.001,4))
+            m.dataProvider().addFeatures(fs)
+            if saved: path='%s/up_%s_%s.gpkg'%(OUT,stamp,key); WL._write_gpkg(m,path,'x',True,lambda:None); m=QgsVectorLayer(path+'|layername=x',name,'ogr')
+            out[key]=m
+        return WL.add_to_map(out,{},stamp,[Area(code,'','','')]),out
+    old=lambda:sorted(l.name() for l in P.mapLayers().values()); node=lambda l:root.findLayer(l.id())
+    a,o=run('s1',3); ok('the first run is a new layer',not o['renewed'] and len(P.mapLayers())==1); count=lambda l:LAYERS.get(l,'rows',lambda x:(yield) or sum(1 for _ in x.getFeatures())); ok('rows of the first run',count(a)==3)
+    a.renderer().symbol().setColor(QColor('#123456')); top=QgsVectorLayer('Point?crs=EPSG:4326','on top','memory'); P.addMapLayer(top); a.setCustomProperty(WL.WEEK,'2026WK51'); a.selectAll(); a.setSubsetString('"%s" LIKE \'%% T1 %%\''%FIELD); node(a).setItemVisibilityChecked(False); P.setDirty(False)
+    b,o=run('s2',5,'T2'); ok('the next run is the same layer',b is a and o['renewed'] and len(P.mapLayers())==2 and count(a)==5 and a.selectedFeatureCount()==0,(old(),count(a)))
+    ok('its look and place stay',a.renderer().symbol().color().name()=='#123456' and [n.layerId() for n in root.findLayers()]==[top.id(),a.id()] and a.name()==WL.WEDGE_LAYER and node(a).isVisible())
+    ok('what belongs to the old run is gone',not a.subsetString() and not a.customProperty(WL.WEEK) and a.customProperty(CODES)=='T2' and P.isDirty(),a.subsetString())
+    ok('the cache watches the new file',LAYERS._entry(a).path.endswith('up_s2_wedge_layer.gpkg'),LAYERS._entry(a).path)
+    a.setSubsetString('"fid" < 3'); c,o=run('s3',4,table=True); ok('a filter by hand stays, and a table can join',c is a and a.subsetString()=='"fid" < 3' and a.name()==WL.WEDGE_LAYER and node(a).isVisible() and WL.TABLE_LAYER in old(),(a.subsetString(),old())); a.setSubsetString('')
+    a.setCustomProperty(WL.WEEK,'2026WK52'); run('s4',2); ok('a table without a new one steps back',WL.TABLE_LAYER+', 2026WK52' in old() and count(a)==2,old())
+    a.setName('Kept'); d,o=run('s5',6); ok('a renamed layer is kept',d is not a and count(a)==2 and count(d)==6 and {'Kept',WL.WEDGE_LAYER}<=set(old()),old())
+    bad=QgsVectorLayer('/nowhere.gpkg|layername=x','x','ogr'); ok('a file that does not open changes nothing',not WL.renew(d,bad) and d.isValid() and count(d)==6)
+    d.startEditing(); e,o=run('s6',1); ok('a layer that is edited is left alone',e is not d and count(d)==6 and d.name()!=WL.WEDGE_LAYER,old()); d.rollBack()
+    g,o=run('s7',2,saved=False); ok('without a file it is a new layer',g is not e and count(g)==2 and count(e)==1,old()); h,o=run('s8',3); ok('and the next run updates it',h is g and g.providerType()=='ogr' and count(g)==3)
+    n=WL.remove_older(); ok('only the older layers go',n==3 and old()==sorted(['Kept',WL.WEDGE_LAYER,'on top']),(n,old()))
+    P.clear()
 def limit_test(T,sc,P):
     """Never more than 5 sites on a day, whichever way they come."""
     from interference_toolkit.tools.site_circles import site_circles as M, days as D
     c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/limit.qgz'); s_,r_=data(); P.write(OUT+'/limit.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(0)
-    mon=today.addDays(15-today.dayOfWeek()); fri=mon.addDays(4); iso=lambda d:d.toString('yyyy-MM-dd'); many=lambda:count_days(M); on=lambda d:many().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
-    ok('after Friday comes Monday',D.next_with_room({iso(fri):35},fri)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),fri,{iso(fri):21})]==[(iso(fri),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
+    mon=today.addDays(15-today.dayOfWeek()); sat=mon.addDays(5); iso=lambda d:d.toString('yyyy-MM-dd'); many=lambda:count_days(M); on=lambda d:many().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    ok('after the last working day comes Monday',D.next_with_room({iso(sat):35},sat)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),sat,{iso(sat):21})]==[(iso(sat),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
     feats=list(s_.getFeatures()); asked=[]; answer=[M.QMessageBox.StandardButton.No]; keep=M.QMessageBox.question; M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),answer[0])[1]); get=M.QInputDialog.getText
     try:
         for i in range(5): c.make_circle('FULL%d'%i,QgsPointXY(122+i*.1,17),mon,500)
@@ -654,7 +744,7 @@ def next_test(T,sc,cw,wm,P):
     from interference_toolkit.tools.site_circles import site_circles as M
     from qgis.core import QgsSettings
     d=lambda day:QDate(2026,3,day); wed=d(4); go=lambda *a:N.choose(*a)[:2]          # 4 March 2026 is a Wednesday, 2026WK10
-    r=[go(wed,'',[]),go(wed,'2026WK09',[(wed,'Planned'),(d(2),'Planned')]),go(wed,'2026WK09',[(d(2),'Planned')]),go(wed,'2026WK08',[]),go(wed,'2026WK09',[]),go(wed,'2026WK09',[(d(6),'Planned'),(d(3),'Visited')]),go(wed,'2026WK09',[(d(3),'Visited')]),go(d(7),'2026WK09',[(d(3),'Visited')]),go(wed,'2026WK09',[(wed.addDays(-60),'Planned'),(d(3),'Visited')])]
+    r=[go(wed,'',[]),go(wed,'2026WK09',[(wed,'Planned'),(d(2),'Planned')]),go(wed,'2026WK09',[(d(2),'Planned')]),go(wed,'2026WK08',[]),go(wed,'2026WK09',[]),go(wed,'2026WK09',[(d(6),'Planned'),(d(3),'Visited')]),go(wed,'2026WK09',[(d(3),'Visited')]),go(d(8),'2026WK09',[(d(3),'Visited')]),go(wed,'2026WK09',[(wed.addDays(-60),'Planned'),(d(3),'Visited')])]
     ok('next step of the week',[x[1] for x in r]==['wedges','schedule','schedule','wedges','board','schedule','proof','board','proof'] and '1 stop' in r[1][0] and r[2][0].startswith('1 circle to mark') and '2026WK08' in r[3][0] and '2026WK10' in r[4][0] and 'Fri 6 Mar' in r[5][0] and '2026WK11' in r[7][0],r)
     ok('week numbers around New Year',[N.week_name(QDate(*x)) for x in ((2026,12,31),(2027,1,1),(2027,1,4),(2024,12,30))]==['2026WK53','2026WK53','2027WK01','2025WK01'])
     r=[N.choose(wed,'2026WK08',x,True)[:2] for x in ([],[(d(6),'Planned')],[(wed,'Planned')])]; ok('after a run of an older week it goes on',[x[1] for x in r]==['board','schedule','schedule'] and not any('WK08' in x[0] for x in r),r)
@@ -663,7 +753,7 @@ def next_test(T,sc,cw,wm,P):
     P.clear(); pump(.5); had,note=T.history.path,QgsSettings().value(N.RUN); T.history.path=OUT+'/next_weeks.sqlite'; n=T.next_step; T.panel.open('search_group'); now=datetime.date.today(); monday=now-datetime.timedelta(now.weekday()); sf=T.tool('source_finder'); N_=lambda back:N.week_name(QDate(monday-datetime.timedelta(7*back)))
     def run(back):
         f=weekly_file('next%d.csv'%back,[(monday-datetime.timedelta(7*back-x)).strftime('%m/%d/%Y') for x in range(7)],lambda i,k:5 if i%4==0 else 0)
-        cw.show(); w=cw.window; w.c_weekly.set_path(f); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
+        cw.show(); w=cw.window; w.c_weekly.set_path(f); w.c_master.set_path(OUT+'/master.csv'); w.with_table.setChecked(False); w.build(); ok('a run without the export table',w.out['attr'] is None and w.out['table_layer'] is None and w.out['gpkg'] and not w.out['gpkg_error'] and w.out['wedge_layer'].featureCount()>0 and w.wedge_table.model().rowCount()>0,(w.out['gpkg_error'],w.status.text())); t=time.time()
         while sf.task is not None and time.time()-t<30: pump(.1)
         w.close(); T.panel.open('search_group'); pump(1.5); return n.text()
     try:
@@ -740,8 +830,82 @@ def day_test(T,sc,cw,wp,P):
         while it.value():
             if it.value().text(0).startswith(mon.toString(M.DATE_FORMAT)): it.value().setSelected(True)
             it+=1
-        QApplication.clipboard().clear(); c.copy_day(); t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
-        ok('day plan as text',t.startswith('DRIVE TEST, ') and '2 trackings and 3 verifications' in t and t.count('https://www.google.com/maps/')==6 and 'SITE000' in t and 'Gate code at the guard' in t and t.count('VERIFICATION')==3 and 'Known sources inside' in t and 'Paste it' in c.status.text(),t)
+        from interference_toolkit.tools.site_circles import day_plan as DP; from interference_toolkit.tools.cells_interfered_wedge import core as WC_
+        DP.keep_choice({'layout':'long'}); QApplication.clipboard().clear(); real_exec=DP.EditPlan.exec; auto=lambda self:(self.show(),pump(.2),self.accept(),1)[-1]; DP.EditPlan.exec=auto; c.copy_day(); DP.EditPlan.exec=real_exec; t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
+        ok('day plan as text','INTERFERENCE SCHEDULE' in t.split('\n')[0] and '2 trackings and 3 verifications' in t and t.count('https://www.google.com/maps/')==6 and 'SITE000' in t and 'Gate code at the guard' in t and t.count('VERIFICATION')==3 and 'Known sources inside' in t and 'Paste it' in c.status.text(),t)
+        # the short layout, and a layout of one's own. All names are made up
+        day,stops=c.day_stops(); w,lacks=c.day_writer(day,stops); DP.QgsSettings().remove(DP.KEPT)
+        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); d.show(); d.project.setText('SAMPLE'); d.dte.setEditText('Juan Sample'); pump(.4); shot(d,'edit_plan'); ok('the window fits a small screen',d.minimumSizeHint().height()<520 and d.minimumSizeHint().width()<700 and not d.side.isVisible() and not d.box.isVisible(),d.minimumSizeHint()); ok('a card for each stop',len(d.findChildren(DP.Card))==5 and len(d.scroll.cards)==5 and d.scroll.verticalScrollBar().maximum()==0 and d.project.isVisible(),len(d.findChildren(DP.Card))); d.as_text.click(); pump(.2); shot(d,'edit_plan_text'); t1=d.as_text.text(); d.box.appendPlainText('x'); t2=d.as_text.text(); d.as_text.click(); pump(.2); ok('typing can be undone',(t1,t2,d.as_text.text())==('Show as list','Undo my typing','Edit as text') and not d.plan().endswith('x'),(t1,t2,d.as_text.text())); d.change.click(); pump(.2); ok('also with the layout open',d.minimumSizeHint().height()<560 and d.side.isVisible(),d.minimumSizeHint()); shot(d,'edit_plan_layout'); d.change.click(); e=d.plan(); lines=e.split('\n')
+        from qgis.PyQt.QtTest import QTest; two=DP.read_choice(); DP.keep_choice(dict(DP.SHORT,layout='short',project='SAMPLE',dte='Juan Sample')); n_=DP.EditPlan(day,w,lacks,iface.mainWindow()); n_.show(); pump(.3); a_=n_.names.isVisible(); QTest.mouseClick(n_.title,Qt.MouseButton.LeftButton); pump(.2); b_=n_.names.isVisible(); n_.dte.setEditText('Ana Sample'); pump(.4); c_='@Ana Sample' in n_.title.words.text(); QTest.mouseClick(n_.title,Qt.MouseButton.LeftButton); pump(.2); ok('the names are a card the next time',(a_,b_,c_,n_.names.isVisible())==(False,True,True,False) and 'SAMPLE INTERFERENCE SCHEDULE' in n_.title.words.text(),(a_,b_,c_,n_.title.words.text())); n_.change.click(); pump(.2); ok('and in the options',n_.names.isVisible()); n_.reject(); DP.keep_choice(two)
+        ok('one @ before the name',[DP.at_name(x) for x in ('Juan','@Juan',' @ Juan ','')]==['@Juan']*3+['']); d.dte.setEditText('@Juan Sample'); ok('the name is kept without it',d.choice()['dte']=='Juan Sample'); d.dte.setEditText('Juan Sample')
+        ok('the short day plan',lines[0]=='SAMPLE INTERFERENCE SCHEDULE' and lines[2]==QLocale(QLocale.Language.English).toString(mon,'MMMM d, yyyy') and lines[4]=='T1 NLZ @Juan Sample' and len([x for x in lines if x.startswith('TRACKING_SITE')])==2 and len([x for x in lines if x.startswith('VERIFICATION_')])==3 and len(lines)==11,e)
+        ok('the missing PLAID is said, with the reason','PLAID: ' in d.gaps.text(),d.gaps.text()); import re as re_; L('PLAN',e,d.gaps.text()); ok('each line keeps its form',all(re_.fullmatch(r'TRACKING_[^_]+_\[PLAID\]_-?[\d.]+, -?[\d.]+|VERIFICATION_[^_]+_\[PLAID\]_[^_]+_[^_]+_-?[\d.]+, -?[\d.]+',x) for x in lines[6:]),lines[6:])
+        d.boxes['tracking'].setPlainText('{No}) {site} {nothing} '); d.cursor_moved(); d.last=d.boxes['tracking']; d.list_fields(); ok('fields to add',len(d.menu.actions())==len(DP.STOP_FIELDS+DP.DAY_FIELDS)); d.last.moveCursor(QTextCursor.MoveOperation.End); d.add_field('map link'); pump(.4); e=d.plan()
+        ok('an own layout',d.layouts.currentData()==DP.OWN and ') SITE000 {nothing} https://' in e,e); d.box.appendPlainText('by hand'); d.accept(); ok('typed words are copied',d.box.toPlainText().endswith('by hand')); DP.EditPlan.exec=auto; c.copy_day(); DP.EditPlan.exec=real_exec; ok('the layout is kept, typed words are not',QApplication.clipboard().text()==e)
+        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); ok('the names are kept',(d.project.text(),d.dte.currentText())==('SAMPLE','Juan Sample')); ok('and can be chosen again',d.dte.itemText(0)=='Juan Sample' and d.forget.isEnabled()); d.project.setText('x'); d.reject(); ok('Close keeps nothing',DP.read_choice()['project']=='SAMPLE'); d.layouts.setCurrentIndex(0); pump(.3); ok('back to a ready layout',d.choice()['tracking']==DP.SHORT['tracking'] and d.layouts.currentData()=='short'); d.forget.click(); ok('a name is removed',d.dte.count()==0 and not DP.read_list(DP.NAMES) and DP.read_choice()['dte']=='' and DP.read_choice()['project']=='SAMPLE'); d.deleteLater()
+        was=DP.QgsSettings().value(DP.COLUMNS,''); why=[]
+        for names in ([],['Cell Name'],['PLA_ID']): DP.keep_list(DP.COLUMNS,names); why.append(DP.no_plaid())
+        DP.QgsSettings().setValue(DP.COLUMNS,was); ok('each reason for no PLAID',why[0].startswith('choose the masterlist') and 'Options' in why[1] and 'these sites' in why[2],why)
+        # the column with the site of a source: found by its values, or chosen
+        src=[x for x in M.source_layers() if M.is_sources(x)][0]; M.FOUND_SITE.clear(); import hashlib; was_h=M.SITE_HEADER; M.SITE_HEADER=(9,hashlib.sha256(b'madeupcol').hexdigest()[:16]); ok('a known header comes first',[M.site_header(x) for x in (['Near','Made-up COL'],['made_up cols'],['Made up col type','x'],['MadeUp Col (main)','Made up Cols'],['Near'])]==[1,0,None,1,None])
+        M.SITE_HEADER=(6,hashlib.sha256(b'status').hexdigest()[:16]); ok('before the one that is found by its cells',M.source_site_column(src)=='Status',M.source_site_column(src)); M.SITE_HEADER=was_h; M.FOUND_SITE.clear(); ok('the site column is found',M.source_site_column(src)=='Near',M.source_site_column(src))
+        shown=[]; DPI=DP.choose
+        def pick(*a): shown.extend(a[3]); return 'Status'
+        DP.choose=pick
+        try:
+            whole=[]; was_exec=DP.EditPlan.exec; DP.EditPlan.exec=lambda self:(whole.append(self.pick_site.text()),self.pick_site.click(),whole.append(self.plan()),whole.append(self.pick_site.text()),0)[-1]; c.edit_plan(day,stops)
+        finally: DP.EditPlan.exec=was_exec; DP.choose=DPI
+        ok('another column can be chosen','Near' in whole[0] and 'Status' in whole[2] and 'Near' in shown and 'VERIFICATION_SITE' not in whole[1] and M.source_site_column(src)=='Status',(whole,shown)); DP.QgsSettings().remove(M.SITE_KEY); M.FOUND_SITE.clear(); ok('several sites in a cell',M.site_words('A, B/C')==['A, B/C','A','B','C'] and M.site_words('')==[])
+        v={'a':'1','b':'','c':''}; ok('empty fields leave no gap',[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')]==['1_x','1','1','WORD','1,'],[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')])
+        row=dict(stops[0],site_name='S',plaid='P1',source=('',''),territory='T3',known=[],earlier=[],radius=0); ok('territory and region',[DP.day_values(mon,[dict(row,territory=x) for x in ts],0,0,M.maps_link,DP.read_choice())['region'] for ts in (['T1','T2'],['T4'],['T5','T1'],[''])]==['NLZ','NCR','NLZ/SLZ',''])
+        for bad in ('no json','[1]','{"layout": "own"}','{"layout": 5, "project": null}'):
+            DP.QgsSettings().setValue(DP.KEPT,bad); x=DP.read_choice(); ok('a damaged choice is no problem',x['tracking']==DP.SHORT['tracking'],x)
+        DP.keep_choice(dict(DP.read_choice(),layout='long',project='',dte=''))
+        # the site and the PLAID are found in messy files, without a question
+        from interference_toolkit import site_names as SN; from interference_toolkit.history import History
+        heads=['Lat','Site Type','SITE\nNAME','BCF Name',' Pla-ID (new)','Old PLAID code of the site']
+        some=[dict(zip(heads,('1','Macro')+x+('',))) for x in (('San Jose','SJ_01','P1'),('San Jose 2','SJ_02','P2'),('Bagong Silang','BGS01','P3'),('Twin','TW1','P4'),('Twin','TW2','P5'),('Empty','E1',None))]
+        ok('the PLAID column by its name',SN.plaid_column(heads)==heads[4] and SN.plaid_column(['PLAID_A','x'],'x')=='x' and SN.plaid_column(['Plain ID'])is None and SN.name_columns(heads,'BCF Name')==['BCF Name','SITE\nNAME'],(SN.plaid_column(heads),SN.name_columns(heads)))
+        N_=SN.SiteNames(SN.read(some,heads[4],SN.name_columns(heads,'BCF Name'))); got={t:N_.find(t).plaid for t in ('san  JOSE','SAN_JOSE-2','sj 02','T1 - Bagong Silang','BGS01: Bagong Silang','P3','San Jose 3','San Jose - 3','San Jose - North','San Jose North','twin','Bagong Silng','12','','Empty')}
+        ok('a site by its name',list(got.values())==['P1','P2','P2','P3','P3','P3']+['']*9,got); ok('unsure is said',"more than one PLAID in the masterlist: P4, P5" in N_.find('twin').remark and 'Is it San Jose?' in N_.find('San Jose North').remark and N_.like('Bagong Silng')=='Bagong Silang',(N_.find('twin'),N_.find('San Jose North'),N_.like('Bagong Silng')))
+        h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.names_of()[0]=='' and not h.names_of()[1].exact); h.save_names(SN.read(some,heads[4],['BCF Name',heads[2]]),'x'); ok('the names are kept',History(OUT+'/plaid.sqlite').names_of()[1].find('sj_01').plaid=='P1' and h.names_of()[0]=='x')
+        names_=[x['site_name'] for x in c.day_facts(stops)[0]]+sorted(str(f['Near']) for f in src.getFeatures()); path=OUT+'/messy master.csv'; old_=DP.QgsSettings().value('CellsInterferedWedge/master',''); cols_=DP.QgsSettings().value(DP.COLUMNS,'')
+        with open(path,'w',encoding='utf-8') as f: f.write('Masterlist of nobody\n\nmade up,,,\nLatitude,Longitude,Coverage Type,SITE  NAME,BCF Name, PLA ID (new) \n'+''.join('16,120,Outdoor,%s,%s,PL%03d\n'%(n.lower(),'B-%d'%i,i) for i,n in enumerate(dict.fromkeys(names_))))
+        src_=src.source(); fld=src.fields().indexOf('Near'); was_={f.id():f['Near'] for f in src.getFeatures()}; src.dataProvider().changeAttributeValues({i:{fld:' T1 - %s '%str(v).lower()} for i,v in was_.items()}); src.dataProvider().renameAttributes({fld:'Made up 7'}) ; src.updateFields(); M.FOUND_SITE.clear()
+        DP.QgsSettings().setValue('CellsInterferedWedge/master',path); DP.keep_choice(dict(DP.SHORT,layout='short',project='SAMPLE',dte='')); seen=[]
+        def look(self):
+            seen.append(self.gaps.text()); t=time.time()
+            while self.busy and time.time()-t<30: pump(.05)
+            pump(.2); seen.extend((self.plan(),self.gaps.text(),self.hint.isVisibleTo(self),self.pick_site.text())); return 0
+        was_exec=DP.EditPlan.exec; DP.EditPlan.exec=look
+        try: c.edit_plan(day,stops)
+        finally: DP.EditPlan.exec=was_exec
+        ok('site and PLAID without a question','Looking up' in seen[0] and '[' not in seen[1] and seen[1].count('_PL0')==5 and not seen[3] and 'Made up 7' in seen[4],seen)
+        DP.QgsSettings().setValue('CellsInterferedWedge/master',OUT+'/gone.csv'); ok('a masterlist that is gone is no problem',not c.names.start(None)); open(OUT+'/other.csv','w').write('a,b,c\n1,2,3\n'); DP.QgsSettings().setValue('CellsInterferedWedge/master',OUT+'/other.csv'); t=time.time()
+        src.dataProvider().renameAttributes({fld:'Near'}); src.updateFields(); src.dataProvider().changeAttributeValues({i:{fld:v} for i,v in was_.items()}); M.FOUND_SITE.clear(); DP.QgsSettings().setValue('CellsInterferedWedge/master',old_); DP.QgsSettings().setValue(DP.COLUMNS,cols_); c.names.start(lambda:None); t=time.time()
+        while c.names.task is not None and time.time()-t<30: pump(.05)
+        DP.keep_choice(dict(DP.LONG,layout='long',project='',dte=''))
+        # a picture of each tracking
+        from interference_toolkit.tools.site_circles import day_pictures as DX
+        cv=iface.mapCanvas(); was=cv.extent().toString(); day,stops=c.day_stops(); c.copy_pictures(); ok('the pictures are made beside the map',c.pictures.busy())
+        for _ in range(100):
+            pump(.2)
+            if not c.pictures.stops: break
+        pump(.3); urls=[u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]; ok('a picture for each tracking, none for a verification',[os.path.basename(u)[3:] for u in urls]==['SITE000.jpg','SITE001.jpg'] and all(os.path.getsize(u)>5000 for u in urls) and 'Copied 2 pictures' in c.status.text(),(urls,c.status.text()))
+        ok('the map did not move',cv.extent().toString()==was); im=QImage(urls[0]); ok('with room for its line',im.width()==1200 and 1140<im.height()<1300,(im.width(),im.height())); import shutil; shutil.copy(urls[0],OUT+'/day_picture.jpg')
+        # on a satellite image: nothing of the map but that, with the roads of the plugin
+        said=['']
+        def make():
+            del said[:]; c.make_pictures(day,stops,said.append)
+            for _ in range(200):
+                pump(.1)
+                if said and said[-1].startswith(('Copied','No pictures')): break
+        sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat).setItemVisibilityChecked(False); ok('the satellite layer is found, also switched off',M.satellite_layer() is not None and M.satellite_layer().id()==sat.id())
+        make(); im=QImage(urls[0]); q=im.pixelColor(30,30); ok('a satellite picture',q.green()>q.blue() and q.green()<130 and 'Copied 2 pictures' in said[-1] and 'add a satellite' not in said[-1],(q.name(),said)); shutil.copy(urls[0],OUT+'/day_picture_satellite.jpg'); q=im.pixelColor(605,550); ok('with the site on it',q.red()>150 and q.green()<90,q.name()); ok('with its roads',not c.drives.ready() or 'OpenStreetMap' in c.pictures.credit,c.pictures.credit)
+        P.removeMapLayer(sat.id()); off=QgsRasterLayer('type=xyz&url=http://127.0.0.1:9/{z}/{x}/{y}.png&zmax=19&zmin=0','Satellite offline','wms'); P.addMapLayer(off,False); P.layerTreeRoot().addLayer(off); QApplication.clipboard().setText('before'); make(); ok('no blank pictures without internet','did not load' in said[-1] and QApplication.clipboard().text()=='before',said); P.removeMapLayer(off.id()); pump(.3)
+        r=[x for x in c.day_facts(stops)[0] if x['site']=='SITE000'][0]; ok('its line',DP.line_of(r,DP.read_choice()).startswith('TRACKING_SITE000_') and DP.line_of(r,dict(DP.SHORT,tracking='{site} {note}')).startswith('SITE000 Note'),DP.line_of(r,DP.read_choice()))
+        ok('names for Windows',DX.file_name(3,'A/B: "x"?')=='03 A-B- -x-.jpg',DX.file_name(3,'A/B: "x"?')); open(os.path.join(os.path.dirname(urls[0]),'09 OLD.jpg'),'w').close(); open(os.path.join(os.path.dirname(urls[0]),'mine.txt'),'w').close()
+        c.copy_pictures(); pump(.05); c.copy_pictures(); pump(.05); c.pictures.stop(); left=os.listdir(os.path.dirname(urls[0])); pump(1); ok('stopped halfway',not c.pictures.busy() or not c.pictures.job.isActive()); ok('old pictures go, other files stay','09 OLD.jpg' not in left and 'mine.txt' in left,left)
         # the map tool
         ok('the third tool',c.btn_check.isEnabled()); c.btn_check.setChecked(True); ok('verify on the map',iface.mapCanvas().mapTool() is c.tool_check and 'source' in c.status.text()); c.btn_check.setChecked(False)
         # days off
@@ -750,7 +914,7 @@ def day_test(T,sc,cw,wp,P):
         ok('a verification has its own card',any(x['text']=='Verification' and x['title'].startswith('S') and x['color']==K.COLOR for x in b.stops[iso(mon)]),[x['text'] for x in b.stops[iso(mon)]])
         n=many(tue); del asked[:]; b.set_off([tue],True); pump(.4); ok('a day off moves its stops',n==1 and many(tue)==0 and many(mon.addDays(3))>=2 and 'day off' in b.heads[2].text().lower() and 'moved' in b.status.text(),(asked,count_days(M),b.heads[2].text(),b.status.text()))
         b.fill_week(); pump(.5); ok('fill the week leaves it empty',iso(tue) not in b.drafts.values() and b.drafts,b.drafts); ok('and no day gets too much',not any(b.sums[iso(mon.addDays(i))][4] for i in range(5)),[x[4] for x in b.sums.values()]); i=next(iter(b.drafts)); b.move([i],iso(tue)); ok('no card on a day off',b.drafts.get(i)!=iso(tue) and 'is a day off' in b.status.text(),b.status.text()); shot(b,'board_day_off')
-        loads=M.day_loads(); ok('nor in any other way',D.room(loads,tue)==0 and D.next_with_room({},mon)==wed); b.list_days_off(); ok('the list of days',len([a for a in b.off_menu.actions() if a.isCheckable()])==7 and [a.isChecked() for a in b.off_menu.actions()][1]); b.set_off([tue],False); ok('a working day again',not O.off(tue)); b.clear(); b.copy_day(iso(mon)); ok('copy from the board','VERIFICATION' in QApplication.clipboard().text() and 'Paste it' in b.status.text()); b.hide()
+        loads=M.day_loads(); ok('nor in any other way',D.room(loads,tue)==0 and D.next_with_room({},mon)==wed); b.set_week(3,False); ok('own working days',D.next_with_room({},mon)!=wed and D.next_with_room({},mon).dayOfWeek()!=3); b.set_week(3,True); [b.set_week(i,False) for i in range(1,7)]; from interference_toolkit.tools.site_circles import daysoff as DO_; ok('one day stays',len(DO_.working_days())==1,DO_.working_days()); b.set_week(7,True); ok('the week that is planned follows',DO_.week_to_plan(QDate(2027,1,10))==QDate(2027,1,4)); DP.QgsSettings().remove(DO_.WEEK); ok('the standard week',DO_.week_to_plan(QDate(2027,1,9))==QDate(2027,1,4) and DO_.week_to_plan(QDate(2027,1,10))==QDate(2027,1,11)); DP.QgsSettings().setValue(DO_.WEEK,'1,2,3'); ok('ticked days stay',DO_.working_days()=={1,2,3}); DP.QgsSettings().remove(DO_.WEEK); b.refresh(); b.list_days_off(); ok('the list of days',len([a for a in b.off_menu.actions() if a.isCheckable()])==7 and [a.isChecked() for a in b.off_menu.actions()][1]); b.set_off([tue],False); ok('a working day again',not O.off(tue)); b.clear(); DP.EditPlan.exec=auto; b.copy_day(iso(mon)); DP.EditPlan.exec=real_exec; ok('copy from the board','VERIFICATION' in QApplication.clipboard().text() and 'Paste it' in b.status.text()); b.hide()
         # no Sites layer
         c.combo.setCurrentIndex(0); iface.setActiveLayer(r_); ok('a Sites layer is found by itself',M.get_click_layers()==[s_]); P.removeMapLayer(s_.id()); pump(.8); own=M.own_site_layers(); saved=M.get_click_layers(); ok('else the masterlist',not own and len(saved)==1 and saved[0].featureCount()>20 and P.mapLayer(saved[0].id()) is None and M.get_click_layers()[0] is saved[0],(own,saved))
         had=len(M.circle_layers()); c.date_edit.setDate(mon.addDays(8)); sc.plan(['BCF011','NBCF040']); pump(.3); ok('plan without a Sites layer',len(M.circle_layers())==had+2 and 'come from the masterlist' in c.status.text(),c.status.text())
@@ -758,7 +922,7 @@ def day_test(T,sc,cw,wp,P):
         c.btn_add.setChecked(True); ok('add by hand too',c.btn_add.isChecked() and 'wedges of a site meet' in c.status.text(),c.status.text()); q=saved[0].getFeature(5); iface.mapCanvas().setCenter(q.geometry().asPoint()); iface.mapCanvas().zoomScale(20000); pump(.5); at=iface.mapCanvas().getCoordinateTransform().transform(q.geometry().asPoint()); got=[]; c.tool_add.callback=lambda l,f:got.append(M.name_of(f)); c.tool_add.nearest(at.toQPointF().toPoint(),saved[0]); c.tool_add.callback=c.do_add; ok('click on the place',got==[M.name_of(q)],got); c.btn_add.setChecked(False)
         s2,r2=data(); P.removeMapLayer(r2.id()); P.write(OUT+'/day.qgz'); pump(.6); ok('with a Sites layer again it is used',M.get_click_layers()==[s2]); f=next(x for x in s2.getFeatures() if x['BCF Name']=='BCF011'); ok('the same site under its other name',sc.has_circle(f) and sc.planned(['BCF011']))
         # a newer Appsheet
-        c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id())); r_.setName('Appsheet'); lid=r_.id(); r_.renderer().symbol().setColor(QColor('#123456')); head='Source Number,Source Name,Source Address,Activity,Status,Affected Site,Lat,Long'
+        c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id())); r_.setName('Appsheet'); lid=r_.id(); r_.renderer().symbol().setColor(QColor('#123456')); head='Source Number,Source Name,Source Address,Activity,Status,Near,Lat,Long'
         with open(OUT+'/Appsheet new.csv','w') as g: g.write(head+'\n'+'\n'.join('S%d,Booster %d,Addr,Scan,Open,SITE001,%s,%s'%(i,i,16+i*.001 if i!=9 else '',120.5+i*.001) for i in range(5,415))+'\n')
         seen=[]; S.show_result=lambda t,d:(seen.append((t,d)),True)[1]; before=r_.source(),r_.featureCount(); ok('put the old one back',not c.new_sources(OUT+'/Appsheet new.csv') and len(seen)==1 and r_.isValid() and r_.featureCount()==400,(seen,r_.featureCount()) if r_.providerType()!='memory' else (seen,before))
         S.show_result=lambda t,d:(seen.append((t,d)),False)[1]; done=c.new_sources(OUT+'/Appsheet new.csv'); l=P.mapLayer(lid)
@@ -792,7 +956,7 @@ def day_test(T,sc,cw,wp,P):
         busy=LC.heavy(); D.stop(); gc.collect(); pump(1); ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
         # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
-        ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))
+        ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and U.newer(b'{"tag_name":"v1.16.2"}','1.16.1-trial')=='1.16.2' and not U.newer(b'{"tag_name":"v1.16.1"}','1.16.1-trial') and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))
         got=[]; QgsSettings().setValue(U.ASKED,''); open(OUT+'/v.json','w').write('{"tag_name": "v99.0.0"}'); gone=U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/none.json').toString()); pump(.5); ok('no answer says nothing, and it asks again later',got==[] and not QgsSettings().value(U.ASKED,''))
         import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); gc.collect(); pump(1); ok('it would tell, also when Python cleans up in between',got==['99.0.0'] and not U.WAITING,(got,U.WAITING))
         QgsSettings().setValue(U.ASKED,datetime.date.today().isoformat()); ok('once a day',U.look('1.0.0',got.append) is None)
@@ -866,7 +1030,7 @@ def main():
     QInputDialog.getText=keep; del c.selected_circles
     c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); here,wide=cv.extent().center(),cv.extent().width(); w.build(); pump(4)
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); ok('the export table is off by default',not w.with_table.isChecked()); w.with_table.setChecked(True); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); here,wide=cv.extent().center(),cv.extent().width(); w.build(); pump(4)
     ok('the map stays where it was after a wedge run',w.wedge_layer is not None and abs(cv.extent().center().x()-here.x())<.001 and abs(cv.extent().center().y()-here.y())<.001 and abs(cv.extent().width()-wide)<.001,(seen,cv.extent().toString(6)))
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
@@ -955,7 +1119,7 @@ def main():
     ok('header dates',[str(x) for x in WC.header_dates(['21-Dec','22-Dec'],__import__('datetime').date(2027,1,3))]==['2026-12-21','2026-12-22'] and WC.header_dates(['13/12/2026','14/12/2026'])[0].month==12 and WC.header_dates(['1/2/2026','5/9/2026'])==[])
     tb=WC.read_table(OUT+'/weekly.csv',1,['Days >-105']); ok('7 daily columns, no average or health',WC.level_columns(tb)==DAYS,WC.level_columns(tb)); ok('Health Index columns by place',WC.health_columns(tb,DAYS)==[x+' (2)' for x in DAYS],WC.health_columns(tb,DAYS))
     T.panel.open('source_finder'); pump(.5); shot(T.panel,'locate_empty') if not sf.page.found else None
-    ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); w.build(); T.panel.open('source_finder'); t0=time.time()
+    ok('empty page offers the run',sf.page.run_button.isVisible()==(not sf.page.found)); src=network(); w.c_weekly.set_path(OUT+'/weekly2.csv'); w.c_master.set_path(OUT+'/master2.csv'); from interference_toolkit.tools.cells_interfered_wedge.page import newest_wedges; lw_=newest_wedges(); was_=lw_.source(); begin_=w.begin; w.begin=lambda k:(begin_(k),setattr(w,'cancel_flag',w.cancel_flag or k=='layers'))[0]; w.build(); w.begin=begin_; ok('a run cancelled at the last moment keeps the old wedges',w.status.text()=='Cancelled.' and lw_.source()==was_ and newest_wedges() is lw_ and not w.busy and w.btn_run.isEnabled(),(w.status.text(),lw_.source())); before_=lw_.id(),lw_.source(),c.int_combo.currentData(),len(QgsProject.instance().mapLayers()); w.build(); now_=w.wedge_layer.id(),w.wedge_layer.source(),c.int_combo.currentData(),len(QgsProject.instance().mapLayers()); ok('a second run updates the layer and the choice stays',now_[0]==before_[0] and now_[1]!=before_[1] and now_[2]==before_[2],(before_,now_)); T.panel.open('source_finder'); t0=time.time()
     while sf.task is not None and time.time()-t0<30: pump(.2)
     w.close(); pump(1); ok('search done',sf.task is None); found=sf.page.found; L('finder %.1f s'%(time.time()-t0),sf.page.status.text(),[(x['rating'],x['score'],x['cells']) for x in found])
     ok('source found',bool(found) and found[0]['rating']!='Weak' and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src)<500,found and SC2.distance_m(found[0]['place'].y(),found[0]['place'].x(),*src))

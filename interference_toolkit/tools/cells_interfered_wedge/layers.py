@@ -4,7 +4,7 @@ import tempfile
 from urllib.parse import quote
 
 from qgis.core import (
-    QgsSingleSymbolRenderer, QgsCoordinateReferenceSystem,
+    QgsSingleSymbolRenderer, QgsCoordinateReferenceSystem, QgsDataProvider,
     QgsCoordinateTransform, QgsFeature, QgsFeatureSink, QgsFillSymbol, QgsGeometry,
     QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer,
 )
@@ -46,7 +46,7 @@ def _num(v, kind):
 
 
 def make_layers(res, settings, cb):
-    """Wedges in EPSG:4326 with the model's 0.00065 degree radius, plus the merged table."""
+    """Wedges in EPSG:4326 with the model's 0.00065 degree radius, plus the merged table when it is wanted, else None."""
     wl = QgsVectorLayer(WEDGE_URI, WEDGE_LAYER, "memory")
     feats = []
     total = len(res["wedges"])
@@ -64,6 +64,8 @@ def make_layers(res, settings, cb):
             feats = []
             cb.tick(i, total)
     wl.updateExtents()
+    if not settings["table"]:
+        return wl, None, 0
 
     uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
                              for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES)) + "&field=%s:string(0)&field=%s:string(0)" % (FIELD, PLACES)
@@ -118,10 +120,11 @@ def cannot_write(folder):
 
 
 def save_outputs(res, wl, tl, out_dir, stamp, cb):
-    out = {"attr": os.path.join(out_dir, "attribute_table_%s.csv" % stamp),
+    out = {"attr": os.path.join(out_dir, "attribute_table_%s.csv" % stamp) if tl is not None else None,
            "unmatched": os.path.join(out_dir, "still_unmatched_%s.csv" % stamp),
            "gpkg": None, "wedge_layer": wl, "table_layer": tl, "gpkg_error": ""}
-    core.write_csv(out["attr"], core.ATTR_HEADERS, res["table_rows"])
+    if tl is not None:
+        core.write_csv(out["attr"], core.ATTR_HEADERS, res["table_rows"])
     cb.tick(1, 3)
     heads = res["weekly_headers"]
     core.write_csv(out["unmatched"], heads, [[r.get(h, "") for h in heads] for r in res["unmatched"]])
@@ -131,10 +134,11 @@ def save_outputs(res, wl, tl, out_dir, stamp, cb):
     gpkg = os.path.join(out_dir, "cells_interfered_wedge_%s.gpkg" % stamp)
     try:
         _write_gpkg(wl, gpkg, "Interfered_Cells_Outdoor", True, lambda: cb.tick(2, 3))
-        _write_gpkg(tl, gpkg, "Interfered_Cells", False, lambda: cb.tick(2, 3))
+        if tl is not None:
+            _write_gpkg(tl, gpkg, "Interfered_Cells", False, lambda: cb.tick(2, 3))
         w2 = QgsVectorLayer("%s|layername=Interfered_Cells_Outdoor" % gpkg, WEDGE_LAYER, "ogr")
-        t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr")
-        if w2.isValid() and t2.isValid():
+        t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr") if tl is not None else None
+        if w2.isValid() and (t2 is None or t2.isValid()):
             out["gpkg"], out["wedge_layer"], out["table_layer"] = gpkg, w2, t2
         else:
             out["gpkg_error"] = "GeoPackage could not be read back"
@@ -158,13 +162,14 @@ def find_style():
     return path if os.path.isfile(path) else None
 
 
-def put_aside(proj, root):
-    """The wedges of earlier runs look the same as the new ones. So they are switched off and get their week in the
-    name. Layers with a name of their own were kept on purpose, and stay as they are."""
+def put_aside(proj, root, stay=()):
+    """Wedges of earlier runs that do not get the new ones, such as the extra layers of an older version of the plugin.
+    They look the same as the new ones, so they are switched off and get their week in the name. Layers with a name of
+    their own were kept on purpose, and stay as they are."""
     ours = [l for l in proj.mapLayers().values() if l.customProperty(TAG) == "1"]
     weeks = {l.customProperty(STAMP): l.customProperty(WEEK) for l in ours if l.customProperty(WEEK)}      # only the wedges have it
     for lyr in ours:
-        if lyr.name() in (WEDGE_LAYER, TABLE_LAYER):
+        if lyr.name() in (WEDGE_LAYER, TABLE_LAYER) and lyr not in stay:
             stamp = lyr.customProperty(STAMP)
             lyr.setName("%s, %s" % (lyr.name(), weeks.get(stamp) or stamp or "earlier"))
             node = root.findLayer(lyr.id())
@@ -172,28 +177,80 @@ def put_aside(proj, root):
                 node.setItemVisibilityChecked(False)
 
 
+def last_layer(proj, name):
+    """The layer that gets the new run: the newest one that still has the plugin's name. None when there is none, or when
+    someone is editing it."""
+    found = [l for l in proj.mapLayers().values()
+             if isinstance(l, QgsVectorLayer) and l.customProperty(TAG) == "1" and l.name() == name]
+    last = max(found, key=lambda l: str(l.customProperty(STAMP, "")), default=None)
+    return None if last is None or last.isEditable() else last
+
+
+def renew(layer, new):
+    """Show the new run in a layer that is in the project already, so its style and its place stay. False when that
+    did not work, and then it still shows the old run."""
+    if new.providerType() != "ogr":           # no GeoPackage could be saved, and the rows in memory can't move
+        return False
+    old, provider, by_hand = layer.source(), layer.providerType(), layer.subsetString()
+    if not by_hand or by_hand.startswith(('"%s" ' % FIELD, '"%s" ' % PLACES)):
+        by_hand = ""                          # our own filter: the territory puts it back as it fits the new rows
+    options = QgsDataProvider.ProviderOptions()
+    layer.removeSelection()                   # the numbers of the rows mean other cells now
+    layer.setDataSource(new.source(), layer.name(), "ogr", options, False)
+    if not layer.isValid():
+        layer.setDataSource(old, layer.name(), provider, options, False)
+        return False
+    if by_hand and layer.subsetString() != by_hand:
+        layer.setSubsetString(by_hand)
+    for name in (WEEK, READ):                 # they belong to the old run, the new ones come when its week is saved
+        layer.removeCustomProperty(name)
+    layer.triggerRepaint()
+    return True
+
+
 def add_to_map(out, settings, stamp, areas):
-    """Add both outputs straight to the project (no group). Returns the wedge layer."""
-    wl, tl = out["wedge_layer"], out["table_layer"]
-    if wl.featureCount() == 0:
+    """Show both outputs in the layers of the run before, or add them to the project (no group). Returns the wedge layer."""
+    if out["wedge_layer"].featureCount() == 0:
         return None
-    qml = find_style()
-    if qml:
-        wl.loadNamedStyle(qml)
-        wl.triggerRepaint()
-    else:
-        style_wedges(wl)
     proj = QgsProject.instance()
     root = proj.layerTreeRoot()
-    put_aside(proj, root)
     areas = set(areas)
-    for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
+    jobs = [(key, out[key], last_layer(proj, name))      # table first, so the wedge layer ends up on top
+            for key, name in (("table_layer", TABLE_LAYER), ("wedge_layer", WEDGE_LAYER)) if out[key] is not None]
+    waiting = [old for _key, _new, old in jobs if old is not None]
+    put_aside(proj, root, waiting)
+    for key, lyr, old in jobs:
+        out["renewed"] = old is not None and renew(old, lyr)       # the wedges come last, so it is about them
+        if out["renewed"]:
+            lyr = out[key] = old
+        else:
+            if old is not None:
+                put_aside(proj, root, [l for l in proj.mapLayers().values() if l is not old])
+            if key == "wedge_layer":
+                qml = find_style()
+                if qml:
+                    lyr.loadNamedStyle(qml)
+                else:
+                    style_wedges(lyr)
         lyr.setCustomProperty(TAG, "1")
         lyr.setCustomProperty(STAMP, stamp)
         mark(lyr, areas)
-        proj.addMapLayer(lyr, False)
-        root.insertLayer(0, lyr)
-    return wl
+        if not out["renewed"]:
+            proj.addMapLayer(lyr, False)
+        node = root.findLayer(lyr.id()) or root.insertLayer(0, lyr)
+        if key == "wedge_layer":
+            node.setItemVisibilityCheckedParentRecursive(True)     # who runs the wedges wants to see them
+    proj.setDirty(True)
+    return out["wedge_layer"]
+
+
+def remove_older():
+    """Take the wedges out that put_aside() switched off. Their files stay, so rows that are in no file stay too."""
+    proj = QgsProject.instance()
+    ids = [l.id() for l in proj.mapLayers().values() if l.customProperty(TAG) == "1" and l.providerType() != "memory"
+           and l.name().startswith((WEDGE_LAYER + ", ", TABLE_LAYER + ", "))]
+    proj.removeMapLayers(ids)
+    return len(ids)
 
 
 def remove_layers():

@@ -1,5 +1,6 @@
 import contextlib
 import csv
+import hashlib
 import itertools
 import json
 import math
@@ -29,6 +30,7 @@ from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
+from ... import site_names
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
@@ -36,8 +38,9 @@ from ...turns import goes_first, in_turns
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import days as day_rule
-from . import check, day_plan, paste, safety, sources
+from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
+from .names_reader import NamesReader
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -49,6 +52,7 @@ SITE_COLS = [
     ('BCF Name', 3),
     ('Site Type', 12),
 ]
+SOURCE_SITE = 'Site'     # no column has this name, see source_site_column()
 SRC_COLS = [
     ('Source Number', 0),
     ('Source Name', 1),
@@ -58,7 +62,7 @@ SRC_COLS = [
     ('Activity', 18),
     ('Last Visit Date', None),
     ('Status', None),
-    ('Affected Site', 10),
+    (SOURCE_SITE, None),
     ('Affected Band', None),
 ]
 
@@ -69,6 +73,9 @@ SOURCES_LAYER = 'appsheet'
 # a layer that the plugin makes itself: the places in the masterlist, for who
 # has no Sites layer
 SAVED_SITES = 'toolkit_sites'
+
+# what the tab and the top of this page say. The help and docs name it too
+PAGE = 'Visits'
 
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
@@ -234,6 +241,10 @@ def wgs_place(layer, feat):
 def row_values(lyr, feat, cols):
     vals = []
     for header, index in cols:
+        if header == SOURCE_SITE:
+            name = source_site_column(lyr)
+            vals.append(fmt(feat[name]) if name else '')
+            continue
         v = get_col(feat, header, index)
         if v == '' and header in ('Longitude', 'Latitude'):
             pt = wgs_place(lyr, feat)
@@ -241,6 +252,83 @@ def row_values(lyr, feat, cols):
                 v = '%.6f' % (pt.x() if header == 'Longitude' else pt.y())
         vals.append(v)
     return vals
+
+
+SITE_KEY = 'InterferenceToolkit/source_site_column'      # chosen by the person
+SITE_HEADER = (12, '9d1baefa186abdab')     # length and hash of a header that is taken first
+FOUND_SITE = {}          # layer id -> (when, the column that was found or '')
+
+
+site_words = site_names.parts
+
+
+NOT_SITES = ('sourcenumber', 'sourcename', 'sourceaddress', 'longitude',
+             'latitude', 'activity', 'status', 'lastvisitdate', 'fid')
+
+
+def site_header(names):
+    """The position of the header that SITE_HEADER means, or None. Capitals,
+    signs and an s at the end do not matter, more words behind it do little."""
+    size, known = SITE_HEADER
+    found = []
+    for i, name in enumerate(names):
+        name = site_names.letters(name)
+        if hashlib.sha256(name[:size].encode()).hexdigest()[:16] == known:
+            rest = name[size:]
+            if not re.search('type|date|status|count|number', rest):
+                found.append((len(rest), i))
+    return min(found)[1] if found else None
+
+
+def source_site_column(lyr):
+    """The column of a sources layer with the site of each source: the chosen
+    one, else the one with a known header, else the one in which most cells name a site of the Sites layer or of
+    the masterlist. A header that speaks of a site helps when it is close."""
+    fields = lyr.fields()
+    at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
+    if at >= 0:
+        return fields[at].name()
+    at = site_header([f.name() for f in fields])
+    if at is not None:
+        return fields[at].name()
+    when, name = FOUND_SITE.get(lyr.id(), (0, ''))
+    if name and fields.indexOf(name) >= 0 or time.time() - when < 5:
+        return name
+    known = [site_index(x) for x in get_click_layers() if x.id() != lyr.id()]
+    panel = SC.get('panel')
+    names = panel.host.history.names_of()[1] if panel is not None else None
+    look = [i for i in range(len(fields))
+            if squash(fields[i].name()) not in NOT_SITES]
+    good, filled, answers = {}, {}, {}
+
+    def names_a_site(text):
+        if text not in answers:
+            words = site_words(text)
+            answers[text] = (
+                any(x.find(w) is not None for w in words for x in known)
+                or names is not None and any(map(names.knows, words)))
+        return answers[text]
+
+    req = QgsFeatureRequest().setLimit(300)
+    req.setFlags(QgsFeatureRequest.NoGeometry)
+    for f in lyr.getFeatures(req):
+        for i in look:
+            text = fmt(f.attribute(i))
+            if text:
+                filled[i] = filled.get(i, 0) + 1
+                good[i] = good.get(i, 0) + names_a_site(text)
+    says = {i: 0.2 * ('site' in site_names.letters(fields[i].name()))
+            for i in look}
+    best = max(good, key=lambda i: good[i] / filled[i] + says[i],
+               default=None)
+    if best is None or good[best] < 0.2 * filled[best]:
+        # no name is known: the header alone, when only one speaks of a site
+        named = [i for i in filled if says[i] and not re.search(
+            'type|date|status|visit|count|number', fields[i].name().lower())]
+        best = named[0] if len(named) == 1 else None
+    name = fields[best].name() if best is not None else ''
+    FOUND_SITE[lyr.id()] = (time.time(), name)
+    return name
 
 
 def col_pos(cols, header):
@@ -426,6 +514,14 @@ class SiteIndex:
         self.names = {}         # feature id -> (BCF name, site name)
         self.by_bcf = {}        # normal BCF name -> (feature id, geometry)
         self.by_name = {}       # site name -> feature id
+        self.by_norm = {}       # the same for the normal site name
+
+    def find(self, text):
+        """The feature of a site by its name or BCF name, or None."""
+        fid = self.by_name.get(text)
+        if fid is None:
+            fid = self.by_norm.get(norm(text))
+        return self.by_bcf.get(norm(text), (None,))[0] if fid is None else fid
 
 
 def build_site_index(lyr):
@@ -443,7 +539,9 @@ def build_site_index(lyr):
         name = fmt(f.attribute(ni)) if ni >= 0 else ''
         bcf = fmt(f.attribute(bi)) if bi >= 0 else ''
         out.names[f.id()] = (bcf, name)
-        out.by_name.setdefault(name, f.id())
+        if name:
+            out.by_name.setdefault(name, f.id())
+            out.by_norm.setdefault(norm(name), f.id())
         key = norm(bcf)
         if key not in out.by_bcf and f.hasGeometry():
             geom = f.geometry()
@@ -925,6 +1023,20 @@ def classify_basemap(lyr):
     if any(k in name for k in SAT_KEYWORDS):
         return 'sat'
     return None
+
+
+def satellite_layer():
+    """The satellite image for pictures: one without names and shops on it
+    when there is a choice, and it may be switched off on the map."""
+    found = []
+    for ln in QgsProject.instance().layerTreeRoot().findLayers():
+        lyr = ln.layer()
+        if (isinstance(lyr, QgsRasterLayer) and lyr.isValid()
+                and classify_basemap(lyr) == 'sat'):
+            text = (lyr.name() + ' ' + unquote(lyr.source())).lower()
+            found.append(('lyrs=y' in text or 'hybrid' in text,
+                          not ln.isVisible(), len(found), lyr))
+    return min(found, key=lambda x: x[:3])[3] if found else None
 
 
 def basemap_kind():
@@ -1608,8 +1720,8 @@ class SiteCirclesPanel(QWidget):
 
         # 3) The two map tools
         self.btn_add = QPushButton(make_icon(False), ' Add circle')
-        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_check = QPushButton(check.icon(), ' Verify')
+        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_add.setToolTip('Tracking: click a site on the map. The roads '
                                 'inside its circle are driven')
         self.btn_sel.setToolTip('Click a site that has a circle, to list what '
@@ -1630,7 +1742,7 @@ class SiteCirclesPanel(QWidget):
                 lambda on, t=tool: self.activate(t, on))
             tool.deactivated.connect(
                 lambda b=btn: b.setChecked(False))
-        lay.addLayout(row(self.btn_add, self.btn_sel, self.btn_check))
+        lay.addLayout(row(self.btn_add, self.btn_check, self.btn_sel))
         self.btn_week = QPushButton('Plan my week')
         self.btn_week.setToolTip('Open the board under the map: suggestions '
                                  'for each day, drag to adjust')
@@ -1750,9 +1862,16 @@ class SiteCirclesPanel(QWidget):
                                  'real roads, in your browser')
         self.act_maps_copy = self.make_action('Copy the Google Maps link',
                                               self.copy_maps)
-        self.act_day = self.make_action('Copy the day plan', self.copy_day)
-        self.act_day.setToolTip('The stops of the selected day as text for the '
-                                'drive test engineer: paste it in a chat')
+        self.act_day = self.make_action('Copy the day plan...', self.copy_day)
+        self.act_day.setToolTip('See the stops of the selected day, and copy '
+                                'them as text for the drive test engineer')
+        self.pictures = day_pictures.DayPictures()
+        self.names = NamesReader(host.history, FOUND_SITE.clear)
+        self.act_pictures = self.make_action('Copy the pictures of the day',
+                                             self.copy_pictures)
+        self.act_pictures.setToolTip('The map around each tracking of the '
+                                     'selected day, with its circle and its '
+                                     'line: paste them in a chat')
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
         self.act_list.setIconText('Sources')        # short, so the toolbar fits
@@ -1791,6 +1910,7 @@ class SiteCirclesPanel(QWidget):
 
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
+        route_menu.addAction(self.act_pictures)
         route_menu.addSeparator()
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
             route_menu.addAction(a)
@@ -1860,7 +1980,7 @@ class SiteCirclesPanel(QWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(box, make_icon(False), 'Sites',
+        self.shell = PanelShell(box, make_icon(False), PAGE,
                                 'circles and drive tests',
                                 'sources')
         self.progress = self.shell.progress
@@ -1942,6 +2062,7 @@ class SiteCirclesPanel(QWidget):
         menu.addAction(self.act_delete)
         menu.addSeparator()
         menu.addAction(self.act_day)
+        menu.addAction(self.act_pictures)
         menu.addAction(self.act_route)
         menu.addAction(self.act_maps)
         menu.addAction(self.act_maps_copy)
@@ -3509,36 +3630,228 @@ class SiteCirclesPanel(QWidget):
     def copy_day(self, *args):
         day, stops = self.day_stops()
         if stops:
-            self.copy_plan(day, stops)
+            self.edit_plan(day, stops)
 
-    def copy_plan(self, day, stops):
-        QApplication.clipboard().setText(self.day_text(day, stops))
-        text = ('Copied the plan of %s, %s. Paste it in a chat or a mail.'
-                % (day, counted(len(stops), 'stop')))
+    def look_up_first(self, then):
+        """What to show while the masterlist is read, or '' when its names are
+        known already. then() goes on afterwards."""
+        if not self.names.start(then):
+            return ''
+        return 'Looking up the PLAIDs in the masterlist...'
+
+    def edit_plan(self, day, stops):
+        """Show the day, then copy it as text. '' when it was closed."""
+        def sites(chosen=None):
+            """The columns of the sources, for who knows better which of them
+            has the site. With a choice, everything is read again."""
+            layers = [x for x in map(layer_of, dict.fromkeys(
+                k[0] for r in stops if check.is_check(r['site'])
+                for k in r['src_keys'])) if x is not None]
+            if chosen:
+                QgsSettings().setValue(SITE_KEY, chosen)
+                return self.day_writer(day, stops)
+            return (list(dict.fromkeys(f.name() for x in layers
+                                       for f in x.fields())),
+                    next(filter(None, map(source_site_column, layers)), ''))
+
+        dialog = day_plan.EditPlan(day, *self.day_writer(day, stops),
+                                   parent=iface.mainWindow(), sites=sites)
+
+        def look_up():
+            """The names of the masterlist come in while the window is open."""
+            dialog.looking(self.names.start(lambda: dialog.looked_up(
+                *self.day_writer(day, stops))))
+        dialog.look_up = look_up
+        look_up()
+        done = dialog.exec() == QDialog.DialogCode.Accepted
+        self.names.forget()
+        text = dialog.plan()
+        dialog.deleteLater()
+        return self.plan_copied(day, stops, text) if done else ''
+
+    def plan_copied(self, day, stops, plan):
+        QApplication.clipboard().setText(plan)
+        who = day_plan.read_choice()['dte']
+        text = ('Copied the plan of %s%s, %s. Paste it in a chat or a mail.'
+                % (day, ' for ' + who if who and who in plan else '',
+                   counted(len(stops), 'stop')))
         self.status.setText(text)
         return text
 
-    def day_text(self, day, stops):
+    def day_writer(self, day, stops):
+        """(choice -> heading, stops and cards, choice -> what the layers lack).
+        The stops are looked up once."""
+        ordered, km, hrs = self.day_facts(stops)
+        date = QDate.fromString(day, DATE_FORMAT)
+        return (lambda choice: day_plan.text(date, ordered, km, hrs,
+                                             maps_link, choice),
+                lambda choice: day_plan.missing(ordered, choice,
+                                                self.names.problem))
+
+    def day_facts(self, stops):
+        """(stops in visiting order with all that the day plan says of them,
+        km, hours)."""
         ordered, km, hrs = plan_day(stops)
         for r in ordered:
-            r['known'] = self.known_sources(r)
+            sources = self.known_sources(r)
+            r['known'] = [s['words'] for s in sources]
+            r['source'] = ('', '')
             r['earlier'] = earlier_visits(r['layer'])
             r['radius'] = (circle_state(r['layer']) or {}).get('radius', 0)
-        return day_plan.text(QDate.fromString(day, DATE_FORMAT), ordered, km,
-                             hrs, maps_link)
+            names = [r['site']]
+            if check.is_check(r['site']):
+                source = self.checked_source(r['site'], sources)
+                # without its layer, the name of the stop still says which
+                r['source'] = ('', r['site'][len(check.PREFIX):])
+                r['known'] = [source['words']] if source else []
+                names = []
+                if source:
+                    r['source'] = (source['number'], source['name'])
+                    names = site_words(source['site'])
+            self.add_site_facts(r, names)
+        return ordered, km, hrs
+
+    # ---- its pictures ----
+
+    def copy_pictures(self, *args):
+        day, stops = self.day_stops()
+        if stops:
+            self.make_pictures(day, stops, self.status.setText)
+
+    def make_pictures(self, day, stops, tell):
+        """A picture of each tracking, on the clipboard when they are ready.
+        tell(text) shows how far it is, on the page of the click."""
+        text = self.look_up_first(lambda: self.make_pictures(day, stops, tell))
+        if text:
+            tell(text)
+            return
+        ordered = [(n, r) for n, r in enumerate(self.day_facts(stops)[0], 1)
+                   if not check.is_check(r['site'])]
+        if not ordered:
+            tell('%s has no tracking, so there is no circle to make a picture '
+                 'of.' % day)
+            return
+        choice = day_plan.read_choice()
+        rows = [(n, r['site'], day_plan.line_of(r, choice),
+                 circle_shape(r['layer']), r['spot']) for n, r in ordered]
+
+        def done(files, slow, problem):
+            if problem or not files:
+                tell('No pictures of %s: %s.' % (day, problem or 'nothing to '
+                                                 'show'))
+                return
+            day_pictures.copy_files(files)
+            what = counted(len(files), 'picture')
+            missing = self.pictures.missing
+            tell('Copied %s of %s. Paste in your chat.%s%s%s' % (
+                what, day, ' %d left out, without a satellite image there.'
+                % missing if missing else '', ' The background of %d is not complete. Is the '
+                'internet slow?' % slow if slow else '', '' if satellite
+                is not None else ' For a satellite image, add a satellite '
+                'layer to the project.'))
+            bar = iface.messageBar()
+            note = bar.createMessage(
+                'Interference Toolkit', 'Copied %s of %s. Paste in your chat'
+                % (what, day))
+            button = QPushButton('Open the folder')
+            folder = os.path.dirname(files[0])
+            button.clicked.connect(lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(folder)))
+            note.layout().addWidget(button)
+            bar.pushWidget(note, Qgis.Info, 30)
+
+        satellite = satellite_layer()
+        iso = QDate.fromString(day, DATE_FORMAT).toString('yyyy-MM-dd')
+        if satellite is None:
+            self.pictures.start(iso, rows, current_circle_color(), tell, done)
+            return
+        credit = 'Image: %s' % (satellite.attribution() or satellite.name())
+        key = satellite.id()
+
+        def go(roads):
+            layer = QgsProject.instance().mapLayer(key)
+            if layer is None:
+                tell('The satellite layer is gone. Try again.')
+                return
+            self.pictures.start(
+                iso, rows, SAT_COLOR, tell, done, layer, roads, credit
+                + ('. Roads © OpenStreetMap contributors' if roads else ''))
+
+        areas = []
+        for row in rows:
+            box = row[3].boundingBox()
+            box.scale(1.4)
+            areas.append((box.xMinimum(), box.yMinimum(), box.xMaximum(),
+                          box.yMaximum()))
+        if not self.drives.ready():
+            go(None)
+            return
+        tell('Looking for the roads...')
+        self.drives.around(areas, go)
+
+    def add_site_facts(self, record, names):
+        """The name, PLAID and territory of the first of these sites that the
+        Sites layer or the masterlist knows. names = [the whole text, its
+        parts]."""
+        bcf = record['site_name'] = names[0] if names else ''
+        record['spot'] = record['center']    # a circle can be moved by hand
+        known = self.host.history.names_of()[1]
+        in_layer = False
+        for lyr, name in ((x, n) for n in names for x in get_click_layers()):
+            index = site_index(lyr)
+            fid = index.find(name)
+            if fid is not None:
+                bcf, site = index.names[fid]
+                record['site_name'] = site or bcf
+                record['spot'] = wgs_place(
+                    lyr, lyr.getFeature(fid)) or record['center']
+                in_layer = True
+                break
+        # the BCF name is the surest, then the name of the site. A cell with
+        # several sites is for the first one that is known
+        tries = ([bcf, record['site_name']] if in_layer else names
+                 if names and known.same(names[0])
+                 else names[1:] + names[:1])
+        found = [known.find(n) for n in dict.fromkeys(filter(None, tries))]
+        best = next((f for f in found if f.plaid), None)
+        unsure = next((f.remark for f in found if f.remark), '')
+        record['plaid'] = best.plaid if best else ''
+        record['unsure'] = '' if best else unsure
+        if not best and not unsure and record['site_name']:
+            like = known.like(record['site_name'])
+            record['unsure'] = '%s is not in the masterlist%s' % (
+                record['site_name'], '. Is it %s?' % like if like else '')
+        if best and not in_layer:
+            bcf = record['site_name'] = best.site or bcf
+        territory = self.host.territory
+        record['territory'] = (territory.area(bcf).code if bcf
+                               else '') or territory.choice
+
+    def checked_source(self, site, sources):
+        """The source of a verification among those at its pin."""
+        for s in sources:
+            if check.name_for(s['number'], s['name'], s['fid']) == site:
+                return s
+        return sources[0] if sources else None
 
     def known_sources(self, record):
-        """The sources inside a circle, in a few words each."""
+        """The sources inside a circle. words = each in a few words."""
         out, by_layer = [], {}
         for lid, fid in record['src_keys']:
             by_layer.setdefault(lid, []).append(fid)
         for lid, ids in by_layer.items():
             lyr = layer_of(lid)
             for f in get_rows(lyr, sorted(ids)[:30]) if lyr is not None else ():
-                words = [get_col(f, h, None) for h in
-                         ('Source Number', 'Source Name', 'Source Address',
-                          'Status')]
-                out.append([w for w in words if w])
+                number, name, address, status = [
+                    get_col(f, h, None) for h in
+                    ('Source Number', 'Source Name', 'Source Address',
+                     'Status')]
+                column = source_site_column(lyr)
+                site = fmt(f[column]) if column else ''
+                out.append({
+                    'words': [w for w in (number, name, address, status) if w],
+                    'number': number, 'name': name, 'site': site,
+                    'fid': f.id()})
         return out
 
     # ---- list the sources of the selection ----
@@ -3705,9 +4018,9 @@ class SiteCirclesTool:
         self.panel = panel
         SC['panel'] = panel
         self.host.panel.add_page('site_circles', panel, make_icon(False),
-                                 'Sites', self.name)
+                                 PAGE, self.name)
         self.action = QAction(make_icon(False), self.name, iface.mainWindow())
-        self.action.setToolTip('Show or hide the Sites page')
+        self.action.setToolTip('Show or hide the %s page' % PAGE)
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)
 
@@ -3976,6 +4289,8 @@ class SiteCirclesTool:
             tool.deleteLater()
         self.panel.progress.cancel()
         self.panel.watch.close_down()
+        self.panel.pictures.stop()
+        self.panel.names.stop()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()
         self.panel.drives.stop_setup()

@@ -135,7 +135,7 @@ def main():
     edge = "#1c2128" if DARK else "white"
     point = lambda x, y: QgsGeometry.fromPointXY(QgsPointXY(x, y))
     known = layer("Point?crs=EPSG:4326&" + "&".join("field=%s:string" % n for n in (
-        "Source Number", "Source Name", "Source Address", "Activity", "Status", "Affected Site")), "Appsheet",
+        "Source Number", "Source Name", "Source Address", "Activity", "Status", "Near")), "Appsheet",
         [(point(W.X + random.uniform(-.09, .09), W.Y + random.uniform(-.07, .07)),
           ["S%03d" % i, "Booster %d" % i, "Made-up street %d" % i, "Scan", "Open", W.SITES[i % 80]["name"]]) for i in range(70)],
         QgsMarkerSymbol.createSimple({"name": "diamond", "color": "#fb8c00", "outline_color": edge, "size": "2.4"}), "Sources")

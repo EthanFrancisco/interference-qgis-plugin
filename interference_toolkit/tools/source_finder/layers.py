@@ -10,6 +10,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtGui import QColor
 
+from ... import helper_layers
 from ...territory import FIELD, PLACES, area_values, mark
 from . import core
 
@@ -61,6 +62,13 @@ def point_layer(found, path):
     return layer
 
 
+def find():
+    for layer in QgsProject.instance().mapLayers().values():
+        if layer.customProperty(TAG) == "1":
+            return layer
+    return None
+
+
 def remove_layers():
     project = QgsProject.instance()
     project.removeMapLayers([l.id() for l in project.mapLayers().values() if l.customProperty(TAG) == "1"])
@@ -77,8 +85,7 @@ def add_to_map(found, week, folder, stamp):
     layer.setCustomProperty(TAG, "1")
     layer.setCustomProperty(WEEK, week)
     mark(layer, {a for s in found for a in s["areas"]})
-    QgsProject.instance().addMapLayer(layer, False)
-    QgsProject.instance().layerTreeRoot().insertLayer(0, layer)
+    helper_layers.add(layer)
 
 
 def save_facts(facts):

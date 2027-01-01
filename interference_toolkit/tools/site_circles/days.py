@@ -7,7 +7,7 @@ from qgis.PyQt.QtCore import QDate, QLocale
 
 from ...ui.widgets import counted
 from .check import is_check
-from .daysoff import iso, off
+from .daysoff import iso, off, working_days
 
 TRACKINGS = 5            # fixed by the team: more is too much for one drive test engineer
 VERIFICATIONS = 7        # "around 7", said the team
@@ -38,7 +38,8 @@ def add(loads, date, part=TRACK):
 def next_with_room(loads, date, part=TRACK):
     """The first working day after this date, from today on, that can take a stop."""
     day = max(date.addDays(1), QDate.currentDate())
-    while day.dayOfWeek() > 5 or not room(loads, day, part):
+    week = working_days()
+    while day.dayOfWeek() not in week or not room(loads, day, part):
         day = day.addDays(1)
     return day
 

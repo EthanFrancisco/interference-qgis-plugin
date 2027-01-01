@@ -220,7 +220,7 @@ def show_result(text, details):
 
 def swap(panel, path=''):
     """Let someone choose the newer file and show it in the layer of the old one. True when it was done."""
-    from .site_circles import SRC_COLS, fmt, wgs_place
+    from .site_circles import SOURCE_SITE, SRC_COLS, fmt, wgs_place
     say, project = panel.status.setText, QgsProject.instance()
     if not project.homePath():
         QMessageBox.warning(iface.mainWindow(), 'New Appsheet', 'Save your QGIS project first. The sources are kept beside it.')
@@ -247,9 +247,9 @@ def swap(panel, path=''):
             old = [x.name() for x in layer.fields()], [
                 ([fmt(v) for v in f.attributes()], (spot.y(), spot.x()) if spot is not None else None)
                 for f in layer.getFeatures() for spot in [wgs_place(layer, f) if f.hasGeometry() else None]]
-        gone_columns = [h for h in (old[0] if old else [h for h, _ in SRC_COLS])
+        gone_columns = [h for h in (old[0] if old else [h for h, _ in SRC_COLS if h != SOURCE_SITE])
                         if small(h) not in {small(x) for x in new[0]} and small(h) != 'fid']
-        same = (len(old[0]) if old else len(SRC_COLS)) - len(gone_columns)
+        same = (len(old[0]) if old else len(SRC_COLS) - 1) - len(gone_columns)
         if same < 2 and QMessageBox.question(
                 iface.mainWindow(), 'New Appsheet',
                 '%s has other columns than the Appsheet. Its columns are: %s.\n\nUse it anyway?' % (

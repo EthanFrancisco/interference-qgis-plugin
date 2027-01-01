@@ -7,6 +7,7 @@ import re
 from qgis.core import (QgsCategorizedSymbolRenderer, QgsFeature, QgsGeometry, QgsMapLayerLegend, QgsMarkerSymbol, QgsPointXY,
                        QgsProject, QgsProperty, QgsRendererCategory, QgsSymbolLayer, QgsVectorLayer)
 
+from ... import helper_layers
 from ...history import FIRST, state_text
 
 TAG = "week_memory"
@@ -43,9 +44,7 @@ def create():
     layer.setCustomProperty(TAG, "1")
     layer.setCustomProperty("skipMemoryLayersCheck", 1)      # no question about a temporary layer when QGIS closes
     layer.setRenderer(renderer())
-    project = QgsProject.instance()
-    project.addMapLayer(layer, False)
-    project.layerTreeRoot().insertLayer(0, layer)
+    helper_layers.add(layer)
     return layer
 
 

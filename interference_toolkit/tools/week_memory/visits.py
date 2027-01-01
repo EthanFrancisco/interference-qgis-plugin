@@ -128,7 +128,7 @@ def explain(c):
             "1 cell was" if c["bad"] == 1 else "%d cells were" % c["bad"], c["before"], c["last_week"])
         if c["last_week"] != c["week"]:
             text += (" It was planned for %s and marked on %s, so only later weeks count. Were you there earlier? Use Edit > "
-                     "Change date on the Sites page." % (c["date"], c["last"].toString("MM-dd-yyyy")))
+                     "Change date on the Visits page." % (c["date"], c["last"].toString("MM-dd-yyyy")))
         return text
     if v == "No week after":
         return "No full week is saved between this visit and the next one, so it has no result of its own."

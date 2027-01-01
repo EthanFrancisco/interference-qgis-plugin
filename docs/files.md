@@ -59,7 +59,7 @@ All three files have a button in the block diagram (**Ctrl+Alt+W**). Choose the 
 - **Masterlist**: how many sites are new, and which sites have another place now (more than about 200 m). Look at the circles of those.
 - **Appsheet**: how many sources are new, how many are not in it any more, and their names. **Put the old one back** undoes it.
 
-The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the *Layers* panel. The same button is under **Sites > Setup** as **New file...**.
+The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the *Layers* panel. The same button is under **Visits > Setup** as **New file...**.
 
 When you add a newer Appsheet with QGIS itself, a message offers to use it instead of the old one.
 
@@ -72,10 +72,11 @@ When you add a newer Appsheet with QGIS itself, a message offers to use it inste
 
 | What | Where |
 |---|---|
-| Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv`, `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
+| Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv` (only with *Export table* ticked), `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
 | Circles, with their dates, visits and notes | `circles.gpkg` beside the project, and the project file. Circles from before 1.9.1 are in `site_circles.gpkg` |
 | The Appsheet that you put in | `appsheet_<date>.gpkg` beside the project. Older ones stay there, and may be deleted |
 | Safety copy of the schedule | `<project>_schedule_copy.json` beside the project |
+| Pictures for the DTE | `day plan pictures` beside the project |
 | Saved weeks | `interference_toolkit/history.sqlite` in the QGIS profile folder |
 | Roads | `interference_toolkit/philippines.roads` in the QGIS profile folder |
 | Territory, days off, file names and other choices | The QGIS settings of this computer |

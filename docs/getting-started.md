@@ -6,7 +6,7 @@
 
 You need QGIS 3.22 or later, or QGIS 4, and the ZIP **with roads** <!-- github only -->from the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) or <!-- end -->from the colleague who shares it.
 
-<a href="images/install.png#gh-light-mode-only"><img alt="Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin" src="images/install.png"></a><a href="images/install-dark.png#gh-dark-mode-only"><img alt="Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin" src="images/install-dark.png"></a>
+<a href="images/install.gif#gh-light-mode-only"><img alt="Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin" src="images/install.gif"></a><a href="images/install-dark.gif#gh-dark-mode-only"><img alt="Installing. 1 open Install from ZIP, 2 choose the ZIP with roads, 3 press Install Plugin" src="images/install-dark.gif"></a>
 
 <details>
 <summary><b>Do you have the old separate tools?</b></summary>
@@ -18,7 +18,7 @@ You need QGIS 3.22 or later, or QGIS 4, and the ZIP **with roads** <!-- github o
 
 ### 2 Set it up once
 
-<a href="images/setup.png#gh-light-mode-only"><img alt="Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources" src="images/setup.png"></a><a href="images/setup-dark.png#gh-dark-mode-only"><img alt="Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources" src="images/setup-dark.png"></a>
+<a href="images/setup.gif#gh-light-mode-only"><img alt="Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources" src="images/setup.gif"></a><a href="images/setup-dark.gif#gh-dark-mode-only"><img alt="Setting up. 1 save your project, 2 press your territory, 3 choose the layer with your sites, 4 choose the layer with known sources" src="images/setup-dark.gif"></a>
 
 ### 3 First run
 
@@ -34,7 +34,7 @@ Which columns the files need: [Files and data](files.md).
 
 ### 5 Stuck? Press Help
 
-<a href="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></a><a href="images/help-dark.png#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png"></a>
+<a href="images/help.gif#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.gif"></a><a href="images/help-dark.gif#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.gif"></a>
 
 The **?** in the wedge window and on the plan board does the same. **Full guide** opens these pages in QGIS. All of it works without internet.
 

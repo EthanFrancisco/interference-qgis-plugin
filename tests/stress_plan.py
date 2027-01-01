@@ -59,6 +59,6 @@ ROUNDS = {
 }
 
 if __name__ == "__main__":
-    names = sys.argv[1].split()
+    names = sys.argv[1].split("#")[0].split()           # what follows # only starts the same round again
     jobs = [dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])]
     print(json.dumps({"win": [x for x in jobs if x["on"] == "win"], "linux": [x for x in jobs if x["on"] != "win"]}))

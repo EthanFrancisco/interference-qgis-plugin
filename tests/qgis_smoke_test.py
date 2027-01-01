@@ -487,9 +487,10 @@ def copy_test(T,sc,P):
     data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100))
     from qgis.PyQt.QtWidgets import QPushButton
     def reopen(answer):              # QGIS asks what to do with layers it cannot open
-        pressed=[]
+        from qgis.PyQt.QtCore import QCoreApplication
+        pressed=[]; words=[x.replace('&','') for t in (answer+' Unavailable Layers',answer+' Layers',answer) for x in (t,QCoreApplication.translate('QgsHandleBadLayers',t),QCoreApplication.translate('QgsHandleBadLayersBase',t))]
         def press():
-            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if answer in x.text().replace('&','') or isinstance(w,QMessageBox) and x.text().replace('&','') in ('Yes','OK')] if w else []
+            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if x.text().replace('&','') in words or isinstance(w,QMessageBox) and w.standardButton(x) in (Yes,QMessageBox.StandardButton.Ok)] if w else []
             if b: pressed.append(b[0].text()); QTimer.singleShot(0,b[0].click)
         t=QTimer(); t.timeout.connect(press); t.start(200); P.setDirty(False); P.read(file); pump(1); t.stop(); c.refresh_schedule(); pump(.3); return pressed
     p0=reopen('Remove'); ok('removed by QGIS is not deleted',bool(p0) and not M.circle_layers() and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(p0,c.lost_btn.text()))

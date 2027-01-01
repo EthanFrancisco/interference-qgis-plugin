@@ -26,7 +26,7 @@ COLUMNS = 'InterferenceToolkit/master_columns'           # what the last masterl
 REGIONS = {'T1': 'NLZ', 'T2': 'NLZ', 'T3': 'NCR', 'T4': 'NCR', 'T5': 'SLZ'}
 
 PARTS = (('top', 'Top'), ('tracking', 'Each tracking'), ('check', 'Each verification'), ('end', 'End'))
-SHORT = {'top': '{project} INTERFERENCE SCHEDULE\n\n{date}\n\n{territory}, {region}, {dte}',
+SHORT = {'top': '{project} INTERFERENCE SCHEDULE\n\n{date}\n\n{territory} {region} {dte}',
          'tracking': 'TRACKING_{site}_{plaid}_{latitude}, {longitude}',
          'check': 'VERIFICATION_{site}_{plaid}_{source no}_{source name}_{latitude}, {longitude}',
          'end': ''}
@@ -119,7 +119,7 @@ def day_values(date, stops, km, hours, link, choice):
     codes = sorted({r['territory'] for r in stops} - {''})
     return {'project': one_line(choice['project']), 'dte': one_line(choice['dte']),
             'date': english.toString(date, 'MMMM d, yyyy'), 'weekday': english.toString(date, 'dddd'),
-            'territory': ', '.join(codes), 'region': ', '.join(dict.fromkeys(REGIONS[c] for c in codes if c in REGIONS)),
+            'territory': '/'.join(codes), 'region': '/'.join(dict.fromkeys(REGIONS[c] for c in codes if c in REGIONS)),
             'totals': totals,
             'route link': 'Whole route:\n' + link([r['center'] for r in stops]) if len(stops) > 1 else ''}
 

@@ -111,7 +111,8 @@ def website(folder):
         with open(os.path.join(folder, name + ".html"), "w", encoding="utf-8") as f:
             f.write(out)
     shutil.copytree(os.path.join(ROOT, "docs", "images"), os.path.join(folder, "images"))
-    shutil.copy(os.path.join(HERE, "style.css"), folder)
+    for name in ("style.css", "theme.js"):
+        shutil.copy(os.path.join(HERE, name), folder)
     shutil.copy(os.path.join(ROOT, "interference_toolkit", "icon.svg"), folder)
 
 

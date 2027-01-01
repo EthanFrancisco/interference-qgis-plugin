@@ -1,12 +1,10 @@
-:root { --back: #fff; --soft: #f4f6f9; --line: #d9dfe5; --text: #1f2328; --quiet: #59636e; --link: #3f6b1c; --button: #4a7c23 }
-@media (prefers-color-scheme: dark) {
-  :root { --back: #0d1117; --soft: #1c2128; --line: #30363d; --text: #e6edf3; --quiet: #9ba5b0; --link: #8fcf5c }
-}
+:root { color-scheme: light; --back: #fff; --soft: #f4f6f9; --line: #d9dfe5; --text: #1f2328; --quiet: #59636e; --link: #3f6b1c; --button: #4a7c23 }
+:root[data-theme=dark] { color-scheme: dark; --back: #0d1117; --soft: #1c2128; --line: #30363d; --text: #e6edf3; --quiet: #9ba5b0; --link: #8fcf5c }
 * { box-sizing: border-box }
 html { scroll-padding-top: 5rem }
 body { margin: 0; background: var(--back); color: var(--text); font: 1rem/1.6 system-ui, "Segoe UI", Roboto, sans-serif }
 a { color: var(--link) }
-a:focus-visible, summary:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; border-radius: 4px }
 img { max-width: 100%; height: auto; vertical-align: middle }
 main { max-width: 56rem; margin: 0 auto; padding: 1.5rem 1rem 3rem }
 .skip { position: absolute; left: -99rem }
@@ -19,6 +17,9 @@ nav { display: flex; overflow-x: auto; scrollbar-width: none }
 nav a { padding: .5rem .65rem; border-radius: 6px; color: var(--quiet); text-decoration: none; white-space: nowrap }
 nav a:hover { color: var(--text) }
 nav a[aria-current] { background: var(--soft); color: var(--text); font-weight: 600 }
+
+#theme { margin-left: auto; padding: .4rem .8rem; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: var(--text);
+         font: inherit; font-size: .9rem; white-space: nowrap; cursor: pointer }
 
 .hero { padding: 1.5rem 0 1rem; text-align: center }
 .hero h1 { margin: 0; font-size: clamp(2rem, 7vw, 3rem); line-height: 1.15 }
@@ -40,10 +41,11 @@ summary { cursor: pointer }
 table { border-collapse: collapse }
 th, td { padding: .5rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top }
 .only-dark { display: none }
-@media (prefers-color-scheme: dark) { .only-dark { display: inline } .only-light { display: none } }
+:root[data-theme=dark] .only-dark { display: inline }
+:root[data-theme=dark] .only-light { display: none }
 
 footer { padding: 1.5rem 1rem 2.5rem; border-top: 1px solid var(--line); color: var(--quiet); font-size: .9rem; text-align: center }
 @media (max-width: 52rem) {
   header { flex-wrap: wrap }
-  nav { width: 100%; margin: 0 -.65rem }
+  nav { order: 1; width: 100%; margin: 0 -.65rem }
 }

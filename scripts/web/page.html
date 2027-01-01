@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>{{title}}</title>
 <meta name="description" content="A QGIS plugin for interference teams: from the weekly file to wedges, sources, drive tests and proof that it helped.">
 <meta property="og:title" content="{{title}}">
@@ -13,12 +12,14 @@
 <meta property="og:url" content="{{address}}">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="{{page}}">
 <a class="skip" href="#content">Skip to the page</a>
 <header>
 <a class="name" href="./"><img src="icon.svg" alt="" width="28" height="28">Interference Toolkit</a>
 <nav aria-label="Pages">{{menu}}</nav>
+<button id="theme" type="button" hidden></button>
 </header>
 <main id="content">
 <!-- home -->

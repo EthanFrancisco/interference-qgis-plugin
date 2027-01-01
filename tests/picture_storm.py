@@ -1,7 +1,9 @@
 """Runs inside QGIS (tests/run.sh light picture_storm): the pictures of a day are made, stopped and made again in a random order, with
 satellite layers that answer, fail or refuse, while routes are looked up and layers disappear. Looks for crashes of QGIS.
 
-T_SEED=n picks another order, T_STEPS=n the number of rounds, T_ONLY=refused only that kind of layer."""
+T_SEED=n picks another order, T_STEPS=n the number of rounds, T_ONLY=refused only that kind of layer.
+T_ONLY=offline: a new layer without internet each time, in view on the map while the pictures are made. T_RAW=1 switches off
+interference_toolkit/online_layers.py."""
 import os
 import sys
 
@@ -124,7 +126,21 @@ def main():
     steps = open(OUT + "/steps.txt", "w")
     route = [QgsPointXY(120.5 + n * .2, 16 + n * .15) for n in range(4)]
     t0, n = time.time(), 0
-    while n < int(os.environ.get("T_STEPS") or 60) and time.time() - t0 < 600:
+    if os.environ.get("T_RAW"):
+        from interference_toolkit import online_layers
+        online_layers.stop()
+    while ONLY == "offline" and n < int(os.environ.get("T_STEPS") or 20):
+        n += 1
+        steps.write("%d\n" % n)
+        steps.flush()
+        c.drives.pairs = {}
+        new = QgsRasterLayer("type=xyz&url=http://127.0.0.1:9/%d/{z}/{x}/{y}.png&zmax=19&zmin=0" % n, "Satellite test", "wms")
+        P.addMapLayer(new, False)
+        P.layerTreeRoot().addLayer(new)
+        make(60, known=stops())
+        P.removeMapLayer(new.id())
+        pump(.3)
+    while ONLY != "offline" and n < int(os.environ.get("T_STEPS") or 60) and time.time() - t0 < 600:
         n += 1
         kind = ONLY or R.choice(["refused", "refused", "refused", "quick", "broken", "junk", "half", "slow"])
         refused() if kind == "refused" else layer(kind)

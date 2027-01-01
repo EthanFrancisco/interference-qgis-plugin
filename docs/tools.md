@@ -137,7 +137,7 @@ Days that already had more keep their stops and are only marked red. Two things 
 
 Select a day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
 
-The first time, a window shows the text. Type the project name and the DTE name there, then click **Copy**. After that, one click copies it. To change something, choose **Route > Edit the day plan...**
+The first time, a window shows the stops, blue for a tracking and purple for a verification. Type the project name and the DTE name there, then click **Copy**. After that, one click copies it. To change something, choose **Route > Edit the day plan...**
 
 An example, with made-up names:
 
@@ -155,9 +155,9 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 <details>
 <summary><b>Change what is in it</b></summary>
 
-- **Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
-- **Your own layout**: click **Change the layout** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
-- **Only for this copy**: type in the text of the stops.
+- **Options > Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
+- **Your own layout**: click **Options** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
+- **Only for this copy**: click **Edit as text** and type in it.
 - **DTE names** are kept in a list to choose from. **Remove** takes one off.
 - The names of the project and the DTE stay on your computer.
 
@@ -169,7 +169,7 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 - It comes from the masterlist. Run the wedges once, then it is known.
 - If the column is not called PLAID, click **Choose the PLAID column...**, and run the wedges once more.
 - A part that is not known stays in the line as `[PLAID]`, `[SOURCE NO.]`, `[SOURCE NAME]` or `[SITE NAME]`, and the window says why.
-- The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click **Site of a verification** in the window and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used.
+- The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click **Options > Site of a verification** and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used.
 
 </details>
 

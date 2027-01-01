@@ -4,6 +4,7 @@ The heading is always the same. A layout is three texts with fields in braces: t
 verification and the end.
 The names of the project and the engineer are typed by the person. They may be confidential, so they stay in the settings
 of this computer: never write them in a log, a file of the project or this code."""
+import html
 import json
 import re
 
@@ -11,13 +12,14 @@ from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QLocale, Qt, QTimer
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPlainTextEdit,
-    QInputDialog, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+    QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWhatsThis, QWidget,
 )
 
+from ...ui.theme import is_dark_theme
 from ...ui.widgets import counted, hours_text
 from ..cells_interfered_wedge.core import DEFAULT_COLS, Table, set_plaid
-from .check import PREFIX, is_check
+from .check import COLOR, PREFIX, is_check
 
 SOURCES = 3              # as many known sources are named for each stop, the others are counted
 KEPT = 'InterferenceToolkit/day_plan'
@@ -166,12 +168,26 @@ def whole(heading, body):
 
 
 def text(date, stops, km, hours, link, choice):
-    """(the heading, the rest). stops = the records of the day in visiting order, with what day_writer() of the Schedule adds to them."""
+    """(the heading, the rest, a card for each stop). stops = the records of the day in visiting order, with what day_writer() of the Schedule adds to them."""
     day = day_values(date, stops, km, hours, link, choice)
     rows = [fill(choice['check' if is_check(r['site']) else 'tracking'], dict(day, **stop_values(n, r, link)))
             for n, r in enumerate(stops, 1)]
     between = '\n\n' if any('\n' in row for row in rows) else '\n'
-    return fill(HEADING, day), whole(between.join(row for row in rows if row), fill(choice['end'], day))
+    cards = [card_of(r, row, choice) for r, row in zip(stops, rows) if row]
+    return fill(HEADING, day), whole(between.join(row for row in rows if row), fill(choice['end'], day)), cards
+
+
+def card_of(r, row, choice):
+    """(is it a verification, its title, [(what the line says, is it unknown)], the line itself)."""
+    checks = is_check(r['site'])
+    title = one_line(r['site_name']) or 'No site name'
+    if choice['check' if checks else 'tracking'] != SHORT['check' if checks else 'tracking']:
+        return checks, title, [(row, False)], row           # another layout: what it gives is what counts
+    parts = [('PLAID ' + one_line(r['plaid']) if r['plaid'] else 'No PLAID', not r['plaid'])]
+    if checks:
+        parts += [('Source ' + one_line(r['source'][0]) if r['source'][0] else 'No source number', not r['source'][0]),
+                  (one_line(r['source'][1]) or 'No source name', not r['source'][1])]
+    return checks, title, parts, row                         # the place is in the line, nobody reads it here
 
 
 def line_of(record, choice):
@@ -208,15 +224,49 @@ def missing(stops, choice):
 
 # ---- the window ----
 
+TRACK_COLOR = '#1565c0'
+TIP = ('<b>Copy</b> puts the text on the clipboard, ready to paste in your chat.<br><br>'
+       '<b>Edit as text</b>: type in the text. That is for this copy only.<br><br>'
+       '<b>Options</b>: the project name, the layout of the lines and the columns that are used. They are kept for the next time.'
+       '<br><br>The names stay on this computer.')
+
+
+class Card(QFrame):
+    """One stop, with the color of what is done there."""
+
+    def __init__(self, number, card, dark):
+        super().__init__()
+        checks, title, parts, line = card
+        color, warn = COLOR if checks else TRACK_COLOR, '#ffb74d' if dark else '#a34700'
+        self.setObjectName('card')
+        self.setStyleSheet('#card { background: palette(base); border: none; border-left: 5px solid %s; border-radius: 4px; }' % color)
+        self.setToolTip(html.escape(line).replace('\n', '<br>'))
+        name = QLabel('<b>%d. %s</b>' % (number, html.escape(title)))
+        kind = QLabel('Verification' if checks else 'Tracking')
+        kind.setStyleSheet('background: %s; color: white; border-radius: 4px; padding: 1px 6px;' % color)
+        info = QLabel(' &nbsp;&middot;&nbsp; '.join(
+            '<span style="color:%s"><b>%s</b></span>' % (warn, html.escape(t)) if unknown else html.escape(t).replace('\n', '<br>')
+            for t, unknown in parts))
+        info.setTextFormat(Qt.TextFormat.RichText)
+        info.setWordWrap(True)
+        top, layout = QHBoxLayout(), QVBoxLayout(self)
+        top.addWidget(name, 1)
+        top.addWidget(kind)
+        layout.setContentsMargins(10, 6, 8, 6)
+        layout.setSpacing(2)
+        layout.addLayout(top)
+        layout.addWidget(info)
+
+
 class EditPlan(QDialog):
-    """Names and layout on the left, the text itself on the right."""
+    """The stops as cards, and a button to copy them. The text and the options are there when asked for."""
 
     def __init__(self, day, write, lacks, parent=None, sites=None):
-        """day = its date as text. write(choice) -> (heading, stops), lacks(choice) -> what the layers do not have.
+        """day = its date as text. write(choice) -> (heading, stops, cards), lacks(choice) -> what the layers do not have.
         sites() -> (columns of the sources, the one with the site), sites(column) -> write and lacks with that one."""
         super().__init__(parent)
-        self.setWindowTitle('Edit the day plan of ' + day)
-        self.write, self.lacks, self.sites, self.filling = write, lacks, sites, False
+        self.setWindowTitle('Day plan of ' + day)
+        self.write, self.lacks, self.sites, self.filling, self.made = write, lacks, sites, False, ''
         self.project, self.dte = QLineEdit(), QComboBox()
         self.dte.setEditable(True)
         self.dte.addItems(read_list(NAMES))
@@ -239,56 +289,91 @@ class EditPlan(QDialog):
         self.add.setMenu(self.menu)
         self.menu.aboutToShow.connect(self.list_fields)
         self.last = self.boxes['tracking']
-        self.head = QLabel()                  # always the same, so it is not a box
+        self.pick_site = QPushButton()
+        self.pick_site.setToolTip('Which column of the sources has the site of each source')
+        self.pick_site.clicked.connect(self.choose_site)
+        self.name_site()
+
+        # the heading is always the same, so it is not a box
+        self.head = QLabel()
         self.head.setTextFormat(Qt.TextFormat.PlainText)
-        self.head.setWordWrap(True)
+        self.head.hide()
+        self.title = QLabel()
+        self.title.setWordWrap(True)
+        self.list = QWidget()
+        self.cards = QVBoxLayout(self.list)
+        self.cards.setContentsMargins(0, 0, 0, 0)
+        self.cards.setSpacing(5)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.list)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.box = QPlainTextEdit()
+        self.views = QStackedWidget()
+        self.views.addWidget(self.scroll)
+        self.views.addWidget(self.box)
+        self.views.setMinimumHeight(70)
+
         self.gaps = QLabel()
         self.gaps.setWordWrap(True)
-        note = QLabel('You can also type in the box. That is for this copy only: a change of the names or the layout writes it again.')
-        note.setWordWrap(True)
-        self.buttons = QDialogButtonBox()
-        self.copy = self.buttons.addButton('Copy', QDialogButtonBox.ButtonRole.AcceptRole)
-        self.buttons.addButton('Close', QDialogButtonBox.ButtonRole.RejectRole)
-        self.buttons.accepted.connect(self.accept)
-        self.buttons.rejected.connect(self.reject)
+        self.pick = QPushButton('Choose the PLAID column...')
+        self.pick.clicked.connect(self.choose_plaid)
+        self.hint = QFrame()
+        self.hint.setObjectName('hint')
+        self.dark = is_dark_theme()
+        self.hint.setStyleSheet('#hint { background: %s; border-radius: 4px; } QLabel { color: %s; }'
+                                % (('#4a3415', '#ffe0b2') if self.dark else ('#fff1d6', '#5c2f00')))
+        line = QHBoxLayout(self.hint)
+        line.setContentsMargins(8, 5, 8, 5)
+        line.addWidget(self.gaps, 1)
+        line.addWidget(self.pick)
 
-        # the boxes of the layout are only there when asked for, and scroll: this fits a small screen
+        self.change, self.as_text, self.about = QPushButton('Options'), QPushButton('Edit as text'), QPushButton('?')
+        for b in (self.change, self.as_text):
+            b.setCheckable(True)
+        self.change.toggled.connect(self.show_options)
+        self.as_text.toggled.connect(self.show_text)
+        self.about.setFixedWidth(30)
+        self.about.setToolTip('What is this?')
+        self.about.clicked.connect(lambda checked=False: QWhatsThis.showText(self.about.mapToGlobal(self.about.rect().topLeft()), TIP, self))
+        self.copy, close = QPushButton('Copy'), QPushButton('Close')
+        self.copy.setDefault(True)
+        self.copy.clicked.connect(self.accept)
+        close.clicked.connect(self.reject)
+        foot = QHBoxLayout()
+        for w in (self.change, self.as_text, self.about):
+            w.setAutoDefault(False)
+            foot.addWidget(w)
+        foot.addStretch(1)
+        foot.addWidget(self.copy)
+        foot.addWidget(close)
+
+        # the options scroll: this fits a small screen
         side = QWidget()
-        left, right, both, layout = QVBoxLayout(side), QVBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
+        left, both, layout = QVBoxLayout(side), QHBoxLayout(), QVBoxLayout(self)
+        left.setContentsMargins(0, 0, 6, 0)
         self.side = QScrollArea()
         self.side.setWidget(side)
         self.side.setWidgetResizable(True)
         self.side.setFrameShape(QFrame.Shape.NoFrame)
-        self.change = QPushButton('Change the layout')
-        self.change.setCheckable(True)
-        self.change.toggled.connect(self.side.setVisible)
-        kind = QHBoxLayout()
-        kind.addWidget(self.layouts, 1)
-        kind.addWidget(self.change)
-        form = QFormLayout()
-        for label, w in (('Project name', self.project), ('DTE name', who), ('Layout', kind)):
-            form.addRow(label, w)
-        layout.addLayout(form)
+        left.addWidget(QLabel('Layout of the lines'))
+        left.addWidget(self.layouts)
         for key, label in PARTS:
             left.addWidget(QLabel(label))
             self.boxes[key].setMinimumHeight(54)
             left.addWidget(self.boxes[key], 3)
         left.addWidget(self.add)
-        self.pick = QPushButton('Choose the PLAID column...')
-        self.pick.clicked.connect(self.choose_plaid)
-        self.pick_site = QPushButton()
-        self.pick_site.setToolTip('Which column of the sources has the site of each source')
-        self.pick_site.clicked.connect(self.choose_site)
-        self.name_site()
-        for w in (QLabel('This is copied'), self.head, self.box, self.gaps, self.pick, self.pick_site, note):
-            right.addWidget(w)
-        self.box.setMinimumHeight(70)
+        left.addWidget(self.pick_site)
+        self.form = QFormLayout()
+        self.form.addRow('DTE name', who)
+        self.form.addRow('Project name', self.project)
+        layout.addLayout(self.form)
+        layout.addWidget(self.title)
         both.addWidget(self.side, 1)
-        both.addLayout(right, 1)
+        both.addWidget(self.views, 1)
         layout.addLayout(both, 1)
-        self.side.setVisible(False)
-        layout.addWidget(self.buttons)
+        layout.addWidget(self.hint)
+        layout.addLayout(foot)
 
         self.wait = QTimer(self)
         self.wait.setSingleShot(True)
@@ -306,11 +391,32 @@ class EditPlan(QDialog):
         for w in self.boxes.values():
             w.textChanged.connect(self.typed)
             w.cursorPositionChanged.connect(self.cursor_moved)
-        self.box.textChanged.connect(lambda: self.copy.setEnabled(bool(self.box.toPlainText().strip())))
+        self.box.textChanged.connect(self.box_typed)
+        self.show_options(False)
         self.setSizeGripEnabled(True)
         room = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
-        self.resize(min(720, room.width() * 9 // 10), min(480, room.height() * 8 // 10))
+        self.resize(min(640, room.width() * 9 // 10), min(560, room.height() * 8 // 10))
         self.refresh()
+
+    def show_options(self, on):
+        """The project name also shows when it still has to be typed."""
+        self.side.setVisible(on)
+        self.forget.setVisible(on)
+        for w in (self.project, self.form.labelForField(self.project)):
+            w.setVisible(on or not read_choice()['project'])
+
+    def show_text(self, on):
+        """The cards or the text. Going back to the cards drops what was typed, and the button says so."""
+        self.views.setCurrentIndex(int(on))
+        if not on:
+            self.refresh()
+        self.box_typed()
+
+    def box_typed(self):
+        text = self.box.toPlainText()
+        self.copy.setEnabled(bool(text.strip()))
+        self.as_text.setText('Edit as text' if not self.as_text.isChecked() else
+                             'Show as list' if text == self.made else 'Undo my typing')
 
     def name_typed(self, *_args):
         self.forget.setEnabled(self.dte.findText(self.dte.currentText().strip()) >= 0)
@@ -395,11 +501,21 @@ class EditPlan(QDialog):
         choice = self.choice()
         cursor = QTextCursor(self.box.document())        # as typed, so that Ctrl+Z brings own words back
         cursor.select(QTextCursor.SelectionType.Document)
-        heading, stops = self.write(choice)
+        heading, self.made, cards = self.write(choice)
         self.head.setText(heading)
-        cursor.insertText(stops)
+        first, *others = [x for x in heading.split('\n') if x] or ['']
+        self.title.setText('<b>%s</b><br>%s' % (html.escape(first), ' &nbsp;&middot;&nbsp; '.join(map(html.escape, others))))
+        cursor.insertText(self.made)
+        while self.cards.count():
+            old = self.cards.takeAt(0).widget()
+            if old is not None:
+                old.hide()
+                old.deleteLater()
+        for n, card in enumerate(cards, 1):
+            self.cards.addWidget(Card(n, card, self.dark))
+        self.cards.addStretch(1)
         self.gaps.setText(self.lacks(choice))
-        self.gaps.setVisible(bool(self.gaps.text()))
+        self.hint.setVisible(bool(self.gaps.text()))
         self.pick.setVisible('PLAID' in self.gaps.text() and bool(read_list(COLUMNS)))
 
     def accept(self):

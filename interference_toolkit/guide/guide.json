@@ -517,7 +517,7 @@ false,
 ],
 [
 "p",
-"<p>The first time, a window shows the text. Type the project name and the DTE name there, then click <b>Copy</b>. After that, one click copies it. To change something, choose <b>Route > Edit the day plan...</b></p>"
+"<p>The first time, a window shows the stops, blue for a tracking and purple for a verification. Type the project name and the DTE name there, then click <b>Copy</b>. After that, one click copies it. To change something, choose <b>Route > Edit the day plan...</b></p>"
 ],
 [
 "p",
@@ -535,9 +535,9 @@ false,
 "list",
 false,
 [
-"<b>Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
-"<b>Your own layout</b>: click <b>Change the layout</b> and change the boxes. The heading is always the same. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
-"<b>Only for this copy</b>: type in the text of the stops.",
+"<b>Options > Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
+"<b>Your own layout</b>: click <b>Options</b> and change the boxes. The heading is always the same. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
+"<b>Only for this copy</b>: click <b>Edit as text</b> and type in it.",
 "<b>DTE names</b> are kept in a list to choose from. <b>Remove</b> takes one off.",
 "The names of the project and the DTE stay on your computer."
 ]
@@ -555,7 +555,7 @@ false,
 "It comes from the masterlist. Run the wedges once, then it is known.",
 "If the column is not called PLAID, click <b>Choose the PLAID column...</b>, and run the wedges once more.",
 "A part that is not known stays in the line as <code>[PLAID]</code>, <code>[SOURCE NO.]</code>, <code>[SOURCE NAME]</code> or <code>[SITE NAME]</code>, and the window says why.",
-"The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click <b>Site of a verification</b> in the window and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used."
+"The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click <b>Options > Site of a verification</b> and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used."
 ]
 ]
 ]

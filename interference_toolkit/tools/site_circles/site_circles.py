@@ -3607,7 +3607,7 @@ class SiteCirclesPanel(QWidget):
             return self.edit_plan(day, stops)
         write, lacks = self.day_writer(day, stops)
         choice = day_plan.read_choice()
-        text = self.plan_copied(day, stops, day_plan.whole(*write(choice)))
+        text = self.plan_copied(day, stops, day_plan.whole(*write(choice)[:2]))
         if lacks(choice):
             text += ' ' + lacks(choice).replace('\n', ' ')
             self.status.setText(text)
@@ -3645,7 +3645,7 @@ class SiteCirclesPanel(QWidget):
         return text
 
     def day_writer(self, day, stops):
-        """(choice -> heading and stops, choice -> what the layers lack).
+        """(choice -> heading, stops and cards, choice -> what the layers lack).
         The stops are looked up once."""
         ordered, km, hrs = self.day_facts(stops)
         date = QDate.fromString(day, DATE_FORMAT)

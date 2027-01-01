@@ -21,7 +21,7 @@ def main():
     shown,img=px(); by={l.name():l for l in M.circle_layers()}; root.findLayer(by["S1"].id()).setItemVisibilityChecked(False); hidden,_=px(); ok("hiding one works",shown!=hidden,(shown,hidden)); root.findLayer(by["S1"].id()).setItemVisibilityChecked(True)
     pump(.5); res=QgsMapToolIdentify(canvas).identify(int(canvas.mapSettings().mapToPixel().transform(QgsPointXY(120.02,16)).x()),int(canvas.mapSettings().mapToPixel().transform(QgsPointXY(120.02,16)).y()),QgsMapToolIdentify.TopDownAll); ok("QGIS still finds the circle","S1" in [x.mLayer.name() for x in res],[x.mLayer.name() for x in res])
     c.move_circles([by["S1"]],QDate(2027,2,1)); pump(.5); ok("still one after a move",len(pics())==new and (not new or len(pics()[0].childLayers())==5))
-    P.write(OUT+"/one.qgz"); P.clear(); pump(.3); P.read(OUT+"/one.qgz"); L("LOG at once",len(pics()),grp().groupLayer() if new else "", grp().customProperty(D.AS_ONE)); pump(1); ok("opened again",len(pics())==new and len(M.circle_layers())==5 and not P.isDirty(),(len(pics()),P.isDirty())); again=px()[0]; ok("same picture",abs(again-shown)<40,(again,shown,hidden))
+    P.write(OUT+"/one.qgz"); P.clear(); pump(.3); P.read(OUT+"/one.qgz"); L("LOG at once",len(pics()),grp().groupLayer() if new else "", grp().customProperty(D.AS_ONE)); pump(1); ok("opened again",len(pics())==new and len(M.circle_layers())==5 and not P.isDirty(),(len(pics()),P.isDirty())); again=px()[0]; ok("same picture",abs(again-shown)<.1*shown and again-hidden>50,(again,shown,hidden))
     P.removeMapLayer(M.circle_layers()[0].id()); pump(.3); ok("a circle removed",len(M.circle_layers())==4)
     if new:
         # as the checkbox of QGIS does it

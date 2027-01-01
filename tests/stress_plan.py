@@ -52,6 +52,7 @@ ROUNDS = {
         *[job("day of trackings", v, "day_storm", "1 2", 2) for v in LINUX],
         *[job("random", v, "random_use", "204 209 230 232", 2, T_STEPS=2500) for v in LINUX],
     ],
+    "help": [job("every button", "win", "every_button")],
     "look": [job("every button", "win", "every_button"), job("small screen", "win", T_SCREEN="1280x720"), job("shared folder", "win", T_SHARE=1), job("QGIS in German", "win", T_LANG="de"),
              job("newest QGIS", "win", T_QGIS="qgis"), job("random", "win", "random_use", "4 5 6", T_QGIS="qgis", T_STEPS=2500), job("circles as one", "win", "circles_drawn"),
              job("circles as one, newest QGIS", "win", "circles_drawn", T_QGIS="qgis"), job("long session", "win", "long_session"), job("circles", "win", "circle_storm", "1 2 3"),

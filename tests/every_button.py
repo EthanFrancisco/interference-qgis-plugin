@@ -811,7 +811,9 @@ def moving_pictures(T):
             h.text.verticalScrollBar().setValue(area.top())
             pump(.3)
         L("the help", key, area, view, h.text.horizontalScrollBar().maximum(), h.text.verticalScrollBar().maximum())
-        ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0)
+        ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0, (
+            area, view, h.text.horizontalScrollBar().maximum(), h.text.isVisible(), T.panel.isVisible(), T.panel.visibleRegion().boundingRect(), h.text.resting(), motion.enabled() if hasattr(motion, "enabled") else "",
+            [(m.state(), m.currentFrameNumber(), m.frameCount()) for m in h.text.movies.values()], iface.mainWindow().geometry(), iface.mainWindow().windowState()))
         shot(T.panel, "help_moving_" + key)
     win.resize(was)
     pump(.5)

@@ -13,6 +13,7 @@ NOTHING = Found("", "", "")
 SPLIT = re.compile(r"[,;/|&+\n]+")
 PIECES = re.compile(r"[:()\[\]_]+|\s-+\s|-")
 WORDS = re.compile(r"[^\W_]+")
+EMPTY = {"", "0", "na", "ref", "value", "name", "none", "null", "nan", "nil", "tbd", "tba", "tbc", "nodata", "unknown"}      # cells that say there is no PLAID
 MOST_WORDS = 8                                # of a name inside a longer text
 
 
@@ -57,7 +58,7 @@ def read(rows, plaid, names):
         return []
     for r in in_turns(rows):
         value = " ".join(str(r.get(plaid) or "").split())
-        if value:
+        if loose(value) not in EMPTY:
             found = [" ".join(str(r.get(n) or "").split()) for n in names]
             site = next((x for x in reversed(found) if x), "")
             for name in found:
@@ -69,8 +70,9 @@ def read(rows, plaid, names):
 class SiteNames:
     def __init__(self, rows):
         """rows = what read() gives."""
-        self.exact, self.loose, self.plaids = {}, {}, {}
+        self.exact, self.loose, self.plaids, written = {}, {}, {}, {}
         for name, plaid, site in rows:
+            plaid = written.setdefault(plaid.lower(), plaid)       # "ab12" and "AB12" are one PLAID
             self.exact.setdefault(exact(name), {}).setdefault(plaid, site)
             self.loose.setdefault(loose(name), {}).setdefault(plaid, site)
             self.plaids.setdefault(loose(plaid), {}).setdefault(plaid, site)

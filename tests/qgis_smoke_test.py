@@ -487,10 +487,10 @@ def copy_test(T,sc,P):
     data=open(path,'rb').read(); open(path,'wb').write(data[:100]+b'\x99'*(len(data)-100))
     from qgis.PyQt.QtWidgets import QPushButton
     def reopen(answer):              # QGIS asks what to do with layers it cannot open
-        from qgis.PyQt.QtCore import QCoreApplication
-        pressed=[]; words=[x.replace('&','') for t in (answer+' Unavailable Layers',answer+' Layers',answer) for x in (t,QCoreApplication.translate('QgsHandleBadLayers',t),QCoreApplication.translate('QgsHandleBadLayersBase',t))]
+        pressed=[]
         def press():
-            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if x.text().replace('&','') in words or isinstance(w,QMessageBox) and w.standardButton(x) in (Yes,QMessageBox.StandardButton.Ok)] if w else []
+            w=QApplication.activeModalWidget(); b=[x for x in w.findChildren(QPushButton) if answer in x.text() or isinstance(w,QMessageBox) and w.standardButton(x) in (QMessageBox.StandardButton.Yes,QMessageBox.StandardButton.Ok)] if w else []
+            if w and not b and not isinstance(w,QMessageBox): b=w.findChildren(QPushButton)[{'Keep':0,'Remove':1}[answer]:]      # QGIS in another language
             if b: pressed.append(b[0].text()); QTimer.singleShot(0,b[0].click)
         t=QTimer(); t.timeout.connect(press); t.start(200); P.setDirty(False); P.read(file); pump(1); t.stop(); c.refresh_schedule(); pump(.3); return pressed
     p0=reopen('Remove'); ok('removed by QGIS is not deleted',bool(p0) and not M.circle_layers() and c.lost_btn.isVisibleTo(c) and c.lost_btn.text().startswith('3 circles differ'),(p0,c.lost_btn.text()))
@@ -869,6 +869,7 @@ def day_test(T,sc,cw,wp,P):
         ok('the PLAID column by its name',SN.plaid_column(heads)==heads[4] and SN.plaid_column(['PLAID_A','x'],'x')=='x' and SN.plaid_column(['Plain ID'])is None and SN.name_columns(heads,'BCF Name')==['BCF Name','SITE\nNAME'],(SN.plaid_column(heads),SN.name_columns(heads)))
         N_=SN.SiteNames(SN.read(some,heads[4],SN.name_columns(heads,'BCF Name'))); got={t:N_.find(t).plaid for t in ('san  JOSE','SAN_JOSE-2','sj 02','T1 - Bagong Silang','BGS01: Bagong Silang','P3','San Jose 3','San Jose - 3','San Jose - North','San Jose North','twin','Bagong Silng','12','','Empty')}
         ok('a site by its name',list(got.values())==['P1','P2','P2','P3','P3','P3']+['']*9,got); ok('unsure is said',"more than one PLAID in the masterlist: P4, P5" in N_.find('twin').remark and 'Is it San Jose?' in N_.find('San Jose North').remark and N_.like('Bagong Silng')=='Bagong Silang',(N_.find('twin'),N_.find('San Jose North'),N_.like('Bagong Silng')))
+        odd_=SN.SiteNames(SN.read([{'n':'Site %s'%chr(97+i),'p':p} for i,p in enumerate(('#N/A','N/A','-','0','none','AB 12','ab  12','00123','#REF!'))]+[{'n':'Site f','p':'Ab 12'}],'p',['n'])); got=[odd_.find('Site '+x) for x in 'abcdefghi']; ok('a cell without a PLAID is not one, and capitals do not matter',[x.plaid for x in got]==['']*5+['AB 12','AB 12','00123',''] and not any(x.remark for x in got),got)
         h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.names_of()[0]=='' and not h.names_of()[1].exact); h.save_names(SN.read(some,heads[4],['BCF Name',heads[2]]),'x'); ok('the names are kept',History(OUT+'/plaid.sqlite').names_of()[1].find('sj_01').plaid=='P1' and h.names_of()[0]=='x')
         names_=[x['site_name'] for x in c.day_facts(stops)[0]]+sorted(str(f['Near']) for f in src.getFeatures()); path=OUT+'/messy master.csv'; old_=DP.QgsSettings().value('CellsInterferedWedge/master',''); cols_=DP.QgsSettings().value(DP.COLUMNS,'')
         with open(path,'w',encoding='utf-8') as f: f.write('Masterlist of nobody\n\nmade up,,,\nLatitude,Longitude,Coverage Type,SITE  NAME,BCF Name, PLA ID (new) \n'+''.join('16,120,Outdoor,%s,%s,PL%03d\n'%(n.lower(),'B-%d'%i,i) for i,n in enumerate(dict.fromkeys(names_))))

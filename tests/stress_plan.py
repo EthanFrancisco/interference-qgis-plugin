@@ -52,6 +52,7 @@ ROUNDS = {
         *[job("day of trackings", v, "day_storm", "1 2", 2) for v in LINUX],
         *[job("random", v, "random_use", "204 209 230 232", 2, T_STEPS=2500) for v in LINUX],
     ],
+    "look": [job("every button", "win", "every_button"), job("small screen", "win", T_SCREEN="1280x720"), job("shared folder, circles", "win", "circle_storm", "1", T_SHARE=1)],
 }
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 
+sys.stdout.reconfigure(errors="backslashreplace")      # Windows prints in an old set of letters
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 job, ZIP = json.loads(os.environ["JOB"]), os.path.abspath(sys.argv[1])
 env = dict(os.environ, **job["env"], T_ZIP=ZIP)

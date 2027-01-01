@@ -762,9 +762,14 @@ def day_test(T,sc,cw,wp,P):
         P.write(); P.clear(); pump(.3); P.read(OUT+'/day.qgz'); pump(1.5); ok('after opening again',c.sources_layer() is not None and c.sources_layer().featureCount()==409 and any(K.is_check(M.circle_info(x)[0]) for x in M.circle_layers()))
         # what the files bring
         H=T.history; a=[dict(cell='MV-1',bcf='MV',days=1,level=-110.,lat=16.,lon=120.,outdoor=None,coverage='outdoor')]; H.save('2097WK03',a); a2=[dict(a[0],lat=16.1),dict(a[0],cell='MW-1',bcf='MW')]; t=H.news('2097WK04',a2); ok('news of a run','Added as 2097WK04' in t and '1 site that 2097WK03 did not have' in t and 'another place for 1 site now: MV' in t,t); ok('the same week again','replaces the 2097WK03' in H.news('2097WK03',a)); H.remove('2097WK03')
-        # the update notice is off
+        # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
-        got=[]; ok('no update page yet',U.PAGE=='' and U.look('1.0.0',got.append) is None and U.newer(b'{"version":"1.17.0"}','1.16.0')=='1.17.0' and not U.newer(b'{"version":"1.16.0"}','1.16.0') and not U.newer(b'<html>','1.0.0')); QgsSettings().setValue(U.ASKED,''); open(OUT+'/v.json','w').write('{"version": "99.0.0"}'); keepme=U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); pump(1); ok('it would tell',got==['99.0.0'],got)
+        ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))
+        got=[]; QgsSettings().setValue(U.ASKED,''); open(OUT+'/v.json','w').write('{"tag_name": "v99.0.0"}'); gone=U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/none.json').toString()); pump(.5); ok('no answer says nothing, and it asks again later',got==[] and not QgsSettings().value(U.ASKED,''))
+        import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(OUT+'/v.json').toString()); gc.collect(); pump(1); ok('it would tell, also when Python cleans up in between',got==['99.0.0'] and not U.WAITING,(got,U.WAITING))
+        QgsSettings().setValue(U.ASKED,datetime.date.today().isoformat()); ok('once a day',U.look('1.0.0',got.append) is None)
+        from interference_toolkit import plugin as PL; opened=[]; was=PL.QDesktopServices; PL.QDesktopServices=type('D',(),{'openUrl':staticmethod(lambda u:opened.append(u.toString()))})
+        iface.messageBar().clearWidgets(); T.tell_update('99.0.0'); pump(.2); w=iface.messageBar().currentItem(); btn=[x for x in w.findChildren(QPushButton) if x.text()=='Download']; btn[0].click(); PL.QDesktopServices=was; ok('the update message leads to the download',opened==[U.DOWNLOAD] and '99.0.0' in w.text(),(opened,w.text())); iface.messageBar().clearWidgets()
     finally: M.QMessageBox.question,M.QMessageBox.warning,S.show_result,M.QInputDialog.getItem=keep
     c.date_edit.setDate(today)
 def main():

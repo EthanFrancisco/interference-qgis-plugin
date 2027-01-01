@@ -1,17 +1,20 @@
-"""Says so when there is a newer version. Switched off: PAGE is empty, so nothing is ever asked.
+"""Says so when there is a newer version: it asks GitHub for the newest release of the plugin.
 
-PAGE would be the address of a tiny page that holds only the newest version, such as {"version": "1.17.0"}. It is asked at
-most once a day, sends nothing about the person or the project, and stays silent when there is no internet."""
+It asks at most once a day, sends nothing about the person or the project, and stays silent when there is no internet or no
+release that it may see."""
 import datetime
 import json
 
 from qgis.core import QgsNetworkAccessManager, QgsSettings
-from qgis.PyQt.QtCore import QUrl
+from qgis.PyQt.QtCore import QTimer, QUrl
 from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
-PAGE = ""
+REPOSITORY = "EthanFrancisco/interference-qgis-plugin"
+PAGE = "https://api.github.com/repos/%s/releases/latest" % REPOSITORY
+DOWNLOAD = "https://github.com/%s/releases/latest" % REPOSITORY
 ASKED = "InterferenceToolkit/update_asked"
-MOST = 2000                      # bytes, a page with more than that is something else
+MOST = 500000                    # bytes, an answer with more than that is something else
+WAITING = []
 
 
 def numbers(version):
@@ -24,10 +27,10 @@ def numbers(version):
 def newer(answer, now):
     """The newest version when it is newer than this one, or ''."""
     try:
-        there = json.loads(bytes(answer[:MOST]).decode("utf-8"))["version"]
-    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+        there = str(json.loads(bytes(answer[:MOST]).decode("utf-8"))["tag_name"]).strip().lstrip("v")
+    except (ValueError, KeyError, TypeError):
         return ""
-    return str(there) if numbers(there) > numbers(now) and numbers(now) else ""
+    return there if numbers(there) > numbers(now) and numbers(now) else ""
 
 
 def look(now, tell, page=None):
@@ -35,13 +38,29 @@ def look(now, tell, page=None):
     page, today = PAGE if page is None else page, datetime.date.today().isoformat()
     if not page or QgsSettings().value(ASKED, "") == today:
         return None
-    QgsSettings().setValue(ASKED, today)
-    reply = QgsNetworkAccessManager.instance().get(QNetworkRequest(QUrl(page)))
+    return Question(page, now, tell)
 
-    def done():
-        found = newer(bytes(reply.readAll()), now) if reply.error() == QNetworkReply.NetworkError.NoError else ""
-        reply.deleteLater()
+
+class Question:
+    """One question and its answer. WAITING keeps it: a reply and its handler that only know each other are thrown away by Python
+    while the answer comes in, and then QGIS crashes."""
+
+    def __init__(self, page, now, tell):
+        self.now, self.tell = now, tell
+        WAITING.append(self)
+        self.reply = QgsNetworkAccessManager.instance().get(QNetworkRequest(QUrl(page)))
+        self.reply.finished.connect(self.done)
+
+    def done(self):
+        reply = self.reply
+        if reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) is not None:
+            QgsSettings().setValue(ASKED, datetime.date.today().isoformat())      # without internet it asks again at the next start
+        found = newer(bytes(reply.readAll()), self.now) if reply.error() == QNetworkReply.NetworkError.NoError else ""
+        QTimer.singleShot(0, self.end)        # not now, as the reply is still busy with telling that it is finished
         if found:
-            tell(found)
-    reply.finished.connect(done)
-    return reply
+            self.tell(found)
+
+    def end(self):
+        self.reply.deleteLater()
+        if self in WAITING:
+            WAITING.remove(self)

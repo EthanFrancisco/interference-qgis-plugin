@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1 (2027-01-01)
+
+### Added
+- **A notice when there is a newer version**, with a *Download* button that opens the page with the releases. QGIS asks GitHub at most once a day for the number of the newest version and sends nothing about you or your project. Without internet, nothing is said.
+
 ## 1.16.0 (2027-01-01)
 
 ### Added

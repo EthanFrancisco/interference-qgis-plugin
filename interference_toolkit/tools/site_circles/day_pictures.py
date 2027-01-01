@@ -38,11 +38,38 @@ def not_loaded(picture):
 
 
 def draw_mark(p, spot):
-    """The site itself: a small point. Its name is below the picture, where it covers no road."""
+    """The site itself: a small point, so that it covers little."""
     p.setPen(Qt.PenStyle.NoPen)
     for size, color in ((12, '#ffffff'), (8.5, '#d50000'), (3, '#ffffff')):      # seen on every background
         p.setBrush(QColor(color))
         p.drawEllipse(spot, size, size)
+
+
+def draw_name(p, spot, name, area, sheets):
+    """The name beside the point, without a box, on the side where it covers the least road."""
+    font = QFont('Arial')
+    font.setPixelSize(30)
+    font.setBold(True)
+    metrics = QFontMetricsF(font)
+    name = metrics.elidedText(name, Qt.TextElideMode.ElideRight, area.width() * 0.6)
+    wide, tall = metrics.horizontalAdvance(name) + 8, metrics.height()
+    x, y, gap = spot.x(), spot.y(), 16
+    inside = QRectF(area).adjusted(6, 6, -6, -34)         # the credit is at the bottom
+    places = [QRectF(left, top, wide, tall) for left, top in (
+        (x - wide / 2, y + gap), (x - wide / 2, y - gap - tall), (x + gap, y - tall / 2), (x - gap - wide, y - tall / 2),
+        (x + gap, y + gap), (x - gap - wide, y + gap), (x + gap, y - gap - tall), (x - gap - wide, y - gap - tall))]
+    places = [q for q in places if inside.contains(q)] or places[:1]
+
+    def covered(q):
+        spots = [(i, j) for i in range(int(q.left()), int(q.right()), 4) for j in range(int(q.top()), int(q.bottom()), 4)]
+        return sum(1 for sheet in sheets for i, j in spots if sheet.valid(i, j) and sheet.pixelColor(i, j).alpha() > 60)
+    best = min(places, key=covered)                       # the first one when they are equal
+    letters = QPainterPath()
+    letters.addText(QPointF(best.left() + 4, best.top() + metrics.ascent()), font, name)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(0, 0, 0, 190), 6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    p.drawPath(letters)
+    p.fillPath(letters, QColor('white'))
 
 
 def road_sheet(size, paths, color, wide):
@@ -75,14 +102,12 @@ def fitting(words, size, least, bold, wide):
 
 
 def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
-    """The picture of the map with the roads, the circle and the site on it. All words are below, so that they cover no road,
-    and the land around the circle is darker, so that the circle is seen first.
+    """The picture of the map with the roads, the circle and the site on it, and the line of the stop below. The land around
+    the circle is darker, so that the circle is seen first.
     roads = [(class, path)], see roads.py. mark = (where the site is, its name)."""
     wide = picture.width() - 2 * EDGE
-    rows = [(line, *fitting(line, 36, 22, mark is None, wide), '#1b2733' if mark is None else '#44525f')]
-    if mark is not None:              # large enough for a phone
-        rows.insert(0, (mark[1], *fitting(mark[1], 52, 32, True, wide), '#1b2733'))
-    below = sum(row[3] for row in rows) + 6 * (len(rows) - 1) + 2 * EDGE
+    font, flags, high = fitting(line, 36, 22, True, wide)
+    below = high + 2 * EDGE
     image = QImage(picture.width(), picture.height() + int(below), QImage.Format.Format_RGB32)
     image.fill(QColor('white'))
     p = QPainter(image)
@@ -90,9 +115,11 @@ def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
         p.drawImage(0, 0, picture)
         p.setClipRect(picture.rect())
+        sheets = []
         for first, last, color_, wide_, seen in ROADS:
+            sheets.append(road_sheet(picture.size(), [path for kind, path in roads if first <= kind <= last], color_, wide_))
             p.setOpacity(seen)
-            p.drawImage(0, 0, road_sheet(picture.size(), [path for kind, path in roads if first <= kind <= last], color_, wide_))
+            p.drawImage(0, 0, sheets[-1])
         p.setOpacity(1)
         around = QPainterPath()
         around.addRect(QRectF(picture.rect()))
@@ -103,6 +130,7 @@ def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
             p.drawPath(outline)
         if mark is not None and picture.rect().contains(mark[0].toPoint()):
             draw_mark(p, mark[0])
+            draw_name(p, *mark, picture.rect(), sheets)
         p.setClipping(False)
         if credit:
             small = QFont('Arial')
@@ -113,12 +141,9 @@ def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
             p.fillRect(bar, QColor(255, 255, 255, 190))
             p.setPen(QColor('#1b2733'))
             p.drawText(bar, int(Qt.AlignmentFlag.AlignCenter), credit)
-        y = picture.height() + EDGE
-        for words, font, flags, high, ink in rows:
-            p.setPen(QColor(ink))
-            p.setFont(font)
-            p.drawText(QRectF(EDGE, y, wide, high), flags, words)
-            y += high + 6
+        p.setPen(QColor('#1b2733'))
+        p.setFont(font)
+        p.drawText(QRectF(EDGE, picture.height() + EDGE, wide, high), flags, line)
     finally:
         p.end()
     return image

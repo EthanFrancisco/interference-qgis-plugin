@@ -8,6 +8,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileD
                                  QMenu, QPushButton, QSlider, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
 
+from ... import helper_layers
 from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
 from ...turns import goes_first
@@ -382,9 +383,15 @@ class WeeksPage(QWidget):
             return
         if layer is None and self.empty:
             return
+        if not self.rows:                     # nothing to draw: no empty layer in the project
+            self.layer_id = ""
+            self.points.stop()
+            weeks_layer.remove()
+            return
         if layer is None:
             layer = weeks_layer.create()
         self.layer_id = layer.id()
+        helper_layers.show(layer, True)       # someone may have switched it off in the Layers panel
         self.points.start(weeks_layer.fill(layer, now["week"], self.rows))
         fresh = [QgsPointXY(r["lon"], r["lat"]) for r in self.rows if r["state"] == "New" and r["lat"] is not None]
         if self.play.isChecked() and fresh:

@@ -11,6 +11,7 @@ from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
+from .helper_layers import Helpers
 from .history import History
 from .layer_cache import LAYERS, heavy, stop_tasks
 from .registry import OLD_PLUGINS, TOOLS
@@ -60,7 +61,7 @@ class InterferenceToolkit:
         self.message = None
         self.used_before = False
         self.plan_buttons = []   # they say the date of the Visits page, on which they plan
-        self.next_step = self.help = None
+        self.next_step = self.help = self.helpers = None
 
     # ---------- used by the tools ----------
     def add_action(self, action, shortcut="", toolbar=True):
@@ -201,6 +202,7 @@ class InterferenceToolkit:
         self.panel.place_changed = (self.choose_province, self.choose_town)
         # before the tools connect theirs, so they find the layers filtered already
         QgsProject.instance().readProject.connect(self.project_opened)
+        self.helpers = Helpers()
         self.waiting = {}                     # name of an answer of the history -> the calls that wait for it
         self.idle = QTimer(self.toolbar)
         self.idle.timeout.connect(self.get_ready)
@@ -273,6 +275,9 @@ class InterferenceToolkit:
             QgsProject.instance().readProject.disconnect(self.project_opened)
         except (TypeError, RuntimeError):
             pass
+        if self.helpers is not None:
+            self.helpers.close_down()
+            self.helpers = None
         if self.next_step is not None:
             self.next_step.close_down()
         if self.help is not None:

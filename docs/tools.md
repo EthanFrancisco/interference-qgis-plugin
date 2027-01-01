@@ -56,6 +56,7 @@ Press your territory once. Every list follows it, and this computer remembers it
 The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. **Province** and **town** below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.
 
 - Filtered: the lists of **Wedges**, **Locate** and **Weeks**, the suggestions in **Plan my week**, the results in the wedge window, and the layers *Interfered Cells*, *Interfered Cells (Outdoor)*, *Likely sources* and *Weeks* on the map.
+- The points of *Likely sources* and *Weeks* are on the map but not in the Layers panel. Use **Show on map** on **Locate** and **Weeks**.
 - Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.
 - The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
 - T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.

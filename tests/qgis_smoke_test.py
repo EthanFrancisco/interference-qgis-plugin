@@ -156,7 +156,20 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     im,at=R.map_picture(res['SITE003'],QSize(1030,560)); z=at(res['SITE003']['place']); ok('places on the report',(im.width(),im.height())==(1030,560) and abs(z.x()-515)<2 and abs(z.y()-280)<2 and res['SITE003']['radius']==1500,(im.width(),im.height(),z.x(),z.y()))
     for n in ('SITE003','SITE002'):
         t=time.time(); R.write(OUT+'/proof_%s.pdf'%n,res[n]); ok('pdf '+n,open(OUT+'/proof_%s.pdf'%n,'rb').read(4)==b'%PDF' and os.path.getsize(OUT+'/proof_%s.pdf'%n)>20000,'%.1f s'%(time.time()-t))
-    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); room_test(T,p,b,win); b.hide()
+    P.write(); P.read(P.fileName()); pump(1); ok('weeks layer after reopen',WL.find() is not None and WL.find().featureCount()>10,WL.find() and WL.find().featureCount()); helpers_test(T,P,WL,p); room_test(T,p,b,win); b.hide()
+def helpers_test(T,P,WL,p):
+    """Our own points are on the map and not in the Layers panel. In the file, they are ordinary layers."""
+    import re
+    from interference_toolkit import helper_layers as HL
+    l=WL.find(); view=iface.layerTreeView(); names=lambda:[view.model().index(i,0).data() for i in range(view.model().rowCount())]
+    ok('not in the Layers panel',bool(l.flags()&HL.PRIVATE) and l.name() not in names() and len(names())>0,(l.name(),names())); ok('but on the map',l.id() in [x.id() for x in iface.mapCanvas().layers()])
+    path=OUT+'/helpers.qgs'; was=P.fileName(); P.write(path); xml=open(path,encoding='utf-8').read(); flags=re.findall(r'<Private>(.*?)</Private>',xml)
+    ok('ordinary layers in the file',flags and set(flags)=={'0'} and bool(l.flags()&HL.PRIVATE) and not P.isDirty(),(set(flags),P.isDirty())); P.write('/not/there/x.qgs'); pump(.2); ok('hidden again when saving fails',bool(l.flags()&HL.PRIVATE))
+    P.read(path); pump(1); l=WL.find(); ok('hidden after opening, and nothing to save',bool(l.flags()&HL.PRIVATE) and l.name() not in names(),(names(),P.isDirty()))
+    HL.show(l,False); ok('switched off',l.id() not in [x.id() for x in iface.mapCanvas().layers()] and not HL.shown(l)); p.show_week(); pump(.5); ok('the page brings it back',HL.shown(l))
+    T.helpers.close_down(); ok('in the panel without the plugin',l.name() in names() or not l.flags()&HL.PRIVATE); T.helpers=HL.Helpers(); ok('and out of it with it',bool(l.flags()&HL.PRIVATE))
+    rows,p.rows=p.rows,[]; p.draw(p.week()); ok('no empty layer',WL.find() is None and p.on_map.isChecked()); p.rows=rows; p.draw(p.week()); pump(.5); ok('back with points',WL.find() is not None and WL.find().featureCount()>10)
+    P.write(was); P.read(was); pump(1)
 def room_test(T,p,b,win):
     """Another panel below and one beside ours: the QGIS window must not grow past the screen, and nothing may be out of reach."""
     from qgis.PyQt.QtWidgets import QLabel

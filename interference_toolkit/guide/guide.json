@@ -369,6 +369,7 @@ true,
 false,
 [
 "Filtered: the lists of <b>Wedges</b>, <b>Locate</b> and <b>Weeks</b>, the suggestions in <b>Plan my week</b>, the results in the wedge window, and the layers <i>Interfered Cells</i>, <i>Interfered Cells (Outdoor)</i>, <i>Likely sources</i> and <i>Weeks</i> on the map.",
+"The points of <i>Likely sources</i> and <i>Weeks</i> are on the map but not in the Layers panel. Use <b>Show on map</b> on <b>Locate</b> and <b>Weeks</b>.",
 "Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.",
 "The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under <b>All</b>.",
 "T1 to T5 are read from the <i>Territory</i> column of the weekly file, also when written like <code>t1</code>, <code>Territory 1</code> or <code>1</code>. Without it, <code>TERR.PROV.TOWN</code> is tried, then the same columns of the masterlist.",

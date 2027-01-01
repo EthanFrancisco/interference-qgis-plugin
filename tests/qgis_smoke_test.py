@@ -478,6 +478,16 @@ def list_test(T,sc,P):
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
     ok('circles from the list',have=={names[0]:'01-04-2027',names[1]:'01-05-2027',names[2]:'01-06-2027',names[4]:'01-04-2027',names[5]:'01-04-2027'} and 'Added 4 of 4' in c.status.text() and c.tabs.currentIndex()==2 and abs(mid['lat']-place.y())<1e-4,(have,c.status.text(),mid))
+import shutil
+def satellite():
+    """A made-up satellite image around the made-up sites."""
+    import numpy as np; from osgeo import gdal
+    if not os.path.exists(OUT+'/satellite.tif'):
+        g=gdal.GetDriverByName('GTiff').Create(OUT+'/satellite.tif',300,300,3); g.SetGeoTransform((120.3,.002,0,16.3,0,-.002)); g.SetProjection(QgsCoordinateReferenceSystem('EPSG:4326').toWkt()); rs=np.random.RandomState(3)
+        for i,(lo,hi) in enumerate(((40,80),(70,110),(40,70))): g.GetRasterBand(i+1).WriteArray(rs.randint(lo,hi,(300,300)).astype('uint8'))
+        g=None
+    return QgsRasterLayer(OUT+'/satellite.tif','My satellite')
+
 def roads_test(T,sc,wp,P,Mo):
     """Play route on the roads of a road file, in Site Circles and on the plan board."""
     import importlib.util; from interference_toolkit.tools.site_circles import site_circles as M
@@ -517,6 +527,9 @@ def roads_test(T,sc,wp,P,Mo):
     e.paint=timed; pump(1.2); iface.mainWindow().grab().save(OUT+'/roads1.png'); pump(3); iface.mainWindow().grab().save(OUT+'/roads2.png'); cost.sort(); ok('road route is light to draw',cost and cost[len(cost)//2]<.012,(len(cost),cost[len(cost)//2]*1e3 if cost else None))
     c.play_route(); ok('played again at once',c.drives.task is None and 'km by road' in c.status.text())
     c.make_circle('FAR',QgsPointXY(119.9,15.5),day,500); c.refresh_schedule(); c.play_route(); wait(); ok('no road to a stop',"No road found for 1 of 3 parts" in c.status.text() and sum(not r for leg in Mo._item.effects[-1][1].legs for q,r in leg if len(leg)==1)==1,c.status.text()); pump(4); iface.mainWindow().grab().save(OUT+'/roads3.png')
+    sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat); said=[]; c.make_pictures(*c.day_stops(),said.append); t=time.time()
+    while not (said and said[-1].startswith(('Copied','No pictures'))) and time.time()-t<30: pump(.05)
+    urls=[u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]; ok('roads on the satellite pictures','Copied 3 pictures' in said[-1] and '1 left out' in said[-1] and 'OpenStreetMap' in c.pictures.credit and len(urls)==3,(said,c.pictures.credit)); shutil.copy(urls[0],OUT+'/day_picture_roads.jpg') if urls else None; P.removeMapLayer(sat.id())
     c.drives.known.clear(); c.play_route(); c.play_route(); wait(); ok('pressed twice',len(Mo._item.effects)==1 and 'km by road' in c.status.text(),c.status.text())
     b=wp.board; b.show(); b.monday=day; b.refresh(); pump(.5); t=time.time()
     while (c.drives.held_task is not None or c.drives.held_wanted) and time.time()-t<20: pump(.05)
@@ -766,6 +779,16 @@ def day_test(T,sc,cw,wp,P):
             if not c.pictures.stops: break
         pump(.3); urls=[u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]; ok('a picture for each tracking, none for a verification',[os.path.basename(u)[3:] for u in urls]==['SITE000.jpg','SITE001.jpg'] and all(os.path.getsize(u)>5000 for u in urls) and 'Copied 2 pictures' in c.status.text(),(urls,c.status.text()))
         ok('the map did not move',cv.extent().toString()==was); im=QImage(urls[0]); ok('with room for its line',im.width()==1200 and 1140<im.height()<1300,(im.width(),im.height())); import shutil; shutil.copy(urls[0],OUT+'/day_picture.jpg')
+        # on a satellite image: nothing of the map but that, with the roads of the plugin
+        said=['']
+        def make():
+            del said[:]; c.make_pictures(day,stops,said.append)
+            for _ in range(200):
+                pump(.1)
+                if said and said[-1].startswith(('Copied','No pictures')): break
+        sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat).setItemVisibilityChecked(False); ok('the satellite layer is found, also switched off',M.satellite_layer() is not None and M.satellite_layer().id()==sat.id())
+        make(); im=QImage(urls[0]); q=im.pixelColor(30,30); ok('a satellite picture',q.green()>q.blue() and q.green()<130 and 'Copied 2 pictures' in said[-1] and 'add a satellite' not in said[-1],(q.name(),said)); shutil.copy(urls[0],OUT+'/day_picture_satellite.jpg'); ok('with its roads',not c.drives.ready() or 'OpenStreetMap' in c.pictures.credit,c.pictures.credit)
+        P.removeMapLayer(sat.id()); off=QgsRasterLayer('type=xyz&url=http://127.0.0.1:9/{z}/{x}/{y}.png&zmax=19&zmin=0','Satellite offline','wms'); P.addMapLayer(off,False); P.layerTreeRoot().addLayer(off); QApplication.clipboard().setText('before'); make(); ok('no blank pictures without internet','did not load' in said[-1] and QApplication.clipboard().text()=='before',said); P.removeMapLayer(off.id()); pump(.3)
         r=[x for x in c.day_facts(stops)[0] if x['site']=='SITE000'][0]; ok('its line',DP.line_of(r,DP.read_choice()).startswith('TRACKING_SITE000_') and DP.line_of(r,dict(DP.SHORT,tracking='{site} {note}')).startswith('SITE000 Note'),DP.line_of(r,DP.read_choice()))
         ok('names for Windows',DX.file_name(3,'A/B: "x"?')=='03 A-B- -x-.jpg',DX.file_name(3,'A/B: "x"?')); open(os.path.join(os.path.dirname(urls[0]),'09 OLD.jpg'),'w').close(); open(os.path.join(os.path.dirname(urls[0]),'mine.txt'),'w').close()
         c.copy_pictures(); pump(.05); c.copy_pictures(); pump(.05); c.pictures.stop(); left=os.listdir(os.path.dirname(urls[0])); pump(1); ok('stopped halfway',not c.pictures.busy() or not c.pictures.job.isActive()); ok('old pictures go, other files stay','09 OLD.jpg' not in left and 'mine.txt' in left,left)

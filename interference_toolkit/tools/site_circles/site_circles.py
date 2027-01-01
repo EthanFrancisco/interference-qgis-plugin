@@ -930,6 +930,20 @@ def classify_basemap(lyr):
     return None
 
 
+def satellite_layer():
+    """The satellite image for pictures: one without names and shops on it
+    when there is a choice, and it may be switched off on the map."""
+    found = []
+    for ln in QgsProject.instance().layerTreeRoot().findLayers():
+        lyr = ln.layer()
+        if (isinstance(lyr, QgsRasterLayer) and lyr.isValid()
+                and classify_basemap(lyr) == 'sat'):
+            text = (lyr.name() + ' ' + unquote(lyr.source())).lower()
+            found.append(('lyrs=y' in text or 'hybrid' in text,
+                          not ln.isVisible(), len(found), lyr))
+    return min(found, key=lambda x: x[:3])[3] if found else None
+
+
 def basemap_kind():
     """Looks at the visible raster layers, top of the panel first."""
     root = QgsProject.instance().layerTreeRoot()
@@ -3618,9 +3632,13 @@ class SiteCirclesPanel(QWidget):
                 return
             day_pictures.copy_files(files)
             what = counted(len(files), 'picture')
-            tell('Copied %s of %s. Paste in your chat.%s' % (
-                what, day, ' The background of %d was too slow and is not '
-                'complete.' % slow if slow else ''))
+            missing = self.pictures.missing
+            tell('Copied %s of %s. Paste in your chat.%s%s%s' % (
+                what, day, ' %d left out, without a satellite image there.'
+                % missing if missing else '', ' The background of %d is not complete. Is the '
+                'internet slow?' % slow if slow else '', '' if satellite
+                is not None else ' For a satellite image, add a satellite '
+                'layer to the project.'))
             bar = iface.messageBar()
             note = bar.createMessage(
                 'Interference Toolkit', 'Copied %s of %s. Paste in your chat'
@@ -3632,9 +3650,34 @@ class SiteCirclesPanel(QWidget):
             note.layout().addWidget(button)
             bar.pushWidget(note, Qgis.Info, 30)
 
-        self.pictures.start(
-            QDate.fromString(day, DATE_FORMAT).toString('yyyy-MM-dd'), rows,
-            current_circle_color(), tell, done)
+        satellite = satellite_layer()
+        iso = QDate.fromString(day, DATE_FORMAT).toString('yyyy-MM-dd')
+        if satellite is None:
+            self.pictures.start(iso, rows, current_circle_color(), tell, done)
+            return
+        credit = 'Image: %s' % (satellite.attribution() or satellite.name())
+        key = satellite.id()
+
+        def go(roads):
+            layer = QgsProject.instance().mapLayer(key)
+            if layer is None:
+                tell('The satellite layer is gone. Try again.')
+                return
+            self.pictures.start(
+                iso, rows, SAT_COLOR, tell, done, layer, roads, credit
+                + ('. Roads © OpenStreetMap contributors' if roads else ''))
+
+        areas = []
+        for row in rows:
+            box = row[3].boundingBox()
+            box.scale(1.4)
+            areas.append((box.xMinimum(), box.yMinimum(), box.xMaximum(),
+                          box.yMaximum()))
+        if not self.drives.ready():
+            go(None)
+            return
+        tell('Looking for the roads...')
+        self.drives.around(areas, go)
 
     def add_site_facts(self, record, names):
         """The name, PLAID and territory of the first of these sites that a

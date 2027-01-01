@@ -141,7 +141,8 @@ TOPICS = [
             "Select the day in the [Schedule](show:schedule).",
             "Choose [Route](show:route) **> Copy the pictures of the day**.",
             "When it says *Copied*, paste in your chat.",
-            "- One picture for each tracking, with the background and layers that your map shows now.",
+            "- One picture for each tracking: your satellite layer with the roads and the circle. No stores on it.",
+            "- Without a satellite layer in the project you get the map as it is.",
         ]),
         ("See the drive of a day", "route play google maps roads km hours driver", [
             "Select a day in the [Schedule](show:schedule).",

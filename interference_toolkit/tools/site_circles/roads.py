@@ -210,6 +210,26 @@ class Roads:
         s = slice(start[i], start[i + 1])
         return np.column_stack((x[s], y[s])) / GRID
 
+    def around(self, west, south, east, north):
+        """The public roads of an area in degrees, as [(class, points as an array of lon, lat)], small ones first."""
+        west, south, east, north = west * GRID, south * GRID, east * GRID, north * GRID
+        out = []
+        for ty in range(int(south // self.cell) - 1, int(north // self.cell) + 2):
+            for tx in range(int(west // self.cell) - 1, int(east // self.cell) + 2):
+                tile = ty * 10000 + tx                # a road belongs to one tile and can reach into the next
+                if tile not in self.known:
+                    continue
+                self.load(tile)
+                got = self.lines(tile)
+                if got is None:
+                    continue
+                start, x, y = got
+                for i, link in enumerate(self.links[tile][:len(start) - 1]):
+                    px, py = x[start[i]:start[i + 1]], y[start[i]:start[i + 1]]
+                    if link[4] < PUBLIC and px.max() >= west and px.min() <= east and py.max() >= south and py.min() <= north:
+                        out.append((link[4], np.column_stack((px, py)) / GRID))
+        return sorted(out, key=lambda r: -r[0])
+
     # ---------- how much road there is ----------
     def inside(self, circles):
         """(km, hours) to drive every public road inside these circles [(lon, lat, metres)] once. Where they overlap a

@@ -175,8 +175,9 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 
 Select a day in the **Schedule** and choose **Route > Copy the pictures of the day**. When it says *Copied*, paste in your chat. On the plan board, it is under the right mouse button on the title of a day.
 
-- There is one picture for each tracking: your map with the circle, and the line of that stop under it.
-- Show the background and the layers that you want on the pictures first. Your map does not move.
+- There is one picture for each tracking: the satellite image with the roads and the circle, and the line of that stop under it. No stores, no other layers.
+- The image comes from the satellite layer in your project, also when it is hidden. Without one, you get the map as it is.
+- Your map does not move.
 - If your chat does not take the paste, click **Open the folder** and drag the pictures in.
 
 <details>
@@ -184,7 +185,10 @@ Select a day in the **Schedule** and choose **Route > Copy the pictures of the d
 
 - The pictures are in `day plan pictures` beside your project, with a folder for each day. Making them again replaces those of that day.
 - They show real sites. The plugin sends them nowhere, only you do.
-- An online background that takes more than 20 seconds is left as far as it got, and the plugin says so. Try again then.
+- With more than one satellite layer, the one without names on it is used. Google Satellite Hybrid has names and shops, Google Satellite does not.
+- The roads are those of the plugin, from OpenStreetMap: main roads yellow, the others white. Without the road file there are none.
+- The plugin adds no satellite service of its own. Whether you may send its images is up to the terms of the layer that you use. The names of the image and the road data are in the corner, leave them on.
+- It needs internet. An image that takes more than 20 seconds is left as far as it got, and the plugin says so. A circle without any image is left out.
 - The line follows your layout of the day plan. With a layout of several lines it is the short one.
 
 </details>

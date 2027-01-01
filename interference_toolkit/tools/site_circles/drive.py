@@ -253,6 +253,17 @@ class Drives:
         if task is not None:
             task.cancel()
 
+    # ---------- the roads on the pictures of a day ----------
+    def around(self, areas, done):
+        """done([the public roads of each area]) when they are read, or done(None) when that did not work."""
+        def work(task):
+            roads = Roads(self.path, task.stopped)
+            try:
+                return [roads.around(*a) for a in areas]
+            finally:
+                roads.close()
+        self.start("Roads for the pictures", work, lambda task: done(task.result))
+
     # ---------- the route on the map ----------
     def ready(self):
         return os.path.isfile(self.path)

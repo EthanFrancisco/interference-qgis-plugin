@@ -1,11 +1,12 @@
-"""A picture of the map around each tracking of a day, with the line of that stop under it, to send with the day plan.
+"""A picture of each tracking of a day, with the line of that stop under it, to send with the day plan. It is the satellite
+layer of the project with the roads of the plugin on it, and nothing else. Without such a layer it is the map as it is.
 
 They are drawn beside the map, one after the other in the background, so the map stays where it is and QGIS can be used
 meanwhile. They show real sites: they stay in the folder of the project, and only the person sends them."""
 import os
 import re
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsMapRendererParallelJob, QgsMapSettings, QgsProject
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsMapRendererParallelJob, QgsMapSettings, QgsPointXY, QgsProject
 from qgis.PyQt.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen
 from qgis.PyQt.QtWidgets import QApplication
@@ -17,6 +18,8 @@ FOLDER = 'day plan pictures'          # beside the project, with a folder for ea
 MAP = QSize(1200, 1100)               # sharp on a phone, and small enough for a chat
 EDGE = 26                             # around the line under the map
 SECONDS = 20                          # an online background that is slower than this is left as far as it got
+NO_IMAGE = 'the satellite image did not load. Is there internet? Try again'
+EMPTY = QColor(254, 253, 255)          # of a part without an image, a color that no image has in large parts
 OURS = re.compile(r'\d\d .+\.jpg')
 
 
@@ -25,8 +28,15 @@ def file_name(number, site):
     return '%02d %s.jpg' % (number, re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '-', site).strip(' .')[:80] or 'site')
 
 
-def with_line(picture, line, outline, color):
-    """The picture of the map with the circle on it and the line of the stop below."""
+def not_loaded(picture):
+    """The part of a picture that stayed empty, 0 to 1."""
+    spots = [picture.pixelColor(x, y).rgb() for x in range(10, picture.width(), 40) for y in range(10, picture.height(), 40)]
+    return spots.count(EMPTY.rgb()) / max(1, len(spots))
+
+
+def with_line(picture, line, outline, color, roads=(), credit=''):
+    """The picture of the map with the roads and the circle on it and the line of the stop below.
+    roads = [(class, path)], see roads.py."""
     font = QFont('Arial')
     font.setBold(True)
     size = 34
@@ -45,10 +55,26 @@ def with_line(picture, line, outline, color):
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
         p.drawImage(0, 0, picture)
         p.setClipRect(picture.rect())
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for edge in (True, False):        # all dark edges first, so that crossings stay open
+            for kind, path in roads:
+                wide_ = 7 if kind <= 3 else 5 if kind == 4 else 3.4
+                color_ = QColor(20, 20, 20, 150) if edge else QColor('#ffd54f' if kind <= 3 else '#ffffff')
+                p.setPen(QPen(color_, wide_ + 2.4 if edge else wide_, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                p.drawPath(path)
         for pen in (QPen(QColor(255, 255, 255, 150), 9), QPen(QColor(color), 5)):       # seen on every background
             p.setPen(pen)
             p.drawPath(outline)
         p.setClipping(False)
+        if credit:
+            small = QFont('Arial')
+            small.setPixelSize(17)
+            p.setFont(small)
+            size_ = QFontMetricsF(small).boundingRect(credit)
+            bar = QRectF(picture.width() - size_.width() - 20, picture.height() - 28, size_.width() + 20, 28)
+            p.fillRect(bar, QColor(255, 255, 255, 190))
+            p.setPen(QColor('#1b2733'))
+            p.drawText(bar, int(Qt.AlignmentFlag.AlignCenter), credit)
         p.setPen(QColor('#1b2733'))
         p.setFont(font)
         p.drawText(QRectF(EDGE, picture.height() + EDGE, wide, box.height() + 4), flags, line)
@@ -75,16 +101,18 @@ class DayPictures:
     def busy(self):
         return bool(self.stops)
 
-    def start(self, day, stops, color, tell, done):
+    def start(self, day, stops, color, tell, done, satellite=None, roads=None, credit=''):
         """day = 'yyyy-MM-dd'. stops = [(number, site, line, its circle in WGS 84)]. tell(text) says how far it is,
-        done(files, how many are without a complete background, problem) ends it."""
+        done(files, how many are without a complete background, problem) ends it. satellite = the layer to show alone.
+        roads = for each stop [(class, points)]."""
         self.stop()
         home = QgsProject.instance().homePath()
         self.folder = os.path.join(home, FOLDER, day) if home else ''
-        self.stops, self.files, self.slow = list(stops), [], 0
+        self.stops, self.files, self.slow, self.missing = list(stops), [], 0, 0
         self.count, self.color, self.tell, self.done = len(self.stops), color, tell, done
+        self.roads, self.credit, self.alone = list(roads or []), credit, satellite is not None
         # the circles are drawn here: each picture has only its own, and the file of the circles is left alone
-        self.layers = [x.id() for x in iface.mapCanvas().mapSettings().layers() if not x.customProperty('circle_site')]
+        self.layers = [satellite.id()] if self.alone else [x.id() for x in iface.mapCanvas().mapSettings().layers() if not x.customProperty('circle_site')]
         try:
             if not home:
                 raise OSError('save the project first')
@@ -108,6 +136,8 @@ class DayPictures:
         settings.setOutputDpi(130)
         settings.setDevicePixelRatio(1)               # screens with scaling would give another size
         settings.setRotation(0)
+        if self.alone:
+            settings.setBackgroundColor(EMPTY)
         if settings.destinationCrs().isGeographic():  # a circle is an ellipse in degrees
             settings.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
         self.way = QgsCoordinateTransform(motion.WGS, settings.destinationCrs(), project)
@@ -115,6 +145,7 @@ class DayPictures:
         area.scale(1.2)
         settings.setExtent(area)
         self.seen = settings.visibleExtent()
+        self.cut = False
         self.old, self.job = self.job, QgsMapRendererParallelJob(settings)
         self.job.finished.connect(self.drawn)
         self.clock.start(SECONDS * 1000)
@@ -122,7 +153,7 @@ class DayPictures:
 
     def too_slow(self):
         if self.job is not None and self.job.isActive():
-            self.slow += 1
+            self.cut = True
             self.job.cancelWithoutBlocking()          # finished() follows
 
     def drawn(self):
@@ -131,18 +162,31 @@ class DayPictures:
             return
         number, site, line, shape = self.stops.pop(0)
         picture, outline = self.job.renderedImage(), QPainterPath()
+        empty = not_loaded(picture) if self.alone else 0
+        roads = self.roads.pop(0) if self.roads else []
+        if empty > 0.9:                               # nobody can use a circle on nothing
+            self.missing += 1
+            if not self.files and (self.missing > 1 or not self.stops):
+                return self.end(NO_IMAGE)             # there is no internet, so don't wait for each of them
+            return self.next.start()
+        self.slow += self.cut or empty > 0.03
         for ring in (part[0] for part in (shape.asMultiPolygon() if shape.isMultipart() else [shape.asPolygon()]) if part):
-            points = [self.way.transform(q) for q in ring]
-            spots = [QPointF((q.x() - self.seen.xMinimum()) / self.seen.width() * picture.width(),
-                             (self.seen.yMaximum() - q.y()) / self.seen.height() * picture.height()) for q in points]
-            outline.moveTo(spots[0])
-            for q in spots[1:]:
-                outline.lineTo(q)
+            outline.addPath(self.path_of(ring, picture))
+        roads = [(kind, self.path_of([QgsPointXY(x, y) for x, y in points.tolist()], picture)) for kind, points in roads]
         path = os.path.join(self.folder, file_name(number, site))
-        if not with_line(picture, line, outline, self.color).save(path, 'JPG', 88):
+        if not with_line(picture, line, outline, self.color, roads, self.credit).save(path, 'JPG', 88):
             return self.end('they could not be saved in %s' % self.folder)
         self.files.append(path)
         self.next.start()                             # not from here, the job is still telling
+
+    def path_of(self, points, picture):
+        """A line in WGS 84 as a path on the picture."""
+        path = QPainterPath()
+        for n, q in enumerate(map(self.way.transform, points)):
+            spot = QPointF((q.x() - self.seen.xMinimum()) / self.seen.width() * picture.width(),
+                           (self.seen.yMaximum() - q.y()) / self.seen.height() * picture.height())
+            path.lineTo(spot) if n else path.moveTo(spot)
+        return path
 
     def end(self, problem=''):
         self.stops = []

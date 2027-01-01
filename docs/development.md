@@ -64,7 +64,7 @@ The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP w
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-GitHub Actions runs all of these except the last two on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is private, so runs use the account's monthly free Actions minutes: push finished work rather than every small step.
+GitHub Actions runs all of these except the last two on every pull request that touches the plugin, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. A red check does not block merging, so look at it first. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
 
 ## QGIS 3 and 4
 

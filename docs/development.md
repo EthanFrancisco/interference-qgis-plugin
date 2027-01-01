@@ -85,7 +85,7 @@ One code base runs on both. In new code:
 `tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map`, `T_PART=weeks` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
 
 - Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
-- Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
+- Put `heavy_start()` and `heavy_end()` around work on a whole weekly run. Start a background task with `start_task(task)` and call `task_over(self)` first in its `finished()`. QGIS never calls `finished()` of a running task that nobody in Python holds, and then the plugin stays busy for good.
 - Reading many rows from SQLite on a click takes seconds while a background task runs, because the task gets a turn at every row. Ask for one row, or put them together with `group_concat`.
 - Never call `findChildren` on the QGIS window without `Qt.FindChildOption.FindDirectChildrenOnly`, given as `options=`. With `""` as the name it finds only widgets that have no name.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.

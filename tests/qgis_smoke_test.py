@@ -762,6 +762,17 @@ def day_test(T,sc,cw,wp,P):
         P.write(); P.clear(); pump(.3); P.read(OUT+'/day.qgz'); pump(1.5); ok('after opening again',c.sources_layer() is not None and c.sources_layer().featureCount()==409 and any(K.is_check(M.circle_info(x)[0]) for x in M.circle_layers()))
         # what the files bring
         H=T.history; a=[dict(cell='MV-1',bcf='MV',days=1,level=-110.,lat=16.,lon=120.,outdoor=None,coverage='outdoor')]; H.save('2097WK03',a); a2=[dict(a[0],lat=16.1),dict(a[0],cell='MW-1',bcf='MW')]; t=H.news('2097WK04',a2); ok('news of a run','Added as 2097WK04' in t and '1 site that 2097WK03 did not have' in t and 'another place for 1 site now: MV' in t,t); ok('the same week again','replaces the 2097WK03' in H.news('2097WK03',a)); H.remove('2097WK03')
+        # a task that is stopped while it runs, and that nobody holds: it still has to end
+        from interference_toolkit import layer_cache as LC; from interference_toolkit.tools.site_circles import drive as DR; import gc
+        t0=time.time()
+        while LC.heavy() and time.time()-t0<30: pump(.1)
+        ran=[]; over=[]; D=type('D',(),{'task':None,'stop':DR.Drives.stop,'start':DR.Drives.start})()
+        def slow(task):
+            ran.append(1)
+            while not task.stopped(): time.sleep(.002)
+            raise DR.Stopped()
+        for i in range(5): D.start('slow %d'%i,slow,over.append); pump(.15)
+        busy=LC.heavy(); D.stop(); gc.collect(); pump(1); ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
         # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
         ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))

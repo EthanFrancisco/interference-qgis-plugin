@@ -10,7 +10,7 @@ import os
 import sys
 import time
 
-from qgis.core import QgsProject, QgsProviderRegistry
+from qgis.core import QgsApplication, QgsProject, QgsProviderRegistry
 from qgis.PyQt.QtCore import QTimer
 
 from .turns import give_way, goes_first
@@ -280,3 +280,28 @@ def heavy_end():
         gc.enable()
         sys.setswitchinterval(_interval)
         QTimer.singleShot(3000, give_back)    # when the result is drawn
+
+
+_tasks = {}                                   # the background tasks that are not finished yet
+
+
+def start_task(task):
+    """Start a background task that works on a lot. Its finished() has to call task_over().
+
+    The task is kept here until then. When nobody in Python holds a task that runs, QGIS never calls its finished(), and the
+    plugin would stay in heavy work for good."""
+    _tasks[id(task)] = task
+    heavy_start()
+    QgsApplication.taskManager().addTask(task)
+
+
+def task_over(task):
+    if _tasks.pop(id(task), None) is not None:
+        heavy_end()
+
+
+def stop_tasks():
+    """The plugin is switched off: nothing of it may go on, and Python cleans up again."""
+    for task in list(_tasks.values()):
+        task.cancel()
+        task_over(task)

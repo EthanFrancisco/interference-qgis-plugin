@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
 from .history import History
-from .layer_cache import LAYERS, heavy
+from .layer_cache import LAYERS, heavy, stop_tasks
 from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
 from .turns import goes_first
@@ -290,6 +290,7 @@ class InterferenceToolkit:
         self.tools = []
         self.by_folder = {}
         motion.unload()
+        stop_tasks()
         LAYERS.unload()
         if self.docks is not None:
             self.docks.unload()

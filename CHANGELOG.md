@@ -5,6 +5,9 @@
 ### Added
 - **A notice when there is a newer version**, with a *Download* button that opens the page with the releases. QGIS asks GitHub at most once a day for the number of the newest version and sends nothing about you or your project. Without internet, nothing is said.
 
+### Fixed
+- When a route, a road distance or a search was stopped while it was still being worked on, QGIS did not free unused memory any more until it was restarted.
+
 ## 1.16.0 (2027-01-01)
 
 ### Added

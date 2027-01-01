@@ -7,7 +7,7 @@ import re
 
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
-from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
+from qgis.PyQt.QtGui import QColor, QPainter, QPen
 from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from . import guide, motion, rich
@@ -17,8 +17,7 @@ from .widgets import compact
 
 PAGE = "help"
 ERROR = "InterferenceToolkit/last_error"
-PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help_pictures")
-WIDE = 320                       # of a picture. The files have twice this size
+WIDE = 320                       # of a picture. The files have twice this size, scripts/guide.py makes them
 SITES, WEDGES, LOCATE, WEEKS, SEARCH = "site_circles", "cells_interfered_wedge", "source_finder", "week_memory", "search_group"
 
 # name in the text -> (where it is, how to get its widgets from the tool). "panel" is the top of the side panel.
@@ -291,6 +290,7 @@ class HelpPage(QWidget):
     def fill(self, *args):
         self.dark = is_dark_theme()
         self.text.document().setDefaultStyleSheet(rich.css(self.dark))
+        self.text.still()
         rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
         words = self.search.text().strip()
         if words:
@@ -317,14 +317,13 @@ class HelpPage(QWidget):
         self.text.setHtml(body)               # this also goes back to the top
 
     def picture(self, key):
-        """The picture of a page, sharp on every screen. Qt would only make it small in a rough way."""
-        image = QImage(os.path.join(PICTURES, "%s.png" % key))
+        """The moving picture of a page, sharp on every screen."""
+        name = "help:%s" % key
+        image = self.text.moving(name, os.path.join(guide.FOLDER, "%s%s.gif" % ("route" if key == SITES else key, "-dark" if self.dark else "")), round(WIDE * self.devicePixelRatioF()))
         if image.isNull():
             return ""
-        wide = round(WIDE * self.devicePixelRatioF())
-        name, high = "help:%s" % key, round(image.height() * WIDE / image.width())
-        self.text.document().addResource(2, QUrl(name),      # 2 = a picture
-                                         image.scaledToWidth(wide, Qt.TransformationMode.SmoothTransformation))
+        self.text.document().addResource(2, QUrl(name), image)      # 2 = a picture
+        high = round(image.height() * WIDE / image.width())
         credit = '<p class="top" style="margin-top: 0">Made-up sites. Roads: OpenStreetMap contributors</p>' if key in (SITES, LOCATE) else ""
         return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, WIDE, high, credit)
 
@@ -347,6 +346,7 @@ class HelpPage(QWidget):
     def close_down(self):
         self.later.stop()
         self.settle.stop()
+        self.text.still()
         if self.window_guide is not None:
             self.window_guide.close_down()
             self.window_guide = None

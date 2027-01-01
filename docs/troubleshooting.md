@@ -227,7 +227,7 @@ The weekly file has no Health Index for the same days.
 <details>
 <summary><b>A circle was deleted by mistake</b></summary>
 
-**Fix:** choose **Sites > Schedule > Edit > Bring back circles...**.
+**Fix:** choose **Visits > Schedule > Edit > Bring back circles...**.
 
 </details>
 
@@ -352,7 +352,7 @@ The files stay in the output folder.
 <details>
 <summary><b>Opening pages and lists</b></summary>
 
-**Fix:** turn off **Plugins > Interference Toolkit > Animations**.
+**Fix:** turn off **Plugins > Interference Toolkit > Animations**. The pictures in the help and the guide stand still then too.
 
 </details>
 

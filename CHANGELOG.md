@@ -2,6 +2,17 @@
 
 ## Not released yet
 
+### Added
+- **Edit the day plan** (*Schedule > Route > Edit the day plan...*, or the right mouse button on a day of the board). You see the text before you copy it, type in it, and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
+- The territory, its region and the PLAID of each site are filled in by themselves. The PLAID comes from the masterlist, so run the wedges once after updating.
+
+### Changed
+- **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+- **The *Sites* page is now called *Visits***, because it holds visits to sites and to sources. Only the name changed: shortcuts, settings and projects stay as they are, and so does the *Sites* layer.
+- On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
+- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
+- The documentation has nine more moving pictures.
+
 ### Fixed
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
 

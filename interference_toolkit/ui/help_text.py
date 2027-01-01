@@ -27,7 +27,7 @@ TOPICS = [
         ("The work of a week", "weekly routine order steps monday", [
             "**Wedges**: [run the weekly file](show:wedges). The worst sites come first.",
             "**Locate**: look at the [likely sources](show:locate).",
-            "**Sites**: press [Plan my week](show:week), fill the week and save the plan.",
+            "**Visits**: press [Plan my week](show:week), fill the week and save the plan.",
             "After a visit, mark the circle as **Visited** in the [Schedule](show:schedule).",
             "**Weeks**: after the next weekly file, see in [Proof of fix](show:proof) if the cells recovered.",
         ]),
@@ -66,7 +66,7 @@ TOPICS = [
             "- **Planned** is the date of the circle of that site.",
         ]),
         ("Plan the worst sites", "circle drive test date plan on", [
-            "Set the [date](show:date) on the Sites page.",
+            "Set the [date](show:date) on the Visits page.",
             "Select sites in the [list](show:wedge_list). Hold **Ctrl** for more than one.",
             "Press [Plan on](show:wedge_plan) with that date.",
         ]),
@@ -92,7 +92,7 @@ TOPICS = [
             "- With two weeks or more, sources that switch on and off can be found too.",
         ]),
     ]),
-    ("site_circles", "Sites", [
+    ("site_circles", "Visits", [
         ("Tracking or Verification", "activity verify check source kind difference", [
             "- **Tracking**: drive the roads inside a circle around a site. Use [Add circle](show:add).",
             "- **Verification**: only check if a known source is still active. Use [Verify](show:verify).",
@@ -134,7 +134,8 @@ TOPICS = [
         ("Send the day to the driver", "dte text copy chat day plan message share", [
             "Select the day in the [Schedule](show:schedule).",
             "Choose [Route](show:route) **> Copy the day plan** and paste it in your group chat.",
-            "- It has the stops in order, what to do there and why, and a Google Maps link for each.",
+            "- The first time, type the project name and the DTE name. They stay on your computer.",
+            "- To change what is in it, choose **Route > Edit the day plan...**",
         ]),
         ("See the drive of a day", "route play google maps roads km hours driver", [
             "Select a day in the [Schedule](show:schedule).",

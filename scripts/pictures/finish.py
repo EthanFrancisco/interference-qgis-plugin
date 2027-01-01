@@ -1,6 +1,7 @@
 """Makes the pictures small, and puts the moving ones together: finish.py SCREENSHOTS IMAGES"""
 import glob
 import json
+import multiprocessing
 import os
 import sys
 
@@ -28,11 +29,12 @@ def moving(frames, waits, path, page):
         sheet.paste(frame, (0, i * frame.height))
     colors = Image.new("P", (1, 1))
     colors.putpalette((imagequant.quantize_pil_image(sheet.convert("RGBA"), 0, 250).getpalette("RGB") + [0] * 768)[:750])
-    small = []
+    small, before = [], None
     for frame in solid:
         index = np.array(frame.quantize(palette=colors, dither=Image.Dither.NONE))
         index[clear] = 255
-        p = Image.fromarray(index, "P")
+        p = Image.fromarray(index if before is None else np.where(index == before, 255, index).astype("uint8"), "P")     # only what changed
+        before = index
         p.putpalette((colors.getpalette() + [0] * 768)[:768])
         small.append(p)
     small[0].save(path, save_all=True, append_images=small[1:], loop=0, duration=waits, transparency=255, disposal=1, optimize=False)
@@ -40,17 +42,27 @@ def moving(frames, waits, path, page):
 
 for path in glob.glob(images + "/*.png"):
     picture = Image.open(path)
-    if picture.mode != "P":
+    if picture.mode != "P" and not path.endswith("social.png"):
         imagequant.quantize_pil_image(picture.convert("RGBA"), .5).save(path, optimize=True)
+
+
+def one(job):
+    """One moving picture from its screenshots."""
+    theme, name, end, moments = job
+    frames = [Image.open("%s/%s/%s" % (shots, theme, n)).convert("RGBA") for n, _ in moments]
+    if name == "route":
+        frames = [f.resize((860, f.height * 860 // f.width), Image.Resampling.LANCZOS) for f in frames]
+    moving(frames, [w for _, w in moments], "%s/%s%s.gif" % (images, name, end), PAGE[theme])
+
+
+jobs = []
 for theme, end in (("light", ""), ("dark", "-dark")):
     with open("%s/%s/moving.json" % (shots, theme)) as f:
-        for name, moments in json.load(f).items():
-            moving([Image.open("%s/%s/%s" % (shots, theme, n)).convert("RGBA") for n, _ in moments], [w for _, w in moments],
-                   "%s/%s%s.gif" % (images, name, end), PAGE[theme])
-    route = [Image.open(p).convert("RGBA") for p in sorted(glob.glob("%s/%s/route[0-9]*.png" % (shots, theme)))]
-    route = [r.resize((860, r.height * 860 // r.width), Image.Resampling.LANCZOS) for r in route]
-    moving(route[-1:] + route, [1500] + [160] * (len(route) - 1) + [2500],     # begins complete, for who turned motion off
-           "%s/route%s.gif" % (images, end), PAGE[theme])
+        jobs += [(theme, name, end, moments) for name, moments in json.load(f).items()]
+    route = [os.path.basename(p) for p in sorted(glob.glob("%s/%s/route[0-9]*.png" % (shots, theme)))]
+    jobs.append((theme, "route", end, [(route[-1], 1500)] + [(r, 160) for r in route[:-1]] + [(route[-1], 2500)]))     # begins complete, for who turned motion off
+with multiprocessing.Pool(min(4, os.cpu_count() or 1)) as pool:
+    pool.map(one, jobs, chunksize=1)
 for path in sorted(glob.glob(images + "/*.gif")):
     print("%s %d KB" % (os.path.basename(path), os.path.getsize(path) // 1024))
 print("%d KB of pictures" % (sum(os.path.getsize(p) for p in glob.glob(images + "/*")) // 1024))

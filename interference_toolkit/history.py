@@ -94,6 +94,7 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
     "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS plaids (site TEXT PRIMARY KEY, plaid TEXT) WITHOUT ROWID;"
     # shares: for Monday to Sunday the part of the interfered cells that was bad, 0 to 100, MISSING = not known
     "CREATE TABLE IF NOT EXISTS weekdays (site TEXT, week TEXT, shares BLOB, PRIMARY KEY (site, week)) WITHOUT ROWID;")
 
@@ -249,10 +250,12 @@ class History:
                       if c.get("coverage") == INDOOR or c["cell"] in known and c["cell"] not in outside}
             cells = [c for c in in_turns(cells) if c["cell"] not in inside]
         unclear = [c["coverage"] for c in in_turns(cells) if c["days"] >= LIMIT_DAYS and c.get("coverage") not in (None, OUTDOOR, INDOOR)]
-        codes, places, drops = {}, {}, {}
+        codes, places, plaids, drops = {}, {}, {}, {}
         for c in in_turns(every):                       # a site with indoor cells only has a territory too
             if c.get("territory"):
                 codes.setdefault(key(c["bcf"]), c["territory"])
+            if c.get("plaid"):
+                plaids.setdefault(key(c["bcf"]), str(c["plaid"]).strip())
             if c.get("area") and any(c["area"][1:]):
                 old = places.get(key(c["bcf"]))
                 if old is None or c["area"][1] and not old[0]:
@@ -278,6 +281,7 @@ class History:
             how = "IGNORE" if newest is not None and week < newest else "REPLACE"      # an older week only fills the gaps
             db.executemany("INSERT OR %s INTO territories VALUES (?,?)" % how, codes.items())
             db.executemany("INSERT OR %s INTO areas VALUES (?,?,?,?)" % how, [(k,) + tuple(v) for k, v in places.items()])
+            db.executemany("INSERT OR %s INTO plaids VALUES (?,?)" % how, plaids.items())
             db.execute("CREATE INDEX IF NOT EXISTS cells_by_site ON cells (week, site)")
             # also sites with indoor cells only. All sites in one go: one by one, SQLite reads the whole week each time
             db.execute("CREATE TEMP TABLE again (site TEXT PRIMARY KEY) WITHOUT ROWID")
@@ -655,6 +659,14 @@ class History:
                            for t in ("territories", "areas"))
             return Area(code[1] if code and code[1] in CHOICES else "", *(v or "" for v in (place or [""] * 4)[1:]))
         return self._read(ask)
+
+    def plaid(self, bcf):
+        """The PLAID of a site in the last masterlist that had it, or ""."""
+        def ask(db):
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'plaids'").fetchone():
+                return ""                     # a file of an older version, until the next run
+            return (db.execute("SELECT plaid FROM plaids WHERE site = ?", (key(bcf),)).fetchone() or [""])[0]
+        return self._read(ask) or ""
 
     def _areas(self):
         with self._look() as db:              # a file of an older version does not have these tables yet

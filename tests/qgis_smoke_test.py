@@ -2,7 +2,7 @@
 import os,sys,traceback,csv,random,time
 from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
 from qgis.PyQt.QtWidgets import *
-from qgis.PyQt.QtGui import QPalette,QColor
+from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor
 from qgis.core import *
 from qgis.utils import iface
 import qgis.utils
@@ -740,8 +740,24 @@ def day_test(T,sc,cw,wp,P):
         while it.value():
             if it.value().text(0).startswith(mon.toString(M.DATE_FORMAT)): it.value().setSelected(True)
             it+=1
-        QApplication.clipboard().clear(); c.copy_day(); t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
+        from interference_toolkit.tools.site_circles import day_plan as DP; from interference_toolkit.tools.cells_interfered_wedge import core as WC_
+        DP.keep_choice({'layout':'long'}); QApplication.clipboard().clear(); c.copy_day(); t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
         ok('day plan as text',t.startswith('DRIVE TEST, ') and '2 trackings and 3 verifications' in t and t.count('https://www.google.com/maps/')==6 and 'SITE000' in t and 'Gate code at the guard' in t and t.count('VERIFICATION')==3 and 'Known sources inside' in t and 'Paste it' in c.status.text(),t)
+        # the short layout, and a layout of one's own. All names are made up
+        day,stops=c.day_stops(); w,lacks=c.day_writer(day,stops); DP.QgsSettings().remove(DP.KEPT)
+        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); d.show(); d.project.setText('SAMPLE'); d.dte.setEditText('Juan Sample'); pump(.4); shot(d,'edit_plan'); e=d.box.toPlainText(); lines=e.split('\n')
+        ok('the short day plan',lines[0]=='SAMPLE INTERFERENCE SCHEDULE' and lines[2]==QLocale(QLocale.Language.English).toString(mon,'MMMM d, yyyy') and lines[4]=='T1 NLZ Juan Sample' and len([x for x in lines if x.startswith('TRACKING_SITE')])==2 and len([x for x in lines if x.startswith('VERIFICATION_')])==3 and len(lines)==11,e)
+        ok('the missing PLAID is said, without a gap','PLAID' in d.gaps.text() and '__' not in e,d.gaps.text())
+        d.boxes['tracking'].setPlainText('{No}) {site} {nothing} '); d.cursor_moved(); d.last=d.boxes['tracking']; d.list_fields(); ok('fields to add',len(d.menu.actions())==len(DP.STOP_FIELDS+DP.DAY_FIELDS)); d.last.moveCursor(QTextCursor.MoveOperation.End); d.add_field('map link'); pump(.4); e=d.box.toPlainText()
+        ok('an own layout',d.layouts.currentData()==DP.OWN and ') SITE000 {nothing} https://' in e,e); d.box.appendPlainText('by hand'); d.accept(); ok('typed words are copied',d.box.toPlainText().endswith('by hand')); c.copy_day(); ok('the layout is kept, typed words are not',QApplication.clipboard().text()==e)
+        d=DP.EditPlan(day,w,lacks,iface.mainWindow()); ok('the names are kept',(d.project.text(),d.dte.currentText())==('SAMPLE','Juan Sample')); ok('and can be chosen again',d.dte.itemText(0)=='Juan Sample' and d.forget.isEnabled()); d.project.setText('x'); d.reject(); ok('Close keeps nothing',DP.read_choice()['project']=='SAMPLE'); d.layouts.setCurrentIndex(0); pump(.3); ok('back to a ready layout',d.choice()['tracking']==DP.SHORT['tracking'] and d.layouts.currentData()=='short'); d.forget.click(); ok('a name is removed',d.dte.count()==0 and not DP.read_list(DP.NAMES) and DP.read_choice()['dte']=='' and DP.read_choice()['project']=='SAMPLE'); d.deleteLater()
+        v={'a':'1','b':'','c':''}; ok('empty fields leave no gap',[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')]==['1_x','1','1','WORD','1,'],[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')])
+        row=dict(stops[0],site_name='S',plaid='P1',source=('',''),territory='T3',known=[],earlier=[],radius=0); ok('territory and region',[DP.day_values(mon,[dict(row,territory=x) for x in ts],0,0,M.maps_link,DP.read_choice())['region'] for ts in (['T1','T2'],['T4'],['T5','T1'],[''])]==['NLZ','NCR','NLZ/SLZ',''])
+        for bad in ('no json','[1]','{"layout": "own"}','{"layout": 5, "project": null}'):
+            DP.QgsSettings().setValue(DP.KEPT,bad); x=DP.read_choice(); ok('a damaged choice is no problem',x['tracking']==DP.SHORT['tracking'],x)
+        DP.keep_choice(dict(DP.read_choice(),layout='long',project='',dte=''))
+        from interference_toolkit.history import History; tb=WC_.Table(['CellName_NORFS','BCF Name','Days >-105'],[{'CellName_NORFS':'C%d'%i,'BCF Name':'BCF %d'%i,'Days >-105':'5'} for i in range(2)]); ms=WC_.Table(['Cell Name','PLA_ID','Coverage Type'],[{'Cell Name':'C0','PLA_ID':'P-77','Coverage Type':'Outdoor'}]); h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.plaid('BCF 0')==''); h.save('2026WK50',WC_.cell_levels(tb,ms)[0]); ok('the PLAID of the masterlist',(h.plaid('BCF_0'),h.plaid('BCF 1'))==('P-77',''),h.plaid('BCF 0'))
+        WC_.set_plaid('Coverage Type'); ok('another column for it',WC_.cell_levels(tb,ms)[0][0]['plaid']=='Outdoor'); WC_.set_plaid(''); ok('and back',WC_.DEFAULT_COLS['m_plaid']=='PLAID')
         # the map tool
         ok('the third tool',c.btn_check.isEnabled()); c.btn_check.setChecked(True); ok('verify on the map',iface.mapCanvas().mapTool() is c.tool_check and 'source' in c.status.text()); c.btn_check.setChecked(False)
         # days off

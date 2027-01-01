@@ -10,7 +10,7 @@ from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsPointXY, QgsTask
 from qgis.PyQt.QtCore import QStandardPaths, QTimer
 from qgis.PyQt.QtWidgets import QFileDialog
 
-from ...layer_cache import heavy_end, heavy_start
+from ...layer_cache import start_task, task_over
 from ...turns import give_way
 from ...ui import motion
 from .roads import BadFile, Roads, Stopped, about, check, install
@@ -61,7 +61,7 @@ class RoadTask(QgsTask):
         return False
 
     def finished(self, ok):
-        heavy_end()
+        task_over(self)
         self.done(self)
 
 
@@ -197,8 +197,7 @@ class Drives:
                 self.save_pairs()
                 self.learned_more()
         self.pair_task = RoadTask("Looking up road distances", work, done)
-        heavy_start()
-        QgsApplication.taskManager().addTask(self.pair_task)
+        start_task(self.pair_task)
 
     # ---------- roads inside circles ----------
     def inside(self, circles):
@@ -239,8 +238,7 @@ class Drives:
                 self.next_held()
             self.measured()
         self.held_task = RoadTask("Measuring the roads in the circles", work, done)
-        heavy_start()
-        QgsApplication.taskManager().addTask(self.held_task)
+        start_task(self.held_task)
 
     def forget_pairs(self):
         """Stop looking up, for example because the road file changes."""
@@ -267,8 +265,7 @@ class Drives:
                 self.task = None
                 done(task)
         self.task = RoadTask(title, work, last)
-        heavy_start()                         # until the task has finished
-        QgsApplication.taskManager().addTask(self.task)
+        start_task(self.task)
 
     def stop(self):
         task, self.task = self.task, None
@@ -365,8 +362,7 @@ class Drives:
             tell("The roads were not added. " + task.problem if task.problem else
                  "The roads were not added." if task.isCanceled() else ADDED)
         self.setup = RoadTask("Adding the roads", lambda task: install(source, self.path, task.stopped), done)
-        heavy_start()
-        QgsApplication.taskManager().addTask(self.setup)
+        start_task(self.setup)
 
     def stop_setup(self):
         task, self.setup = self.setup, None

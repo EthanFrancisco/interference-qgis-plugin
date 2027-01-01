@@ -136,6 +136,6 @@ Left for later, most useful first:
 | Days off and holidays in *Plan my week* | Done, in 1.16.0 |
 | Swap in a newer Appsheet, masterlist or weekly file. The team gets the Appsheet as CSV | Done, in 1.16.0 |
 | Verification and Tracking on the same day. A full day is 5 trackings or about 7 verifications, a mix has to be balanced | Done, in 1.16.0 |
-| Say when there is a newer version | Prepared in `ui/updates.py` and switched off. It needs a page that ethan has not agreed to yet |
+| Say when there is a newer version | Done, in 1.16.1. It asks GitHub for the newest release |
 | Which sources to verify first | Dropped: the seniors and team leads decide that |
 | The result of a visit, found or nothing found | Not picked |

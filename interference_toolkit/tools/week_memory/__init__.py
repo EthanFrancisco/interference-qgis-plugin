@@ -7,7 +7,7 @@ from qgis.PyQt.QtCore import QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
-from ...layer_cache import heavy_end, heavy_start, let_go
+from ...layer_cache import let_go, start_task, task_over
 from ...ui.widgets import counted
 from ...workbook import KINDS
 
@@ -98,7 +98,7 @@ class ImportTask(QgsTask):
             return False
 
     def finished(self, ok):
-        heavy_end()
+        task_over(self)
         self.done(self)
 
 
@@ -179,8 +179,7 @@ class WeekMemoryTool:
         self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master),
                                kept_file(os.path.dirname(self.host.history.path), "master"))
         self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
-        heavy_start()                         # until the task has finished
-        QgsApplication.taskManager().addTask(self.task)
+        start_task(self.task)
 
     def busy(self):
         self.page.note.setText("Please wait until the saved weeks are updated, then try again.")

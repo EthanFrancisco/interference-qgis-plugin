@@ -1,13 +1,13 @@
 """Source Finder: works out where outside interference probably comes from, after every wedge run."""
 import traceback
 
-from qgis.core import QgsApplication, QgsPointXY, QgsProject, QgsTask
+from qgis.core import QgsPointXY, QgsProject, QgsTask
 from qgis.PyQt.QtCore import QPointF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
-from ...layer_cache import heavy_end, heavy_start, let_go
+from ...layer_cache import let_go, start_task, task_over
 from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
@@ -123,7 +123,7 @@ class SearchTask(QgsTask):
             let_go(cells)
 
     def finished(self, ok):
-        heavy_end()
+        task_over(self)
         self.done(self)
 
 
@@ -168,8 +168,7 @@ class SourceFinderTool:
         self.task = SearchTask(prepare, self.finish)
         self.task.history = self.host.history
         self.task.progressChanged.connect(self.progress)
-        heavy_start()                         # until the task has finished
-        QgsApplication.taskManager().addTask(self.task)
+        start_task(self.task)
 
     def progress(self, value):
         bar = self.page.shell.progress

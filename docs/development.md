@@ -13,7 +13,7 @@
 | `interference_toolkit/tools/site_circles/check.py` | Tracking or Verification. A verification is a circle of 50 m whose name begins with *Verify:* |
 | `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
 | `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
-| `interference_toolkit/ui/updates.py` | Says when there is a newer version. Switched off: `PAGE` is empty |
+| `interference_toolkit/ui/updates.py` | Says when there is a newer version. It asks GitHub for the newest release |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |
@@ -85,7 +85,7 @@ One code base runs on both. In new code:
 `tests/speed.sh` runs the plugin on an invented network of real size and prints how long each action takes and how long QGIS was frozen. Give it a folder with another version of the plugin to compare. `T_PART=run`, `T_PART=map`, `T_PART=weeks` and `T_SITES=csv` run parts of it, see the top of `tests/speed_check.py`.
 
 - Never loop over a whole layer in a click. Read it with `LAYERS.get()` or `LAYERS.warm()` from `layer_cache.py`, or use `site_index()`, `ids_in_shape()` and `get_rows()` in Site Circles.
-- Put `heavy_start()` and `heavy_end()` around work on a whole weekly run, also in a background task.
+- Put `heavy_start()` and `heavy_end()` around work on a whole weekly run. Start a background task with `start_task(task)` and call `task_over(self)` first in its `finished()`. QGIS never calls `finished()` of a running task that nobody in Python holds, and then the plugin stays busy for good.
 - Reading many rows from SQLite on a click takes seconds while a background task runs, because the task gets a turn at every row. Ask for one row, or put them together with `group_concat`.
 - Never call `findChildren` on the QGIS window without `Qt.FindChildOption.FindDirectChildrenOnly`, given as `options=`. With `""` as the name it finds only widgets that have no name.
 - `$id IN (...)` with thousands of numbers makes every redraw of the map slow. See `apply_filter` in Search Group.
@@ -95,6 +95,7 @@ One code base runs on both. In new code:
 - Never give each item a table of its own in a GeoPackage. QGIS looks at every table for every layer it opens, so 160 circles took 9 seconds to open. All circles are rows of one table, and each layer has a filter on `circle_id`.
 - Python runs one thread at a time, and on Windows a click waits up to 15 ms for each row it reads while a background task computes. So put `@goes_first` from `turns.py` on what a click calls, and loop over long lists in the background with `in_turns()`. To see this on Linux, set the time in `heavy_start()` to 0.015.
 - Read a layer that the search needs later before the search starts (`LAYERS.read()`). While a background task runs, each row that Python reads from a layer waits for its turn.
+- Keep a network reply in a list of the module until it is finished, as `ui/updates.py` does. A reply and a handler that only know each other are thrown away by Python, and QGIS crashes when the answer comes.
 - Write to the file of the circles only inside `with QuietMap():`. QGIS reads that file while it draws the map, and the two get in each other's way.
 - Read the rows of a circle with `circle_rows(layer)`, not with `getFeatures()`. While QGIS writes to the circles file it puts the file in another mode (WAL), and a layer that already had it open then reads nothing, without an error.
 

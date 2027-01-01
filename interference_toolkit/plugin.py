@@ -6,19 +6,18 @@ import traceback
 
 import qgis.utils
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettings
-from qgis.PyQt.QtCore import QDate, QLocale, QTimer
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtCore import QDate, QLocale, QTimer, QUrl
+from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
 from .docks import DockManager
 from .history import History
-from .layer_cache import LAYERS, heavy
+from .layer_cache import LAYERS, heavy, stop_tasks
 from .registry import OLD_PLUGINS, TOOLS
 from .territory import CHOICES, Territory
 from .turns import goes_first
 from .ui import motion, updates
 from .ui.help import PAGE, HelpPage
-from .ui.help_text import CONTACT
 from .ui.next_step import NextStep
 from .ui.panel import ToolkitPanel
 from .ui.site_card import SiteCard
@@ -291,6 +290,7 @@ class InterferenceToolkit:
         self.tools = []
         self.by_folder = {}
         motion.unload()
+        stop_tasks()
         LAYERS.unload()
         if self.docks is not None:
             self.docks.unload()
@@ -339,9 +339,15 @@ class InterferenceToolkit:
 
     def tell_update(self, newest):
         """There is a newer version than this one, see updates.py."""
-        if self.toolbar is not None:
-            self.iface.messageBar().pushMessage(NAME, "Version %s is there, you have %s. Ask %s for it" % (
-                newest, version(), CONTACT), Qgis.Info, 30)
+        if self.toolbar is None:
+            return
+        bar = self.iface.messageBar()
+        message = bar.createMessage(NAME, "Version %s is there, you have %s" % (newest, version()))
+        button = QPushButton("Download")
+        button.setToolTip("Open the page with the newest version in your browser")
+        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.DOWNLOAD)))
+        message.layout().addWidget(button)
+        bar.pushWidget(message, Qgis.Info, 30)
 
     def show_news(self, *args):
         QMessageBox.information(self.iface.mainWindow(), "New in %s %s" % (NAME, version()),

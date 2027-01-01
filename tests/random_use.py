@@ -316,7 +316,8 @@ def main():
             ok("quiet after step %d" % (n + 1), not heavy() and gc.isenabled() and not M.QuietMap.depth and not canvas.isFrozen() and w.btn_run.isEnabled()
                and not w.busy and all(p.content.isEnabled() and p.isHidden() for p in pages),
                (heavy(), gc.isenabled(), M.QuietMap.depth, canvas.isFrozen(), w.btn_run.isEnabled(), w.busy, [(p.content.isEnabled(), p.isHidden()) for p in pages],
-                "%d MB, %d circles, %.0f s" % (memory, len(M.circle_layers()), time.time() - began)))
+                "%d MB, %d circles, %.0f s" % (memory, len(M.circle_layers()), time.time() - began),
+                [(x.description(), int(x.status()), x.isCanceled()) for x in QgsApplication.taskManager().activeTasks()]))
     L("steps", dict(count))
     L("slow", slow[:20])
     qgis.utils.unloadPlugin("interference_toolkit")

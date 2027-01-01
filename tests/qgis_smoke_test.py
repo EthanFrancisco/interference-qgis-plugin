@@ -750,9 +750,10 @@ def day_test(T,sc,cw,wp,P):
         for name,text in(('semi','Nr;Naam;Plek\n1;A;"16.1, 120.5"\n2;B;"16.2, 120.6"\n'),('values','Nr,North,East\n1,16.123,120.5\n2,16.2,120.61\n'),('swapped','Latitude,Longitude\n120.5,16.1\n120.6,16.2\n')):
             open(OUT+'/%s.csv'%name,'w').write(text); h,x=S.read_table(OUT+'/%s.csv'%name); ok('places found: '+name,x[0][1] is not None and abs(x[0][1][0]-16.1)<.05 and abs(x[0][1][1]-120.5)<.01,x)
         # one that was added with QGIS itself, and the old one that is removed
-        c.watch.settle(); n2=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Name:string','appsheet 2','memory'); P.addMapLayer(n2); iface.messageBar().clearWidgets(); pump(.9); find=lambda: [x for w in iface.messageBar().items() for x in w.findChildren(QPushButton) if x.text()=='Use the new one']; end=time.time()+6
-        while not find() and time.time()<end: pump(.2)        # a busy computer needs longer
-        btn=find(); ok('an added Appsheet is offered',len(btn)==1 and M.source_layers()==[l],(len(btn),[w.text() for w in iface.messageBar().items()],[x.name() for x in M.source_layers()],c.watch.known))
+        c.watch.settle(); n2=QgsVectorLayer('Point?crs=EPSG:4326&field=Source Name:string','appsheet 2','memory'); P.addMapLayer(n2); iface.messageBar().clearWidgets(); btn=[]; t0=time.time()
+        while not btn and time.time()-t0<15:      # a slow computer first draws the new layer
+            pump(.1); btn=[x for w in iface.messageBar().items() for x in w.findChildren(QPushButton) if x.text()=='Use the new one']
+        ok('an added Appsheet is offered',len(btn)==1 and M.source_layers()==[l],(len(btn),round(time.time()-t0,1),[w.text() for w in iface.messageBar().items()],M.source_layers(),c.watch.known,c.watch.timer.isActive()))
         if btn: btn[0].click(); pump(.3); ok('and takes over',M.source_layers()==[n2] and not P.layerTreeRoot().findLayer(l.id()).itemVisibilityChecked(),M.source_layers())
         P.removeMapLayer(n2.id()); pump(.9); ok('when it is removed the other one is used',M.source_layers()==[l],M.source_layers())
         cw.show(); pump(.6); w=cw.window; ok('all three files side by side','Appsheet new.csv' in w.c_sources.path and w.c_sources.isVisible(),w.c_sources.path); shot(w,'three_files'); w.close()

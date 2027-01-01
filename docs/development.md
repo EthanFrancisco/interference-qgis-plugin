@@ -138,7 +138,7 @@ pip install markdown-it-py
 python3 scripts/web/make.py /tmp/web          # then open /tmp/web/site/index.html
 ```
 
-The script stops at a link to a page or heading that is not there, also on a pull request. A new page of `docs/` needs a line in `PAGES`.
+The script stops at a link to a page or heading that is not there, also on a pull request. A new page of `docs/` needs a line in `PAGES`. The first page of the repository (`README.md`) links to the website and the wiki, so when a heading it links to gets another name, change it there too.
 
 ## Documentation
 

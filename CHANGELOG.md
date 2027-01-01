@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.16.0 (2026-12-31)
+## 1.16.0 (2027-01-01)
 
 ### Added
 - **Verification beside Tracking.** *Verify* on the *Sites* page plans a stop that only checks a known source, without a circle. Click the source on the map, or select several in the *Sources* tab. It shows as a purple pin and a purple card, and one day can have both kinds.

@@ -15,7 +15,7 @@ if ($Speed) {
     if (-not $env:T_PKG) { $env:T_PKG = $root }; $env:T_DATA = Join-Path $root "out\data"
     New-Item -ItemType Directory -Force $env:T_DATA | Out-Null
 } else {
-    $script = "$Test.py"; $log = "$out\log.txt"; $minutes = 15; $more = @()
+    $script = "$Test.py"; $log = "$out\log.txt"; $minutes = $(if ($env:T_MINUTES) { [int]$env:T_MINUTES } else { 15 }); $more = @()
     $env:T_ZIP = (Resolve-Path $Zip).Path
 }
 $env:T_PREV = if ($First) { "" } elseif ($env:T_OLDER) { $env:T_OLDER } else { Join-Path $root "releases\interference_toolkit-1.1.0.zip" }
@@ -34,11 +34,12 @@ Write-Host "$($qgis.FullName) -> $out"
 if ($env:T_DEBUG) {            # the debugger of Windows waits beside QGIS, and prints every thread when it crashes
     $cdb = Get-Item "C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe" -ErrorAction SilentlyContinue
     $bin = $null
-    foreach ($i in 1..60) { $bin = Get-Process qgis*bin* -ErrorAction SilentlyContinue | Select-Object -First 1; if ($bin) { break }; Start-Sleep -Milliseconds 500 }
+    foreach ($i in 1..60) { $bin = Get-Process qgis*bin* -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -Last 1; if ($bin) { break }; Start-Sleep -Milliseconds 500 }
     Write-Host "debugger: $cdb, program: $($bin.ProcessName)"
     $do = '.echo CRASHED; .ecxr; kn 50; .echo ALL THREADS; ~*kn 12; q'
-    Set-Content "$out\cdb.txt" "sxi eh`nsxd -c2 `"$do`" av`nsxe -c `"$do`" -c2 `"$do`" c0000374`nsxd -c2 `"$do`" *`ng"
-    if ($cdb -and $bin) { Start-Process $cdb.FullName -ArgumentList "-p $($bin.Id) -cf `"$out\cdb.txt`" -logo `"$out\debugger.txt`"" -WindowStyle Hidden }
+    $skip = "eh", "ch", "hc", "ii", "dz", "iov", "asrt", "wos", "wob", "lsq", "svh", "dm", "ip", "vcpp", "rto", "rtt", "ssec" | ForEach-Object { "sxd $_" }
+    Set-Content "$out\cdb.txt" (@($skip) + "sxd -c2 `"$do`" av" + "sxd -c2 `"$do`" sov" + "sxe -c `"$do`" -c2 `"$do`" c0000374" + "sxe -c `"$do`" -c2 `"$do`" c0000409" + "g")
+    if ($cdb -and $bin) { Start-Process $cdb.FullName -ArgumentList "-G -p $($bin.Id) -cf `"$out\cdb.txt`" -logo `"$out\debugger.txt`"" -WindowStyle Hidden }
 }
 $end = (Get-Date).AddMinutes($minutes)
 while ((Get-Date) -lt $end) {

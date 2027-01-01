@@ -55,6 +55,8 @@ def one(seed):
         f.write("%d %d" % (code, time.time() - began))
     shutil.rmtree(tmp, ignore_errors=True)
     print("%s seed %s: %s in %d s" % (job["name"], seed, "ok" if code == 0 else "FAILED (%d)" % code, time.time() - began), flush=True)
+    if env.get("T_DEBUG") and WIN:
+        print("\n".join(x[:200] for x in open(os.path.join(out, "run.txt"), encoding="utf-8", errors="replace").read().splitlines() if x.startswith("debugger:")), flush=True)
     if code:             # the uploaded files can't be opened everywhere, the log can
         for name in ("run.txt", "steps.txt", "crash.txt", "qgis.txt"):
             path = os.path.join(out, name)

@@ -76,6 +76,7 @@ ROUNDS = {
     "clicks": many("clicks", "win", "random_use", 8, 8, first=900, T_DEBUG=1, T_STEPS=2500) + many("clicks, newest", "win", "random_use", 6, 8, first=1000, T_DEBUG=1, T_QGIS="qgis", T_STEPS=2500),
     "day": many("the day, newest", "win", "smoke", 8, 4, T_DEBUG=1, T_QGIS="qgis") + many("the day, memory checked", "win", "smoke", 5, 2, first=100, T_DEBUG=1, T_HEAP=1, T_QGIS="qgis")
            + many("clicks, memory checked", "win", "random_use", 5, 3, first=1100, T_DEBUG=1, T_HEAP=1, T_STEPS=2500),
+    "debugger": [job("crash on purpose, " + (how or "no"), "win", "crash_on_purpose", "1 2", T_DEBUG=1, T_CRASH=how, T_MINUTES=4, T_QGIS=q) for how in ("heap", "nowhere", "", "late") for q in ("qgis", "qgis-ltr")],
     "help": [job("every button", "win", "every_button")],
     "speed": [job("speed", "win", "speed"), job("speed of 1.16.1", "win", "speed", T_OLDER="1.16.1")],
     "look": [job("every button", "win", "every_button"), job("small screen", "win", T_SCREEN="1280x720"), job("shared folder", "win", T_SHARE=1), job("QGIS in German", "win", T_LANG="de"),

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 
 sys.stdout.reconfigure(errors="backslashreplace")      # Windows prints in an old set of letters
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +41,9 @@ def one(seed):
     if not WIN:
         os.makedirs(tmp, exist_ok=True)
         mine["TMPDIR"] = tmp
+    if test == "speed" and older:          # the same actions with an earlier release
+        mine["T_PKG"] = os.path.join(ROOT, "older", older)
+        zipfile.ZipFile(env["T_OLDER"]).extractall(mine["T_PKG"])
     with open(os.path.join(out, "run.txt"), "w", encoding="utf-8", errors="replace") as f:
         code = subprocess.run(command, env=mine, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT).returncode
     # what tells why a run stopped
@@ -55,6 +59,8 @@ def one(seed):
             if os.path.exists(path):
                 lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
                 print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for n, x in enumerate(lines) if any(y.startswith(("FAIL uncaught", "FAIL exception")) for y in lines[max(0, n - 14):n + 1]) or x.startswith("FAIL")][:60] + lines[-15:]]), flush=True)
+    if test == "speed":
+        print(open(os.path.join(out, "run.txt"), encoding="utf-8", errors="replace").read(), flush=True)
     return code
 
 

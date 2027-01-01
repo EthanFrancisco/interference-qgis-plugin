@@ -366,6 +366,27 @@ def memory():
     return "%d MB, highest %d MB, in use %d MB" % (c.private // 1024 ** 2, c.peak_private // 1024 ** 2, c.now // 1024 ** 2)
 
 
+def pans(code):
+    """One move of the map on a large and on a 4K screen, with only the circles on it, the way the map of QGIS draws it."""
+    from qgis.core import QgsMapRendererCache, QgsMapRendererParallelJob, QgsMapSettings
+    from qgis.PyQt.QtCore import QSize
+    for size in ((1920, 1080), (3840, 2160)):
+        one, used = QgsMapSettings(iface.mapCanvas().mapSettings()), memory()
+        one.setOutputSize(QSize(*size))
+        one.setLayers([x for x in one.layers() if x.customProperty("circle_site") or x.customProperty("circles_as_one")])
+        took = []
+        for _ in range(5):
+            job, cache = QgsMapRendererParallelJob(one), QgsMapRendererCache()
+            job.setCache(cache)
+            t = time.perf_counter()
+            job.start()
+            job.waitForFinished()
+            job.renderedImage()
+            took.append((time.perf_counter() - t) * 1000)
+        say("one move of the map, %d x %d, %d circles in %d pictures: %.0f ms. Memory %s, before %s" % (
+            *size, len(code.circle_layers()), len(one.layers()), sorted(took)[2], memory(), used))
+
+
 def day_plan(T, c, code, sources):
     """A day with trackings and verifications: its text in the window, and its pictures."""
     from interference_toolkit.tools.site_circles import day_plan as plan
@@ -646,6 +667,7 @@ def main():
     say("   ", c.status.text())
     act("Compare the schedule with its safety copy", lambda: c.check_copy(code.circle_layers()))
     act("Add a circle, with 100 in the schedule", lambda: c.do_add(sites, rows[41]))
+    pans(code)
     say("memory before the day plan: %s" % memory())
     if hasattr(c, "edit_plan"):
         day_plan(T, c, code, sources)

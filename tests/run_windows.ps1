@@ -12,7 +12,7 @@ $env:T_OUT = $out; $env:T_HOME = $out
 if ($env:T_SHARE) { $env:T_OUT = "\\localhost\" + $out.Substring(0, 1) + "$" + $out.Substring(2) }      # the same folder, as a shared one of the network
 if ($Speed) {
     $script = "speed_check.py"; $log = "$out\speed.txt"; $minutes = 25; $more = @("--noplugins")
-    $env:T_PKG = $root; $env:T_DATA = Join-Path $root "out\data"
+    if (-not $env:T_PKG) { $env:T_PKG = $root }; $env:T_DATA = Join-Path $root "out\data"
     New-Item -ItemType Directory -Force $env:T_DATA | Out-Null
 } else {
     $script = "$Test.py"; $log = "$out\log.txt"; $minutes = 15; $more = @()

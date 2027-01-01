@@ -16,7 +16,7 @@ def ours():
 
 def hide(layer, on=True):
     if bool(layer.flags() & PRIVATE) != on:
-        layer.setFlags(layer.flags() | PRIVATE if on else layer.flags() & ~PRIVATE)
+        layer.setFlags(layer.flags() ^ PRIVATE)           # "& ~" gives a number in PyQt 6, which QGIS 4 does not take
 
 
 def add(layer):

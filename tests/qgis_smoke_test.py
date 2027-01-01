@@ -166,7 +166,7 @@ def helpers_test(T,P,WL,p):
     path=OUT+'/helpers.qgs'; was=P.fileName(); P.write(path); xml=open(path,encoding='utf-8').read(); flags=re.findall(r'<Private>(.*?)</Private>',xml)
     ok('ordinary layers in the file',flags and set(flags)=={'0'} and bool(l.flags()&HL.PRIVATE) and not P.isDirty(),(set(flags),P.isDirty())); P.write('/not/there/x.qgs'); pump(.2); ok('hidden again when saving fails',bool(l.flags()&HL.PRIVATE))
     P.read(path); pump(1); l=WL.find(); ok('hidden after opening, and nothing to save',bool(l.flags()&HL.PRIVATE) and l.name() not in names(),(names(),P.isDirty()))
-    HL.show(l,False); ok('switched off',l.id() not in [x.id() for x in iface.mapCanvas().layers()] and not HL.shown(l)); p.show_week(); pump(.5); ok('the page brings it back',HL.shown(l))
+    HL.show(l,False); pump(.5); ok('switched off',l.id() not in [x.id() for x in iface.mapCanvas().layers()] and not HL.shown(l)); p.show_week(); pump(.5); ok('the page brings it back',HL.shown(l))
     T.helpers.close_down(); ok('in the panel without the plugin',l.name() in names() or not l.flags()&HL.PRIVATE); T.helpers=HL.Helpers(); ok('and out of it with it',bool(l.flags()&HL.PRIVATE))
     rows,p.rows=p.rows,[]; p.draw(p.week()); ok('no empty layer',WL.find() is None and p.on_map.isChecked()); p.rows=rows; p.draw(p.week()); pump(.5); ok('back with points',WL.find() is not None and WL.find().featureCount()>10)
     P.write(was); P.read(was); pump(1)

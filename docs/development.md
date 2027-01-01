@@ -51,6 +51,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 - `random_use`: random clicks, menus and project changes. `T_SEED=5` picks another order, `T_STEPS=3000` the number. It looks for errors and for work that never ends.
 - `long_session`: the same actions up to 150 times each, as in a QGIS that stays open for days. Widgets, Qt objects, layers, Python objects and memory may not grow with each time. `T_ONLY="run"` does one of them.
 - `circle_storm`: circles are saved, moved, removed and read in a random order while another program uses their file and projects close. After each step every circle must have the day it was given, also while QGIS reads the file as empty.
+- `circles_drawn`: all circles are one picture for QGIS ("Render layers as a group"), and hiding, identifying, saving and switching that off still work. Without it 40 circles make every move of a Full HD map take 0.3 s
 - `day_storm`: a day with 12 trackings, and its pictures with an online satellite layer that is quick, slow, half there, broken, full of junk or never answers, while circles are moved, removed and the project closes
 - `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
 

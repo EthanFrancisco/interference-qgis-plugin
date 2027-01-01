@@ -669,7 +669,12 @@ class WedgeWindow(QWidget):
         for k, v in (("weekly", weekly_path), ("master", master_path), ("outdir", out_dir),
                      ("min_days", settings["min_days"]), ("table", settings["table"]), ("pace", self.pace.currentData())):
             self.qs.setValue(SETTINGS_SCOPE + k, v)
-        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        now = datetime.datetime.now()
+        while True:                           # a run that was cancelled in this second has files with this name already
+            stamp = now.strftime("%Y%m%d_%H%M%S")
+            if not any(os.path.exists(os.path.join(out_dir, n % stamp)) for n in ("cells_interfered_wedge_%s.gpkg", "still_unmatched_%s.csv")):
+                break
+            now += datetime.timedelta(seconds=1)
         self.step_log = []
         self._open_results(False)
         self._reset_stage()

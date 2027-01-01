@@ -405,6 +405,9 @@ class Board(QDockWidget):
         self.refresh()
 
     def turn(self, days):
+        if self.monday is None:               # clicked before the board was filled
+            self.opened = QDate.currentDate()
+            self.monday = self.week_to_plan(self.opened)
         self.monday = self.monday.addDays(days)
         self.refresh()
 

@@ -54,7 +54,7 @@ def one(seed):
             path = os.path.join(out, name)
             if os.path.exists(path):
                 lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
-                print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for x in lines if x.startswith("FAIL")][:10] + lines[-15:]]), flush=True)
+                print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for n, x in enumerate(lines) if any(y.startswith(("FAIL uncaught", "FAIL exception")) for y in lines[max(0, n - 14):n + 1]) or x.startswith("FAIL")][:60] + lines[-15:]]), flush=True)
     return code
 
 

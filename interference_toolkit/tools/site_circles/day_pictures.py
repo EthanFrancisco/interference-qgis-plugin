@@ -149,6 +149,20 @@ def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
     return image
 
 
+AS_ONE = 'circles_as_one'         # marks the group of the circles and its one picture, see draw_as_one() in site_circles.py
+
+
+def other_layers(layers):
+    """The layers of a map without the circles."""
+    found = []
+    for layer in layers:
+        if layer.customProperty(AS_ONE):
+            found += other_layers(layer.childLayers())
+        elif not layer.customProperty('circle_site'):
+            found.append(layer)
+    return found
+
+
 class DayPictures:
     """Makes them one by one. A job of QGIS is kept until the next one has begun: one that goes while it is telling that it
     has finished takes QGIS with it."""
@@ -179,7 +193,7 @@ class DayPictures:
         self.count, self.color, self.tell, self.done = len(self.stops), color, tell, done
         self.roads, self.credit, self.alone = list(roads or []), credit, satellite is not None
         # the circles are drawn here: each picture has only its own, and the file of the circles is left alone
-        self.layers = [satellite.id()] if self.alone else [x.id() for x in iface.mapCanvas().mapSettings().layers() if not x.customProperty('circle_site')]
+        self.layers = [satellite.id()] if self.alone else [x.id() for x in other_layers(iface.mapCanvas().mapSettings().layers())]
         try:
             if not home:
                 raise OSError('save the project first')
@@ -233,7 +247,7 @@ class DayPictures:
         roads = self.roads.pop(0) if self.roads else []
         if empty > 0.9:                               # nobody can use a circle on nothing
             self.missing += 1
-            if not self.files and (self.missing > 1 or not self.stops):
+            if not self.files and (self.cut or self.missing > 1 or not self.stops):
                 return self.end(NO_IMAGE)             # there is no internet, so don't wait for each of them
             return self.next.start()
         self.slow += self.cut or empty > 0.03

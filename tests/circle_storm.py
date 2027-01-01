@@ -197,7 +197,7 @@ def main():
         look("blind " + step.__name__)
         other.close()
     ok("circles are right while QGIS can't read them", not bad, (len(bad), "unreadable in %d of 16" % turned))
-    ok("they were unreadable", turned or qgis_old)
+    ok("they were unreadable", turned or qgis_old or os.environ.get("T_SHARE"))       # no WAL mode in a shared folder
     # closing the project at once after saving and moving: the file has the last days
     for n in range(6):
         save_one()

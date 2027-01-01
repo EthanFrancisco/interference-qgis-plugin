@@ -972,6 +972,7 @@ def file_circle(layer, date):
     dt_group = root.findGroup(SCHEDULE_GROUP)
     if dt_group is None:
         dt_group = root.insertGroup(0, SCHEDULE_GROUP)
+        draw_as_one()
 
     week_group = dt_group.findGroup(week_name)
     if week_group is None:
@@ -1002,6 +1003,40 @@ def cleanup_groups():
                 week.removeChildNode(day)
         if not week.children():
             dt_group.removeChildNode(week)
+
+
+def draw_as_one():
+    """Let QGIS draw all circles as one picture ("Render layers as a group",
+    QGIS 3.24 and newer). Otherwise it makes a picture as large as the map for
+    each of them: 40 circles took 0.3 s for every move of a Full HD map, and
+    1.3 s and 1.2 GB on a 4K screen. Who switches it off keeps it off."""
+    project = QgsProject.instance()
+    groups = [x for x in project.layerTreeRoot().children()
+              if QgsLayerTree.isGroup(x) and x.name() == SCHEDULE_GROUP]
+    was_changed = project.isDirty()
+    for group in groups:
+        if not hasattr(group, 'convertToGroupLayer'):
+            # an older QGIS lost the layer of the group, a newer one makes it
+            group.removeCustomProperty(day_pictures.AS_ONE)
+        elif (group.groupLayer() is None
+              and not group.customProperty(day_pictures.AS_ONE)):
+            picture = group.convertToGroupLayer(QgsGroupLayer.LayerOptions(
+                project.transformContext()))
+            if picture is not None:
+                picture.setCustomProperty(day_pictures.AS_ONE, '1')
+                group.setCustomProperty(day_pictures.AS_ONE, '1')
+                project.addMapLayer(picture, False)
+        elif group.groupLayer() is not None and group.customProperty(
+                day_pictures.AS_ONE):       # QGIS does not save this mark
+            group.groupLayer().setCustomProperty(day_pictures.AS_ONE, '1')
+    # the picture of a group that was removed in the Layers panel
+    used = [x.groupLayer().id() for x in groups
+            if hasattr(x, 'groupLayer') and x.groupLayer() is not None]
+    project.removeMapLayers([
+        key for key, lyr in project.mapLayers().items()
+        if lyr.customProperty(day_pictures.AS_ONE) and key not in used])
+    if not was_changed:         # opening a project is not a change to save
+        project.setDirty(False)
 
 
 # ---- circle colour follows the basemap ---------------------------------
@@ -4059,6 +4094,7 @@ class SiteCirclesTool:
         self._connect(iface.mapCanvas().layersChanged, queue_color_update)
         self._connect(project.readProject, queue_color_update)
         self._connect(project.readProject, panel.restore_choices)
+        self._connect(project.readProject, draw_as_one)
         self._connect(project.layersWillBeRemoved, panel.circles_leave)
         self._connect(project.layersWillBeRemoved, panel.rows_leave)
         self._connect(project.cleared, panel.project_closed)
@@ -4066,6 +4102,7 @@ class SiteCirclesTool:
         self._connect(project.layersRemoved, panel.watch.soon)
         panel.restore_choices()
         queue_color_update()
+        draw_as_one()
 
     def toggle(self, *args):
         self.host.panel.toggle('site_circles')

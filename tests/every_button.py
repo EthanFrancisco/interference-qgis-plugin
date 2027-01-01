@@ -806,6 +806,11 @@ def moving_pictures(T):
     for key in ("cells_interfered_wedge", "source_finder", "site_circles", "week_plan", "week_memory", "search_group"):
         h.open(key)
         pump(.5)
+        area, view = h.text.area("help:" + key), h.text.viewport().rect()
+        if not area.intersects(view):             # a low screen
+            h.text.verticalScrollBar().setValue(area.top())
+            pump(.3)
+        L("the help", key, area, view, h.text.horizontalScrollBar().maximum(), h.text.verticalScrollBar().maximum())
         ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0)
         shot(T.panel, "help_moving_" + key)
     win.resize(was)

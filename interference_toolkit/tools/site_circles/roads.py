@@ -43,7 +43,7 @@ class Stopped(Exception):
 def check(path):
     """Raises BadFile unless this is a road file of this version."""
     try:
-        db = sqlite3.connect("file:%s?mode=ro" % _quoted(path), uri=True)
+        db = sqlite3.connect("file:%s?mode=ro" % quoted(path), uri=True)
         try:
             info = dict(db.execute("SELECT name, value FROM info"))
             db.execute("SELECT id, links, lines FROM tile LIMIT 1").fetchone()
@@ -59,7 +59,7 @@ def check(path):
     return info
 
 
-def _quoted(path):
+def quoted(path):
     from urllib.parse import quote
     path = os.path.abspath(path).replace("\\", "/")
     # //server/share needs two more slashes, C:/ needs one
@@ -127,7 +127,7 @@ class Roads:
         self.stopped = stopped
         self.cell = int(info["cell"])
         self.source = info.get("source", "")
-        self.db = sqlite3.connect("file:%s?mode=ro" % _quoted(path), uri=True)
+        self.db = sqlite3.connect("file:%s?mode=ro" % quoted(path), uri=True)
         rows = self.db.execute("SELECT id, node, road FROM tile ORDER BY node").fetchall()
         self.ids = [r[0] for r in rows]
         self.known = set(self.ids)

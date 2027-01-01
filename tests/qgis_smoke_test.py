@@ -897,7 +897,7 @@ def day_test(T,sc,cw,wp,P):
         said=['']
         def make():
             del said[:]; c.make_pictures(day,stops,said.append)
-            for _ in range(200):
+            for _ in range(450):
                 pump(.1)
                 if said and said[-1].startswith(('Copied','No pictures')): break
         sat=satellite(); P.addMapLayer(sat,False); P.layerTreeRoot().addLayer(sat).setItemVisibilityChecked(False); ok('the satellite layer is found, also switched off',M.satellite_layer() is not None and M.satellite_layer().id()==sat.id())

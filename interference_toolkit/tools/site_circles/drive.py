@@ -166,7 +166,7 @@ class Drives:
             self.timer.start(200)
 
     def next_pairs(self):
-        if self.pair_task is not None or not self.wanted:
+        if self.pair_task is not None or not self.wanted or self.setup is not None:      # the file is being replaced
             return
         batch = list(self.wanted)[:BATCH]
 
@@ -213,7 +213,7 @@ class Drives:
         return self.held[key]
 
     def next_held(self):
-        if self.held_task is not None or not self.held_wanted:
+        if self.held_task is not None or not self.held_wanted or self.setup is not None:
             return
         batch = list(self.held_wanted)
 
@@ -367,6 +367,7 @@ class Drives:
                 return
             self.setup = None
             self.known.clear()
+            self.forget_pairs()               # what was asked for meanwhile, it is asked for again
             self.pairs = None
             self.learned_more()               # the lists ask for the distances
             self.measured()

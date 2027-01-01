@@ -119,10 +119,10 @@ def main():
                 turn(3.5)
             after, more = objects(T), memory() - used
             grown = [b - a for a, b in zip(before, after)]
-            # one or two old copies of the plugin, about 1000 objects each, may still wait to be cleaned up. A copy that
-            # stays each time would be 10 of them
-            each = 300 if name == "plugin reloaded" else 60
-            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < each * times and more < 150
+            # one old copy of the plugin, about 1800 objects, may still wait to be cleaned up. QGIS 4 also keeps about 235
+            # for each reload, the same over 10 and 40 of them. A copy that stays each time would be 18,000 for 10
+            each, waiting = (300, 2000) if name == "plugin reloaded" else (60, 0)
+            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < each * times + waiting and more < 150
             text = "%d times, %.0f ms each. widgets %+d, Qt objects %+d, layers %+d, Python objects %+d, memory %+.0f MB" % (
                 times, took * 1000, *grown, more)
             if fine:

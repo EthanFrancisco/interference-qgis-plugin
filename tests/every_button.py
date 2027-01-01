@@ -799,11 +799,17 @@ def moving_pictures(T):
     pump(.3)
     ok("and they move again with them", "guide:week" in running(w.text))
     w.close()
+    win = iface.mainWindow()                  # high enough for the picture to be in view
+    was = win.size()
+    win.resize(was.width(), 950)
+    pump(.5)
     for key in ("cells_interfered_wedge", "source_finder", "site_circles", "week_plan", "week_memory", "search_group"):
         h.open(key)
         pump(.5)
         ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0)
         shot(T.panel, "help_moving_" + key)
+    win.resize(was)
+    pump(.5)
     for page, _, _ in w.guide.pages * 3:
         w.go(page)
     ok("no movies are left behind", len(w.text.movies) < 20)

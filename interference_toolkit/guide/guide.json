@@ -525,7 +525,7 @@ false,
 ],
 [
 "pre",
-"SAMPLE INTERFERENCE SCHEDULE\n\nJanuary 11, 2027\n\nT1 NLZ Juan Sample\n\nTRACKING_SITE A_P1001_16.123456, 120.123456\nVERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567"
+"SAMPLE INTERFERENCE SCHEDULE\n\nJanuary 11, 2027\n\nT1 NLZ @Juan Sample\n\nTRACKING_SITE A_P1001_16.123456, 120.123456\nVERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567"
 ],
 [
 "fold",
@@ -539,7 +539,7 @@ false,
 "<b>Options > Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
 "<b>Your own layout</b>: click <b>Options</b> and change the boxes. The heading is always the same. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
 "<b>Only for this copy</b>: click <b>Edit as text</b> and type in it.",
-"<b>DTE names</b> are kept in a list to choose from. <b>Remove</b> takes one off.",
+"<b>DTE names</b> are kept in a list to choose from. The plugin puts the @ in front. Some chats only notify the person when you pick the name yourself after typing @. <b>Remove</b> takes one off.",
 "The names of the project and the DTE stay on your computer."
 ]
 ]
@@ -576,7 +576,7 @@ false,
 "list",
 false,
 [
-"There is one picture for each tracking: the satellite image with the roads, the circle and a red point with the name of the site, and the line of that stop under it. No stores, no other layers.",
+"There is one picture for each tracking: the satellite image with thin roads, the circle and a red point for the site. The land around the circle is darker. The name and the line of that stop are under it, so that they cover no road. No stores, no other layers.",
 "The image comes from the satellite layer in your project, also when it is hidden. Without one, you get the map as it is.",
 "Your map does not move.",
 "If your chat does not take the paste, click <b>Open the folder</b> and drag the pictures in."

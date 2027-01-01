@@ -86,6 +86,17 @@ def keep_list(key, names):
 
 # ---- the text ----
 
+def bare(name):
+    """The name as it is kept: without the @ that someone typed."""
+    return name.strip().lstrip('@\uff20').strip()
+
+
+def at_name(name):
+    """The name in the plan: with one @, for a mention in the chat."""
+    name = bare(one_line(name))
+    return '@' + name if name else ''
+
+
 def one_line(text, most=200):
     text = ' '.join(str(text or '').split())
     return text if len(text) <= most else text[:most].rstrip() + '...'
@@ -123,7 +134,7 @@ def day_values(date, stops, km, hours, link, choice):
     if km >= 1:
         totals += '. About %.0f km between the stops, %s of driving' % (km, hours_text(hours))
     codes = sorted({r['territory'] for r in stops} - {''})
-    return {'project': one_line(choice['project']), 'dte': one_line(choice['dte']),
+    return {'project': one_line(choice['project']), 'dte': at_name(choice['dte']),
             'date': english.toString(date, 'MMMM d, yyyy'), 'weekday': english.toString(date, 'dddd'),
             'territory': '/'.join(codes), 'region': '/'.join(dict.fromkeys(REGIONS[c] for c in codes if c in REGIONS)),
             'totals': totals,
@@ -693,7 +704,7 @@ class EditPlan(QDialog):
 
     def choice(self):
         return dict({k: w.toPlainText() for k, w in self.boxes.items()}, layout=self.layouts.currentData(),
-                    project=self.project.text().strip(), dte=self.dte.currentText().strip())
+                    project=self.project.text().strip(), dte=bare(self.dte.currentText()))
 
     def refresh(self):
         self.wait.stop()

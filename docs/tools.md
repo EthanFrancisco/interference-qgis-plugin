@@ -146,7 +146,7 @@ SAMPLE INTERFERENCE SCHEDULE
 
 January 11, 2027
 
-T1 NLZ Juan Sample
+T1 NLZ @Juan Sample
 
 TRACKING_SITE A_P1001_16.123456, 120.123456
 VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
@@ -159,7 +159,7 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 - **Options > Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
 - **Your own layout**: click **Options** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
 - **Only for this copy**: click **Edit as text** and type in it.
-- **DTE names** are kept in a list to choose from. **Remove** takes one off.
+- **DTE names** are kept in a list to choose from. The plugin puts the @ in front. Some chats only notify the person when you pick the name yourself after typing @. **Remove** takes one off.
 - The names of the project and the DTE stay on your computer.
 
 </details>
@@ -179,7 +179,7 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 
 Select a day in the **Schedule** and choose **Route > Copy the pictures of the day**. When it says *Copied*, paste in your chat. On the plan board, it is under the right mouse button on the title of a day.
 
-- There is one picture for each tracking: the satellite image with the roads, the circle and a red point with the name of the site, and the line of that stop under it. No stores, no other layers.
+- There is one picture for each tracking: the satellite image with thin roads, the circle and a red point for the site. The land around the circle is darker. The name and the line of that stop are under it, so that they cover no road. No stores, no other layers.
 - The image comes from the satellite layer in your project, also when it is hidden. Without one, you get the map as it is.
 - Your map does not move.
 - If your chat does not take the paste, click **Open the folder** and drag the pictures in.

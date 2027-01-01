@@ -7,7 +7,7 @@
 - The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
 - The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
 - **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
-- **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads, the circle and the site with its name on it, without stores and other layers, and the line of that stop under it. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
+- **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, and the name and the line of that stop are under the image, so that they cover no road. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
 ### Changed
 - **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
@@ -15,7 +15,7 @@
 - On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
 - **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
 - The documentation has nine more moving pictures.
-- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The project name has its own box above the DTE name.
+- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The project name has its own box above the DTE name, and the DTE name gets an @ in front, for a mention in your chat.
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 
 ### Fixed

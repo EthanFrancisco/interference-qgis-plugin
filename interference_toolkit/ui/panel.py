@@ -122,6 +122,7 @@ class ToolkitPanel(QDockWidget):
         self.territories.setContentsMargins(9, 6, 9, 0)
         self.territories.setSpacing(4)
         above = QVBoxLayout()                 # scrolls with the page: another panel in the same area can leave little height
+        above.setContentsMargins(0, 0, 0, 0)
         above.setSpacing(0)
         above.addLayout(self.territories)
         places = QHBoxLayout()                # filled by set_places()

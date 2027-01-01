@@ -213,7 +213,7 @@ class HelpPage(QWidget):
         self.search.textChanged.connect(self.fill)
         self.text = rich.Text()
         self.opened = set()                   # the problems whose answer is open
-        self.text.setMinimumHeight(180)
+        self.text.setMinimumHeight(120)
         self.text.anchorClicked.connect(self.link)
         QgsApplication.messageLog().messageReceived.connect(self.logged)
         lay = QVBoxLayout(self)

@@ -20,6 +20,9 @@ EDGE = 26                             # around the line under the map
 SECONDS = 20                          # an online background that is slower than this is left as far as it got
 NO_IMAGE = 'the satellite image did not load. Is there internet? Try again'
 EMPTY = QColor(254, 253, 255)          # of a part without an image, a color that no image has in large parts
+# the roads help to find the way, and the image stays readable: (classes of roads.py, color, width, how much is seen)
+ROADS = ((5, 99, '#ffffff', 2.6, .66), (4, 4, '#ffffff', 3.6, .75), (0, 3, '#ffe082', 4.8, .82))
+AROUND = QColor(0, 0, 0, 105)          # over the land outside the circle
 OURS = re.compile(r'\d\d .+\.jpg')
 
 
@@ -34,62 +37,72 @@ def not_loaded(picture):
     return spots.count(EMPTY.rgb()) / max(1, len(spots))
 
 
-def draw_mark(p, spot, name, area):
-    """The site itself: a point with its name, which stays inside the picture."""
-    for size, color in ((15, '#ffffff'), (11, '#d50000'), (4, '#ffffff')):       # seen on every background
-        p.setPen(Qt.PenStyle.NoPen)
+def draw_mark(p, spot):
+    """The site itself: a small point. Its name is below the picture, where it covers no road."""
+    p.setPen(Qt.PenStyle.NoPen)
+    for size, color in ((12, '#ffffff'), (8.5, '#d50000'), (3, '#ffffff')):      # seen on every background
         p.setBrush(QColor(color))
         p.drawEllipse(spot, size, size)
+
+
+def road_sheet(size, paths, color, wide):
+    """These roads on an empty sheet, which is laid over the image as a whole: so crossings do not get brighter."""
+    sheet = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+    sheet.fill(Qt.GlobalColor.transparent)
+    p = QPainter(sheet)
+    try:
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for color_, wide_ in ((QColor(20, 20, 20, 170), wide + 1.6), (QColor(color), wide)):     # all dark edges first
+            p.setPen(QPen(color_, wide_, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            for path in paths:
+                p.drawPath(path)
+    finally:
+        p.end()
+    return sheet
+
+
+def fitting(words, size, least, bold, wide):
+    """The largest font with the words on one line, and the height they need. Very long ones go on below."""
     font = QFont('Arial')
-    font.setPixelSize(27)
-    font.setBold(True)
-    p.setFont(font)
-    most = area.width() * 0.6
-    name = QFontMetricsF(font).elidedText(name, Qt.TextElideMode.ElideRight, most)
-    size = QFontMetricsF(font).boundingRect(name)
-    wide, tall = size.width() + 26, 40
-    left = min(max(spot.x() - wide / 2, 6), area.width() - wide - 6)
-    top = spot.y() + 22 if spot.y() + 22 + tall < area.height() - 34 else spot.y() - 22 - tall
-    label = QRectF(left, top, wide, tall)
-    p.setBrush(QColor(20, 24, 28, 215))
-    p.drawRoundedRect(label, 8, 8)
-    p.setPen(QColor('#ffffff'))
-    p.drawText(label, int(Qt.AlignmentFlag.AlignCenter), name)
+    font.setBold(bold)
+    flags = int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWrapAnywhere if ' ' not in words else Qt.TextFlag.TextWordWrap)
+    while True:
+        font.setPixelSize(size)
+        box = QFontMetricsF(font).boundingRect(QRectF(0, 0, wide, 10000), flags, words)
+        if size <= least or box.width() <= wide and box.height() < size * 1.6:
+            return font, flags, box.height() + 4
+        size -= 2
 
 
 def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
-    """The picture of the map with the roads and the circle on it and the line of the stop below.
+    """The picture of the map with the roads, the circle and the site on it. All words are below, so that they cover no road,
+    and the land around the circle is darker, so that the circle is seen first.
     roads = [(class, path)], see roads.py. mark = (where the site is, its name)."""
-    font = QFont('Arial')
-    font.setBold(True)
-    size = 34
-    flags = int(Qt.AlignmentFlag.AlignCenter) | int(Qt.TextFlag.TextWrapAnywhere if ' ' not in line else Qt.TextFlag.TextWordWrap)
     wide = picture.width() - 2 * EDGE
-    while True:                       # smaller until it fits, a very long line goes on below
-        font.setPixelSize(size)
-        box = QFontMetricsF(font).boundingRect(QRectF(0, 0, wide, 10000), flags, line)
-        if size <= 20 or box.width() <= wide and box.height() < size * 1.6:
-            break
-        size -= 2
-    image = QImage(picture.width(), picture.height() + int(box.height()) + 2 * EDGE, QImage.Format.Format_RGB32)
+    rows = [(line, *fitting(line, 36, 22, mark is None, wide), '#1b2733' if mark is None else '#44525f')]
+    if mark is not None:              # large enough for a phone
+        rows.insert(0, (mark[1], *fitting(mark[1], 52, 32, True, wide), '#1b2733'))
+    below = sum(row[3] for row in rows) + 6 * (len(rows) - 1) + 2 * EDGE
+    image = QImage(picture.width(), picture.height() + int(below), QImage.Format.Format_RGB32)
     image.fill(QColor('white'))
     p = QPainter(image)
     try:
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing)
         p.drawImage(0, 0, picture)
         p.setClipRect(picture.rect())
+        for first, last, color_, wide_, seen in ROADS:
+            p.setOpacity(seen)
+            p.drawImage(0, 0, road_sheet(picture.size(), [path for kind, path in roads if first <= kind <= last], color_, wide_))
+        p.setOpacity(1)
+        around = QPainterPath()
+        around.addRect(QRectF(picture.rect()))
+        p.fillPath(around.subtracted(outline), AROUND)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for edge in (True, False):        # all dark edges first, so that crossings stay open
-            for kind, path in roads:
-                wide_ = 7 if kind <= 3 else 5 if kind == 4 else 3.4
-                color_ = QColor(20, 20, 20, 150) if edge else QColor('#ffd54f' if kind <= 3 else '#ffffff')
-                p.setPen(QPen(color_, wide_ + 2.4 if edge else wide_, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-                p.drawPath(path)
         for pen in (QPen(QColor(255, 255, 255, 150), 9), QPen(QColor(color), 5)):       # seen on every background
             p.setPen(pen)
             p.drawPath(outline)
         if mark is not None and picture.rect().contains(mark[0].toPoint()):
-            draw_mark(p, *mark, picture.rect())
+            draw_mark(p, mark[0])
         p.setClipping(False)
         if credit:
             small = QFont('Arial')
@@ -100,9 +113,12 @@ def with_line(picture, line, outline, color, roads=(), credit='', mark=None):
             p.fillRect(bar, QColor(255, 255, 255, 190))
             p.setPen(QColor('#1b2733'))
             p.drawText(bar, int(Qt.AlignmentFlag.AlignCenter), credit)
-        p.setPen(QColor('#1b2733'))
-        p.setFont(font)
-        p.drawText(QRectF(EDGE, picture.height() + EDGE, wide, box.height() + 4), flags, line)
+        y = picture.height() + EDGE
+        for words, font, flags, high, ink in rows:
+            p.setPen(QColor(ink))
+            p.setFont(font)
+            p.drawText(QRectF(EDGE, y, wide, high), flags, words)
+            y += high + 6
     finally:
         p.end()
     return image

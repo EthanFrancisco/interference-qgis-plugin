@@ -86,11 +86,16 @@ class CellsInterferedWedgeTool:
         self.breath()
         history = self.host.history
         QgsSettings().setValue("InterferenceToolkit/master_columns", json.dumps(master.headers))      # to choose the PLAID from
+        master_sign = core.file_sign(str(QgsSettings().value("CellsInterferedWedge/master", "")))
         layer_id = layer.id() if layer is not None else ""
 
         read = []
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
+            try:
+                history.save_names(core.read_sites(master), master_sign)
+            except Exception as e:            # only the day plan needs them, and it reads them itself then
+                print("Interference Toolkit could not keep the names of the sites: %s" % e)
             cells, info = core.cell_levels(weekly, master)
             let_go(weekly.rows)               # the search takes most of the time and does not need the files
             let_go(master.rows)

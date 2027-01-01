@@ -665,7 +665,7 @@ class WedgeWindow(QWidget):
         try:
             self.begin("read_w")
             c = core.DEFAULT_COLS
-            w_wanted, m_wanted = [c["w_cell"], c["w_days"]], [c["m_lat"], c["m_lon"], c["m_coverage"]]
+            w_wanted, m_wanted = [c["w_cell"], c["w_days"]], core.MASTER
             # both questions come at the start, so that the person can leave the run alone after them
             w_sheet, m_sheet = self.sheet_of(self.c_weekly, w_wanted), self.sheet_of(self.c_master, m_wanted)
             weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP, w_wanted, self.tick, sheet=w_sheet,
@@ -674,7 +674,7 @@ class WedgeWindow(QWidget):
                      self.where(weekly)),
                      {"rows": len(weekly.rows)})
             self.begin("read_m")
-            master = core.read_table(master_path, None, m_wanted, self.tick, c.values(), m_sheet, self.kept_file("master"))
+            master = core.read_table(master_path, None, m_wanted, self.tick, core.master_columns, m_sheet, self.kept_file("master"))
             self.end("read_m", "%s rows, %d columns%s" % (format(len(master.rows), ","), len(master.headers),
                      self.where(master)),
                      {"rows": len(master.rows)})

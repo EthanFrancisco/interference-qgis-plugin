@@ -760,29 +760,53 @@ def day_test(T,sc,cw,wp,P):
         day,stops=c.day_stops(); w,lacks=c.day_writer(day,stops); DP.QgsSettings().remove(DP.KEPT)
         d=DP.EditPlan(day,w,lacks,iface.mainWindow()); d.show(); d.project.setText('SAMPLE'); d.dte.setEditText('Juan Sample'); pump(.4); shot(d,'edit_plan'); ok('the window fits a small screen',d.minimumSizeHint().height()<520 and d.minimumSizeHint().width()<700 and not d.side.isVisible() and not d.box.isVisible(),d.minimumSizeHint()); ok('a card for each stop',len(d.findChildren(DP.Card))==5 and d.cards.count()==6 and d.project.isVisible(),len(d.findChildren(DP.Card))); d.as_text.click(); pump(.2); shot(d,'edit_plan_text'); t1=d.as_text.text(); d.box.appendPlainText('x'); t2=d.as_text.text(); d.as_text.click(); pump(.2); ok('typing can be undone',(t1,t2,d.as_text.text())==('Show as list','Undo my typing','Edit as text') and not d.plan().endswith('x'),(t1,t2,d.as_text.text())); d.change.click(); pump(.2); ok('also with the layout open',d.minimumSizeHint().height()<560 and d.side.isVisible(),d.minimumSizeHint()); shot(d,'edit_plan_layout'); d.change.click(); e=d.plan(); lines=e.split('\n')
         ok('the short day plan',lines[0]=='SAMPLE INTERFERENCE SCHEDULE' and lines[2]==QLocale(QLocale.Language.English).toString(mon,'MMMM d, yyyy') and lines[4]=='T1 NLZ Juan Sample' and len([x for x in lines if x.startswith('TRACKING_SITE')])==2 and len([x for x in lines if x.startswith('VERIFICATION_')])==3 and len(lines)==11,e)
-        ok('the missing PLAID is said, with the reason',DP.no_plaid() in d.gaps.text() and '[PLAID]' in d.gaps.text(),d.gaps.text()); import re as re_; L('PLAN',e,d.gaps.text()); ok('each line keeps its form',all(re_.fullmatch(r'TRACKING_[^_]+_\[PLAID\]_-?[\d.]+, -?[\d.]+|VERIFICATION_[^_]+_\[PLAID\]_[^_]+_[^_]+_-?[\d.]+, -?[\d.]+',x) for x in lines[6:]),lines[6:])
+        ok('the missing PLAID is said, with the reason','PLAID: ' in d.gaps.text(),d.gaps.text()); import re as re_; L('PLAN',e,d.gaps.text()); ok('each line keeps its form',all(re_.fullmatch(r'TRACKING_[^_]+_\[PLAID\]_-?[\d.]+, -?[\d.]+|VERIFICATION_[^_]+_\[PLAID\]_[^_]+_[^_]+_-?[\d.]+, -?[\d.]+',x) for x in lines[6:]),lines[6:])
         d.boxes['tracking'].setPlainText('{No}) {site} {nothing} '); d.cursor_moved(); d.last=d.boxes['tracking']; d.list_fields(); ok('fields to add',len(d.menu.actions())==len(DP.STOP_FIELDS+DP.DAY_FIELDS)); d.last.moveCursor(QTextCursor.MoveOperation.End); d.add_field('map link'); pump(.4); e=d.plan()
         ok('an own layout',d.layouts.currentData()==DP.OWN and ') SITE000 {nothing} https://' in e,e); d.box.appendPlainText('by hand'); d.accept(); ok('typed words are copied',d.box.toPlainText().endswith('by hand')); c.copy_day(); ok('the layout is kept, typed words are not',QApplication.clipboard().text()==e)
         d=DP.EditPlan(day,w,lacks,iface.mainWindow()); ok('the names are kept',(d.project.text(),d.dte.currentText())==('SAMPLE','Juan Sample')); ok('and can be chosen again',d.dte.itemText(0)=='Juan Sample' and d.forget.isEnabled()); d.project.setText('x'); d.reject(); ok('Close keeps nothing',DP.read_choice()['project']=='SAMPLE'); d.layouts.setCurrentIndex(0); pump(.3); ok('back to a ready layout',d.choice()['tracking']==DP.SHORT['tracking'] and d.layouts.currentData()=='short'); d.forget.click(); ok('a name is removed',d.dte.count()==0 and not DP.read_list(DP.NAMES) and DP.read_choice()['dte']=='' and DP.read_choice()['project']=='SAMPLE'); d.deleteLater()
         was=DP.QgsSettings().value(DP.COLUMNS,''); why=[]
         for names in ([],['Cell Name'],['PLA_ID']): DP.keep_list(DP.COLUMNS,names); why.append(DP.no_plaid())
-        DP.QgsSettings().setValue(DP.COLUMNS,was); ok('each reason for no PLAID',why[0].startswith('Run the wedges once') and 'choose the column' in why[1] and 'these sites' in why[2],why)
+        DP.QgsSettings().setValue(DP.COLUMNS,was); ok('each reason for no PLAID',why[0].startswith('choose the masterlist') and 'Options' in why[1] and 'these sites' in why[2],why)
         # the column with the site of a source: found by its values, or chosen
         src=[x for x in M.source_layers() if M.is_sources(x)][0]; M.FOUND_SITE.clear(); ok('the site column is found',M.source_site_column(src)=='Near',M.source_site_column(src))
-        shown=[]; DPI=DP.QInputDialog.getItem
-        def pick(*a): shown.extend(a[3]); return 'Status',True
-        DP.QInputDialog.getItem=pick
+        shown=[]; DPI=DP.choose
+        def pick(*a): shown.extend(a[3]); return 'Status'
+        DP.choose=pick
         try:
             whole=[]; was_exec=DP.EditPlan.exec; DP.EditPlan.exec=lambda self:(whole.append(self.pick_site.text()),self.pick_site.click(),whole.append(self.plan()),whole.append(self.pick_site.text()),0)[-1]; c.edit_plan(day,stops)
-        finally: DP.EditPlan.exec=was_exec; DP.QInputDialog.getItem=DPI
+        finally: DP.EditPlan.exec=was_exec; DP.choose=DPI
         ok('another column can be chosen','Near' in whole[0] and 'Status' in whole[2] and 'Near' in shown and 'VERIFICATION_SITE' not in whole[1] and M.source_site_column(src)=='Status',(whole,shown)); DP.QgsSettings().remove(M.SITE_KEY); M.FOUND_SITE.clear(); ok('several sites in a cell',M.site_words('A, B/C')==['A, B/C','A','B','C'] and M.site_words('')==[])
         v={'a':'1','b':'','c':''}; ok('empty fields leave no gap',[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')]==['1_x','1','1','WORD','1,'],[DP.fill(x,v) for x in ('{a}_{b}_{c}_x','{a}, {b}, {c}','{b}{c}\n{a}','{b} WORD','{A}, ')])
         row=dict(stops[0],site_name='S',plaid='P1',source=('',''),territory='T3',known=[],earlier=[],radius=0); ok('territory and region',[DP.day_values(mon,[dict(row,territory=x) for x in ts],0,0,M.maps_link,DP.read_choice())['region'] for ts in (['T1','T2'],['T4'],['T5','T1'],[''])]==['NLZ','NCR','NLZ/SLZ',''])
         for bad in ('no json','[1]','{"layout": "own"}','{"layout": 5, "project": null}'):
             DP.QgsSettings().setValue(DP.KEPT,bad); x=DP.read_choice(); ok('a damaged choice is no problem',x['tracking']==DP.SHORT['tracking'],x)
         DP.keep_choice(dict(DP.read_choice(),layout='long',project='',dte=''))
-        from interference_toolkit.history import History; tb=WC_.Table(['CellName_NORFS','BCF Name','Days >-105'],[{'CellName_NORFS':'C%d'%i,'BCF Name':'BCF %d'%i,'Days >-105':'5'} for i in range(2)]); ms=WC_.Table(['Cell Name','PLA_ID','Coverage Type'],[{'Cell Name':'C0','PLA_ID':'P-77','Coverage Type':'Outdoor'}]); h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.plaid('BCF 0')==''); h.save('2026WK50',WC_.cell_levels(tb,ms)[0]); ok('the PLAID of the masterlist',(h.plaid('BCF_0'),h.plaid('BCF 1'))==('P-77',''),h.plaid('BCF 0'))
-        WC_.set_plaid('Coverage Type'); ok('another column for it',WC_.cell_levels(tb,ms)[0][0]['plaid']=='Outdoor'); WC_.set_plaid(''); ok('and back',WC_.DEFAULT_COLS['m_plaid']=='PLAID')
+        # the site and the PLAID are found in messy files, without a question
+        from interference_toolkit import site_names as SN; from interference_toolkit.history import History
+        heads=['Lat','Site Type','SITE\nNAME','BCF Name',' Pla-ID (new)','Old PLAID code of the site']
+        some=[dict(zip(heads,('1','Macro')+x+('',))) for x in (('San Jose','SJ_01','P1'),('San Jose 2','SJ_02','P2'),('Bagong Silang','BGS01','P3'),('Twin','TW1','P4'),('Twin','TW2','P5'),('Empty','E1',None))]
+        ok('the PLAID column by its name',SN.plaid_column(heads)==heads[4] and SN.plaid_column(['PLAID_A','x'],'x')=='x' and SN.plaid_column(['Plain ID'])is None and SN.name_columns(heads,'BCF Name')==['BCF Name','SITE\nNAME'],(SN.plaid_column(heads),SN.name_columns(heads)))
+        N_=SN.SiteNames(SN.read(some,heads[4],SN.name_columns(heads,'BCF Name'))); got={t:N_.find(t).plaid for t in ('san  JOSE','SAN_JOSE-2','sj 02','T1 - Bagong Silang','BGS01: Bagong Silang','P3','San Jose 3','San Jose - 3','San Jose - North','San Jose North','twin','Bagong Silng','12','','Empty')}
+        ok('a site by its name',list(got.values())==['P1','P2','P2','P3','P3','P3']+['']*9,got); ok('unsure is said',"more than one PLAID in the masterlist: P4, P5" in N_.find('twin').remark and 'Is it San Jose?' in N_.find('San Jose North').remark and N_.like('Bagong Silng')=='Bagong Silang',(N_.find('twin'),N_.find('San Jose North'),N_.like('Bagong Silng')))
+        h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.names_of()[0]=='' and not h.names_of()[1].exact); h.save_names(SN.read(some,heads[4],['BCF Name',heads[2]]),'x'); ok('the names are kept',History(OUT+'/plaid.sqlite').names_of()[1].find('sj_01').plaid=='P1' and h.names_of()[0]=='x')
+        names_=[x['site_name'] for x in c.day_facts(stops)[0]]+sorted(str(f['Near']) for f in src.getFeatures()); path=OUT+'/messy master.csv'; old_=DP.QgsSettings().value('CellsInterferedWedge/master',''); cols_=DP.QgsSettings().value(DP.COLUMNS,'')
+        with open(path,'w',encoding='utf-8') as f: f.write('Masterlist of nobody\n\nmade up,,,\nLatitude,Longitude,Coverage Type,SITE  NAME,BCF Name, PLA ID (new) \n'+''.join('16,120,Outdoor,%s,%s,PL%03d\n'%(n.lower(),'B-%d'%i,i) for i,n in enumerate(dict.fromkeys(names_))))
+        src_=src.source(); fld=src.fields().indexOf('Near'); was_={f.id():f['Near'] for f in src.getFeatures()}; src.dataProvider().changeAttributeValues({i:{fld:' T1 - %s '%str(v).lower()} for i,v in was_.items()}); src.dataProvider().renameAttributes({fld:'Made up 7'}) ; src.updateFields(); M.FOUND_SITE.clear()
+        DP.QgsSettings().setValue('CellsInterferedWedge/master',path); DP.keep_choice(dict(DP.SHORT,layout='short',project='SAMPLE',dte='')); seen=[]
+        def look(self):
+            seen.append(self.gaps.text()); t=time.time()
+            while self.busy and time.time()-t<30: pump(.05)
+            pump(.2); seen.extend((self.plan(),self.gaps.text(),self.hint.isVisibleTo(self),self.pick_site.text())); return 0
+        was_exec=DP.EditPlan.exec; DP.EditPlan.exec=look
+        try: c.edit_plan(day,stops)
+        finally: DP.EditPlan.exec=was_exec
+        ok('site and PLAID without a question','Looking up' in seen[0] and '[' not in seen[1] and seen[1].count('_PL0')==5 and not seen[3] and 'Made up 7' in seen[4],seen)
+        DP.QgsSettings().setValue('CellsInterferedWedge/master',OUT+'/gone.csv'); ok('a masterlist that is gone is no problem',not c.names.start(None)); open(OUT+'/other.csv','w').write('a,b,c\n1,2,3\n'); DP.QgsSettings().setValue('CellsInterferedWedge/master',OUT+'/other.csv'); told=[]; first=c.copy_plan(day,stops,told.append); t=time.time()
+        while not told and time.time()-t<30: pump(.05)
+        ok('copied after the look','Looking up' in first and told and told[0].startswith('Copied'),(first,told))
+        src.dataProvider().renameAttributes({fld:'Near'}); src.updateFields(); src.dataProvider().changeAttributeValues({i:{fld:v} for i,v in was_.items()}); M.FOUND_SITE.clear(); DP.QgsSettings().setValue('CellsInterferedWedge/master',old_); DP.QgsSettings().setValue(DP.COLUMNS,cols_); c.names.start(lambda:None); t=time.time()
+        while c.names.task is not None and time.time()-t<30: pump(.05)
+        DP.keep_choice(dict(DP.LONG,layout='long',project='',dte=''))
         # a picture of each tracking
         from interference_toolkit.tools.site_circles import day_pictures as DX
         cv=iface.mapCanvas(); was=cv.extent().toString(); day,stops=c.day_stops(); c.copy_pictures(); ok('the pictures are made beside the map',c.pictures.busy())

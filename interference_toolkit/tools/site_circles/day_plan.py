@@ -12,19 +12,20 @@ from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QLocale, Qt, QTimer
 from qgis.PyQt.QtGui import QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
     QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWhatsThis, QWidget,
 )
 
-from ...ui.theme import is_dark_theme
+from ...ui.theme import choose, dress, is_dark_theme
 from ...ui.widgets import counted, hours_text
-from ..cells_interfered_wedge.core import DEFAULT_COLS, Table, set_plaid
+from ...site_names import plaid_column
+from ..cells_interfered_wedge.core import set_plaid
 from .check import COLOR, PREFIX, is_check
 
 SOURCES = 3              # as many known sources are named for each stop, the others are counted
 KEPT = 'InterferenceToolkit/day_plan'
 NAMES = 'InterferenceToolkit/day_plan_names'             # the engineers that were typed before, the last one first
-PLAID = 'InterferenceToolkit/plaid_column'               # of the masterlist, when it is not called PLAID
+PLAID = 'InterferenceToolkit/plaid_column'               # of the masterlist, when PLAID is not in its name
 COLUMNS = 'InterferenceToolkit/master_columns'           # what the last masterlist has
 REGIONS = {'T1': 'NLZ', 'T2': 'NLZ', 'T3': 'NCR', 'T4': 'NCR', 'T5': 'SLZ'}
 
@@ -198,26 +199,31 @@ def line_of(record, choice):
     return line if line and '\n' not in line else fill(SHORT['tracking'], values)
 
 
-def no_plaid():
-    """Why there is no PLAID."""
+def no_plaid(stops=(), problem=''):
+    """Why there is no PLAID, in a few words."""
     names = read_list(COLUMNS)
+    if problem:
+        return problem
     if not names:
-        return 'Run the wedges once, then the PLAID comes from the masterlist.'
-    if Table(names, []).col(DEFAULT_COLS['m_plaid']) is None:
-        return 'The masterlist has no column %s: choose the column, then run the wedges once more.' % DEFAULT_COLS['m_plaid']
-    return 'The masterlist of the last run has no PLAID for these sites.'
+        return 'choose the masterlist in the block diagram of Wedges.'
+    if plaid_column(names, QgsSettings().value(PLAID, '') or '') is None:
+        return 'no column of the masterlist has PLAID in its name. Options has a button to choose it.'
+    why = list(dict.fromkeys(r['unsure'] for r in stops if r.get('unsure')))
+    return '. '.join(w.rstrip('.') for w in why[:3]) + ('' if why and why[0].endswith('?') and len(why) == 1 else '.') if why else (
+        'the masterlist has none for these sites.')
 
 
-def missing(stops, choice):
-    """What the layout asks for and the layers do not have, and why, as lines, or ''."""
+def missing(stops, choice, problem=''):
+    """What the layout asks for and the files do not have, and why, as lines, or ''."""
     asked = {n.strip().lower() for part in (HEADING, choice['tracking'], choice['check']) for n in FIELD_RE.findall(part)}
     checks = [r for r in stops if is_check(r['site'])]
+    gone = [r for r in stops if not r['plaid'] and r['site_name']]
     out = [why for name, why, empty in (
         ('territory', 'No territory: choose T1 to T5 at the top of the panel, or run the wedges once.', not any(r['territory'] for r in stops)),
-        ('plaid', '[PLAID]: ' + no_plaid(), any(not r['plaid'] for r in stops)),
-        ('site', '[SITE NAME]: no site was found for the source. Choose the column of the sources that has it.', any(not r['site_name'] for r in stops)),
-        ('source no', '[SOURCE NO.]: the source has no Source Number.', any(not r['source'][0] for r in checks)),
-        ('source name', '[SOURCE NAME]: the source has no Source Name.', any(not r['source'][1] for r in checks)))
+        ('plaid', 'PLAID: ' + no_plaid(gone, problem), gone),
+        ('site', 'Site: a source has none in the sources file.', any(not r['site_name'] for r in stops)),
+        ('source no', 'Source number: a source has none.', any(not r['source'][0] for r in checks)),
+        ('source name', 'Source name: a source has none.', any(not r['source'][1] for r in checks)))
         if name in asked and empty]
     return '\n'.join(out)
 
@@ -238,8 +244,10 @@ class Card(QFrame):
         super().__init__()
         checks, title, parts, line = card
         color, warn = COLOR if checks else TRACK_COLOR, '#ffb74d' if dark else '#a34700'
-        self.setObjectName('card')
-        self.setStyleSheet('#card { background: palette(base); border: none; border-left: 5px solid %s; border-radius: 4px; }' % color)
+        self.setObjectName('stop')
+        edge = QFrame()
+        edge.setFixedWidth(4)
+        edge.setStyleSheet('background: %s; border: none; border-radius: 2px;' % color)
         self.setToolTip(html.escape(line).replace('\n', '<br>'))
         name = QLabel('<b>%d. %s</b>' % (number, html.escape(title)))
         kind = QLabel('Verification' if checks else 'Tracking')
@@ -249,10 +257,13 @@ class Card(QFrame):
             for t, unknown in parts))
         info.setTextFormat(Qt.TextFormat.RichText)
         info.setWordWrap(True)
-        top, layout = QHBoxLayout(), QVBoxLayout(self)
+        info.setObjectName('tag')
+        both, top, layout = QHBoxLayout(self), QHBoxLayout(), QVBoxLayout()
         top.addWidget(name, 1)
         top.addWidget(kind)
-        layout.setContentsMargins(10, 6, 8, 6)
+        both.setContentsMargins(5, 6, 8, 6)
+        both.addWidget(edge)
+        both.addLayout(layout, 1)
         layout.setSpacing(2)
         layout.addLayout(top)
         layout.addWidget(info)
@@ -265,8 +276,10 @@ class EditPlan(QDialog):
         """day = its date as text. write(choice) -> (heading, stops, cards), lacks(choice) -> what the layers do not have.
         sites() -> (columns of the sources, the one with the site), sites(column) -> write and lacks with that one."""
         super().__init__(parent)
+        dress(self)
         self.setWindowTitle('Day plan of ' + day)
         self.write, self.lacks, self.sites, self.filling, self.made = write, lacks, sites, False, ''
+        self.busy, self.look_up = False, lambda: None        # the page sets look_up
         self.project, self.dte = QLineEdit(), QComboBox()
         self.dte.setEditable(True)
         self.dte.addItems(read_list(NAMES))
@@ -286,6 +299,7 @@ class EditPlan(QDialog):
         self.add = QPushButton('Add a field')
         self.add.setToolTip('Put a word in braces where the cursor is. The plugin fills it in')
         self.menu = QMenu(self)
+        self.menu.setObjectName('ticks')
         self.add.setMenu(self.menu)
         self.menu.aboutToShow.connect(self.list_fields)
         self.last = self.boxes['tracking']
@@ -301,10 +315,12 @@ class EditPlan(QDialog):
         self.title = QLabel()
         self.title.setWordWrap(True)
         self.list = QWidget()
+        self.list.setObjectName('win')
         self.cards = QVBoxLayout(self.list)
-        self.cards.setContentsMargins(0, 0, 0, 0)
+        self.cards.setContentsMargins(0, 0, 4, 0)
         self.cards.setSpacing(5)
         self.scroll = QScrollArea()
+        self.scroll.setObjectName('pages')
         self.scroll.setWidget(self.list)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -318,6 +334,7 @@ class EditPlan(QDialog):
         self.gaps.setWordWrap(True)
         self.pick = QPushButton('Choose the PLAID column...')
         self.pick.clicked.connect(self.choose_plaid)
+        self.pick.setVisible(bool(read_list(COLUMNS)))
         self.hint = QFrame()
         self.hint.setObjectName('hint')
         self.dark = is_dark_theme()
@@ -326,17 +343,17 @@ class EditPlan(QDialog):
         line = QHBoxLayout(self.hint)
         line.setContentsMargins(8, 5, 8, 5)
         line.addWidget(self.gaps, 1)
-        line.addWidget(self.pick)
 
         self.change, self.as_text, self.about = QPushButton('Options'), QPushButton('Edit as text'), QPushButton('?')
         for b in (self.change, self.as_text):
             b.setCheckable(True)
         self.change.toggled.connect(self.show_options)
         self.as_text.toggled.connect(self.show_text)
-        self.about.setFixedWidth(30)
+        self.about.setObjectName('help')
         self.about.setToolTip('What is this?')
         self.about.clicked.connect(lambda checked=False: QWhatsThis.showText(self.about.mapToGlobal(self.about.rect().topLeft()), TIP, self))
         self.copy, close = QPushButton('Copy'), QPushButton('Close')
+        self.copy.setObjectName('primary')
         self.copy.setDefault(True)
         self.copy.clicked.connect(self.accept)
         close.clicked.connect(self.reject)
@@ -350,9 +367,11 @@ class EditPlan(QDialog):
 
         # the options scroll: this fits a small screen
         side = QWidget()
+        side.setObjectName('win')
         left, both, layout = QVBoxLayout(side), QHBoxLayout(), QVBoxLayout(self)
         left.setContentsMargins(0, 0, 6, 0)
         self.side = QScrollArea()
+        self.side.setObjectName('pages')
         self.side.setWidget(side)
         self.side.setWidgetResizable(True)
         self.side.setFrameShape(QFrame.Shape.NoFrame)
@@ -363,6 +382,7 @@ class EditPlan(QDialog):
             self.boxes[key].setMinimumHeight(54)
             left.addWidget(self.boxes[key], 3)
         left.addWidget(self.add)
+        left.addWidget(self.pick)
         left.addWidget(self.pick_site)
         self.form = QFormLayout()
         self.form.addRow('DTE name', who)
@@ -435,11 +455,33 @@ class EditPlan(QDialog):
     def choose_plaid(self):
         """The masterlist calls its PLAID something else. The next run reads it."""
         names = read_list(COLUMNS)
-        name, sure = QInputDialog.getItem(self, 'PLAID', 'Which column of the masterlist has the PLAID?', names, 0, False)
-        if sure and name:
+        name = choose(self, 'PLAID', 'Which column of the masterlist has the PLAID?', names)
+        if name:
             QgsSettings().setValue(PLAID, name)
             set_plaid(name)
-            self.gaps.setText('The PLAID comes from the column %s. Run the wedges once more to read it.' % name)
+            self.look_up()
+
+    def looking(self, on):
+        """The masterlist is being read: the window can be used meanwhile."""
+        self.busy = on
+        if on:
+            self.gaps.setText('Looking up the PLAIDs in the masterlist...')
+            self.hint.show()
+
+    def looked_up(self, write, lacks):
+        """The names of the masterlist are there. What someone typed stays."""
+        self.busy, self.write, self.lacks = False, write, lacks
+        self.pick.setVisible(bool(read_list(COLUMNS)))
+        self.name_site()
+        if self.box.toPlainText() == self.made:
+            self.refresh()
+        else:
+            self.show_gaps()
+
+    def show_gaps(self):
+        if not self.busy:
+            self.gaps.setText(self.lacks(self.choice()))
+            self.hint.setVisible(bool(self.gaps.text()))
 
     def name_site(self):
         names, now = self.sites() if self.sites is not None else ([], '')
@@ -449,9 +491,9 @@ class EditPlan(QDialog):
     def choose_site(self):
         """Another column of the sources has the site. It is used at once and next time."""
         names, now = self.sites()
-        name, sure = QInputDialog.getItem(self, 'Site of a verification', 'Which column of the sources has the site?', names,
-                                          max(0, names.index(now) if now in names else 0), False)
-        if sure and name:
+        name = choose(self, 'Site of a verification', 'Which column of the sources has the site?', names,
+                      names.index(now) if now in names else 0)
+        if name:
             self.write, self.lacks = self.sites(name)
             self.name_site()
             self.refresh()
@@ -514,9 +556,7 @@ class EditPlan(QDialog):
         for n, card in enumerate(cards, 1):
             self.cards.addWidget(Card(n, card, self.dark))
         self.cards.addStretch(1)
-        self.gaps.setText(self.lacks(choice))
-        self.hint.setVisible(bool(self.gaps.text()))
-        self.pick.setVisible('PLAID' in self.gaps.text() and bool(read_list(COLUMNS)))
+        self.show_gaps()
 
     def accept(self):
         if self.wait.isActive():

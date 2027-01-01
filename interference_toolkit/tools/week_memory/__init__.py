@@ -52,7 +52,7 @@ class ImportTask(QgsTask):
                 raise Cancelled()
 
         try:
-            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values(), self.master_sheet, self.kept)
+            master = core.read_table(self.master, None, core.MASTER, tick, core.master_columns, self.master_sheet, self.kept)
             for n, path in enumerate(self.files):
                 self.setProgress(100.0 * n / len(self.files))
                 file, wanted, sizes = os.path.basename(path), [col["w_cell"], col["w_days"]], {}

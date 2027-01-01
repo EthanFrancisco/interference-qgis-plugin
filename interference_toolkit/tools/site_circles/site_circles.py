@@ -29,6 +29,7 @@ from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
+from ... import site_names
 from ...exports import broken_xlsx
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
@@ -38,6 +39,7 @@ from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import days as day_rule
 from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
+from .names_reader import NamesReader
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -255,15 +257,17 @@ SITE_KEY = 'InterferenceToolkit/source_site_column'      # chosen by the person
 FOUND_SITE = {}          # layer id -> (when, the column that was found or '')
 
 
-def site_words(text):
-    """The sites in a cell: the whole text first, a name can have a comma."""
-    words = [text] + re.split(r'[,;/\n]+', text)
-    return list(dict.fromkeys(w.strip() for w in words if w.strip()))
+site_words = site_names.parts
+
+
+NOT_SITES = ('sourcenumber', 'sourcename', 'sourceaddress', 'longitude',
+             'latitude', 'activity', 'status', 'lastvisitdate', 'fid')
 
 
 def source_site_column(lyr):
     """The column of a sources layer with the site of each source: the chosen
-    one, else the one that has the most names of the Sites layer."""
+    one, else the one in which most cells name a site of the Sites layer or of
+    the masterlist. A header that speaks of a site helps when it is close."""
     fields = lyr.fields()
     at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
     if at >= 0:
@@ -272,19 +276,38 @@ def source_site_column(lyr):
     if name and fields.indexOf(name) >= 0 or time.time() - when < 5:
         return name
     known = [site_index(x) for x in get_click_layers() if x.id() != lyr.id()]
-    good, filled = {}, {}
+    panel = SC.get('panel')
+    names = panel.host.history.names_of()[1] if panel is not None else None
+    look = [i for i in range(len(fields))
+            if squash(fields[i].name()) not in NOT_SITES]
+    good, filled, answers = {}, {}, {}
+
+    def names_a_site(text):
+        if text not in answers:
+            words = site_words(text)
+            answers[text] = (
+                any(x.find(w) is not None for w in words for x in known)
+                or names is not None and any(map(names.knows, words)))
+        return answers[text]
+
     req = QgsFeatureRequest().setLimit(300)
     req.setFlags(QgsFeatureRequest.NoGeometry)
-    for f in lyr.getFeatures(req) if known else ():
-        for i, v in enumerate(f.attributes()):
-            words = site_words(fmt(v))
-            if words:
+    for f in lyr.getFeatures(req):
+        for i in look:
+            text = fmt(f.attribute(i))
+            if text:
                 filled[i] = filled.get(i, 0) + 1
-                good[i] = good.get(i, 0) + any(
-                    x.find(w) is not None for w in words for x in known)
-    best = max(good, key=lambda i: good[i] / filled[i], default=None)
-    name = (fields[best].name() if best is not None
-            and good[best] >= 0.3 * filled[best] else '')
+                good[i] = good.get(i, 0) + names_a_site(text)
+    says = {i: 0.2 * ('site' in site_names.letters(fields[i].name()))
+            for i in look}
+    best = max(good, key=lambda i: good[i] / filled[i] + says[i],
+               default=None)
+    if best is None or good[best] < 0.2 * filled[best]:
+        # no name is known: the header alone, when only one speaks of a site
+        named = [i for i in filled if says[i] and not re.search(
+            'type|date|status|visit|count|number', fields[i].name().lower())]
+        best = named[0] if len(named) == 1 else None
+    name = fields[best].name() if best is not None else ''
     FOUND_SITE[lyr.id()] = (time.time(), name)
     return name
 
@@ -1828,6 +1851,7 @@ class SiteCirclesPanel(QWidget):
         self.act_day_edit.setToolTip('Choose what is in the text of a day, '
                                      'and see it before you copy it')
         self.pictures = day_pictures.DayPictures()
+        self.names = NamesReader(host.history, FOUND_SITE.clear)
         self.act_pictures = self.make_action('Copy the pictures of the day',
                                              self.copy_pictures)
         self.act_pictures.setToolTip('The map around each tracking of the '
@@ -3600,11 +3624,24 @@ class SiteCirclesPanel(QWidget):
         if stops:
             self.edit_plan(day, stops)
 
-    def copy_plan(self, day, stops):
+    def look_up_first(self, then):
+        """What to show while the masterlist is read, or '' when its names are
+        known already. then() goes on afterwards."""
+        if not self.names.start(then):
+            return ''
+        return 'Looking up the PLAIDs in the masterlist...'
+
+    def copy_plan(self, day, stops, tell=None):
         """The text as it was last set up. The first time the person sees
         what is in it."""
         if not day_plan.is_set_up():
             return self.edit_plan(day, stops)
+        if not tell:
+            tell = self.status.setText
+        text = self.look_up_first(lambda: tell(self.copy_plan(day, stops)))
+        if text:
+            self.status.setText(text)
+            return text
         write, lacks = self.day_writer(day, stops)
         choice = day_plan.read_choice()
         text = self.plan_copied(day, stops, day_plan.whole(*write(choice)[:2]))
@@ -3630,7 +3667,15 @@ class SiteCirclesPanel(QWidget):
 
         dialog = day_plan.EditPlan(day, *self.day_writer(day, stops),
                                    parent=iface.mainWindow(), sites=sites)
+
+        def look_up():
+            """The names of the masterlist come in while the window is open."""
+            dialog.looking(self.names.start(lambda: dialog.looked_up(
+                *self.day_writer(day, stops))))
+        dialog.look_up = look_up
+        look_up()
         done = dialog.exec() == QDialog.DialogCode.Accepted
+        self.names.forget()
         text = dialog.plan()
         dialog.deleteLater()
         return self.plan_copied(day, stops, text) if done else ''
@@ -3651,7 +3696,8 @@ class SiteCirclesPanel(QWidget):
         date = QDate.fromString(day, DATE_FORMAT)
         return (lambda choice: day_plan.text(date, ordered, km, hrs,
                                              maps_link, choice),
-                lambda choice: day_plan.missing(ordered, choice))
+                lambda choice: day_plan.missing(ordered, choice,
+                                                self.names.problem))
 
     def day_facts(self, stops):
         """(stops in visiting order with all that the day plan says of them,
@@ -3686,6 +3732,10 @@ class SiteCirclesPanel(QWidget):
     def make_pictures(self, day, stops, tell):
         """A picture of each tracking, on the clipboard when they are ready.
         tell(text) shows how far it is, on the page of the click."""
+        text = self.look_up_first(lambda: self.make_pictures(day, stops, tell))
+        if text:
+            tell(text)
+            return
         ordered = [(n, r) for n, r in enumerate(self.day_facts(stops)[0], 1)
                    if not check.is_check(r['site'])]
         if not ordered:
@@ -3751,11 +3801,14 @@ class SiteCirclesPanel(QWidget):
         self.drives.around(areas, go)
 
     def add_site_facts(self, record, names):
-        """The name, PLAID and territory of the first of these sites that a
-        Sites layer knows."""
+        """The name, PLAID and territory of the first of these sites that the
+        Sites layer or the masterlist knows. names = [the whole text, its
+        parts]."""
         bcf = record['site_name'] = names[0] if names else ''
         record['spot'] = record['center']    # a circle can be moved by hand
-        for lyr, name in ((x, n) for x in get_click_layers() for n in names):
+        known = self.host.history.names_of()[1]
+        in_layer = False
+        for lyr, name in ((x, n) for n in names for x in get_click_layers()):
             index = site_index(lyr)
             fid = index.find(name)
             if fid is not None:
@@ -3763,12 +3816,25 @@ class SiteCirclesPanel(QWidget):
                 record['site_name'] = site or bcf
                 record['spot'] = wgs_place(
                     lyr, lyr.getFeature(fid)) or record['center']
+                in_layer = True
                 break
+        # the BCF name is the surest, then the name of the site. A cell with
+        # several sites is for the first one that is known
+        tries = ([bcf, record['site_name']] if in_layer else names
+                 if names and known.same(names[0])
+                 else names[1:] + names[:1])
+        found = [known.find(n) for n in dict.fromkeys(filter(None, tries))]
+        best = next((f for f in found if f.plaid), None)
+        unsure = next((f.remark for f in found if f.remark), '')
+        record['plaid'] = best.plaid if best else ''
+        record['unsure'] = '' if best else unsure
+        if not best and not unsure and record['site_name']:
+            like = known.like(record['site_name'])
+            record['unsure'] = '%s is not in the masterlist%s' % (
+                record['site_name'], '. Is it %s?' % like if like else '')
+        if best and not in_layer:
+            bcf = record['site_name'] = best.site or bcf
         territory = self.host.territory
-        # without a Sites layer that knows it, the name may be the BCF name
-        record['plaid'] = next(filter(None, map(
-            self.host.history.plaid, dict.fromkeys([bcf] + names))), '') if (
-                bcf) else ''
         record['territory'] = (territory.area(bcf).code if bcf
                                else '') or territory.choice
 
@@ -4235,6 +4301,7 @@ class SiteCirclesTool:
         self.panel.progress.cancel()
         self.panel.watch.close_down()
         self.panel.pictures.stop()
+        self.panel.names.stop()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()
         self.panel.drives.stop_setup()

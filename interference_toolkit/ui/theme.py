@@ -5,7 +5,9 @@ Follows the QGIS theme. Every colour is written once, in its dark version; LIGHT
 import os
 import tempfile
 
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QPalette
+from qgis.PyQt.QtWidgets import QDialog, QInputDialog
 from qgis.utils import iface
 
 STYLE_DARK = """
@@ -111,6 +113,7 @@ QWidget#win { background: #070d1a; color: #e8eef9; }
 QWidget#header { background: #0e1930; border: 1px solid #2c3f63; border-radius: 8px; }
 QScrollArea#pages { background: transparent; border: none; }
 QWidget#card { background: #0e1930; border: 1px solid #558b2f; border-radius: 8px; }
+QFrame#stop { background: #121f3a; border: 1px solid #2c3f63; border-radius: 8px; }
 QPushButton#close { padding: 0; border: none; background: transparent; color: #8da2c0; font-size: 16px; }
 QLabel { color: #e8eef9; background: transparent; }
 QLabel#title { font-size: 16px; font-weight: bold; }
@@ -195,6 +198,29 @@ QSlider::handle:horizontal:hover { background: #aed581; }
 
 def panel_style(dark):
     return _themed(PANEL_DARK, dark) + arrow_style()
+
+
+def dress(window):
+    """Give a dialog the look of the panel. Windows that belong to it get the style of its buttons too, so dress those as well."""
+    window.setObjectName("win")
+    window.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    window.setStyleSheet(panel_style(is_dark_theme()))
+    return window
+
+
+def choose(parent, title, question, names, at=0):
+    """Let someone pick one of these names, like QInputDialog.getItem(). '' when it was closed."""
+    box = dress(QInputDialog(parent))
+    box.setWindowTitle(title)
+    box.setLabelText(question)
+    box.setComboBoxItems(names)
+    box.setComboBoxEditable(False)
+    if names:
+        box.setTextValue(names[at])
+    done = box.exec() == QDialog.DialogCode.Accepted
+    text = box.textValue()
+    box.deleteLater()
+    return text if done else ""
 
 
 def flags(*parts):

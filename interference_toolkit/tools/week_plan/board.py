@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import (QAbstractItemView, QApplication, QDateEdit, QDi
 from ...history import DAYS, QUIET, key, state_text
 from ...layer_cache import Slices
 from ...ui import motion
-from ...ui.theme import flags, is_dark_theme, panel_style
+from ...ui.theme import dress, flags, is_dark_theme, panel_style
 from ...ui.widgets import counted, hours_text, km_text
 from ..site_circles import days as day_rule
 from ..site_circles import daysoff
@@ -900,7 +900,7 @@ class Board(QDockWidget):
 
     def ask_leave(self):
         """The first and the last day of a leave."""
-        dialog = QDialog(self.host.iface.mainWindow())
+        dialog = dress(QDialog(self.host.iface.mainWindow()))
         dialog.setWindowTitle("Days off")
         form = QFormLayout(dialog)
         first = max(QDate.currentDate(), self.monday)
@@ -966,7 +966,8 @@ class Board(QDockWidget):
         """The saved stops of a day as text for the drive test engineer."""
         stops = [c for c in self.stops[day] if not c["draft"]]
         panel = self.host.tool("site_circles").panel
-        text = (panel.edit_plan if edit else panel.copy_plan)(as_date(day).toString(sc.DATE_FORMAT), stops)
+        text = panel.edit_plan(as_date(day).toString(sc.DATE_FORMAT), stops) if edit else panel.copy_plan(
+            as_date(day).toString(sc.DATE_FORMAT), stops, self.tell)
         if not text:
             return
         self.tell(text + (" The dashed cards are not in it, save the plan first." if len(stops) < len(self.stops[day]) else ""))

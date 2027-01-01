@@ -166,10 +166,11 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 <details>
 <summary><b>The PLAID is missing</b></summary>
 
-- It comes from the masterlist. Run the wedges once, then it is known.
-- If the column is not called PLAID, click **Choose the PLAID column...**, and run the wedges once more.
-- A part that is not known stays in the line as `[PLAID]`, `[SOURCE NO.]`, `[SOURCE NAME]` or `[SITE NAME]`, and the window says why.
-- The site of a verification comes from your sources file. The plugin finds the column that has the names of your sites. If it is another one, click **Options > Site of a verification** and choose it. Your choice stays on your computer. With several sites in a cell, the first one that the Sites layer knows is used.
+- The plugin looks it up in the masterlist that you chose for the wedges. The first time, and after you choose another masterlist, that takes a moment. The window says so.
+- The site of a verification comes from your sources file. The plugin finds the column in which the cells name your sites. With several sites in a cell, it takes the first one that it knows.
+- Names may differ in capitals, spaces and signs. When a name fits two sites, or only looks like one, the line says `[PLAID]` and the window says which site it may be: a wrong PLAID is worse than none.
+- Other parts that are not known stay as `[SITE NAME]`, `[SOURCE NO.]` or `[SOURCE NAME]`.
+- If the plugin takes the wrong column, **Options** has a button for the PLAID and one for the site. Your choice stays on your computer.
 
 </details>
 

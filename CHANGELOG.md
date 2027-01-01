@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+### Fixed
+- **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
+
 ## 1.16.1 (2027-01-01)
 
 ### Added

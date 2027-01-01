@@ -657,6 +657,23 @@ def next_test(T,sc,cw,wm,P):
     r=[go(wed,'',[]),go(wed,'2026WK09',[(wed,'Planned'),(d(2),'Planned')]),go(wed,'2026WK09',[(d(2),'Planned')]),go(wed,'2026WK08',[]),go(wed,'2026WK09',[]),go(wed,'2026WK09',[(d(6),'Planned'),(d(3),'Visited')]),go(wed,'2026WK09',[(d(3),'Visited')]),go(d(7),'2026WK09',[(d(3),'Visited')]),go(wed,'2026WK09',[(wed.addDays(-60),'Planned'),(d(3),'Visited')])]
     ok('next step of the week',[x[1] for x in r]==['wedges','schedule','schedule','wedges','board','schedule','proof','board','proof'] and '1 stop' in r[1][0] and r[2][0].startswith('1 circle to mark') and '2026WK08' in r[3][0] and '2026WK10' in r[4][0] and 'Fri 6 Mar' in r[5][0] and '2026WK11' in r[7][0],r)
     ok('week numbers around New Year',[N.week_name(QDate(*x)) for x in ((2026,12,31),(2027,1,1),(2027,1,4),(2024,12,30))]==['2026WK53','2026WK53','2027WK01','2025WK01'])
+    r=[N.choose(wed,'2026WK08',x,True)[:2] for x in ([],[(d(6),'Planned')],[(wed,'Planned')])]; ok('after a run of an older week it goes on',[x[1] for x in r]==['board','schedule','schedule'] and not any('WK08' in x[0] for x in r),r)
+    # a real run: last week's file is not there yet, so the newest one is two weeks old
+    import datetime
+    P.clear(); pump(.5); had,note=T.history.path,QgsSettings().value(N.RUN); T.history.path=OUT+'/next_weeks.sqlite'; n=T.next_step; T.panel.open('search_group'); now=datetime.date.today(); monday=now-datetime.timedelta(now.weekday()); sf=T.tool('source_finder'); N_=lambda back:N.week_name(QDate(monday-datetime.timedelta(7*back)))
+    def run(back):
+        f=weekly_file('next%d.csv'%back,[(monday-datetime.timedelta(7*back-x)).strftime('%m/%d/%Y') for x in range(7)],lambda i,k:5 if i%4==0 else 0)
+        cw.show(); w=cw.window; w.c_weekly.set_path(f); w.c_master.set_path(OUT+'/master.csv'); w.build(); t=time.time()
+        while sf.task is not None and time.time()-t<30: pump(.1)
+        w.close(); T.panel.open('search_group'); pump(1.5); return n.text()
+    try:
+        n.soon(); pump(1); ok('no week yet',n.text().startswith('Start here'),n.text())
+        t=run(2); ok('the line goes on after a run of an older week',N_(2) not in t and t.startswith('Nothing planned') and N_(2)+'. Run '+N_(1) in n.toolTip(),(t,n.toolTip()))
+        t=run(2); ok('and after the same week again',t.startswith('Nothing planned'),t)
+        N.note_run(N_(2),QDate.currentDate().addDays(-7)); n.soon(); pump(1); ok('next week it asks for the newer file',n.text().startswith('%s is saved. Run %s'%(N_(2),N_(1))),n.text()); shot(T.panel,'next_file')
+        t=run(3); ok('an older file does not hide that',t.startswith(N_(2)+' is saved'),t)
+        t=run(1); ok('a newer week is seen',t.startswith('Nothing planned') and 'Newest saved week: '+N_(1)+'\n' in n.toolTip(),(t,n.toolTip()))
+    finally: T.history.path=had; QgsSettings().setValue(N.RUN,note or ''); T.week_saved(); pump(1)
     c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/next.qgz'); s_,r_=data(); P.write(OUT+'/next.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r_.id())); T.panel.open('search_group'); n=T.next_step
     c.date_edit.setDate(today); c.make_circle('SITE004',QgsPointXY(120.58,16),today,500); pump(1.2); ok('the line follows a new circle',n.isVisible() and n.text().startswith('Today: 1 stop') and 'Newest saved week' in n.toolTip(),n.text()); shot(T.panel,'next_step')
     n.click(); pump(.3); ok('a click goes there',c.isVisible() and c.tabs.currentIndex()==2)

@@ -15,8 +15,14 @@ def ours():
 
 
 def hide(layer, on=True):
-    if bool(layer.flags() & PRIVATE) != on:
-        layer.setFlags(layer.flags() ^ PRIVATE)           # "& ~" gives a number in PyQt 6, which QGIS 4 does not take
+    if bool(layer.flags() & PRIVATE) == on:
+        return
+    flag = QgsMapLayer.LayerFlag
+    kept = [f for f in (flag.Identifiable, flag.Removable, flag.Searchable) if layer.flags() & f] + [PRIVATE] * on
+    flags = kept[0] if kept else flag(0)      # put together with | only: "& ~" and "^" give a number in QGIS 4
+    for f in kept[1:]:
+        flags = flags | f
+    layer.setFlags(flags)
 
 
 def add(layer):

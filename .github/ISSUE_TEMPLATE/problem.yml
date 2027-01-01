@@ -1,0 +1,35 @@
+name: Report a problem
+description: Something does not work, or is slow or unclear
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **Everybody on the internet can read this report.** Do not attach real site files or screenshots of real sites. Leave out site names, cell names, coordinates and customer data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you click, what did you expect, and what did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: In the plugin, open Help, choose About, press "Copy the details" and paste them here. They hold no site data.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: The text under View > Panels > Log Messages > Interference Toolkit, if there is any. Take out names of sites, cells and files first.
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no real site files, screenshots, names or coordinates in this report.
+          required: true

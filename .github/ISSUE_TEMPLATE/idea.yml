@@ -1,0 +1,16 @@
+name: Suggest an idea
+description: Something the plugin could do, or do better
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **Everybody on the internet can read this.** Do not attach real site files or screenshots, and leave out site names, cell names and coordinates.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you?
+      description: Say what you do now, and what you would like instead.
+    validations:
+      required: true

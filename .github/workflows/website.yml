@@ -1,0 +1,60 @@
+# Makes the website and the wiki again from docs/ after every change on main. Does nothing while the repository is private.
+# Once, by hand: Settings > Pages > Source "GitHub Actions", and the first page of the wiki.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, CHANGELOG.md, interference_toolkit/icon.svg, scripts/web/**, .github/workflows/website.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+
+jobs:
+  website:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install markdown-it-py==4.4.0 && python3 scripts/web/make.py /tmp/web
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: /tmp/web/site }
+      - id: publish
+        uses: actions/deploy-pages@v5
+
+  wiki:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install markdown-it-py==4.4.0 && python3 scripts/web/make.py /tmp/web
+      - env: { TOKEN: "${{ github.token }}" }
+        run: |
+          if ! git clone -q "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git" /tmp/wiki; then
+            echo "::warning::The wiki has no first page yet. Make one on the Wiki tab, then run this again."
+            exit 0
+          fi
+          cd /tmp/wiki
+          git rm -rq --ignore-unmatch .
+          cp /tmp/web/wiki/* .
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Made from docs/ of ${GITHUB_SHA::7}"
+          git push -q

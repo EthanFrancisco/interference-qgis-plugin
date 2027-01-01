@@ -10,6 +10,7 @@ from collections import Counter
 
 from qgis.PyQt.QtCore import QObject
 
+R = random.Random(7)
 TIMES = int(os.environ.get("T_TIMES") or 150)
 
 
@@ -79,6 +80,16 @@ def main():
         wait()
         w.remove_layers()
 
+    def run_again(n):
+        """The run updates the layer that is there, while the map draws it."""
+        iface.mapCanvas().refreshAllLayers()
+        turn(R.choice([0, .005, .03]))
+        w.btn_run.click()
+        wait()
+        layer = w.wedge_layer
+        if [x.name() for x in P.mapLayers().values()].count(layer.name()) != 1 or not layer.featureCount() or not layer.isValid():
+            L("FAIL wedges after run", n, layer.name(), layer.featureCount(), layer.isValid())
+
     def moved(n):
         c.date_edit.setDate(QDate.currentDate().addDays(n % 7))
         c.do_add(s, feats[n % 6])
@@ -96,6 +107,7 @@ def main():
         ("territory", lambda n: T.choose_territory(CODES[n % 3]), 1),
         ("weeks added", lambda n: (wm.import_files(files[:1], OUT + "/master.csv"), wait()), 5),
         ("run", run, 10),
+        ("run that updates the layer", run_again, 5),
         ("project opened", lambda n: (P.write(OUT + "/proj.qgz"), P.read(OUT + "/proj.qgz"), turn(.2)), 10),
         ("plugin reloaded", lambda n: (qgis.utils.reloadPlugin("interference_toolkit"), turn(.3)), 15),
     ]

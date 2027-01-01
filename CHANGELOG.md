@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Edit the day plan** (*Schedule > Route > Edit the day plan...*, or the right mouse button on a day of the board). You see the text before you copy it, type in it, and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
+- The territory, its region and the PLAID of each site are filled in by themselves. The PLAID comes from the masterlist, so run the wedges once after updating.
+
+### Changed
+- **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+
 ## 1.16.1 (2027-01-01)
 
 ### Added

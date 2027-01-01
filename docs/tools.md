@@ -136,31 +136,38 @@ Days that already had more keep their stops and are only marked red. Two things 
 
 Select a day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
 
+The first time, a window shows the text. Type the project name and the DTE name there, then click **Copy**. After that, one click copies it. To change something, choose **Route > Edit the day plan...**
+
+An example, with made-up names:
+
+```
+SAMPLE INTERFERENCE SCHEDULE
+
+January 11, 2027
+
+T1, NLZ, Juan Sample
+
+TRACKING_SITE A_P1001_16.123456, 120.123456
+VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
+```
+
 <details>
-<summary><b>An example, with made-up names</b></summary>
+<summary><b>Change what is in it</b></summary>
 
-```
-DRIVE TEST, Monday 11 January 2027
-1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving
+- **Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
+- **Your own layout**: change the boxes on the left. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
+- **Only for this copy**: type in the text on the right.
+- **DTE names** are kept in a list to choose from. **Remove** takes one off.
+- The names of the project and the DTE stay on your computer.
 
-1. SITE A
-TRACKING: drive the roads within 1,500 m
-Why: 14 interfered cells at 5 sites, up to 7 days in the week
-Known sources inside: 1
-  - 24, Booster B, Main Street, Open
-Last visit: 12-14-2026, gate was closed
-Note: ask the guard for the key
-https://www.google.com/maps/dir/?api=1&destination=...
+</details>
 
-2. 31 Booster C
-VERIFICATION: check if this source is still active
-https://www.google.com/maps/dir/?api=1&destination=...
+<details>
+<summary><b>The PLAID is missing</b></summary>
 
-Whole route:
-https://www.google.com/maps/dir/?api=1&origin=...
-```
-
-The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.
+- It comes from the masterlist. Run the wedges once, then it is known.
+- If the column is not called PLAID, click **Choose the PLAID column...**, and run the wedges once more.
+- A part that is not known is left out, and the window says which.
 
 </details>
 

@@ -1,8 +1,9 @@
 """Cells Interfered Wedge: the animated window (Ctrl+Alt+W) and the Wedges page of the side panel."""
 import datetime
+import json
 import os
 
-from qgis.core import QgsProject
+from qgis.core import QgsProject, QgsSettings
 from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
@@ -21,6 +22,7 @@ class CellsInterferedWedgeTool:
 
     def load(self):
         from .page import WedgePage, read_wedges
+        core.set_plaid(QgsSettings().value("InterferenceToolkit/plaid_column", ""))
         self.read_wedges = read_wedges
         from .window import make_icon
         self.page = WedgePage(self)
@@ -82,6 +84,7 @@ class CellsInterferedWedgeTool:
         self.page.refresh()                   # also when it is closed, so it opens at once
         self.breath()
         history = self.host.history
+        QgsSettings().setValue("InterferenceToolkit/master_columns", json.dumps(master.headers))      # to choose the PLAID from
         layer_id = layer.id() if layer is not None else ""
 
         read = []

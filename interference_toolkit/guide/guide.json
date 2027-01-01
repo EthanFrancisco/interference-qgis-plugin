@@ -198,7 +198,7 @@ false,
 ],
 [
 "p",
-"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop, why, and a map link.</p>"
+"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop with its place. <b>Edit the day plan...</b> changes what is in it.</p>"
 ],
 [
 "img",
@@ -515,16 +515,46 @@ false,
 "<p>Select a day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.</p>"
 ],
 [
-"fold",
-"An example, with made-up names",
-[
-[
-"pre",
-"DRIVE TEST, Monday 11 January 2027\n1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving\n\n1. SITE A\nTRACKING: drive the roads within 1,500 m\nWhy: 14 interfered cells at 5 sites, up to 7 days in the week\nKnown sources inside: 1\n  - 24, Booster B, Main Street, Open\nLast visit: 12-14-2026, gate was closed\nNote: ask the guard for the key\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\n2. 31 Booster C\nVERIFICATION: check if this source is still active\nhttps://www.google.com/maps/dir/?api=1&amp;destination=...\n\nWhole route:\nhttps://www.google.com/maps/dir/?api=1&amp;origin=..."
+"p",
+"<p>The first time, a window shows the text. Type the project name and the DTE name there, then click <b>Copy</b>. After that, one click copies it. To change something, choose <b>Route > Edit the day plan...</b></p>"
 ],
 [
 "p",
-"<p>The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.</p>"
+"<p>An example, with made-up names:</p>"
+],
+[
+"pre",
+"SAMPLE INTERFERENCE SCHEDULE\n\nJanuary 11, 2027\n\nT1, NLZ, Juan Sample\n\nTRACKING_SITE A_P1001_16.123456, 120.123456\nVERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567"
+],
+[
+"fold",
+"Change what is in it",
+[
+[
+"list",
+false,
+[
+"<b>Layout</b>: <i>Short</i> is the one above. <i>Long</i> also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.",
+"<b>Your own layout</b>: change the boxes on the left. A word in braces, such as <code>{site}</code>, is filled in by the plugin. <b>Add a field</b> lists them all.",
+"<b>Only for this copy</b>: type in the text on the right.",
+"<b>DTE names</b> are kept in a list to choose from. <b>Remove</b> takes one off.",
+"The names of the project and the DTE stay on your computer."
+]
+]
+]
+],
+[
+"fold",
+"The PLAID is missing",
+[
+[
+"list",
+false,
+[
+"It comes from the masterlist. Run the wedges once, then it is known.",
+"If the column is not called PLAID, click <b>Choose the PLAID column...</b>, and run the wedges once more.",
+"A part that is not known is left out, and the window says which."
+]
 ]
 ]
 ],

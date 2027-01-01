@@ -32,6 +32,7 @@
 | Documentation in pictures instead of a wall of text, that fits dark mode, without stray borders, and moves (ethan, 2026-12-31) | Done, see [Documentation](README.md) |
 | Excel files in Wedges, not only CSV, with the right sheet of a workbook found by itself (ethan, 2026-12-31) | Done in 1.14.0, tested with made-up workbooks |
 | Help for the page you are on, a first run and About inside the plugin, for colleagues who need something while they work (ethan, 2026-12-31) | Done in 1.15.0. Open: who colleagues ask when something goes wrong (`CONTACT` in `ui/help_text.py`) |
+| Edit what the day plan holds before copying it, in the team's own format (ethan, 2027-01-01) | Done, goes out with the next version |
 
 ## To decide
 

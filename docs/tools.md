@@ -7,7 +7,7 @@ One picture for each tool. Open **All details** below it when you want to know m
 <details>
 <summary><b>Names and shortcuts</b></summary>
 
-The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
+The tools share one side panel. Switch between them with **Visits**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
 
 </details>
 
@@ -60,7 +60,7 @@ The buttons **All** and **T1** to **T5** above the pages choose whose sites you 
 - The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
 - T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.
 - Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.VENDOR.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
-- The *Vendor* column is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
+- The *Vendor* column is in the tables of **Wedges**, **Weeks**, **Visits** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
 - All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.
 - Cells without a territory or province show only under **All**. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.
 - Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.
@@ -76,7 +76,7 @@ The whole round in pictures: [The week, step by step](weekly-routine.md).
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
-3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
+3. Set the date on the **Visits** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
 4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
 Sites are matched by BCF Name. Without a Sites layer, the places come from the masterlist, see *Without a Sites layer* below. Sites that already have a circle keep their date.
@@ -92,7 +92,7 @@ One day can have both.
 <details>
 <summary><b>All details</b></summary>
 
-- **Verify** on the Sites page works with a click on the map. For several at once, list sources with **Select inside** or **Sources**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
+- **Verify** on the Visits page works with a click on the map. For several at once, list sources with **Select inside** or **Sources**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
 - Verifications are chosen by people. The board never suggests them, and *Fill the week* only uses the room that they leave for trackings.
 - A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with *Verify:*. It has no area, so it counts no cells, gives no overlap warning and is not in *Proof of fix*. In the file it is a circle of 50 m.
 - The export of the schedule has a column *Activity*.
@@ -186,7 +186,7 @@ The places come from the saved weeks, so only sites of weekly files that were ru
 
 ### Site Circles (Ctrl+Alt+D)
 
-<a href="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.png"></a><a href="images/sites-dark.png#gh-dark-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.png"></a>
+<a href="images/sites.png#gh-light-mode-only"><img alt="The Visits page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.png"></a><a href="images/sites-dark.png#gh-dark-mode-only"><img alt="The Visits page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.png"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -228,7 +228,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.
 2. Click a spot to zoom to it. The sites it explains pulse on the map.
-3. Click **Plan this source** to add a circle there, on the date set on the **Sites** page.
+3. Click **Plan this source** to add a circle there, on the date set on the **Visits** page.
 
 **How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
 
@@ -292,7 +292,7 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 <details>
 <summary><b>All details</b></summary>
 
-1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
+1. Open the board with **Plan my week** on the Visits page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
 2. Press **Fill the week**. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
 3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.

@@ -53,8 +53,8 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <div class="tile"><h2><i class="n">1</i>Run the file<em>Wedges</em></h2><s-shot img="run" size="630 6 366 96" ring="Run"></s-shot><p>Choose the weekly file and press <b>Run</b>.</p></div>
  <div class="tile"><h2><i class="n">2</i>What changed<em>Weeks</em></h2><s-shot img="weeks" from="list" size="14 0 342 90"></s-shot><p>New, still, back or cleared, site by site.</p></div>
  <div class="tile"><h2><i class="n">3</i>Find a source<em>Locate</em></h2><s-shot img="map_locate" size="375 340 300 79"></s-shot><p>Likely places, rated <b>Strong</b> to <b>Weak</b>.</p></div>
- <div class="tile"><h2><i class="n">4</i>Plan the days<em>Sites</em></h2><s-shot img="board" size="168 20 345 170" ring="Save plan"></s-shot><p><b>Fill the week</b>, move cards, <b>Save plan</b>.</p></div>
- <div class="tile"><h2><i class="n">5</i>Drive<em>Sites</em></h2><s-shot img="map_route" size="110 60 660 337"></s-shot><p><b>Play route</b> shows the way on real roads.</p></div>
+ <div class="tile"><h2><i class="n">4</i>Plan the days<em>Visits</em></h2><s-shot img="board" size="168 20 345 170" ring="Save plan"></s-shot><p><b>Fill the week</b>, move cards, <b>Save plan</b>.</p></div>
+ <div class="tile"><h2><i class="n">5</i>Drive<em>Visits</em></h2><s-shot img="map_route" size="110 60 660 337"></s-shot><p><b>Play route</b> shows the way on real roads.</p></div>
  <div class="tile"><h2><i class="n">6</i>Did it help?<em>Weeks</em></h2><s-shot img="proof" from="cells" size="14 -6 344 125"></s-shot><p><b>Proof of fix</b> compares before and after.</p></div>
 </figure>
 
@@ -78,7 +78,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <s-shot img="setup" size="0 20 381 420" mark="2:T2; 3:sites; 4:sources"></s-shot>
  <ol><li><i class="n">1</i><span><b>Save your project.</b> Circles are kept beside it</span></li>
  <li><i class="n">2</i><span>Press <b>your territory</b></span></li>
- <li><i class="n">3</i><span>On <b>Sites</b>, open <b>Setup</b> and choose the layer with your sites</span></li>
+ <li><i class="n">3</i><span>On <b>Visits</b>, open <b>Setup</b> and choose the layer with your sites</span></li>
  <li><i class="n">4</i><span>Choose the layer with known sources, if you have one. <b>Appsheet</b> is found by itself</span></li></ol>
 </figure>
 
@@ -91,7 +91,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
  <s-shot img="card" size="0 20 381 754" mark="1:row NORTH LAKE; 2:card; 3:Plan"></s-shot>
  <ol><li><i class="n">1</i><span>The <b>worst sites</b> are on top. Click one</span></li>
  <li><i class="n">2</i><span>Its <b>card</b> opens: the last weeks, how bad it is, the likely source and the known ones near it</span></li>
- <li><i class="n">3</i><span><b>Plan</b> gives the site a circle on the date of the <b>Sites</b> page</span></li></ol>
+ <li><i class="n">3</i><span><b>Plan</b> gives the site a circle on the date of the <b>Visits</b> page</span></li></ol>
 </figure>
 
 <figure id="locate">
@@ -210,7 +210,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
 <figure id="problems" style="grid-template-columns:1fr 1fr;gap:14px">
  <div class="tile"><h2>A site is missing</h2><s-shot img="wedges" size="0 80 381 74" ring="All"></s-shot><p>Press <b>All</b>. It may be in another territory, province or town.</p></div>
  <div class="tile"><h2>I don't see the wedges</h2><s-shot img="menu_more" ring="Zoom to wedges" style="width:290px"></s-shot><p>The map stays where it was. In the wedge window, choose <b>More &gt; Zoom to wedges</b>.</p></div>
- <div class="tile"><h2>A circle is gone</h2><s-shot img="menu_edit" ring="Bring back circles..." style="width:220px"></s-shot><p>On <b>Sites &gt; Schedule</b>, choose <b>Edit &gt; Bring back circles</b>.</p></div>
+ <div class="tile"><h2>A circle is gone</h2><s-shot img="menu_edit" ring="Bring back circles..." style="width:220px"></s-shot><p>On <b>Visits &gt; Schedule</b>, choose <b>Edit &gt; Bring back circles</b>.</p></div>
  <div class="tile"><h2>I ran the wrong file</h2><s-shot img="weeks" from="Remove..." size="0 -14 381 72" ring="Remove..."></s-shot><p>Go to that week on <b>Weeks</b> and press <b>Remove</b>.</p></div>
 </figure>
 
@@ -225,7 +225,7 @@ li{border-radius:9px;margin:-6px;padding:6px}li.now{background:var(--hot);box-sh
 
 <figure id="go-start" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#4a7c23"/><path d="M25 18l22 14-22 14z" fill="#fff"/></svg><div><strong>Getting started</strong><span>Install it and do your first run</span></div></figure>
 <figure id="go-week" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1565c0"/><path d="M15 21h34v28H15zM15 21v-4h34v4M23 12v8M41 12v8" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M24 35l6 6 11-12" fill="none" stroke="#fff" stroke-width="4"/></svg><div><strong>The week, step by step</strong><span>From the new file to the report</span></div></figure>
-<figure id="go-tools" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#c62828"/><g fill="#fff"><path d="M32 32L22 13a21 21 0 0 1 20 0z"/><path d="M32 32L22 13a21 21 0 0 1 20 0z" transform="rotate(120 32 32)"/><path d="M32 32L22 13a21 21 0 0 1 20 0z" transform="rotate(240 32 32)"/></g></svg><div><strong>How to use each tool</strong><span>Sites, Search, Wedges, Locate, Weeks</span></div></figure>
+<figure id="go-tools" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#c62828"/><g fill="#fff"><path d="M32 32L22 13a21 21 0 0 1 20 0z"/><path d="M32 32L22 13a21 21 0 0 1 20 0z" transform="rotate(120 32 32)"/><path d="M32 32L22 13a21 21 0 0 1 20 0z" transform="rotate(240 32 32)"/></g></svg><div><strong>How to use each tool</strong><span>Visits, Search, Wedges, Locate, Weeks</span></div></figure>
 <figure id="go-files" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#6a3fa0"/><path d="M19 12h18l9 9v31H19z" fill="#fff"/><path d="M25 30h15M25 37h15M25 44h9" stroke="#6a3fa0" stroke-width="3"/></svg><div><strong>Files and data</strong><span>What goes in, and what is saved</span></div></figure>
 <figure id="go-problems" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#d84a00"/><path d="M32 15v22M32 45v5" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg><div><strong>Problems and fixes</strong><span>When something does not work</span></div></figure>
 <figure id="go-words" class="nav"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#00796b"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="32" r="5" fill="#fff"/></svg><div><strong>Words and the map</strong><span>What the signs and words mean</span></div></figure>

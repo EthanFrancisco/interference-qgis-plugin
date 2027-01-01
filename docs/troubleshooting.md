@@ -227,7 +227,7 @@ The weekly file has no Health Index for the same days.
 <details>
 <summary><b>A circle was deleted by mistake</b></summary>
 
-**Fix:** choose **Sites > Schedule > Edit > Bring back circles...**.
+**Fix:** choose **Visits > Schedule > Edit > Bring back circles...**.
 
 </details>
 

@@ -727,7 +727,7 @@ class Board(QDockWidget):
                             + ". Another day has a better chance to find the source" if quiet else "")
                             + ("\n%s, interfered in %s. Fill the week leaves it out. A new visit keeps the earlier one for Proof of fix"
                                % (c["since"][0].upper() + c["since"][1:], self.week_used) if c.get("again") else "")
-                            + ("\nIt was planned and not marked Visited. Were you there? Then mark it on the Sites page"
+                            + ("\nIt was planned and not marked Visited. Were you there? Then mark it on the Visits page"
                                if c.get("missed") else ""))
             column.addItem(item)
 
@@ -808,7 +808,7 @@ class Board(QDockWidget):
                 note = "Planned another visit for %s. The earlier one is kept for Proof of fix." % (
                     done[0]["title"] if len(done) == 1 else counted(len(done), "circle"))
         elif fixed:
-            note = "Saved circles stay in the schedule. Delete them on the Sites page."
+            note = "Saved circles stay in the schedule. Delete them on the Visits page."
         self.refresh()
         if full or note:
             self.tell(" ".join(filter(None, (full, note))))

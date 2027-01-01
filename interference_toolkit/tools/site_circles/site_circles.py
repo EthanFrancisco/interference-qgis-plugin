@@ -70,6 +70,9 @@ SOURCES_LAYER = 'appsheet'
 # has no Sites layer
 SAVED_SITES = 'toolkit_sites'
 
+# what the tab and the top of this page say. The help and docs name it too
+PAGE = 'Visits'
+
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
@@ -1608,8 +1611,8 @@ class SiteCirclesPanel(QWidget):
 
         # 3) The two map tools
         self.btn_add = QPushButton(make_icon(False), ' Add circle')
-        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_check = QPushButton(check.icon(), ' Verify')
+        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_add.setToolTip('Tracking: click a site on the map. The roads '
                                 'inside its circle are driven')
         self.btn_sel.setToolTip('Click a site that has a circle, to list what '
@@ -1630,7 +1633,7 @@ class SiteCirclesPanel(QWidget):
                 lambda on, t=tool: self.activate(t, on))
             tool.deactivated.connect(
                 lambda b=btn: b.setChecked(False))
-        lay.addLayout(row(self.btn_add, self.btn_sel, self.btn_check))
+        lay.addLayout(row(self.btn_add, self.btn_check, self.btn_sel))
         self.btn_week = QPushButton('Plan my week')
         self.btn_week.setToolTip('Open the board under the map: suggestions '
                                  'for each day, drag to adjust')
@@ -1865,7 +1868,7 @@ class SiteCirclesPanel(QWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(box, make_icon(False), 'Sites',
+        self.shell = PanelShell(box, make_icon(False), PAGE,
                                 'circles and drive tests',
                                 'sources')
         self.progress = self.shell.progress
@@ -3781,9 +3784,9 @@ class SiteCirclesTool:
         self.panel = panel
         SC['panel'] = panel
         self.host.panel.add_page('site_circles', panel, make_icon(False),
-                                 'Sites', self.name)
+                                 PAGE, self.name)
         self.action = QAction(make_icon(False), self.name, iface.mainWindow())
-        self.action.setToolTip('Show or hide the Sites page')
+        self.action.setToolTip('Show or hide the %s page' % PAGE)
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)
 

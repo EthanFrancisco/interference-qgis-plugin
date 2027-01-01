@@ -57,7 +57,7 @@ class LocatePage(QWidget):
         lay.addWidget(self.run_button)
         self.plan_button = QPushButton("Plan this source")
         self.plan_button.setObjectName("primary")
-        self.plan_button.setToolTip("Add a circle around the likely source, on the date set on the Sites page")
+        self.plan_button.setToolTip("Add a circle around the likely source, on the date set on the Visits page")
         self.plan_button.clicked.connect(self.plan)
         self.sites_button = QPushButton("Find its sites")
         self.sites_button.setToolTip("Search for the sites this source explains")

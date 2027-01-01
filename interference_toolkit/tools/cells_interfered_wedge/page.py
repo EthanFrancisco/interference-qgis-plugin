@@ -94,7 +94,7 @@ class WedgePage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         self.plan_button = plan = QPushButton("Plan selected sites")
-        plan.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
+        plan.setToolTip("Add a circle for each selected site, on the date set on the Visits page")
         plan.clicked.connect(self.plan)
         tool.host.plan_buttons.append(plan)
         find = QPushButton("Find in Search")

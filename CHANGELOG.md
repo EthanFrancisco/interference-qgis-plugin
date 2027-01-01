@@ -8,6 +8,8 @@
 
 ### Changed
 - **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+- **The *Sites* page is now called *Visits***, because it holds visits to sites and to sources. Only the name changed: shortcuts, settings and projects stay as they are, and so does the *Sites* layer.
+- On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
 
 ### Fixed
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.

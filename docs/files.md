@@ -59,7 +59,7 @@ All three files have a button in the block diagram (**Ctrl+Alt+W**). Choose the 
 - **Masterlist**: how many sites are new, and which sites have another place now (more than about 200 m). Look at the circles of those.
 - **Appsheet**: how many sources are new, how many are not in it any more, and their names. **Put the old one back** undoes it.
 
-The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the *Layers* panel. The same button is under **Sites > Setup** as **New file...**.
+The Appsheet can be a CSV or Excel file, or a map file such as GeoPackage, KML, GeoJSON or Shapefile. The columns with the latitude and longitude are found by their names, else by what is in them. When that is not clear, the plugin asks once. It is copied to a file beside the project, so the original can be moved or deleted. The layer keeps its name, style and place in the *Layers* panel. The same button is under **Visits > Setup** as **New file...**.
 
 When you add a newer Appsheet with QGIS itself, a message offers to use it instead of the old one.
 

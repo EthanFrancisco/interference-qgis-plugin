@@ -755,6 +755,21 @@ def circle_rows(lyr):
     return rows
 
 
+def one_row_each():
+    """QGIS or the computer stopped while a circle was saved again: the new
+    row was there already and the old one not gone yet. Keep the new one."""
+    twice = [lyr for lyr in circle_layers()
+             if CIRCLE_ID.fullmatch(lyr.subsetString().strip())
+             and lyr.featureCount() > 1]
+    if twice:
+        with QuietMap():
+            for lyr in twice:
+                old = sorted(f.id() for f in circle_rows(lyr))[:-1]
+                lyr.dataProvider().deleteFeatures(old)
+                lyr.updateExtents()
+                forget_circle(lyr.id())
+
+
 def forget_circle(key):
     if key in READ:
         READ[key] = None
@@ -2902,6 +2917,8 @@ class SiteCirclesPanel(QWidget):
             self.sched_dirty = True
             return
         circles = circle_layers()
+        if circles:
+            self.names.warm()           # the day plan needs them
         self.busy_start(len(circles) + 2, 'Reading the schedule...')
         try:
             ctx = self.make_context()
@@ -4095,6 +4112,7 @@ class SiteCirclesTool:
         self._connect(project.readProject, queue_color_update)
         self._connect(project.readProject, panel.restore_choices)
         self._connect(project.readProject, draw_as_one)
+        self._connect(project.readProject, one_row_each)
         self._connect(project.layersWillBeRemoved, panel.circles_leave)
         self._connect(project.layersWillBeRemoved, panel.rows_leave)
         self._connect(project.cleared, panel.project_closed)

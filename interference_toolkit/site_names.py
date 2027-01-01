@@ -71,7 +71,7 @@ class SiteNames:
     def __init__(self, rows):
         """rows = what read() gives."""
         self.exact, self.loose, self.plaids, written = {}, {}, {}, {}
-        for name, plaid, site in rows:
+        for name, plaid, site in in_turns(rows):
             plaid = written.setdefault(plaid.lower(), plaid)       # "ab12" and "AB12" are one PLAID
             self.exact.setdefault(exact(name), {}).setdefault(plaid, site)
             self.loose.setdefault(loose(name), {}).setdefault(plaid, site)

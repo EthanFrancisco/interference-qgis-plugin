@@ -211,6 +211,24 @@ def main():
         M.READ.clear()
         have = sorted(M.circle_info(x)[1] for x in M.circle_layers())
         ok("closed right after a change %d" % n, have == expect, '' if have == expect else (have, expect))
+    # QGIS was killed between the new row of a circle and the end of the old one
+    layer = M.circle_layers()[0]
+    key, site, day_now = M.CIRCLE_ID.search(layer.subsetString()).group(1), layer.customProperty("circle_site"), M.circle_info(layer)[1]
+    P.write()
+    name, path = P.fileName(), M.circles_file()
+    P.clear()
+    f = QgsVectorLayer(path + "|layername=circles", "x", "ogr")
+    first = next(x for x in f.getFeatures() if x["circle_id"] == key)
+    g = QgsFeature(f.fields())
+    g.setGeometry(first.geometry())
+    g["circle_id"], g["site"], g["date"] = key, site, "05-05-2027"
+    ok("a second row for the test", f.dataProvider().addFeatures([g])[0], path)
+    del f
+    P.read(name)
+    pump(.5)
+    M.READ.clear()
+    mine = by_site()[site]
+    ok("a circle that was saved half has one row, the new one", mine.featureCount() == 1 and M.circle_info(mine)[1] == "05-05-2027", (day_now, mine.featureCount(), M.circle_info(mine)))
     db = sqlite3.connect(M.circles_file())
     ok("the file is whole", db.execute("PRAGMA integrity_check").fetchone()[0] == "ok")
     db.close()

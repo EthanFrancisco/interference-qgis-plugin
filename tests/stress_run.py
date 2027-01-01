@@ -21,6 +21,8 @@ os.makedirs(result, exist_ok=True)
 json.dump(job, open(os.path.join(result, "job.json"), "w"))
 WIN, test, theme = job["on"] == "win", job["test"], env.get("T_THEME", "light")
 older = env.get("T_OLDER", "")
+if "with-roads" in ZIP:
+    env["T_ROADS"] = "1"
 if older:
     env["T_OLDER"] = os.path.join(ROOT, "older", "interference_toolkit-%s.zip" % older)
 

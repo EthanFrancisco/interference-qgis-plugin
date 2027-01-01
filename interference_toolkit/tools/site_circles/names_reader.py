@@ -15,8 +15,14 @@ from .drive import RoadTask
 class NamesReader:
     def __init__(self, history, changed):
         """changed() is called when other names are known."""
-        self.changed = changed
+        self.changed, self.warming = changed, None
         self.history, self.task, self.then, self.problem, self.tried = history, None, None, "", ""
+
+    def warm(self):
+        """Have the saved names in the memory before someone needs them: with 90,000 that takes half a second."""
+        if self.history.names is None and self.warming is None and os.path.isfile(self.history.path):
+            self.warming = RoadTask("Reading the names of the sites", lambda task: bool(self.history.names_of()), lambda task: None)
+            start_task(self.warming)
 
     def start(self, then):
         """True when the masterlist is being read, then() comes afterwards. False when there is nothing to wait for."""
@@ -64,6 +70,10 @@ class NamesReader:
         self.then = None
 
     def stop(self):
-        task, self.task, self.then = self.task, None, None
-        if task is not None:
-            task.cancel()
+        tasks, self.task, self.warming, self.then = (self.task, self.warming), None, None, None
+        for task in tasks:
+            if task is not None:
+                try:
+                    task.cancel()
+                except RuntimeError:
+                    pass                      # it is over, and QGIS deleted it

@@ -639,12 +639,17 @@ CIRCLE_SIGNALS = ('attributeValueChanged', 'featureAdded', 'featureDeleted',
                   'afterCommitChanges')
 
 
+OWN_FILTER = re.compile(r'(%s)?' % CIRCLE_ID.pattern)
+
+
 def circle_rows(lyr):
     """The rows of a circle layer. While QGIS writes to the circles file, the
     file is in another mode (WAL), and layers that had it open read nothing
-    from it, without an error. Opening it again helps."""
+    from it, without an error. Opening it again helps. A layer with a filter
+    of someone else can be empty for good, so that one is left alone."""
     rows = list(lyr.getFeatures())
-    if not rows and lyr.isValid():
+    if (not rows and lyr.isValid()
+            and OWN_FILTER.fullmatch(lyr.subsetString().strip())):
         lyr.dataProvider().reloadData()
         rows = list(lyr.getFeatures())
         if rows:

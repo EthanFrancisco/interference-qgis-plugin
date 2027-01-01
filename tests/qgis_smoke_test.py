@@ -902,7 +902,8 @@ def main():
     import shutil, sqlite3; one=M.circle_layers()[0]; wal=OUT+'/wal.gpkg'; shutil.copy(one.source().split('|')[0],wal); key=M.CIRCLE_ID.search(one.subsetString())
     if key:
         lw=M.circle_layer(wal,key.group(1),'wal'); had=[f['date'] for f in lw.getFeatures()]; other=sqlite3.connect(wal); mode=other.execute('PRAGMA journal_mode=WAL').fetchone()[0]; other.execute('CREATE TABLE other_row(a)'); other.commit()
-        plain=len(list(lw.getFeatures())); ok('a circle is read while its file is written',len(had)==1 and [f['date'] for f in M.circle_rows(lw)]==had,(mode,had,'rows without opening again: %d'%plain)); other.close(); del lw
+        plain=len(list(lw.getFeatures())); ok('a circle is read while its file is written',len(had)==1 and [f['date'] for f in M.circle_rows(lw)]==had,(mode,had,'rows without opening again: %d'%plain)); other.close()
+        lw.setSubsetString('1=0'); told=[]; lw.dataProvider().dataChanged.connect(lambda: told.append(1)); ok('a filter of someone else is left alone',M.circle_rows(lw)==[] and not told,told); del lw
     else: ok('a circle is read while its file is written',False,one.source())
     # a circle that can't be read has no date: that must not stop the pages
     circle_was=M.circle_info; M.circle_info=lambda x: (circle_was(x)[0],''); ok('circles without a date',set(sc.planned(cw.page.recs).values())=={''},sc.planned(cw.page.recs)); M.circle_info=circle_was

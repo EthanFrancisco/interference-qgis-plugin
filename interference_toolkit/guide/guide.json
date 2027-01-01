@@ -335,7 +335,7 @@ true,
 "No week is saved yet: run the wedges.",
 "There are stops today: open the schedule.",
 "Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.",
-"The newest saved week is older than last week: run the wedges with a newer file.",
+"Last week is not saved yet: run the wedges when you have its file. After a run this step is done until next Monday, also when the file was of an older week.",
 "Nothing is planned this week (on a weekend, next week): open the plan board.",
 "Else the next stops, or Proof of fix when everything is visited."
 ]

@@ -224,7 +224,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
         w=csv.writer(f); w.writerow(['BCF Name','Town','Territory','TERR.PROV.TOWN','CellName_NORFS','Days >-105','Remarks']+['01/%02d/2027'%d for d in range(4,11)])
         for i in range(30):
             for k in range(3): w.writerow(['BCF%03d'%i,'T',area(i),place(i),'CELL%03d-L%d'%(i,k+1) if i%2 else 'CELL%03d-%d'%(i,k+1),6,'']+[-100.5]*6+[-113.2])
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); ok('the export table is off by default',not w.with_table.isChecked()); w.with_table.setChecked(True); w.build(); t=time.time()
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly3.csv'); w.c_master.set_path(OUT+'/master.csv'); w.with_table.setChecked(True); w.build(); t=time.time()
     while sf.task is not None and time.time()-t<30: pump(.2)
     pump(1); wl=w.out['wedge_layer']; tl=w.out['table_layer']; out=lambda i:i%5!=0
     T.panel.open('cells_interfered_wedge'); pump(.5); g=cw.page; sites=lambda:{int(n[3:]) for n in g.recs}; want=lambda a,b:{i for i in range(a,b) if out(i)}
@@ -998,7 +998,7 @@ def main():
     QInputDialog.getText=keep; del c.selected_circles
     c.do_select(s,feats[7]); ok('radar',playing()==['Radar'],playing()); pump(.9); win.grab().save(OUT+'/m_radar.png'); pump(1.5); ok('sources',len(c.src_rows)>0 and c.shell.header.count.text()==str(len(c.src_rows)),len(c.src_rows)); c.tabs.setCurrentIndex(1); shot(win,'sites_win'); shot(c,'sources')
     # wedge
-    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); w.with_table.setChecked(True); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); here,wide=cv.extent().center(),cv.extent().width(); w.build(); pump(4)
+    cw.show(); w=cw.window; w.c_weekly.set_path(OUT+'/weekly.csv'); w.c_master.set_path(OUT+'/master.csv'); w.c_out.set_path(OUT); ok('the export table is off by default',not w.with_table.isChecked()); w.with_table.setChecked(True); w.pace.setCurrentIndex(w.pace.findData('Instant')); cv=iface.mapCanvas(); cv.setExtent(QgsRectangle(120.52,16.01,120.55,16.03)); pump(.5); seen=cv.extent().toString(6); here,wide=cv.extent().center(),cv.extent().width(); w.build(); pump(4)
     ok('the map stays where it was after a wedge run',w.wedge_layer is not None and abs(cv.extent().center().x()-here.x())<.001 and abs(cv.extent().center().y()-here.y())<.001 and abs(cv.extent().width()-wide)<.001,(seen,cv.extent().toString(6)))
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())

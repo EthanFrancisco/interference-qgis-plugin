@@ -48,6 +48,12 @@ def one(seed):
         f.write("%d %d" % (code, time.time() - began))
     shutil.rmtree(tmp, ignore_errors=True)
     print("%s seed %s: %s in %d s" % (job["name"], seed, "ok" if code == 0 else "FAILED (%d)" % code, time.time() - began), flush=True)
+    if code:             # the uploaded files can't be opened everywhere, the log can
+        for name in ("run.txt", "steps.txt", "crash.txt", "qgis.txt"):
+            path = os.path.join(out, name)
+            if os.path.exists(path):
+                lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+                print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for x in lines if x.startswith("FAIL")][:10] + lines[-15:]]), flush=True)
     return code
 
 

@@ -21,7 +21,7 @@ from html import escape
 
 from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsPointXY, QgsProject,
                        QgsVectorFileWriter, QgsVectorLayer)
-from qgis.PyQt.QtCore import QCoreApplication, QObject, Qt, QTimer
+from qgis.PyQt.QtCore import QCoreApplication, QDate, QObject, Qt, QTimer
 from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QMessageBox
 from qgis.utils import iface
 
@@ -103,7 +103,7 @@ def make_data():
         w.writerow(["Weekly report"])
         w.writerow(["BCF Name", "Town", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks", "Region", "Vendor", "Territory"] + DAYS + ["Avg"] + DAYS)
         m.writerow(["Transceiver Name", "Cell Name", "Valid Cell Name", "U2000 Cell Name w/o 4RFS", "LTE Band", "Azimuth",
-                    "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor"] + extra)
+                    "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor", "PLAID", "Site Name"] + extra)
         names = ["PLA ID", "Region", "Province", "BCF Name", "SITE NAME", "Town", "Latitude", "Longitude", "Vendor", "Owner",
                  "Height", "Status", "Site Type"]
         s.writerow(names)
@@ -123,7 +123,7 @@ def make_data():
                 if i * PER_SITE + k < CELLS:
                     w.writerow([bcf, town, "T%d.ABC.%s.P%d.%s" % (1 + i % 5, "MGS" if i % 4 else "HUA", i % 30, town), name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
-                            bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
+                            bcf, town, "R1", "V", "PL%05d" % i, "SITE %05d %s" % (i, town)] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
     ctx = QgsProject.instance().transformContext()
 
@@ -366,6 +366,32 @@ def memory():
     return "%d MB, highest %d MB, in use %d MB" % (c.private // 1024 ** 2, c.peak_private // 1024 ** 2, c.now // 1024 ** 2)
 
 
+def day_plan(T, c, code, sources):
+    """A day with trackings and verifications: its text in the window, and its pictures."""
+    from interference_toolkit.tools.site_circles import day_plan as plan
+    day = QDate(2027, 3, 1)
+    some = [(sources, f) for n, f in enumerate(sources.getFeatures()) if n % 400 == 7][:5]
+    act("Verify 5 sources", lambda: c.verify(some))
+    c.move_circles(code.circle_layers()[:8] + [x for x in code.circle_layers() if code.check.is_check(x.customProperty("circle_site"))], day)
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    stops = c.sched_data["plans"][day.toString(code.DATE_FORMAT)]["ordered"]
+    say("    stops of the day:", len(stops))
+    plan.EditPlan.exec = lambda self: plan.EditPlan.DialogCode.Accepted
+    act("The names of the masterlist, from the file", lambda: (setattr(T.history, "names", None), T.history.names_of()))
+    say("    names:", len(T.history.names_of()[1].exact))
+    code.FOUND_SITE.clear()
+    act("Copy the day plan, the first time", lambda: c.edit_plan(day.toString(code.DATE_FORMAT), stops))
+    act("Copy the day plan again", lambda: c.edit_plan(day.toString(code.DATE_FORMAT), stops))
+    told = []
+    act("Copy the pictures of the day, the click", lambda: c.make_pictures(day.toString(code.DATE_FORMAT), stops, told.append), 0)
+    pulse.reset()
+    t = time.perf_counter()
+    while not (told and told[-1].startswith(("Copied", "No pictures"))) and time.perf_counter() - t < 120:
+        pump(.02)
+    say("    pictures: %s after %.1f s, frozen %.0f ms" % (told[-1:], time.perf_counter() - t, pulse.worst * 1000))
+
+
 def main():
     win = iface.mainWindow()
     win.resize(1500, 950)
@@ -477,6 +503,7 @@ def main():
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     say("memory after the run and the search: %s" % memory())
+    say("memory after a while: %s" % memory())
     # ---- the territory buttons ----
     buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}
     for key, other in (("cells_interfered_wedge", "T1"), ("source_finder", "T2"), ("week_memory", "T3"), ("site_circles", "T4")):
@@ -619,6 +646,10 @@ def main():
     say("   ", c.status.text())
     act("Compare the schedule with its safety copy", lambda: c.check_copy(code.circle_layers()))
     act("Add a circle, with 100 in the schedule", lambda: c.do_add(sites, rows[41]))
+    say("memory before the day plan: %s" % memory())
+    if hasattr(c, "edit_plan"):
+        day_plan(T, c, code, sources)
+    say("memory after the day plan: %s" % memory())
     act("Save the project", P.write)
     n = len(code.circle_layers())
     act("Open the project again, %d circles" % n, lambda: P.read(OUT + "/proj.qgz"), 2.0)

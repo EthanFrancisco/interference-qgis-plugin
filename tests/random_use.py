@@ -62,7 +62,13 @@ class Someone:
         if R.random() < .7:
             boxes = [b for b in d.findChildren(QPushButton) if b.isEnabled()]
             if boxes:
-                R.choice(boxes).click()
+                b = R.choice(boxes)
+                note("presses", b.text())
+                if b.menu() is not None:         # a real menu would wait for a real mouse
+                    b.menu().aboutToShow.emit()
+                    Someone.menu(b.menu())
+                else:
+                    b.click()
         code = d.result()
         d.hide()
         return code

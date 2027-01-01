@@ -2,7 +2,7 @@
 import os,sys,traceback,csv,random,time
 from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
 from qgis.PyQt.QtWidgets import *
-from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor
+from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor,QImage
 from qgis.core import *
 from qgis.utils import iface
 import qgis.utils
@@ -758,6 +758,17 @@ def day_test(T,sc,cw,wp,P):
         DP.keep_choice(dict(DP.read_choice(),layout='long',project='',dte=''))
         from interference_toolkit.history import History; tb=WC_.Table(['CellName_NORFS','BCF Name','Days >-105'],[{'CellName_NORFS':'C%d'%i,'BCF Name':'BCF %d'%i,'Days >-105':'5'} for i in range(2)]); ms=WC_.Table(['Cell Name','PLA_ID','Coverage Type'],[{'Cell Name':'C0','PLA_ID':'P-77','Coverage Type':'Outdoor'}]); h=History(OUT+'/plaid.sqlite'); ok('no PLAID before a run',h.plaid('BCF 0')==''); h.save('2026WK50',WC_.cell_levels(tb,ms)[0]); ok('the PLAID of the masterlist',(h.plaid('BCF_0'),h.plaid('BCF 1'))==('P-77',''),h.plaid('BCF 0'))
         WC_.set_plaid('Coverage Type'); ok('another column for it',WC_.cell_levels(tb,ms)[0][0]['plaid']=='Outdoor'); WC_.set_plaid(''); ok('and back',WC_.DEFAULT_COLS['m_plaid']=='PLAID')
+        # a picture of each tracking
+        from interference_toolkit.tools.site_circles import day_pictures as DX
+        cv=iface.mapCanvas(); was=cv.extent().toString(); day,stops=c.day_stops(); c.copy_pictures(); ok('the pictures are made beside the map',c.pictures.busy())
+        for _ in range(100):
+            pump(.2)
+            if not c.pictures.stops: break
+        pump(.3); urls=[u.toLocalFile() for u in QApplication.clipboard().mimeData().urls()]; ok('a picture for each tracking, none for a verification',[os.path.basename(u)[3:] for u in urls]==['SITE000.jpg','SITE001.jpg'] and all(os.path.getsize(u)>5000 for u in urls) and 'Copied 2 pictures' in c.status.text(),(urls,c.status.text()))
+        ok('the map did not move',cv.extent().toString()==was); im=QImage(urls[0]); ok('with room for its line',im.width()==1200 and 1140<im.height()<1300,(im.width(),im.height())); import shutil; shutil.copy(urls[0],OUT+'/day_picture.jpg')
+        r=[x for x in c.day_facts(stops)[0] if x['site']=='SITE000'][0]; ok('its line',DP.line_of(r,DP.read_choice()).startswith('TRACKING_SITE000_') and DP.line_of(r,dict(DP.SHORT,tracking='{site} {note}')).startswith('SITE000 Note'),DP.line_of(r,DP.read_choice()))
+        ok('names for Windows',DX.file_name(3,'A/B: "x"?')=='03 A-B- -x-.jpg',DX.file_name(3,'A/B: "x"?')); open(os.path.join(os.path.dirname(urls[0]),'09 OLD.jpg'),'w').close(); open(os.path.join(os.path.dirname(urls[0]),'mine.txt'),'w').close()
+        c.copy_pictures(); pump(.05); c.copy_pictures(); pump(.05); c.pictures.stop(); left=os.listdir(os.path.dirname(urls[0])); pump(1); ok('stopped halfway',not c.pictures.busy() or not c.pictures.job.isActive()); ok('old pictures go, other files stay','09 OLD.jpg' not in left and 'mine.txt' in left,left)
         # the map tool
         ok('the third tool',c.btn_check.isEnabled()); c.btn_check.setChecked(True); ok('verify on the map',iface.mapCanvas().mapTool() is c.tool_check and 'source' in c.status.text()); c.btn_check.setChecked(False)
         # days off

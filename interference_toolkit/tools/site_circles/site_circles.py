@@ -36,7 +36,7 @@ from ...turns import goes_first, in_turns
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, compact, counted, row
 from . import days as day_rule
-from . import check, day_plan, paste, safety, sources
+from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
 
 # ---- settings you can edit ----------------------------------------
@@ -1760,6 +1760,12 @@ class SiteCirclesPanel(QWidget):
                                              self.edit_day)
         self.act_day_edit.setToolTip('Choose what is in the text of a day, '
                                      'and see it before you copy it')
+        self.pictures = day_pictures.DayPictures()
+        self.act_pictures = self.make_action('Copy the pictures of the day',
+                                             self.copy_pictures)
+        self.act_pictures.setToolTip('The map around each tracking of the '
+                                     'selected day, with its circle and its '
+                                     'line: paste them in a chat')
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
         self.act_list.setIconText('Sources')        # short, so the toolbar fits
@@ -1799,6 +1805,7 @@ class SiteCirclesPanel(QWidget):
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
         route_menu.addAction(self.act_day_edit)
+        route_menu.addAction(self.act_pictures)
         route_menu.addSeparator()
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
             route_menu.addAction(a)
@@ -1951,6 +1958,7 @@ class SiteCirclesPanel(QWidget):
         menu.addSeparator()
         menu.addAction(self.act_day)
         menu.addAction(self.act_day_edit)
+        menu.addAction(self.act_pictures)
         menu.addAction(self.act_route)
         menu.addAction(self.act_maps)
         menu.addAction(self.act_maps_copy)
@@ -3554,6 +3562,15 @@ class SiteCirclesPanel(QWidget):
     def day_writer(self, day, stops):
         """(choice -> the text of the day, choice -> what the layers lack).
         The stops are looked up once."""
+        ordered, km, hrs = self.day_facts(stops)
+        date = QDate.fromString(day, DATE_FORMAT)
+        return (lambda choice: day_plan.text(date, ordered, km, hrs,
+                                             maps_link, choice),
+                lambda choice: day_plan.missing(ordered, choice))
+
+    def day_facts(self, stops):
+        """(stops in visiting order with all that the day plan says of them,
+        km, hours)."""
         ordered, km, hrs = plan_day(stops)
         for r in ordered:
             sources = self.known_sources(r)
@@ -3572,10 +3589,52 @@ class SiteCirclesPanel(QWidget):
                     names = [source['site']] + re.split(r'[,;/\n]+',
                                                         source['site'])
             self.add_site_facts(r, [n.strip() for n in names if n.strip()])
-        date = QDate.fromString(day, DATE_FORMAT)
-        return (lambda choice: day_plan.text(date, ordered, km, hrs,
-                                             maps_link, choice),
-                lambda choice: day_plan.missing(ordered, choice))
+        return ordered, km, hrs
+
+    # ---- its pictures ----
+
+    def copy_pictures(self, *args):
+        day, stops = self.day_stops()
+        if stops:
+            self.make_pictures(day, stops, self.status.setText)
+
+    def make_pictures(self, day, stops, tell):
+        """A picture of each tracking, on the clipboard when they are ready.
+        tell(text) shows how far it is, on the page of the click."""
+        ordered = [(n, r) for n, r in enumerate(self.day_facts(stops)[0], 1)
+                   if not check.is_check(r['site'])]
+        if not ordered:
+            tell('%s has no tracking, so there is no circle to make a picture '
+                 'of.' % day)
+            return
+        choice = day_plan.read_choice()
+        rows = [(n, r['site'], day_plan.line_of(r, choice),
+                 circle_shape(r['layer'])) for n, r in ordered]
+
+        def done(files, slow, problem):
+            if problem or not files:
+                tell('No pictures of %s: %s.' % (day, problem or 'nothing to '
+                                                 'show'))
+                return
+            day_pictures.copy_files(files)
+            what = counted(len(files), 'picture')
+            tell('Copied %s of %s. Paste in your chat.%s' % (
+                what, day, ' The background of %d was too slow and is not '
+                'complete.' % slow if slow else ''))
+            bar = iface.messageBar()
+            note = bar.createMessage(
+                'Interference Toolkit', 'Copied %s of %s. Paste in your chat'
+                % (what, day))
+            button = QPushButton('Open the folder')
+            folder = os.path.dirname(files[0])
+            button.clicked.connect(lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(folder)))
+            note.layout().addWidget(button)
+            bar.pushWidget(note, Qgis.Info, 30)
+
+        self.pictures.start(
+            QDate.fromString(day, DATE_FORMAT).toString('yyyy-MM-dd'), rows,
+            current_circle_color(), tell, done)
 
     def add_site_facts(self, record, names):
         """The name, PLAID and territory of the first of these sites that a
@@ -4055,6 +4114,7 @@ class SiteCirclesTool:
             tool.deleteLater()
         self.panel.progress.cancel()
         self.panel.watch.close_down()
+        self.panel.pictures.stop()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()
         self.panel.drives.stop_setup()

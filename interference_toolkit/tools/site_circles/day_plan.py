@@ -166,6 +166,14 @@ def text(date, stops, km, hours, link, choice):
     return '\n\n'.join(p for p in parts if p)
 
 
+def line_of(record, choice):
+    """The line of one stop, for under its picture. A longer layout has no such line, then it is the short one."""
+    values = dict.fromkeys(DAY_FIELDS, '')
+    values.update(stop_values(1, record, lambda _points: ''))
+    line = fill(choice['tracking'], values)
+    return line if line and '\n' not in line else fill(SHORT['tracking'], values)
+
+
 def missing(stops, choice):
     """What the layout asks for and the layers do not have, as one line, or ''."""
     asked = {n.strip().lower() for key in ('top', 'tracking', 'check') for n in FIELD_RE.findall(choice[key])}

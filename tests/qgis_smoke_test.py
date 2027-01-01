@@ -161,6 +161,8 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     """T1 to T5 above the pages: a run with sites of five territories, marked HUA or MGS, and without any."""
     from interference_toolkit.territory import parse,split_place,Area,FIELD
     from interference_toolkit.tools.week_memory import layer as WL
+    # Placeholders only: names such as HUA T1.BULACAN.MALOLOS, CEBU and MANILA are made up to test how the text is read.
+    # They are not real sites, and say nothing about which vendor or territory a place has.
     ok('territory texts',[parse(x) for x in ('HUA T1.BULACAN.MALOLOS','HUA-T2.X','HUAT3.X','T4.CEBU.HUANG','5.X.Y','MGS T1.X','MGST2.X','T10.X','NCR.MANILA','',None)]==['T1','T2','T3','T4','T5','T1','T2','','','',''] and [parse(*x) for x in (('T3','HUA.PROV.TOWN'),('t 3','hua-prov-town'),('3','HUA'),('T3','MGS.PROV.TOWN'),('','HUA T2.X'),('NORTH','HUA.X'))]==['T3','T3','T3','T3','T2',''])
     want_=[('T1.ABC.HUA.NORTHLAND.LAKE CITY','','NORTHLAND','LAKE CITY','HUA'),('t2.abc.mgs.northland.sta.rosa','Sta. Rosa','NORTHLAND','STA. ROSA','MGS'),('T2.ABC.MGS.N. SHORE.STA. ROSA','','N. SHORE','STA. ROSA','MGS'),
         ('T1.ABC.HUA.NORTHLAND.SAN X. (POB.)','','NORTHLAND','SAN X. (POB.)','HUA'),('T1.ABC.NORTHLAND.HILL','','NORTHLAND','HILL',''),('HUA.NORTHLAND.HILL','','NORTHLAND','HILL','HUA'),('T1_ABC_HUA_NORTH LAND_HILL','','NORTH LAND','HILL','HUA'),

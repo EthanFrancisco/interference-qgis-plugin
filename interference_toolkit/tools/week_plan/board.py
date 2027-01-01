@@ -165,6 +165,18 @@ class Cards(QListWidget):
         menu.exec(self.viewport().mapToGlobal(pos))
 
 
+class Room(QScrollArea):
+    """Starts a timer when it gets another size."""
+
+    def __init__(self, timer):
+        super().__init__()
+        self.timer = timer
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.timer.start(0)
+
+
 class Board(QDockWidget):
     def __init__(self, tool):
         super().__init__("Plan my week", tool.host.iface.mainWindow())
@@ -252,7 +264,10 @@ class Board(QDockWidget):
             self.row.addWidget(holder, 1 if n else 0)
             self.columns.append(column)
             self.heads.append(head)
-        scroll = QScrollArea()
+        self.resized = QTimer(self)
+        self.resized.setSingleShot(True)
+        self.resized.timeout.connect(self.size_changed)
+        scroll = Room(self.resized)
         scroll.setObjectName("pages")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -261,7 +276,6 @@ class Board(QDockWidget):
         lay.addWidget(scroll, 1)
         self.scroll = scroll
         self.share_width()
-        scroll.installEventFilter(self)
         self.setWidget(body)
         self.body = body
         self.visibilityChanged.connect(self.shown)
@@ -278,10 +292,9 @@ class Board(QDockWidget):
         return QSize(900, 250)
 
     # ---------- room ----------
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.Resize:
-            QTimer.singleShot(0, self.fit)
-        return super().eventFilter(watched, event)
+    def size_changed(self):
+        if self.isVisible() and self.monday is not None:      # refresh() does it for a board that is opened
+            self.fit()
 
     def fit(self):
         """A narrow board gets narrow columns, and a low one cards with the name only, before anything has to scroll."""
@@ -309,6 +322,7 @@ class Board(QDockWidget):
     # ---------- when to draw ----------
     def close_down(self):
         self.later.stop()
+        self.resized.stop()
         self.first.stop()
         for signal, slot in ((QgsProject.instance().layersRemoved, self.changed),
                              (QgsProject.instance().layersAdded, self.changed),

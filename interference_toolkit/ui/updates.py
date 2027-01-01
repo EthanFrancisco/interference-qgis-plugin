@@ -18,8 +18,9 @@ WAITING = []
 
 
 def numbers(version):
+    """(1, 17, 0), also of a trial of it like 1.17.0-trial."""
     try:
-        return tuple(int(x) for x in str(version).strip().split("."))
+        return tuple(int(x) for x in str(version).strip().split("-")[0].split("."))
     except ValueError:
         return ()
 

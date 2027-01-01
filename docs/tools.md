@@ -236,7 +236,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
 
 When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as `circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
-After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
+After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. Tick *Export table* in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 

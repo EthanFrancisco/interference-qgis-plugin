@@ -11,7 +11,7 @@ Say one thing for each line. Keep a question under 6 lines, nobody reads more wh
 AUTHOR = "ethan and Claude"
 
 # Who helps with problems, such as "Ana (ana@example.com)". The word CONTACT in a line is replaced by it.
-CONTACT = "the colleague who gave you the plugin"
+CONTACT = "ethan"
 
 TOPICS = [
     ("start", "Start here", [

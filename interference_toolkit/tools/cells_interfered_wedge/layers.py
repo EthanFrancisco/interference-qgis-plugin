@@ -46,7 +46,7 @@ def _num(v, kind):
 
 
 def make_layers(res, settings, cb):
-    """Wedges in EPSG:4326 with the model's 0.00065 degree radius, plus the merged table."""
+    """Wedges in EPSG:4326 with the model's 0.00065 degree radius, plus the merged table when it is wanted, else None."""
     wl = QgsVectorLayer(WEDGE_URI, WEDGE_LAYER, "memory")
     feats = []
     total = len(res["wedges"])
@@ -64,6 +64,8 @@ def make_layers(res, settings, cb):
             feats = []
             cb.tick(i, total)
     wl.updateExtents()
+    if not settings["table"]:
+        return wl, None, 0
 
     uri = "none?" + "&".join("field=%s:%s" % (quote(h, safe=""), t.replace("string", "string(0)"))
                              for h, t in zip(core.ATTR_HEADERS, TABLE_TYPES)) + "&field=%s:string(0)&field=%s:string(0)" % (FIELD, PLACES)
@@ -118,10 +120,11 @@ def cannot_write(folder):
 
 
 def save_outputs(res, wl, tl, out_dir, stamp, cb):
-    out = {"attr": os.path.join(out_dir, "attribute_table_%s.csv" % stamp),
+    out = {"attr": os.path.join(out_dir, "attribute_table_%s.csv" % stamp) if tl is not None else None,
            "unmatched": os.path.join(out_dir, "still_unmatched_%s.csv" % stamp),
            "gpkg": None, "wedge_layer": wl, "table_layer": tl, "gpkg_error": ""}
-    core.write_csv(out["attr"], core.ATTR_HEADERS, res["table_rows"])
+    if tl is not None:
+        core.write_csv(out["attr"], core.ATTR_HEADERS, res["table_rows"])
     cb.tick(1, 3)
     heads = res["weekly_headers"]
     core.write_csv(out["unmatched"], heads, [[r.get(h, "") for h in heads] for r in res["unmatched"]])
@@ -131,10 +134,11 @@ def save_outputs(res, wl, tl, out_dir, stamp, cb):
     gpkg = os.path.join(out_dir, "cells_interfered_wedge_%s.gpkg" % stamp)
     try:
         _write_gpkg(wl, gpkg, "Interfered_Cells_Outdoor", True, lambda: cb.tick(2, 3))
-        _write_gpkg(tl, gpkg, "Interfered_Cells", False, lambda: cb.tick(2, 3))
+        if tl is not None:
+            _write_gpkg(tl, gpkg, "Interfered_Cells", False, lambda: cb.tick(2, 3))
         w2 = QgsVectorLayer("%s|layername=Interfered_Cells_Outdoor" % gpkg, WEDGE_LAYER, "ogr")
-        t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr")
-        if w2.isValid() and t2.isValid():
+        t2 = QgsVectorLayer("%s|layername=Interfered_Cells" % gpkg, TABLE_LAYER, "ogr") if tl is not None else None
+        if w2.isValid() and (t2 is None or t2.isValid()):
             out["gpkg"], out["wedge_layer"], out["table_layer"] = gpkg, w2, t2
         else:
             out["gpkg_error"] = "GeoPackage could not be read back"
@@ -187,7 +191,7 @@ def add_to_map(out, settings, stamp, areas):
     root = proj.layerTreeRoot()
     put_aside(proj, root)
     areas = set(areas)
-    for lyr in (tl, wl):                      # table first, so the wedge layer ends up on top; no group, like the model
+    for lyr in (tl, wl) if tl is not None else (wl,):                      # table first, so the wedge layer ends up on top; no group, like the model
         lyr.setCustomProperty(TAG, "1")
         lyr.setCustomProperty(STAMP, stamp)
         mark(lyr, areas)

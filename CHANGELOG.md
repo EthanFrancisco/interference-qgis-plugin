@@ -18,6 +18,8 @@
 - **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The project name has its own box above the DTE name, and the DTE name gets an @ in front, for a mention in your chat.
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 - **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
+- **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
+- The help says whom to contact about problems.
 
 ### Fixed
 - **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.

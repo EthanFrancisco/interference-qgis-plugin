@@ -667,7 +667,7 @@ true,
 ],
 [
 "p",
-"<p>After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. The interference layer can also be the <i>Interfered Cells</i> table or the <i>Interfered Cells (Outdoor)</i> wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.</p>"
+"<p>After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. Tick <i>Export table</i> in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The interference layer can also be the <i>Interfered Cells</i> table or the <i>Interfered Cells (Outdoor)</i> wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.</p>"
 ],
 [
 "p",
@@ -1032,7 +1032,7 @@ false,
 [
 [
 "table",
-"<tr><th align=\"left\">What</th><th align=\"left\">Where</th></tr><tr><td>Results of a run: <code>cells_interfered_wedge_*.gpkg</code>, <code>attribute_table_*.csv</code>, <code>still_unmatched_*.csv</code>, <code>likely_sources_*.gpkg</code></td><td>The output folder that you chose</td></tr><tr><td>Circles, with their dates, visits and notes</td><td><code>circles.gpkg</code> beside the project, and the project file. Circles from before 1.9.1 are in <code>site_circles.gpkg</code></td></tr><tr><td>The Appsheet that you put in</td><td><code>appsheet_&lt;date&gt;.gpkg</code> beside the project. Older ones stay there, and may be deleted</td></tr><tr><td>Safety copy of the schedule</td><td><code>&lt;project&gt;_schedule_copy.json</code> beside the project</td></tr><tr><td>Pictures for the DTE</td><td><code>day plan pictures</code> beside the project</td></tr><tr><td>Saved weeks</td><td><code>interference_toolkit/history.sqlite</code> in the QGIS profile folder</td></tr><tr><td>Roads</td><td><code>interference_toolkit/philippines.roads</code> in the QGIS profile folder</td></tr><tr><td>Territory, days off, file names and other choices</td><td>The QGIS settings of this computer</td></tr>"
+"<tr><th align=\"left\">What</th><th align=\"left\">Where</th></tr><tr><td>Results of a run: <code>cells_interfered_wedge_*.gpkg</code>, <code>attribute_table_*.csv</code> (only with <i>Export table</i> ticked), <code>still_unmatched_*.csv</code>, <code>likely_sources_*.gpkg</code></td><td>The output folder that you chose</td></tr><tr><td>Circles, with their dates, visits and notes</td><td><code>circles.gpkg</code> beside the project, and the project file. Circles from before 1.9.1 are in <code>site_circles.gpkg</code></td></tr><tr><td>The Appsheet that you put in</td><td><code>appsheet_&lt;date&gt;.gpkg</code> beside the project. Older ones stay there, and may be deleted</td></tr><tr><td>Safety copy of the schedule</td><td><code>&lt;project&gt;_schedule_copy.json</code> beside the project</td></tr><tr><td>Pictures for the DTE</td><td><code>day plan pictures</code> beside the project</td></tr><tr><td>Saved weeks</td><td><code>interference_toolkit/history.sqlite</code> in the QGIS profile folder</td></tr><tr><td>Roads</td><td><code>interference_toolkit/philippines.roads</code> in the QGIS profile folder</td></tr><tr><td>Territory, days off, file names and other choices</td><td>The QGIS settings of this computer</td></tr>"
 ]
 ]
 ],

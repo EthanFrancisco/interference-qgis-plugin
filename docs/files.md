@@ -72,7 +72,7 @@ When you add a newer Appsheet with QGIS itself, a message offers to use it inste
 
 | What | Where |
 |---|---|
-| Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv`, `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
+| Results of a run: `cells_interfered_wedge_*.gpkg`, `attribute_table_*.csv` (only with *Export table* ticked), `still_unmatched_*.csv`, `likely_sources_*.gpkg` | The output folder that you chose |
 | Circles, with their dates, visits and notes | `circles.gpkg` beside the project, and the project file. Circles from before 1.9.1 are in `site_circles.gpkg` |
 | The Appsheet that you put in | `appsheet_<date>.gpkg` beside the project. Older ones stay there, and may be deleted |
 | Safety copy of the schedule | `<project>_schedule_copy.json` beside the project |

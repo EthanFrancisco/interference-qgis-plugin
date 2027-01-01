@@ -1,5 +1,6 @@
 import contextlib
 import csv
+import hashlib
 import itertools
 import json
 import math
@@ -254,6 +255,7 @@ def row_values(lyr, feat, cols):
 
 
 SITE_KEY = 'InterferenceToolkit/source_site_column'      # chosen by the person
+SITE_HEADER = (12, '9d1baefa186abdab')     # length and hash of a header that is taken first
 FOUND_SITE = {}          # layer id -> (when, the column that was found or '')
 
 
@@ -264,13 +266,30 @@ NOT_SITES = ('sourcenumber', 'sourcename', 'sourceaddress', 'longitude',
              'latitude', 'activity', 'status', 'lastvisitdate', 'fid')
 
 
+def site_header(names):
+    """The position of the header that SITE_HEADER means, or None. Capitals,
+    signs and an s at the end do not matter, more words behind it do little."""
+    size, known = SITE_HEADER
+    found = []
+    for i, name in enumerate(names):
+        name = site_names.letters(name)
+        if hashlib.sha256(name[:size].encode()).hexdigest()[:16] == known:
+            rest = name[size:]
+            if not re.search('type|date|status|count|number', rest):
+                found.append((len(rest), i))
+    return min(found)[1] if found else None
+
+
 def source_site_column(lyr):
     """The column of a sources layer with the site of each source: the chosen
-    one, else the one in which most cells name a site of the Sites layer or of
+    one, else the one with a known header, else the one in which most cells name a site of the Sites layer or of
     the masterlist. A header that speaks of a site helps when it is close."""
     fields = lyr.fields()
     at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
     if at >= 0:
+        return fields[at].name()
+    at = site_header([f.name() for f in fields])
+    if at is not None:
         return fields[at].name()
     when, name = FOUND_SITE.get(lyr.id(), (0, ''))
     if name and fields.indexOf(name) >= 0 or time.time() - when < 5:

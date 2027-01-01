@@ -42,6 +42,10 @@ The tools are also on the **Interference Toolkit** toolbar and under **Plugins >
 - [Changelog](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Changelog)
 - [Development](docs/development.md): layout, adding a tool, testing, releasing
 
+### Take part
+
+[Contributing](.github/CONTRIBUTING.md) · [Code of conduct](.github/CODE_OF_CONDUCT.md) · [Security](.github/SECURITY.md) · [Accessibility](.github/ACCESSIBILITY.md)
+
 ### Data
 
 Keep real site data, cell names and exports out of this repository, and out of problem reports. Everybody can read them.

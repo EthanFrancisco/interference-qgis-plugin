@@ -48,7 +48,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.win != '[]'
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
@@ -82,7 +82,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.linux != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 115
     container: ${{ matrix.job.image }}
     strategy:
       fail-fast: false

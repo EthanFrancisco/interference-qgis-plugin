@@ -136,9 +136,9 @@ Days that already had more keep their stops and are only marked red. Two things 
 
 ### The day plan for the DTE
 
-Select a day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
+Select a day in the **Schedule** and choose **Route > Copy the day plan**. A window shows the day. Click **Copy** in it, then paste the text in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
 
-The first time, a window shows the stops, blue for a tracking and purple for a verification. Type the project name and the DTE name there, then click **Copy**. After that, one click copies it. To change something, choose **Route > Edit the day plan...**
+The stops are blue for a tracking and purple for a verification. The first time, type the project name and the DTE name. After that they are in the card on top, and the last ones are used. Click the card for another DTE. The boxes are also in **Options**.
 
 An example, with made-up names:
 

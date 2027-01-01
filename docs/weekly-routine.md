@@ -24,7 +24,7 @@ Press **Ctrl+Alt+B**. A full day is 5 trackings or 7 verifications, or a mix. Wh
 
 ### 5 Drive
 
-Select the day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in the group chat: it has every stop with its place. **Edit the day plan...** changes what is in it.
+Select the day in the **Schedule** and choose **Route > Copy the day plan**. Look at the day, click **Copy**, and paste it in the group chat: it has every stop with its place. **Options** changes what is in it.
 
 <a href="images/drive.gif#gh-light-mode-only"><img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver, 5 Copy the day plan gives the whole day as text" src="images/drive.gif"></a><a href="images/drive-dark.gif#gh-dark-mode-only"><img alt="Showing the route. 1 select the day, 2 open Route, 3 Play route shows the way on the map, 4 Open route in Google Maps gives the link for the driver, 5 Copy the day plan gives the whole day as text" src="images/drive-dark.gif"></a>
 

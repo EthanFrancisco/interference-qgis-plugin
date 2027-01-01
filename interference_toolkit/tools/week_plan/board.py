@@ -1011,20 +1011,18 @@ class Board(QDockWidget):
         if not day:
             return
         menu, name = QMenu(self), day_rule.off(as_date(day))
-        copy = menu.addAction("Copy the day plan", lambda: self.copy_day(day))
-        edit = menu.addAction("Edit the day plan...", lambda: self.copy_day(day, True))
+        copy = menu.addAction("Copy the day plan...", lambda: self.copy_day(day))
         pictures = menu.addAction("Copy the pictures of the day", lambda: self.copy_pictures(day))
-        for a in (copy, edit, pictures):
+        for a in (copy, pictures):
             a.setEnabled(any(not c["draft"] for c in self.stops.get(day, [])))
         menu.addAction("Make it a working day" if name else "Day off", lambda: self.set_off([as_date(day)], not name))
         menu.exec(where)
 
-    def copy_day(self, day, edit=False):
+    def copy_day(self, day):
         """The saved stops of a day as text for the drive test engineer."""
         stops = [c for c in self.stops[day] if not c["draft"]]
         panel = self.host.tool("site_circles").panel
-        text = panel.edit_plan(as_date(day).toString(sc.DATE_FORMAT), stops) if edit else panel.copy_plan(
-            as_date(day).toString(sc.DATE_FORMAT), stops, self.tell)
+        text = panel.edit_plan(as_date(day).toString(sc.DATE_FORMAT), stops)
         if not text:
             return
         self.tell(text + (" The dashed cards are not in it, save the plan first." if len(stops) < len(self.stops[day]) else ""))

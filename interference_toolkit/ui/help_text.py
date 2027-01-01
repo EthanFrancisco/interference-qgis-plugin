@@ -133,9 +133,9 @@ TOPICS = [
         ]),
         ("Send the day to the driver", "dte text copy chat day plan message share", [
             "Select the day in the [Schedule](show:schedule).",
-            "Choose [Route](show:route) **> Copy the day plan** and paste it in your group chat.",
+            "Choose [Route](show:route) **> Copy the day plan**. Click **Copy** and paste it in your group chat.",
             "- The first time, type the project name and the DTE name. They stay on your computer.",
-            "- To change what is in it, choose **Route > Edit the day plan...**",
+            "- For another DTE, click the card on top. **Options** changes what is in the text.",
         ]),
         ("Send pictures of the circles", "dte image photo picture map tracking chat", [
             "Select the day in the [Schedule](show:schedule).",

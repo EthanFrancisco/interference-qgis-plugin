@@ -3,7 +3,7 @@
 ## Not released yet
 
 ### Added
-- **Edit the day plan** (*Schedule > Route > Edit the day plan...*, or the right mouse button on a day of the board). You see the text before you copy it, type in it, and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
+- **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
 - The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
 - The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
 - **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
@@ -15,7 +15,7 @@
 - On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
 - **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
 - The documentation has nine more moving pictures.
-- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The project name has its own box above the DTE name, and the DTE name gets an @ in front, for a mention in your chat.
+- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The heading is a card on top: the boxes for the project name and the DTE name show the first time, then with a click on the card or in *Options*. The DTE name gets an @ in front, for a mention in your chat.
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 - **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
 - **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.

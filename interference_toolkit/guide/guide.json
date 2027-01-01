@@ -198,7 +198,7 @@ false,
 ],
 [
 "p",
-"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in the group chat: it has every stop with its place. <b>Edit the day plan...</b> changes what is in it.</p>"
+"<p>Select the day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Look at the day, click <b>Copy</b>, and paste it in the group chat: it has every stop with its place. <b>Options</b> changes what is in it.</p>"
 ],
 [
 "img",
@@ -514,11 +514,11 @@ false,
 ],
 [
 "p",
-"<p>Select a day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.</p>"
+"<p>Select a day in the <b>Schedule</b> and choose <b>Route > Copy the day plan</b>. A window shows the day. Click <b>Copy</b> in it, then paste the text in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.</p>"
 ],
 [
 "p",
-"<p>The first time, a window shows the stops, blue for a tracking and purple for a verification. Type the project name and the DTE name there, then click <b>Copy</b>. After that, one click copies it. To change something, choose <b>Route > Edit the day plan...</b></p>"
+"<p>The stops are blue for a tracking and purple for a verification. The first time, type the project name and the DTE name. After that they are in the card on top, and the last ones are used. Click the card for another DTE. The boxes are also in <b>Options</b>.</p>"
 ],
 [
 "p",

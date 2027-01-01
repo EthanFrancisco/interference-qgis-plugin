@@ -244,7 +244,8 @@ def missing(stops, choice, problem=''):
 TRACK_COLOR = '#1565c0'
 TIP = ('<b>Copy</b> puts the text on the clipboard, ready to paste in your chat.<br><br>'
        '<b>Edit as text</b>: type in the text. That is for this copy only.<br><br>'
-       '<b>Options</b>: the layout of the lines and the columns that are used. They are kept for the next time.'
+       'Click the <b>card on top</b> for another DTE or project name.<br><br>'
+       '<b>Options</b>: the names, the layout of the lines and the columns that are used. They are kept for the next time.'
        '<br><br>The names stay on this computer.')
 
 
@@ -315,6 +316,40 @@ class Card(QFrame):
         self.edges.setContentsMargins(5, edge, 8, edge)
         self.info.setVisible(form != NAME)
         self.kind.setText(self.words[columns - 1])
+
+
+class HeadCard(QFrame):
+    """The heading of the plan as a card. A click on it shows the boxes with the names."""
+
+    def __init__(self, clicked):
+        super().__init__()
+        self.clicked = clicked
+        self.setObjectName('stop')
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setToolTip('Click to change the names')
+        self.setAccessibleName('Heading of the plan. Press Enter to change the names')
+        edge = QFrame()
+        edge.setFixedWidth(4)
+        edge.setStyleSheet('background: #7cb342; border: none; border-radius: 2px;')
+        self.words, more = QLabel(), QLabel('Change')
+        self.words.setWordWrap(True)
+        more.setObjectName('tag')
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(5, 6, 8, 6)
+        layout.addWidget(edge)
+        layout.addWidget(self.words, 1)
+        layout.addWidget(more)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.clicked()
+        else:
+            super().keyPressEvent(event)
 
 
 class CardList(QScrollArea):
@@ -427,8 +462,7 @@ class EditPlan(QDialog):
         self.head = QLabel()
         self.head.setTextFormat(Qt.TextFormat.PlainText)
         self.head.hide()
-        self.title = QLabel()
-        self.title.setWordWrap(True)
+        self.title = HeadCard(self.head_clicked)
         self.scroll = CardList()
         self.box = QPlainTextEdit()
         self.views = QStackedWidget()
@@ -490,10 +524,12 @@ class EditPlan(QDialog):
         left.addWidget(self.add)
         left.addWidget(self.pick)
         left.addWidget(self.pick_site)
-        self.form = QFormLayout()
+        self.names = QWidget()
+        self.form = QFormLayout(self.names)
+        self.form.setContentsMargins(0, 0, 0, 0)
         self.form.addRow('Project name', self.project)
         self.form.addRow('DTE name', who)
-        layout.addLayout(self.form)
+        layout.addWidget(self.names)
         layout.addWidget(self.title)
         both.addWidget(self.side, 1)
         both.addWidget(self.views, 1)
@@ -518,7 +554,9 @@ class EditPlan(QDialog):
             w.textChanged.connect(self.typed)
             w.cursorPositionChanged.connect(self.cursor_moved)
         self.box.textChanged.connect(self.box_typed)
+        self.asked = not (choice['project'] and choice['dte'])      # the boxes are there until both names are known
         self.show_options(False)
+        (self.copy if not self.asked else self.dte if choice['project'] else self.project).setFocus()
         self.setSizeGripEnabled(True)
         room = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
         self.given = QSize(min(640, room.width() * 9 // 10), min(460, room.height() * 8 // 10))
@@ -585,12 +623,22 @@ class EditPlan(QDialog):
     def show_options(self, on):
         own = self.isVisible() and self.size() != self.given
         self.side.setVisible(on)
-        self.forget.setVisible(on)
+        self.names.setVisible(on or self.asked)
         if self.isVisible():
             self.layout().activate()
             if not own:
                 self.given = self.size()                 # the options may have pushed the window
             self.grow()
+
+    def head_clicked(self):
+        """The boxes with the names, for another DTE, or away again."""
+        if self.change.isChecked():
+            return self.dte.setFocus()
+        self.asked = not self.asked
+        self.show_options(False)
+        if self.asked:
+            self.dte.setFocus()
+            self.dte.lineEdit().selectAll()
 
     def show_text(self, on):
         """The cards or the text. Going back to the cards drops what was typed, and the button says so."""
@@ -714,7 +762,7 @@ class EditPlan(QDialog):
         heading, self.made, cards = self.write(choice)
         self.head.setText(heading)
         first, *others = [x for x in heading.split('\n') if x] or ['']
-        self.title.setText('<b>%s</b><br>%s' % (html.escape(first), ' &nbsp;&middot;&nbsp; '.join(map(html.escape, others))))
+        self.title.words.setText('<b>%s</b><br>%s' % (html.escape(first), ' &nbsp;&middot;&nbsp; '.join(map(html.escape, others))))
         cursor.insertText(self.made)
         self.scroll.set_cards([Card(n, card, self.dark) for n, card in enumerate(cards, 1)])
         self.show_gaps()

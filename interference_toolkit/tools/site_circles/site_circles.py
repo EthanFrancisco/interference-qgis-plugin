@@ -1862,13 +1862,9 @@ class SiteCirclesPanel(QWidget):
                                  'real roads, in your browser')
         self.act_maps_copy = self.make_action('Copy the Google Maps link',
                                               self.copy_maps)
-        self.act_day = self.make_action('Copy the day plan', self.copy_day)
-        self.act_day.setToolTip('The stops of the selected day as text for the '
-                                'drive test engineer: paste it in a chat')
-        self.act_day_edit = self.make_action('Edit the day plan...',
-                                             self.edit_day)
-        self.act_day_edit.setToolTip('Choose what is in the text of a day, '
-                                     'and see it before you copy it')
+        self.act_day = self.make_action('Copy the day plan...', self.copy_day)
+        self.act_day.setToolTip('See the stops of the selected day, and copy '
+                                'them as text for the drive test engineer')
         self.pictures = day_pictures.DayPictures()
         self.names = NamesReader(host.history, FOUND_SITE.clear)
         self.act_pictures = self.make_action('Copy the pictures of the day',
@@ -1914,7 +1910,6 @@ class SiteCirclesPanel(QWidget):
 
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
-        route_menu.addAction(self.act_day_edit)
         route_menu.addAction(self.act_pictures)
         route_menu.addSeparator()
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
@@ -2067,7 +2062,6 @@ class SiteCirclesPanel(QWidget):
         menu.addAction(self.act_delete)
         menu.addSeparator()
         menu.addAction(self.act_day)
-        menu.addAction(self.act_day_edit)
         menu.addAction(self.act_pictures)
         menu.addAction(self.act_route)
         menu.addAction(self.act_maps)
@@ -3636,11 +3630,6 @@ class SiteCirclesPanel(QWidget):
     def copy_day(self, *args):
         day, stops = self.day_stops()
         if stops:
-            self.copy_plan(day, stops)
-
-    def edit_day(self, *args):
-        day, stops = self.day_stops()
-        if stops:
             self.edit_plan(day, stops)
 
     def look_up_first(self, then):
@@ -3650,27 +3639,8 @@ class SiteCirclesPanel(QWidget):
             return ''
         return 'Looking up the PLAIDs in the masterlist...'
 
-    def copy_plan(self, day, stops, tell=None):
-        """The text as it was last set up. The first time the person sees
-        what is in it."""
-        if not day_plan.is_set_up():
-            return self.edit_plan(day, stops)
-        if not tell:
-            tell = self.status.setText
-        text = self.look_up_first(lambda: tell(self.copy_plan(day, stops)))
-        if text:
-            self.status.setText(text)
-            return text
-        write, lacks = self.day_writer(day, stops)
-        choice = day_plan.read_choice()
-        text = self.plan_copied(day, stops, day_plan.whole(*write(choice)[:2]))
-        if lacks(choice):
-            text += ' ' + lacks(choice).replace('\n', ' ')
-            self.status.setText(text)
-        return text
-
     def edit_plan(self, day, stops):
-        """Ask what is in the text, then copy it. '' when it was closed."""
+        """Show the day, then copy it as text. '' when it was closed."""
         def sites(chosen=None):
             """The columns of the sources, for who knows better which of them
             has the site. With a choice, everything is read again."""

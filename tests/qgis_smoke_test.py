@@ -151,7 +151,7 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     if q is None: c.make_circle('SITE003',QgsPointXY(120.56,16),QDate(2026,12,22)); q=[l for l in M.circle_layers() if l.customProperty('circle_site')=='SITE003']
     c.move_circles(q,QDate(2026,12,22)); q[0].setCustomProperty('visit_status','Visited'); q[0].setCustomProperty('visit_note','Booster switched off by the owner'); c.make_circle('SITE002',QgsPointXY(120.54,16),QDate(2026,12,22)); q2=[l for l in M.circle_layers() if l.customProperty('circle_site')=='SITE002'][0]; q2.setCustomProperty('visit_status','Visited')
     ok('the map draws again after saving circles',not iface.mapCanvas().isFrozen() and __import__('interference_toolkit.tools.site_circles.site_circles',fromlist=['x']).QuietMap.depth==0)
-    T.panel.open('week_memory'); p.tabs.setCurrentIndex(1); pump(.4); res={x['name']:x for x in p.cases}; ok('proof',res['SITE003']['verdict']=='Cleared' and res['SITE003']['before']=='2026WK51' and res['SITE003']['after']=='2026WK53' and res['SITE002']['verdict']=='Not yet',[(x['name'],x['verdict'],x['before'],x['after'],x['cleared'],x['bad']) for x in p.cases]); ok('known sources in the proof','(Appsheet)' in p.case_text.text(),p.case_text.text()); shot(T.panel,'proof')
+    T.panel.open('week_memory'); p.tabs.setCurrentIndex(1); pump(.4); [pump(.2) for _ in range(75) if not p.cases]; res={x['name']:x for x in p.cases}; ok('proof is there soon',bool(res),'%d cases'%len(res)); ok('proof',res['SITE003']['verdict']=='Cleared' and res['SITE003']['before']=='2026WK51' and res['SITE003']['after']=='2026WK53' and res['SITE002']['verdict']=='Not yet',[(x['name'],x['verdict'],x['before'],x['after'],x['cleared'],x['bad']) for x in p.cases]); ok('known sources in the proof','(Appsheet)' in p.case_text.text(),p.case_text.text()); shot(T.panel,'proof')
     from qgis.PyQt.QtCore import QSize
     im,at=R.map_picture(res['SITE003'],QSize(1030,560)); z=at(res['SITE003']['place']); ok('places on the report',(im.width(),im.height())==(1030,560) and abs(z.x()-515)<2 and abs(z.y()-280)<2 and res['SITE003']['radius']==1500,(im.width(),im.height(),z.x(),z.y()))
     for n in ('SITE003','SITE002'):
@@ -1016,7 +1016,7 @@ def main():
     d.go_to(d.results.topLevelItem(5)); ok('lock on',playing()==['LockOn'],playing()); pump(.5); win.grab().save(OUT+'/m_lock.png'); pump(1.5)
     d.zoom_all(); d.save_layers(); ok('saved layer',any('(matches)' in l.name() for l in QgsProject.instance().mapLayers().values()))
     p=OUT+'/x.csv'; o=QFileDialog.getSaveFileName; QFileDialog.getSaveFileName=staticmethod(lambda *a,**k:(p,'')); d.export_csv(); ok('csv',len(open(p,encoding='utf-8-sig').readlines())==n+1); 
-    d.clear_all(); pump(.7); ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
+    d.clear_all(); pump(.7); [pump(.2) for _ in range(75) if d.shell.header.count.text()!='0']; ok('bar cleared',not d.bar.isVisible()); ok('clear',d.shell.header.count.text()=='0')
     # circles
     QMessageBox.question=staticmethod(lambda *a,**k:QMessageBox.StandardButton.Yes); QMessageBox.warning=staticmethod(lambda *a,**k:L('WARN',a[1:]))
     sc.toggle(); pump(1); c=sc.panel

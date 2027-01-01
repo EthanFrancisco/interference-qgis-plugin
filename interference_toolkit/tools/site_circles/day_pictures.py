@@ -5,7 +5,7 @@ meanwhile. They show real sites: they stay in the folder of the project, and onl
 import os
 import re
 
-from qgis.core import QgsCoordinateTransform, QgsMapRendererParallelJob, QgsMapSettings, QgsProject
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsMapRendererParallelJob, QgsMapSettings, QgsProject
 from qgis.PyQt.QtCore import QMimeData, QPointF, QRectF, QSize, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen
 from qgis.PyQt.QtWidgets import QApplication
@@ -108,6 +108,8 @@ class DayPictures:
         settings.setOutputDpi(130)
         settings.setDevicePixelRatio(1)               # screens with scaling would give another size
         settings.setRotation(0)
+        if settings.destinationCrs().isGeographic():  # a circle is an ellipse in degrees
+            settings.setDestinationCrs(QgsCoordinateReferenceSystem('EPSG:3857'))
         self.way = QgsCoordinateTransform(motion.WGS, settings.destinationCrs(), project)
         area = self.way.transformBoundingBox(shape.boundingBox())
         area.scale(1.2)

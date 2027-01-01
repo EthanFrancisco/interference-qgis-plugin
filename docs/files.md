@@ -76,6 +76,7 @@ When you add a newer Appsheet with QGIS itself, a message offers to use it inste
 | Circles, with their dates, visits and notes | `circles.gpkg` beside the project, and the project file. Circles from before 1.9.1 are in `site_circles.gpkg` |
 | The Appsheet that you put in | `appsheet_<date>.gpkg` beside the project. Older ones stay there, and may be deleted |
 | Safety copy of the schedule | `<project>_schedule_copy.json` beside the project |
+| Pictures for the DTE | `day plan pictures` beside the project |
 | Saved weeks | `interference_toolkit/history.sqlite` in the QGIS profile folder |
 | Roads | `interference_toolkit/philippines.roads` in the QGIS profile folder |
 | Territory, days off, file names and other choices | The QGIS settings of this computer |

@@ -137,6 +137,12 @@ TOPICS = [
             "- The first time, type the project name and the DTE name. They stay on your computer.",
             "- To change what is in it, choose **Route > Edit the day plan...**",
         ]),
+        ("Send pictures of the circles", "dte image photo picture map tracking chat", [
+            "Select the day in the [Schedule](show:schedule).",
+            "Choose [Route](show:route) **> Copy the pictures of the day**.",
+            "When it says *Copied*, paste in your chat.",
+            "- One picture for each tracking, with the background and layers that your map shows now.",
+        ]),
         ("See the drive of a day", "route play google maps roads km hours driver", [
             "Select a day in the [Schedule](show:schedule).",
             "Choose [Route](show:route) **> Play route** to see it on the map.",

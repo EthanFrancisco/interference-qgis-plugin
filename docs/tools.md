@@ -171,6 +171,24 @@ VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
 
 </details>
 
+### Pictures for the DTE
+
+Select a day in the **Schedule** and choose **Route > Copy the pictures of the day**. When it says *Copied*, paste in your chat. On the plan board, it is under the right mouse button on the title of a day.
+
+- There is one picture for each tracking: your map with the circle, and the line of that stop under it.
+- Show the background and the layers that you want on the pictures first. Your map does not move.
+- If your chat does not take the paste, click **Open the folder** and drag the pictures in.
+
+<details>
+<summary><b>Good to know</b></summary>
+
+- The pictures are in `day plan pictures` beside your project, with a folder for each day. Making them again replaces those of that day.
+- They show real sites. The plugin sends them nowhere, only you do.
+- An online background that takes more than 20 seconds is left as far as it got, and the plugin says so. Try again then.
+- The line follows your layout of the day plan. With a layout of several lines it is the short one.
+
+</details>
+
 ### Without a Sites layer
 
 Run the weekly file once. **Plan on**, **Add circle**, **Add from a list** and the plan board then use the places of the masterlist.

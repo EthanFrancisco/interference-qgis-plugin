@@ -12,6 +12,7 @@
 | `interference_toolkit/tools/site_circles/days.py`, `daysoff.py` | What fits on a day, and the days off. Everything that gives a stop a date asks `room()`, `share_out()` or `next_with_room()` |
 | `interference_toolkit/tools/site_circles/check.py` | Tracking or Verification. A verification is a circle of 50 m whose name begins with *Verify:* |
 | `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
+| `interference_toolkit/tools/site_circles/day_pictures.py` | The pictures of the trackings of a day |
 | `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
 | `interference_toolkit/ui/updates.py` | Says when there is a newer version. It asks GitHub for the newest release |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |

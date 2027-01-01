@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Not released yet
 
 ### Added
 - **Edit the day plan** (*Schedule > Route > Edit the day plan...*, or the right mouse button on a day of the board). You see the text before you copy it, type in it, and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
@@ -8,6 +8,9 @@
 
 ### Changed
 - **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+
+### Fixed
+- **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
 
 ## 1.16.1 (2027-01-01)
 

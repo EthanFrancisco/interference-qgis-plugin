@@ -7,6 +7,7 @@ from ..layer_cache import Slices
 from .widgets import counted
 
 SHOW = "InterferenceToolkit/next_step"
+RUN = "InterferenceToolkit/last_run"           # the week of the last run, and the week in which it was run
 MISSED_DAYS = 28                  # an older circle is history, not work that waits
 
 
@@ -19,10 +20,22 @@ def short(day):
     return QLocale(QLocale.Language.English).toString(day, "ddd d MMM")
 
 
-def choose(today, saved, circles):
+def note_run(week, today=None):
+    """A run is finished and its week is saved. week = of the file, like 2026WK52."""
+    QgsSettings().setValue(RUN, "%s %s" % (week, week_name(today or QDate.currentDate())))
+
+
+def run_this_week(today, saved):
+    """Was the newest saved week run in this week? Then its newer file is most likely not there yet."""
+    week, _, when = str(QgsSettings().value(RUN, "") or "").partition(" ")
+    return bool(saved) and week >= saved and when == week_name(today)
+
+
+def choose(today, saved, circles, ran=False):
     """What comes next: (text, where a click goes, the whole week in words).
 
     saved = the newest saved week, like 2026WK52, or ''. circles = [(day, visit)] of the project.
+    ran = the newest saved week was run in this week, so that step is done, also when it is an older week.
     """
     open_ = [d for d, visit in circles if visit != "Visited"]
     now = sum(1 for d in open_ if d == today)
@@ -34,7 +47,7 @@ def choose(today, saved, circles):
     planned = sum(1 for d, _ in circles if 0 <= monday.daysTo(d) < 7)
     ahead = min((d for d in open_ if d > today), key=lambda d: d.toJulianDay(), default=None)
     steps = [
-        "Newest saved week: %s" % (saved or "none yet"),
+        "Newest saved week: %s%s" % (saved or "none yet", ". Run %s when you have it" % due if saved and saved < due else ""),
         "Today: %s" % (counted(now, "stop") if now else "nothing planned"),
         "Past their date and not marked Visited: %s" % (counted(missed, "circle") if missed else "none"),
         "Planned for %s: %s" % (plan, counted(planned, "circle") if planned else "nothing yet"),
@@ -46,8 +59,8 @@ def choose(today, saved, circles):
         return "Today: %s. Open the schedule" % counted(now, "stop"), "schedule", tip
     if missed:
         return "%s to mark Visited or to plan again" % counted(missed, "circle"), "schedule", tip
-    if saved < due:
-        return "Newest week is %s. Run the wedges for a newer one" % saved, "wedges", tip
+    if saved < due and not ran:
+        return "%s is saved. Run %s when you have it" % (saved, due), "wedges", tip
     if not planned:
         return "Nothing planned for %s yet. Open the plan board" % plan, "board", tip
     if ahead is not None:
@@ -113,7 +126,8 @@ class NextStep(QPushButton):
 
     def show_step(self, circles):
         weeks = self.host.history.timeline() if self.host.history.ready("timeline") else []
-        text, self.target, tip = choose(QDate.currentDate(), weeks[-1]["week"] if weeks else "", circles)
+        today, saved = QDate.currentDate(), weeks[-1]["week"] if weeks else ""
+        text, self.target, tip = choose(today, saved, circles, run_this_week(today, saved))
         self.setText(text + "  \u203a")
         self.setToolTip(tip)
 

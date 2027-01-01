@@ -8,6 +8,7 @@ from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS, let_go
+from ...ui.next_step import note_run
 from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -122,6 +123,8 @@ class CellsInterferedWedgeTool:
 
     def week_known(self, layer_id, week, read):
         """The week of a run is saved, so the list can show the impact of its sites."""
+        if week:
+            note_run(week)                    # the line at the top goes on to the next step
         layer = QgsProject.instance().mapLayer(layer_id)
         if layer is not None and week:
             layer.setCustomProperty(layers.WEEK, week)

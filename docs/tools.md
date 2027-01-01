@@ -38,7 +38,7 @@ The green line under the page buttons says the next step of the week. Click it t
 1. No week is saved yet: run the wedges.
 2. There are stops today: open the schedule.
 3. Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.
-4. The newest saved week is older than last week: run the wedges with a newer file.
+4. Last week is not saved yet: run the wedges when you have its file. After a run this step is done until next Monday, also when the file was of an older week.
 5. Nothing is planned this week (on a weekend, next week): open the plan board.
 6. Else the next stops, or Proof of fix when everything is visited.
 

@@ -6,7 +6,7 @@ $root = Split-Path $PSScriptRoot
 $qgis = Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat" | Where-Object { $_.Name -in "qgis-ltr.bat", "qgis.bat" } | Select-Object -First 1
 if (-not $qgis) { throw "QGIS is not installed" }
 # a folder name with a space and letters that are not English, like the ones people have
-$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme + $Test.Substring(0, 2))
+$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme + $Test.Substring(0, 2) + $env:T_SEED)
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:T_OUT = $out
 if ($Speed) {
@@ -27,15 +27,20 @@ $end = (Get-Date).AddMinutes($minutes)
 while ((Get-Date) -lt $end) {
     Start-Sleep 3
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)) { break }
+    if (Get-Process qgiscrashhandler -ErrorAction SilentlyContinue) { Start-Sleep 8; break }       # no need to wait for the rest
 }
 if (Test-Path $log) { Get-Content $log -Encoding UTF8 }
 $ended = (Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)
 if (-not $ended) {
     Write-Host "QGIS did not finish the test"
+    foreach ($f in @("$out\steps.txt", "$out\crash.txt") + @(Get-ChildItem "$env:TEMP\qgis-crash-info-*", "$env:TEMP\qgis-python-crash-info-*" -ErrorAction SilentlyContinue | ForEach-Object FullName)) {
+        if (Test-Path $f) { Write-Host "-- $f"; Get-Content $f -Encoding UTF8 -Tail 90 }
+    }
     Get-Process qgis* | Format-Table Id, ProcessName, CPU, Responding, MainWindowTitle
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object System.Drawing.Bitmap $b.Width, $b.Height
     [System.Drawing.Graphics]::FromImage($p).CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save("$out\screen.png")
+    Get-Process qgis* | Stop-Process -Force -ErrorAction SilentlyContinue      # the next test starts its own
     exit 1
 }
 if (Select-String -Path $log -Pattern "^FAIL" -Quiet) { exit 1 }

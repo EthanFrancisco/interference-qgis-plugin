@@ -17,6 +17,11 @@ on:
         type: boolean
         default: false
 
+      seeds:
+        description: Only random clicks, once for each of these numbers, such as 1 2 3
+        type: string
+        default: ""
+
 permissions:
   contents: read
 
@@ -58,17 +63,30 @@ jobs:
           Get-Item $zip | Format-Table Name, Length
           try { Set-DisplayResolution -Width 1366 -Height 768 -Force } catch { "The screen keeps its size: $_" }
           "zip=$zip" >> $env:GITHUB_ENV
-          tests/run_windows.ps1 $zip
+          if ("${{ inputs.seeds != '' }}" -ne "true") { tests/run_windows.ps1 $zip }
+
+      - name: Random clicks, in another order each time
+        if: env.zip && inputs.seeds
+        shell: pwsh
+        env: { SEEDS: "${{ inputs.seeds }}", T_STEPS: 1500 }
+        run: |
+          $bad = 0; $here = (Get-Location).Path; $full = (Resolve-Path $env:zip).Path
+          foreach ($seed in $env:SEEDS.Trim() -split "\s+") {
+            Write-Host "== seed $seed"; $env:T_SEED = $seed
+            & "$here/tests/run_windows.ps1" $full light -First -Test random_use
+            if ($LASTEXITCODE) { $bad = 1 }
+          }
+          exit $bad
 
       - name: Install it on a computer that never had it, in the dark theme
-        if: always() && env.zip && !inputs.short
+        if: always() && env.zip && !inputs.short && !inputs.seeds
         shell: pwsh
         run: |
           if ("${{ inputs.roads }}" -eq "true") { $env:T_ROADS = "1" }
           tests/run_windows.ps1 $env:zip dark -First
 
       - name: Every button, odd files and random clicks
-        if: always() && env.zip && !inputs.short
+        if: always() && env.zip && !inputs.short && !inputs.seeds
         shell: pwsh
         run: |
           $bad = 0; $here = (Get-Location).Path; $full = (Resolve-Path $env:zip).Path
@@ -80,7 +98,7 @@ jobs:
           exit $bad
 
       - name: Time every action on a network of real size
-        if: always() && inputs.speed
+        if: always() && inputs.speed && !inputs.seeds
         shell: pwsh
         run: tests/run_windows.ps1 -Speed
 

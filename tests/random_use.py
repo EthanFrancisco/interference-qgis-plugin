@@ -13,12 +13,14 @@ import collections
 SEED, STEPS = int(os.environ.get("T_SEED") or 1), int(os.environ.get("T_STEPS") or 3000)
 R = random.Random(SEED)
 last = collections.deque(maxlen=14)
+trail = open(OUT + "/steps.txt", "w", encoding="utf-8")
 count = collections.Counter()
 quick_pump = globals()["pump"]
 
 
 def note(*a):
     last.append(" ".join(str(x) for x in a)[:110])
+    print(last[-1], file=trail, flush=True)       # when QGIS crashes, this file has the steps before it
     count[a[0]] += 1
 
 

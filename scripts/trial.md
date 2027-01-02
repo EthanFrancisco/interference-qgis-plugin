@@ -6,7 +6,7 @@ A version to try before 1.17.0 is released. It is not the official version: the 
 - *Schedule* tab: *Sources* was hidden behind a gray arrow in a narrow panel. All buttons are in view now.
 - *Animations*, *Next-step hints* and *Pre-releases* are on the *About* page (*Interference Toolkit > About Interference Toolkit*), no longer in the menu. Your choices stay.
 - A message says so when the safety copy of your circles can't be written, and when a circle could not be moved.
-- Damaged Excel files get a clear message.
+- Damaged Excel files get a clear message, and no longer a technical error.
 
 **Worth a try**
 - A weekly run with your real files. It should update the wedge layer that is there.

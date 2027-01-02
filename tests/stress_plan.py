@@ -6,8 +6,13 @@ import json
 import sys
 
 
+MACS = {"3.44": "ltr/qgis_ltr_final-3_44_17.dmg", "4.4": "pr/qgis_pr_final-4_4_1.dmg"}
+
+
 def job(name, on, test="smoke", seeds="1", at=1, image="", system="", soft=False, **env):
     """soft: a problem there is told, but the run does not fail for it."""
+    if system.startswith("macOS"):
+        image = image or MACS[on]
     image = image or {"3.22": "ubuntu:22.04", "3.44": "qgis/qgis:3.44-noble", "4.4": "qgis/qgis:4.4-trixie"}.get(on, "")
     system = system or ("Windows" if on == "win" else "Linux")
     label = "%s, %s" % ("Windows" if on == "win" else "QGIS " + on if system == "Linux" else system + " " + on, name)
@@ -23,11 +28,14 @@ def many(name, on, test, jobs, runs, at=1, first=1, **env):
 
 
 def split(jobs):
-    return {"win": [x for x in jobs if x["system"] == "Windows"], "linux": [x for x in jobs if x["system"] != "Windows"]}
+    kind = lambda x: "win" if x["system"] == "Windows" else "mac" if x["system"].startswith("macOS") else "linux"
+    return {k: [x for x in jobs if kind(x) == k] for k in ("win", "linux", "mac")}
 
 
 LINUX = ("3.22", "3.44", "4.4")
+ARM, INTEL = "macOS", "macOS Intel"             # a Mac with a chip of Apple, and an older one
 ROUNDS = {
+    "mac": [job("every tool", "3.44", system=ARM), job("every tool", "4.4", system=ARM), job("every tool", "3.44", system=INTEL), job("every button", "3.44", "every_button", system=ARM)],
     "try": [job("storm", "win", "circle_storm"), job("random", "win", "random_use", "1 2", T_STEPS=300),
             job("random", "3.22", "random_use", "1 2", 2, T_STEPS=300)],
     # Windows with everything that differs between the computers of colleagues, and random clicks everywhere
@@ -106,6 +114,6 @@ ROUNDS = {
 
 if __name__ == "__main__":
     names = sys.argv[1].split("#")[0].split()           # what follows # only starts the same round again
-    only = [names.pop(names.index(x))[5:] for x in ("only-win", "only-linux") if x in names]       # one of the two systems
+    only = [names.pop(names.index(x))[5:] for x in ("only-win", "only-linux", "only-mac") if x in names]       # one of the systems
     jobs = split([dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])])
     print(json.dumps({k: v if k in (only or jobs) else [] for k, v in jobs.items()}))

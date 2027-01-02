@@ -189,10 +189,14 @@ def sources(R):
         return [[round(s["lat"], 4), round(s["lon"], 4), s["rating"], sorted(s["cells"])] for s in F.find_sources(cells)]
     first, mixed = find(cells), list(cells)
     R.shuffle(mixed)
-    near = lambda a, b, east=0: len(a) == len(b) and all(abs(x[0] - y[0]) < .0006 + east * .0015 and abs(x[1] + east - y[1]) < .0006 + east * .0015 and x[3] == y[3] for x, y in zip(a, b))      # the grid of the search lies elsewhere there
+    near = lambda a, b: len(a) == len(b) and all(abs(x[0] - y[0]) < .0006 and abs(x[1] - y[1]) < .0006 and x[3] == y[3] for x, y in zip(a, b))
     check("a source is found near the place", bool(first) and F.distance_m(first[0][0], first[0][1], *src) < 900, first[:1], src)
     check("sources with the cells in another order", near(first, find(mixed)), first, find(mixed))
-    check("sources of a network further east", near(first, east := find([dict(c, lon=c["lon"] + 1) for c in cells]), 1), first, east)
+    # the grid of the search lies elsewhere there, so a cell at the edge may come or go. The strongest source stays the same one
+    east, a = find([dict(c, lon=c["lon"] + 1) for c in cells]), first[0] if first else None
+    b = east[0] if east else None
+    check("sources of a network further east", a and b and a[2] == b[2] and F.distance_m(a[0], a[1] + 1, b[0], b[1]) < 260
+          and len(set(a[3]) & set(b[3])) >= .75 * len(set(a[3]) | set(b[3])), first, east)
     return [[x[0], x[1], x[2]] for x in first]
 
 

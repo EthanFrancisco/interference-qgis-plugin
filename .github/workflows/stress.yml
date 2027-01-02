@@ -27,6 +27,7 @@ jobs:
     outputs:
       win: ${{ steps.jobs.outputs.win }}
       linux: ${{ steps.jobs.outputs.linux }}
+      mac: ${{ steps.jobs.outputs.mac }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -36,8 +37,9 @@ jobs:
         run: |
           [ -n "$ROUNDS" ] || ROUNDS=$(python3 -c "import json; print(json.load(open('tests/stress.json'))['rounds'])")
           python3 tests/stress_plan.py "$ROUNDS" >plan.json
-          for x in win linux; do echo "$x=$(jq -c .$x plan.json)" >>"$GITHUB_OUTPUT"; done
+          for x in win linux mac; do echo "$x=$(jq -c .$x plan.json)" >>"$GITHUB_OUTPUT"; done
           mkdir -p zips older
+          for d in ltr pr; do curl -sL "https://download.osgeo.org/qgis/mac/macos/$d/" | grep -o 'href="[^"]*dmg"' | head -200; done
           cp "$(python3 scripts/build_zip.py roads-file/philippines.roads zips)" zips/with-roads.zip
           cp "$(python3 scripts/build_zip.py)" zips/plain.zip
           gh release download v1.16.1 --pattern '*1.16.1.zip' --dir zips
@@ -48,7 +50,7 @@ jobs:
     name: Run
     needs: plan
     uses: ./.github/workflows/run-jobs.yml
-    with: { win: "${{ needs.plan.outputs.win }}", linux: "${{ needs.plan.outputs.linux }}" }
+    with: { win: "${{ needs.plan.outputs.win }}", linux: "${{ needs.plan.outputs.linux }}", mac: "${{ needs.plan.outputs.mac }}" }
 
   summary:
     name: Summary

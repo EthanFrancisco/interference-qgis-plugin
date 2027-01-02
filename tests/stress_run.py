@@ -19,7 +19,7 @@ env = dict(os.environ, **job["env"], T_ZIP=ZIP)
 result = os.path.join(ROOT, "result", job["id"])
 os.makedirs(result, exist_ok=True)
 json.dump(job, open(os.path.join(result, "job.json"), "w"))
-WIN, test, theme = os.name == "nt", job["test"], env.get("T_THEME", "light")
+WIN, MAC, test, theme = os.name == "nt", sys.platform == "darwin", job["test"], env.get("T_THEME", "light")
 older = env.get("T_OLDER", "")
 if env.get("T_ANY"):           # a ZIP that says it works in any QGIS, for the versions before the oldest supported one
     ZIP = env["T_ZIP"] = os.path.join(ROOT, "older", "any.zip")
@@ -57,7 +57,7 @@ def one(seed):
     with open(os.path.join(out, "run.txt"), "w", encoding="utf-8", errors="replace") as f:
         code = subprocess.run(command, env=mine, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT).returncode
     # what tells why a run stopped
-    for path in [] if WIN else glob.glob(tmp + "/tmp.*/steps.txt") + glob.glob(tmp + "/tmp.*/crash.txt") + glob.glob(tmp + "/tmp.*/qgis.txt"):
+    for path in [] if WIN else glob.glob(tmp + "/tmp.*/steps.txt") + glob.glob(tmp + "/tmp.*/crash.txt") + glob.glob(tmp + "/tmp.*/qgis.txt") + (glob.glob(tmp + "/tmp.*/*.png") if MAC else []):
         shutil.copy(path, out)
     with open(os.path.join(out, "end.txt"), "w") as f:
         f.write("%d %d" % (code, time.time() - began))
@@ -79,6 +79,6 @@ def one(seed):
     return code
 
 
-with concurrent.futures.ThreadPoolExecutor(1 if WIN else job["at"]) as pool:
+with concurrent.futures.ThreadPoolExecutor(1 if WIN or MAC else job["at"]) as pool:
     codes = list(pool.map(one, job["seeds"].split()))
 sys.exit(any(codes))

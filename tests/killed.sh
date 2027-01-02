@@ -1,11 +1,12 @@
 #!/bin/bash
 # Usage: tests/killed.sh     Needs qgis and xvfb-run. Kills or closes QGIS in the middle of work, and looks what is left.
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+[ "$(uname)" = Darwin ] && . "$ROOT/tests/mac.sh"
 [ -n "$T_ZIP" ] || T_ZIP=$(python3 "$ROOT/scripts/build_zip.py")   # set T_ZIP to test a ZIP you already have
 export T_ZIP T_TEST=$ROOT/tests/qgis_smoke_test.py T_DARK=0 T_WORK T_AFTER T_HOW T_STEP T_OUT
 BAD=0
 one() {
-  T_OUT=$(mktemp -d); T_WORK=$1; T_AFTER=$2; T_HOW=$3
+  T_OUT=$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXX"); T_WORK=$1; T_AFTER=$2; T_HOW=$3
   for T_STEP in 1 2; do
     QT_QPA_PLATFORM=xcb timeout 200 xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \
       --profiles-path "$T_OUT/profile" --code "$ROOT/tests/killed.py" >"$T_OUT/qgis$T_STEP.txt" 2>&1

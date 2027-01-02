@@ -72,8 +72,10 @@ jobs:
       fail-fast: false
       matrix:
         on: [ubuntu-latest, windows-latest]
-        python: ["3.9", "3.12", "3.14"]
+        python: ["3.12", "3.14"]
         include:
+          - { on: ubuntu-22.04, python: "3.9" }              # the newest Ubuntu has no Python this old
+          - { on: windows-latest, python: "3.9" }
           - { on: macos-latest, python: "3.12" }
           - { on: ubuntu-24.04-arm, python: "3.12" }
     steps:

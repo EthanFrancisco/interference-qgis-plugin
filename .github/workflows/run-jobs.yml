@@ -7,6 +7,7 @@ on:
     inputs:
       win: { type: string, default: "[]" }
       linux: { type: string, default: "[]" }
+      mac: { type: string, default: "[]" }
 
 permissions:
   contents: read
@@ -79,6 +80,39 @@ jobs:
         run: docker exec -e JOB qgis python3 tests/stress_run.py older/plain.zip
       - run: sudo chown -R "$USER" result
         if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "result-${{ matrix.job.id }}", path: result, retention-days: 7 }
+
+  mac:
+    name: ${{ matrix.job.label }}
+    if: inputs.mac != '[]'
+    runs-on: ${{ matrix.job.system == 'macOS Intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 115
+    continue-on-error: ${{ matrix.job.soft }}
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(inputs.mac) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: zips, path: older }
+      - name: Install QGIS
+        env: { IMAGE: "${{ matrix.job.image }}" }
+        run: |
+          for n in 1 2 3; do
+            curl -sSfL --retry 3 --retry-delay 20 -o /tmp/qgis.dmg "https://download.qgis.org/downloads/macos/$IMAGE" && break
+            curl -sSfL -o /tmp/qgis.dmg "https://download.osgeo.org/qgis/mac/macos/$IMAGE" && break; sleep 30
+          done
+          yes | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/qgis /tmp/qgis.dmg | tail -1       # some ask to agree to the license
+          app=$(find /tmp/qgis -maxdepth 3 -name 'QGIS*.app' -prune | head -1); ditto "$app" "/Applications/$(basename "$app")"
+          hdiutil detach /tmp/qgis -force; rm /tmp/qgis.dmg; ls -d /Applications/QGIS*; file /Applications/QGIS*.app/Contents/MacOS/QGIS*
+          defaults write NSGlobalDomain NSAppSleepDisabled -bool YES          # a window in the background keeps its full speed
+          defaults write NSGlobalDomain ApplePersistenceIgnoreState -bool YES # and after a crash nothing asks to open the windows again
+      - name: Run
+        env: { JOB: "${{ toJSON(matrix.job) }}" }
+        run: python3 tests/stress_run.py older/with-roads.zip
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "result-${{ matrix.job.id }}", path: result, retention-days: 7 }

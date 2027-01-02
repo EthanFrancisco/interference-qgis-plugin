@@ -7,12 +7,13 @@
 - The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
 - The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
 - **Pre-releases** (*Interference Toolkit > About Interference Toolkit*, off at first): the notice about a newer version then also comes for versions to try before their release. Without it you hear only of released versions.
+- **Check for updates** (*Interference Toolkit > About Interference Toolkit*) looks for a newer version at once and always answers. When there is one, the same button opens its page. QGIS also looks by itself every few hours while it is open; before, only after a start and once a day.
 - **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
 - **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
 ### Changed
 - When a run can't save its wedge file, for example on a full disk, the status line says so. Before, only the *Summary* tab did.
-- **All buttons of the *Schedule* tab are in view.** In a narrow panel *Sources* was hidden behind a gray arrow. The buttons take a second line now when there is no room.
+- **All buttons of the *Schedule* tab are in view.** In a narrow panel *Sources* was hidden behind a gray arrow. It is now *Visit > List the sources inside*, also under the right mouse button, and the row stays one tidy line.
 - **The settings have moved from the menu to the top of the About page**: *Animations*, *Next-step hints* (was *Show what comes next*) and *Pre-releases*. What you chose stays.
 - **One set of icons for the six tools**, in the menu, on the tabs, on the website and in the documentation. They were drawn for the small size of a toolbar, for light and dark QGIS.
 - *Names and shortcuts* in the guide shows the icon of each tool with its name in the menu and its name on the tab.

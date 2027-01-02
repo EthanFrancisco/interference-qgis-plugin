@@ -14,7 +14,7 @@
 | `interference_toolkit/tools/site_circles/sources.py` | Swapping in a newer Appsheet |
 | `interference_toolkit/tools/site_circles/day_pictures.py` | The pictures of the trackings of a day |
 | `interference_toolkit/tools/site_circles/day_plan.py` | A day as text for the drive test engineer |
-| `interference_toolkit/ui/updates.py` | Says when there is a newer version. It asks GitHub for the newest release |
+| `interference_toolkit/ui/updates.py` | Says when there is a newer version. It asks GitHub for the newest release, at most every four hours, and at once for *Check for updates* |
 | `interference_toolkit/tools/site_circles/safety.py` | The safety copy of the schedule. Code that changes the date, visit or note of a circle calls `copy_circles()` after it |
 | `interference_toolkit/tools/site_circles/paste.py` | Circles from a pasted list |
 | `interference_toolkit/tools/site_circles/roads.py` | Finds driving routes in the road file, in plain Python and NumPy |

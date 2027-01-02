@@ -939,7 +939,7 @@ def help_page(T):
 def narrow(T):
     """Every button of every page can be reached, however narrow the panel and however large the letters."""
     from qgis.PyQt.QtWidgets import QAbstractButton, QTabWidget, QToolButton
-    panel, main, bad = T.panel, iface.mainWindow(), []
+    panel, main, bad, lonely = T.panel, iface.mainWindow(), [], []
     was, font = panel.width(), QApplication.font()
     for larger in (0, 4):
         big = QFont(font)
@@ -960,11 +960,16 @@ def narrow(T):
                             box = QRect(b.mapTo(view, QPoint(0, 0)), b.size())
                             if box.left() < -1 or box.right() > view.width() + 1 or b.width() < b.minimumSizeHint().width() - 1 or b.objectName() == "qt_toolbar_ext_button":
                                 bad.append((key, n, larger, panel.width(), b.text() or b.objectName(), box.left(), box.right(), view.width()))
-                    if width != 330:
-                        panel.pages[key][0].grab().save(OUT + "/narrow_%s_%d_%d_%d.png" % (key, n, larger, width))
+                    row = T.tool("site_circles").panel.buttons
+                    if row.isVisible() and not larger and len({b.y() for b in row.all}) > 1:
+                        lonely.append((width, panel.width(), row.width()))
+                    panel.pages[key][0].grab().save(OUT + "/narrow_%s_%d_%d_%d.png" % (key, n, larger, width))
     QApplication.setFont(font)
     main.resizeDocks([panel], [was], Qt.Orientation.Horizontal)
     ok("every button fits in a narrow panel", not bad, bad[:12])
+    ok("the buttons of the schedule are one line", not lonely, lonely)
+    c = T.tool("site_circles").panel
+    ok("the sources inside are in the menu Visit", c.act_list in c.visit_btn.menu().actions())
     from interference_toolkit.ui.widgets import Buttons
     row = Buttons(*[QToolButton() for _ in range(5)])
     for b, name in zip(row.all, ("", "Visit", "Edit", "Route", "Sources")):

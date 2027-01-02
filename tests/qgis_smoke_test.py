@@ -973,7 +973,28 @@ def day_test(T,sc,cw,wp,P):
         import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(home_+'/v.json').toString()); gc.collect(); t=time.time()
         while not got and time.time()-t<15: pump(.2)
         pump(.5); ok('it would tell, also when Python cleans up in between',got==['99.0.0'] and not U.WAITING,(got,U.WAITING))
-        QgsSettings().setValue(U.ASKED,datetime.date.today().isoformat()); ok('once a day',U.look('1.0.0',got.append) is None)
+        past=lambda h:QgsSettings().setValue(U.ASKED,(datetime.datetime.now()-datetime.timedelta(hours=h)).isoformat(timespec='seconds'))
+        soon=[]
+        for h in (0,U.HOURS-.1,U.HOURS+.1,-48): past(h); soon.append(U.too_soon())
+        for text in ('','2020-01-01','nonsense'): QgsSettings().setValue(U.ASKED,text); soon.append(U.too_soon())
+        ok('asks every few hours',soon==[True,True,False,False,False,False,False],soon); past(0); ok('not too often',U.look('1.0.0',got.append) is None)
+        # told once by this QGIS, and once a day by all of them
+        said=[]; was=T.tell_update; T.tell_update=said.append; QgsSettings().remove(U.TOLD); T.told.clear(); T.update_found('99.0.0'); T.update_found('99.0.0'); T.told.clear(); T.update_found('99.0.0'); T.update_found('99.1.0'); QgsSettings().setValue(U.TOLD,'99.1.0 2020-01-01'); T.update_found('99.1.0'); T.told.clear(); T.update_found('99.1.0'); T.tell_update=was; ok('the same version is not told again and again',said==['99.0.0','99.1.0','99.1.0'],said)
+        ok('the quiet look goes on',T.update_timer.isActive() and T.update_timer.interval() in (8000,U.LOOK_EVERY),T.update_timer.interval())
+        # the button on the About page always answers
+        from interference_toolkit.ui import help as HP; from interference_toolkit import plugin as PV; h=T.help; h.open('about'); pump(.3); pages=(U.PAGE,U.TRIALS_PAGE); now_=PV.version(); lines=[]
+        def press(text,trials=False):
+            QgsSettings().setValue(U.TRIALS,trials); h.forget_update()
+            name=home_+'/%s.json'%('none' if text is None else 'u')
+            if text is not None: open(name,'w').write(text)
+            U.PAGE=U.TRIALS_PAGE=QUrl.fromLocalFile(name).toString(); h.update_button.click(); t=time.time(); waits=not h.update_button.isEnabled()
+            while not h.update_button.isEnabled() and time.time()-t<15: pump(.1)
+            lines.append((waits,h.update_button.text(),h.update_line.text(),h.update_line.isVisible())); return h.update_button.text(),h.update_line.text()
+        same=press('{"tag_name":"v1.0.0"}'); none=press(None); page=press('<html>log in'); there=press('[{"tag_name":"v99.0.0-trial2"}]',True); shot(T.panel,'update_button')
+        went=[]; was=HP.QDesktopServices; HP.QDesktopServices=type('D',(),{'openUrl':staticmethod(lambda u:went.append(u.toString()))}); h.update_button.click(); HP.QDesktopServices=was
+        ok('Check for updates always answers',same[1].startswith(('You have the newest','No newer release')) and now_ in same[1] and none==(HP.CHECK,U.OFFLINE) and page==none and there==('Download 99.0.0-trial2','99.0.0-trial2 is there, you have %s.'%now_) and all(x[0] and x[3] for x in lines),lines)
+        ok('and leads to the newer version',went and went[0].endswith('/tag/v99.0.0-trial2'),went); U.PAGE,U.TRIALS_PAGE=pages; T.trials_chosen(False); ok('another choice forgets the answer',h.update_button.text()==HP.CHECK and not h.update_line.isVisible())
+        late=[]; U.ask('1.0.0',lambda *x:late.append(x),QUrl.fromLocalFile(home_+'/v.json').toString()); U.stop(); pump(1); ok('no answer after the plugin is gone',not late and not U.WAITING,late)
         from interference_toolkit import plugin as PL; opened=[]; was=PL.QDesktopServices; PL.QDesktopServices=type('D',(),{'openUrl':staticmethod(lambda u:opened.append(u.toString()))})
         iface.messageBar().clearWidgets(); T.tell_update('99.0.0'); pump(.2); w=iface.messageBar().currentItem(); btn=[x for x in w.findChildren(QPushButton) if x.text()=='Download']; btn[0].click(); PL.QDesktopServices=was; ok('the update message leads to the download',opened==[U.DOWNLOAD] and '99.0.0' in w.text(),(opened,w.text())); iface.messageBar().clearWidgets()
     finally: M.QMessageBox.question,M.QMessageBox.warning,S.show_result,M.QInputDialog.getItem=keep

@@ -1975,8 +1975,7 @@ class SiteCirclesPanel(QWidget):
                                      'selected day, with its circle and its '
                                      'line: paste them in a chat')
         self.act_list = self.make_action(
-            'Sources of selection', self.list_sources)
-        self.act_list.setIconText('Sources')        # short, so the row fits
+            'List the sources inside', self.list_sources)
         self.act_list.setToolTip('List the sources inside the selected week, '
                                  'day or circles')
 
@@ -1985,6 +1984,8 @@ class SiteCirclesPanel(QWidget):
             visit_menu.addAction(a)
         visit_menu.addSeparator()
         visit_menu.addAction(self.act_note)
+        visit_menu.addSeparator()
+        visit_menu.addAction(self.act_list)
         self.visit_btn = QToolButton()
         self.visit_btn.setText('Visit')
         self.visit_btn.setMenu(visit_menu)
@@ -2015,7 +2016,7 @@ class SiteCirclesPanel(QWidget):
         self.route_btn.setMenu(route_menu)
         self.route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.buttons = Buttons(self.act_refresh, self.visit_btn, self.edit_btn,
-                               self.route_btn, self.act_list)
+                               self.route_btn)
         cl.addWidget(self.buttons)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)

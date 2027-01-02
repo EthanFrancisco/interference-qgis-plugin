@@ -248,8 +248,9 @@ TOPICS = [
     ]),
     # what is new and the versions are put above this by help.py
     ("about", "About", [
-        ("Settings", "settings options switch animations next-step hints green line pre-releases trial updates notice", [
+        ("Settings", "settings options switch animations next-step hints green line pre-releases trial updates notice check newest version download", [
             "The switches are at the top of [About](show:settings): Animations, Next-step hints and Pre-releases.",
+            "[Check for updates](show:settings) below them says if there is a newer version. QGIS also looks by itself every few hours.",
         ]),
         ("Report a problem", "contact bug error copy details version about", [
             "[Copy the details](copy:details). They hold the versions and the last error, and no site data.",

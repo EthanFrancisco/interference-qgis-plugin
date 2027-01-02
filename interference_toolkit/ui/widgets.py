@@ -42,7 +42,7 @@ def row(*widgets):
 
 
 class Buttons(QWidget):
-    """A row of buttons that goes on in a second line when there is no room. A QToolBar hides what does not fit behind an arrow."""
+    """A row of buttons that fills the width, and goes on in a second line when there is no room. A QToolBar hides what does not fit behind an arrow."""
     GAP = 4
 
     def __init__(self, *items):
@@ -63,13 +63,19 @@ class Buttons(QWidget):
 
     def place(self):
         x = y = high = 0
+        spare = self.width() - sum(b.sizeHint().width() for b in self.all) - self.GAP * (len(self.all) - 1)
+        named = sum(1 for b in self.all if b.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly or b.icon().isNull())
         for b in self.all:
             size = b.sizeHint()
-            if x and x + size.width() > self.width():
+            wide = size.width()
+            if spare > 0 and (b.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly or b.icon().isNull()):
+                more = spare // named          # one line fills the width, like the rows above it
+                wide, spare, named = wide + more, spare - more, named - 1
+            if x and x + wide > self.width():
                 x, y = 0, y + high + self.GAP
             high = max(high, size.height())
-            b.setGeometry(x, y, size.width(), size.height())
-            x += size.width() + self.GAP
+            b.setGeometry(x, y, wide, size.height())
+            x += wide + self.GAP
         if y + high != self.height():
             self.setFixedHeight(y + high)
 

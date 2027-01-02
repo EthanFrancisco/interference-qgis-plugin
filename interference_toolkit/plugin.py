@@ -253,13 +253,18 @@ class InterferenceToolkit:
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
         QTimer.singleShot(1500, self.tell_news)
-        QTimer.singleShot(8000, self.look_for_update)
+        self.told = set()                     # newer versions that this QGIS has told of
+        self.update_timer = QTimer(self.toolbar)
+        self.update_timer.timeout.connect(self.look_for_update)
+        self.update_timer.start(8000)
         self.idle.start(25)
         self.territory_changed()
 
     def unload(self):
         self.close_message()
         self.idle.stop()
+        self.update_timer.stop()
+        updates.stop()
         self.waiting = {}
         try:
             QgsProject.instance().readProject.disconnect(self.project_opened)
@@ -334,11 +339,20 @@ class InterferenceToolkit:
         bar.pushWidget(message, Qgis.Info, 0 if first else 30)
 
     def look_for_update(self):
+        """A little after the start and then now and again: updates.py knows when the next question may come."""
         if self.toolbar is not None:
-            updates.look(version(), self.tell_update)
+            self.update_timer.setInterval(updates.LOOK_EVERY)
+            updates.look(version(), self.update_found)
+
+    def update_found(self, newest):
+        if newest not in self.told and updates.first_today(newest):
+            self.told.add(newest)
+            self.tell_update(newest)
 
     def trials_chosen(self, on):
         updates.want_trials(on)
+        self.told.clear()
+        self.help.forget_update()
         if on:
             self.look_for_update()
 

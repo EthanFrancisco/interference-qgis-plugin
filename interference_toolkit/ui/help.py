@@ -7,7 +7,7 @@ import re
 
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
-from qgis.PyQt.QtGui import QColor, QPainter, QPen
+from qgis.PyQt.QtGui import QColor, QDesktopServices, QPainter, QPen
 from qgis.PyQt.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from . import guide, motion, rich, updates
@@ -18,6 +18,7 @@ from .widgets import compact
 
 PAGE = "help"
 ERROR = "InterferenceToolkit/last_error"
+CHECK = "Check for updates"
 WIDE = 320                       # of a picture. The files have twice this size, scripts/guide.py makes them
 SITES, WEDGES, LOCATE, WEEKS, SEARCH = "site_circles", "cells_interfered_wedge", "source_finder", "week_memory", "search_group"
 
@@ -251,8 +252,53 @@ class HelpPage(QWidget):
             lay.addWidget(switch)
             lay.addWidget(about)
             self.switches[name] = switch
+        self.update_button, self.update_line = QPushButton(CHECK), QLabel()
+        self.update_button.setToolTip("Ask GitHub for the newest version. It also looks by itself every few hours")
+        self.update_button.clicked.connect(self.check_update)
+        self.update_line.setObjectName("tag")
+        self.update_line.setWordWrap(True)
+        self.update_line.hide()
+        self.newest = ""
+        lay.addSpacing(6)
+        lay.addWidget(self.update_button)
+        lay.addWidget(self.update_line)
         self.settings.hide()
         return self.settings
+
+    def check_update(self, *args):
+        """Asks for a newer version, and always says something. When there is one, the button leads to it."""
+        if self.newest:
+            QDesktopServices.openUrl(QUrl(updates.download_page(self.newest)))
+            return
+        self.update_button.setEnabled(False)
+        self.say_update("Looking...")
+        from ..plugin import version
+        updates.ask(version(), self.update_answer)
+
+    def update_answer(self, newest, problem):
+        from ..plugin import version
+        now = version()
+        self.update_button.setEnabled(True)
+        self.newest = newest
+        self.update_button.setText("Download " + newest if newest else CHECK)
+        if newest:
+            self.say_update("%s is there, you have %s." % (newest, now))
+        elif problem:
+            self.say_update(problem)
+        elif "-" in now and not updates.trials_wanted():
+            self.say_update("No newer release. You have %s. Tick Pre-releases to hear of the next one to try." % now)
+        else:
+            self.say_update("You have the newest version, %s." % now)
+
+    def say_update(self, line):
+        self.update_line.setText(line)
+        self.update_line.show()
+
+    def forget_update(self):
+        """Pre-releases was switched, so the last answer may be wrong."""
+        self.newest = ""
+        self.update_button.setText(CHECK)
+        self.update_line.hide()
 
     def settings_shown(self):
         self.open("about")

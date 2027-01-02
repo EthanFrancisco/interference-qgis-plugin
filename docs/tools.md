@@ -53,7 +53,7 @@ The green line under the page buttons says the next step of the week. Click it t
 
 Point at the line to see all of it at once. **Next-step hints** under **Interference Toolkit > About Interference Toolkit** switches it off.
 
-QGIS tells you when there is a newer version of the plugin. To hear of pre-releases too, the versions to try before a release, tick **Pre-releases** in the same place. It is off at first.
+QGIS tells you when there is a newer version of the plugin. It looks a little after the start and every few hours while QGIS is open. **Check for updates** under **Interference Toolkit > About Interference Toolkit** looks at once. When there is a newer version, the same button downloads it. To hear of pre-releases too, the versions to try before a release, tick **Pre-releases** in the same place. It is off at first.
 
 </details>
 
@@ -104,7 +104,7 @@ One day can have both.
 <details>
 <summary><b>All details</b></summary>
 
-- **Verify** on the Visits page works with a click on the map. For several at once, list sources with **Select inside** or **Sources**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
+- **Verify** on the Visits page works with a click on the map. For several at once, list sources with **Select inside**, or on the **Schedule** tab with **Visit > List the sources inside**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
 - Verifications are chosen by people. The board never suggests them, and *Fill the week* only uses the room that they leave for trackings.
 - A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with *Verify:*. It has no area, so it counts no cells, gives no overlap warning and is not in *Proof of fix*. In the file it is a circle of 50 m.
 - The export of the schedule has a column *Activity*.

@@ -7,7 +7,16 @@ One picture for each tool. Open **All details** below it when you want to know m
 <details>
 <summary><b>Names and shortcuts</b></summary>
 
-The tools share one side panel. Switch between them with **Visits**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
+The tools share one side panel. Switch between them with the tabs at the top, or with the shortcuts. A tab has a short name and the menu has the full name. The picture is the same everywhere.
+
+| | In the menu | On the tab | Shortcut |
+|---|---|---|---|
+| <img alt="" src="../interference_toolkit/icons/site_circles.svg" width="24"> | Site Circles | **Visits** | Ctrl+Alt+D |
+| <img alt="" src="../interference_toolkit/icons/search_group.svg" width="24"> | Search Group | **Search** | Ctrl+Alt+F |
+| <img alt="" src="../interference_toolkit/icons/cells_interfered_wedge.svg" width="24"> | Cells Interfered Wedge | **Wedges** | Ctrl+Alt+W |
+| <img alt="" src="../interference_toolkit/icons/source_finder.svg" width="24"> | Source Finder | **Locate** | Ctrl+Alt+L |
+| <img alt="" src="../interference_toolkit/icons/week_memory.svg" width="24"> | Week Memory | **Weeks** | Ctrl+Alt+K |
+| <img alt="" src="../interference_toolkit/icons/week_plan.svg" width="24"> | Plan My Week | a window of its own | Ctrl+Alt+B |
 
 </details>
 

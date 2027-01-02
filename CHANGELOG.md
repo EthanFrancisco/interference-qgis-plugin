@@ -4,6 +4,7 @@
 
 ### Changed
 - **One set of icons for the six tools**, in the menu, on the tabs, on the website and in the documentation. They were drawn for the small size of a toolbar, for light and dark QGIS.
+- *Names and shortcuts* in the guide shows the icon of each tool with its name in the menu and its name on the tab.
 
 ## 1.17.0 (2027-01-02)
 

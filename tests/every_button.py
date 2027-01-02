@@ -1104,6 +1104,32 @@ def main():
         qgis.utils.loadPlugin("interference_toolkit")
         qgis.utils.startPlugin("interference_toolkit")
         pump(.5)
+    # the same while the result of the search goes on the map
+    T = qgis.utils.plugins["interference_toolkit"]
+    finder, hit = T.tool("source_finder"), []
+    from interference_toolkit.tools.source_finder import layers as SL
+    add = SL.add_to_map
+
+    def add_and_update(*a):
+        add(*a)
+        hit.append(1)
+        qgis.utils.unloadPlugin("interference_toolkit")
+        flush()
+    SL.add_to_map = add_and_update
+    T.tool("cells_interfered_wedge").show()
+    w = T.tool("cells_interfered_wedge").window
+    w.pace.setCurrentIndex(w.pace.findData("Instant"))
+    for chip, path in ((w.c_weekly, "/weekly.csv"), (w.c_master, "/master.csv"), (w.c_out, "")):
+        chip.set_path(OUT + path)
+    w.btn_run.click()
+    end = time.time() + 60
+    while not hit and time.time() < end:
+        pump(.2)
+    pump(.5)
+    ok("updated while the sources come on the map", hit == [1] and finder.gone and not heavy(), (hit, heavy()))
+    qgis.utils.loadPlugin("interference_toolkit")
+    qgis.utils.startPlugin("interference_toolkit")
+    pump(.5)
     qgis.utils.unloadPlugin("interference_toolkit")
     pump(1)
     flush()

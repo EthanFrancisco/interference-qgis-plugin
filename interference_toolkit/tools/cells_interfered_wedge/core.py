@@ -19,7 +19,7 @@ from ...history import code, pack
 from ...rows import Rows
 from ...territory import Area, parse, split_place
 from ...turns import empty, in_turns
-from ...weeks import week_name
+from ...weeks import read_day, week_name
 from ...workbook import Kept, Workbook, is_workbook
 
 DEFAULT_COLS = {
@@ -721,12 +721,12 @@ def header_dates(headers, today=None):
     for fmt in DATE_FORMATS:
         try:
             if "%Y" in fmt or "%y" in fmt:
-                days = [datetime.datetime.strptime(t, fmt).date() for t in texts]
+                days = [read_day(t, fmt).date() for t in texts]
             else:                             # no year in the file: the newest one that is not in the future
                 days = []
                 for t in texts:
                     for year in (today.year + 1, today.year, today.year - 1):
-                        d = datetime.datetime.strptime("%s-%d" % (t, year), fmt + "-%Y").date()
+                        d = read_day("%s-%d" % (t, year), fmt + "-%Y").date()
                         if d <= today + datetime.timedelta(days=1):
                             break
                     days.append(d)

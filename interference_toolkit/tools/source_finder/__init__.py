@@ -125,6 +125,7 @@ class SourceFinderTool:
         self.saved = None
         self.best = (None, {})                # (result, site -> its best source)
         self.project = 0                      # goes up when another project is opened
+        self.gone = False                     # the plugin was switched off
 
     def load(self):
         from .page import LocatePage
@@ -201,8 +202,12 @@ class SourceFinderTool:
             layers.save_facts(task.facts)
             self.host.territory.apply()
         except Exception as e:
+            if self.gone:
+                return
             self.log(traceback.format_exc())
             self.page.status.setText("Could not save the result: %s" % e)
+            return
+        if self.gone:                         # adding layers lets QGIS have turns, and in one of them the plugin was updated
             return
         self.page.refresh()
         self.host.refresh_site()
@@ -236,6 +241,7 @@ class SourceFinderTool:
         return "%s %d%s" % (s["rating"], s["rank"], where)
 
     def unload(self):
+        self.gone = True
         self.cancel()
         self.task = None
         for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):

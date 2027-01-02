@@ -1,6 +1,5 @@
 """Add circles for a pasted list of sites, with a date per line if there is one."""
 import re
-from datetime import datetime
 
 from qgis.PyQt.QtCore import QDate, Qt, QTimer
 from qgis.PyQt.QtGui import QColor
@@ -8,6 +7,7 @@ from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
+from ...weeks import read_day
 from . import days as day_rule
 
 DATES = ('%m-%d-%Y', '%m/%d/%Y', '%m/%d/%y', '%m-%d-%y', '%Y-%m-%d', '%Y/%m/%d', '%d-%b-%Y', '%d-%b-%y', '%d %b %Y')
@@ -19,7 +19,7 @@ MOST = 300          # lines, a list is for some weeks and not for the whole netw
 def read_date(text):
     for form in DATES:
         try:
-            d = datetime.strptime(text, form)
+            d = read_day(text, form)
             return QDate(d.year, d.month, d.day)
         except ValueError:
             pass

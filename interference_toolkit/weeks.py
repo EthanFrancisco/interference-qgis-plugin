@@ -6,6 +6,20 @@ import datetime
 import re
 
 WEEK = datetime.timedelta(7)
+MONTHS = "january february march april may june july august september october november december".split()
+MONTHS = {name: n + 1 for n, full in enumerate(MONTHS) for name in (full, full[:3])}
+
+
+def read_day(text, form):
+    """datetime.strptime() that knows the English months everywhere. In a QGIS in German it would only know "Dez" and not "Dec"."""
+    if "%b" in form or "%B" in form:
+        found = re.search("[A-Za-z]+", text)
+        month = MONTHS.get(found.group(0).lower()) if found else None
+        if month is None:
+            raise ValueError("no month in %r" % text)
+        text = "%s%02d%s" % (text[:found.start()], month, text[found.end():])
+        form = form.replace("%b", "%m").replace("%B", "%m")
+    return datetime.datetime.strptime(text, form)
 
 
 def monday_of(day):

@@ -58,6 +58,14 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 
 `tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was.
 
+- `fails_at`: the disk fails at each single write of a run, a save, a move, a visit and a plan, as SQLite is tested. Nothing that was saved may be lost, and the person is told.
+
+`tests/upgrade.sh 1.13.1 1.16.1` makes work with these releases, then opens and continues it with this version.
+
+`python3 tests/same_answer.py FIRST RUNS` (no QGIS) changes what must not matter, such as the order of rows or the kind of file, and the answer must stay. It also checks the week names day by day for 30 years. `python3 tests/changed_files.py FIRST RUNS` damages files at random: reading may only fail with a message for people.
+
+`python3 tests/faster.py OLDER.zip` times this version against an earlier one on the same computer and fails when something got slower or needs more memory. `tests/mistakes.py` puts mistakes into the code to see whether a test notices, and `tests/lines.py` lists the lines that no test runs.
+
 `python3 tests/source_finder_check.py SEED SCENARIO` checks the source finder on invented networks (needs only NumPy). Run it after any change to its scoring.
 
 `python3 tests/roads_check.py` checks the routes on invented roads (needs only NumPy).
@@ -68,7 +76,9 @@ The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP w
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-The **Stress** workflow runs many tests side by side: Windows and Linux, all QGIS versions, small and scaled screens, another language, a shared folder, an update from the last release, and random clicks in many orders. `tests/stress_plan.py` has the rounds. Push `tests/stress.json` with the names of the rounds on a `claude/` branch to start them (what follows a `#` only makes the file different). One summary lists every kind of problem once. Run the round `before` ahead of each version.
+The **Stress** workflow runs many tests side by side: Windows and Linux, all QGIS versions, small and scaled screens, another language, a shared folder, an update from the last release, and random clicks in many orders. `tests/stress_plan.py` has the rounds. Push `tests/stress.json` with the names of the rounds on a `claude/` branch to start them (what follows a `#` only makes the file different). One summary lists every kind of problem once. Run the rounds `before older` ahead of each version.
+
+The **Full check** workflow (`full.yml`, jobs in `tests/full_plan.py`) does everything in stages: the calculations on Linux, Windows and Mac, then every QGIS version that there is, then each area side by side, then long use, then a report. It runs each night on main, where a problem that is new becomes an issue with the label *nightly*. Push `tests/full.json` on a `claude/` branch to start it.
 
 GitHub Actions runs all of these except the last two on every pull request that touches the plugin or its tests, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. The last check, **Tests passed**, also reports when a pull request touches only documentation, and then the QGIS tests are left out. The rule “Protect main” (`.github/protect_main.json`, imported under Settings > Rules > Rulesets) asks for that check and for a pull request, but not for another person's approval. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
 

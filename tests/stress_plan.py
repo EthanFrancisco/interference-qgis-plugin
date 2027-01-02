@@ -75,6 +75,10 @@ ROUNDS = {
         *[job("everything", v) for v in LINUX], *[job("circles as one", v, "circles_drawn") for v in LINUX], *[job("killed", v, "killed") for v in LINUX],
         *[job("odd files", v, "odd_files") for v in LINUX], *[job("weeks of use", v, "many_weeks") for v in LINUX],
     ],
+    # with "before": work of older releases goes on, a write to the disk fails, and nothing is slower than in the last release
+    "older": [*[job("from older releases", "3.44", "upgrade", v, 3) for v in ("1.0.0 1.2.0 1.4.0 1.5.0 1.7.0 1.8.0", "1.9.0 1.10.0 1.11.0 1.12.0 1.13.0 1.13.1", "1.14.0 1.15.0 1.15.1 1.16.0 1.16.1")],
+              job("from older releases", "3.22", "upgrade", "1.15.0 1.16.0 1.16.1", 3), *[job("a write fails: " + w, "3.44", "fails_at", "0 1 2 3", 4, T_OF=4, T_WORKS=w) for w in ("weeks circle", "run", "move", "visit plan csv")],
+              *[job("against 1.16.1", v, "faster", "1.16.1") for v in LINUX]],
     # the crash of QGIS that came once, while the pictures of a day were made without internet
     "crash": [*many("pictures", "win", "picture_storm", 4, 4, T_QGIS="qgis", T_DEBUG=1, T_STEPS=200), *many("pictures, LTR", "win", "picture_storm", 2, 4, first=50, T_DEBUG=1, T_STEPS=200),
               *many("pictures, refused", "win", "picture_storm", 3, 4, first=100, T_QGIS="qgis", T_DEBUG=1, T_ONLY="refused", T_STEPS=200),

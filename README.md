@@ -6,12 +6,12 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 **[Open the website](https://ethanfrancisco.github.io/interference-qgis-plugin/)** to download the plugin and see each step in pictures. The same pages are in the **[wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki)**.
 
-- **[Site Circles](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#site-circles-ctrlaltd)** (Ctrl+Alt+D): draws circles around sites, selects the sources inside them and plans the weekly drive tests
-- **[Search Group](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#search-group-ctrlaltf)** (Ctrl+Alt+F): searches inside one layer group, for one term or a list
-- **[Cells Interfered Wedge](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#cells-interfered-wedge-ctrlaltw)** (Ctrl+Alt+W): builds interference wedges from the weekly assessment and masterlist (Excel or CSV), with an animated block diagram
-- **[Week Memory](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#week-memory-ctrlaltk)** (Ctrl+Alt+K): shows what is new, still interfered, cleared or back since last week, and whether a visit helped
-- **[Plan My Week](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#plan-my-week-ctrlaltb)** (Ctrl+Alt+B): fills a week with the best circles on a board, drag to adjust
-- **[Source Finder](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#source-finder-ctrlaltl)** (Ctrl+Alt+L): shows where the interference probably comes from, as a rated list and points on the map
+- <img alt="" src="interference_toolkit/icons/site_circles.svg" width="20"> **[Site Circles](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#site-circles-ctrlaltd)** (Ctrl+Alt+D): draws circles around sites, selects the sources inside them and plans the weekly drive tests
+- <img alt="" src="interference_toolkit/icons/search_group.svg" width="20"> **[Search Group](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#search-group-ctrlaltf)** (Ctrl+Alt+F): searches inside one layer group, for one term or a list
+- <img alt="" src="interference_toolkit/icons/cells_interfered_wedge.svg" width="20"> **[Cells Interfered Wedge](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#cells-interfered-wedge-ctrlaltw)** (Ctrl+Alt+W): builds interference wedges from the weekly assessment and masterlist (Excel or CSV), with an animated block diagram
+- <img alt="" src="interference_toolkit/icons/week_memory.svg" width="20"> **[Week Memory](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#week-memory-ctrlaltk)** (Ctrl+Alt+K): shows what is new, still interfered, cleared or back since last week, and whether a visit helped
+- <img alt="" src="interference_toolkit/icons/week_plan.svg" width="20"> **[Plan My Week](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#plan-my-week-ctrlaltb)** (Ctrl+Alt+B): fills a week with the best circles on a board, drag to adjust
+- <img alt="" src="interference_toolkit/icons/source_finder.svg" width="20"> **[Source Finder](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#source-finder-ctrlaltl)** (Ctrl+Alt+L): shows where the interference probably comes from, as a rated list and points on the map
 
 All tools share one side panel and pass work to each other. For example, pick the worst sites from a wedge run and plan them as drive-test circles in one click.
 

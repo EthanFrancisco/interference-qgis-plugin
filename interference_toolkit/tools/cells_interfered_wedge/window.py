@@ -10,7 +10,7 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtCore import (
     QAbstractTableModel, QEvent, QModelIndex, QSortFilterProxyModel, QTimer, QUrl, Qt, QVariantAnimation,
 )
-from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QTableView, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
     QMessageBox, QPushButton, QSizePolicy, QSpinBox, QSplitter,     QTabWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget,
@@ -19,6 +19,7 @@ from qgis.core import QgsSettings
 from qgis.utils import iface
 
 from ...exports import broken_xlsx
+from ...icons import tool_icon
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
 from ...ui.widgets import counted
@@ -34,22 +35,7 @@ INT_HEADERS = ("Days >-105", "Width", "Days", "Lookup")
 FLOAT_HEADERS = ("Longitude", "Latitude", "Azimuth")
 
 def make_icon():
-    """Site point with three red wedges."""
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for start in (30, 150, 270):
-        c = QColor("#e53935")
-        c.setAlpha(210)
-        p.setBrush(c)
-        p.setPen(QPen(QColor("#1b1b1b"), 2))
-        p.drawPie(4, 4, 56, 56, start * 16, 60 * 16)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#ffffff"))
-    p.drawEllipse(26, 26, 12, 12)
-    p.end()
-    return QIcon(pm)
+    return tool_icon("cells_interfered_wedge")
 
 
 def row(*widgets):

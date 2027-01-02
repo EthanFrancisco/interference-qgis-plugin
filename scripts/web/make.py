@@ -14,7 +14,8 @@ from markdown_it import MarkdownIt
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = "https://github.com/EthanFrancisco/interference-qgis-plugin"
-RAW = "https://raw.githubusercontent.com/EthanFrancisco/interference-qgis-plugin/main/docs/images/"
+RAW = "https://raw.githubusercontent.com/EthanFrancisco/interference-qgis-plugin/main/"
+ICONS = "interference_toolkit/icons/"         # the pictures of the tools
 SITE = "https://ethanfrancisco.github.io/interference-qgis-plugin/"
 # file in the repository: (name on the website, name in the wiki, name in the menu)
 PAGES = {
@@ -89,8 +90,10 @@ def website(folder):
             return '<a %s%shref="%s"' % ('class="only-%s" ' % mode[1] if mode else "", m[1], html.escape(to))
 
         def picture(m):
-            find(page, m[1])
-            return '<img loading="lazy"%s src="%s"' % (m[0][4:m.start(1) - m.start() - 6], m[1])
+            path, to = find(page, m[1])[0], m[1]
+            if path.startswith(ICONS):
+                to = "icons/" + path[len(ICONS):]
+            return '<img loading="lazy"%s src="%s"' % (m[0][4:m.start(1) - m.start() - 6], to)
 
         body = re.sub(r'<a ([^>]*?)href="([^"]*)"', link, body)
         body = re.sub(r'<img [^>]*?src="([^"]*)"', picture, body)
@@ -111,6 +114,7 @@ def website(folder):
         with open(os.path.join(folder, name + ".html"), "w", encoding="utf-8") as f:
             f.write(out)
     shutil.copytree(os.path.join(ROOT, "docs", "images"), os.path.join(folder, "images"))
+    shutil.copytree(os.path.join(ROOT, ICONS), os.path.join(folder, "icons"))
     for name in ("style.css", "theme.js"):
         shutil.copy(os.path.join(HERE, name), folder)
     shutil.copy(os.path.join(ROOT, "interference_toolkit", "icon.svg"), folder)
@@ -124,8 +128,8 @@ def wiki(folder):
             if not there:
                 return to
             path, anchor = there
-            if path.startswith("docs/images/"):
-                return RAW + path[12:]
+            if path.startswith(("docs/images/", ICONS)):
+                return RAW + path
             if path in PAGES:
                 return "%s/wiki/%s%s" % (REPO, PAGES[path][1], "#" + anchor if anchor else "")
             return "%s/blob/main/%s%s" % (REPO, path, "#" + anchor if anchor else "")

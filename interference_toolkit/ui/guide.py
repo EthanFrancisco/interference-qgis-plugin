@@ -11,6 +11,7 @@ from qgis.PyQt.QtCore import QEvent, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QImage
 from qgis.PyQt.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from .. import icons
 from . import rich
 from .theme import is_dark_theme, panel_style
 
@@ -238,6 +239,9 @@ class GuideWindow(QWidget):
         self.text.still()
         self.text.document().clear()          # also forgets the pictures of the page before
         rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
+        for file in os.listdir(icons.FOLDER):
+            name = file[:-4]
+            self.text.document().addResource(2, QUrl("icon:" + name), icons.tool_icon(name).pixmap(48, 48).toImage())
         title, blocks = next((p[1], p[2]) for p in self.guide.pages if p[0] == self.page)
         body = self.blocks(blocks, self.wide)
         self.text.setHtml("<h2>%s</h2>%s" % (html.escape(title), body))

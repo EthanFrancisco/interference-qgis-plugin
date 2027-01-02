@@ -32,6 +32,7 @@ from qgis.utils import iface
 
 from ... import site_names
 from ...exports import broken_xlsx
+from ...icons import tool_icon
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...turns import goes_first, in_turns
@@ -2049,7 +2050,7 @@ class SiteCirclesPanel(QWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(box, make_icon(False), PAGE,
+        self.shell = PanelShell(box, tool_icon("site_circles"), PAGE,
                                 'circles and drive tests',
                                 'sources')
         self.progress = self.shell.progress
@@ -4123,9 +4124,9 @@ class SiteCirclesTool:
         panel = SiteCirclesPanel(self.host)
         self.panel = panel
         SC['panel'] = panel
-        self.host.panel.add_page('site_circles', panel, make_icon(False),
+        self.host.panel.add_page('site_circles', panel, tool_icon("site_circles"),
                                  PAGE, self.name)
-        self.action = QAction(make_icon(False), self.name, iface.mainWindow())
+        self.action = QAction(tool_icon("site_circles"), self.name, iface.mainWindow())
         self.action.setToolTip('Show or hide the %s page' % PAGE)
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)

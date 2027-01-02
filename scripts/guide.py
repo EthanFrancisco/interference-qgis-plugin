@@ -56,7 +56,12 @@ def inline(text, page):
             to = "page:%s#%s" % (target, anchor)
         return '<a href="%s">%s</a>' % (html.escape(to), name)
 
+    def icon(m):
+        codes.append('<img src="icon:%s" width="24" height="24">' % m[1])
+        return "\0%d\0" % (len(codes) - 1)
+
     text = re.sub(r"`([^`]+)`", code, text)
+    text = re.sub(r'<img alt="" src="\.\./interference_toolkit/icons/(\w+)\.svg" width="24">', icon, text)
     text = re.sub(r"<(?!/?[bi]>|br>)", "&lt;", text)
     text = re.sub(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", link, text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)

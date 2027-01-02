@@ -2,11 +2,11 @@
 import traceback
 
 from qgis.core import QgsPointXY, QgsProject, QgsTask
-from qgis.PyQt.QtCore import QPointF, Qt, QTimer
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
+from ...icons import tool_icon
 from ...layer_cache import let_go, start_task, task_over
 from ...turns import give_way, in_turns
 
@@ -14,19 +14,7 @@ SHORTCUT = "Ctrl+Alt+L"
 
 
 def make_icon():
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    for r, color in ((27, "#ffd54f"), (19, "#fb8c00"), (11, "#d81b60")):
-        p.setBrush(QColor(color))
-        p.drawEllipse(QPointF(32, 32), r, r)
-    p.setPen(QPen(QColor("#ffffff"), 4))
-    for a, b in (((32, 4), (32, 22)), ((32, 42), (32, 60)), ((4, 32), (22, 32)), ((42, 32), (60, 32))):
-        p.drawLine(QPointF(*a), QPointF(*b))
-    p.end()
-    return QIcon(pm)
+    return tool_icon("source_finder")
 
 
 class Cancelled(Exception):

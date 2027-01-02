@@ -115,6 +115,7 @@ ROUNDS = {
                + many("with the plugin", "win", "picture_storm", 10, 70, T_ONLY="offline", T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis"),
     # QGIS closed once in a thread of its own, a moment after a weekly run at real size
     "after-run": many("run and search", "win", "speed", 14, 8, T_DEBUG=1, T_PART="run", T_MINUTES=12),
+    "board": many("other plugins, old board", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
     "others": [*many("other plugins, random clicks", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
                *[job("other plugins, random clicks", v, "with_others", seeds(14000, 3), T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS) for v in LINUX], job("other plugins, every tool", "4.4", "with_others", T_THEN="smoke", T_WITH=OTHERS),
                *[job("a write fails: " + w, "win", "fails_at", "1", T_WORKS=w, T_MINUTES=40) for w in ("weeks circle", "visit plan csv")]],

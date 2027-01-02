@@ -11,6 +11,8 @@ exec(compile(source[:source.index("def sites_page(")], "helpers", "exec"))
 
 import collections
 
+from qgis.PyQt import sip
+
 SEED, STEPS = int(os.environ.get("T_SEED") or 1), int(os.environ.get("T_STEPS") or 3000)
 TAKE = [int(x) for x in os.environ.get("T_TAKE", "").split()] or range(STEPS)
 FAULT = {int(x) for x in os.environ.get("T_FAULT", "").split()}       # steps that fail when all of them were done, to try shorten.py
@@ -289,8 +291,17 @@ def main():
     def plugin():
         if R.random() < .15:
             note("reload")
-            qgis.utils.reloadPlugin("interference_toolkit")
             nonlocal T, c, w
+            old = T.tool("week_plan").board
+            before = old.isVisible(), old.isFloating()
+
+            def back(on, old=old):
+                if on:                        # the board of a version that is gone may never show again
+                    L("FAIL the old board came back", before, old.isFloating(), "".join(traceback.format_stack()[-12:]), "after:\n   " + "\n   ".join(last))
+            old.visibilityChanged.connect(back)
+            qgis.utils.reloadPlugin("interference_toolkit")
+            if not sip.isdeleted(old) and old.isVisible():
+                L("FAIL the old board is still there", before, old.isFloating(), old.parent(), [x.objectName() for x in win.findChildren(QDockWidget) if x.isVisible()])
             T = qgis.utils.plugins["interference_toolkit"]
             c = T.tool("site_circles").panel
             w = diagram()

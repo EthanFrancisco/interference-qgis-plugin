@@ -226,8 +226,17 @@ def go():
     try:
         if STEP == "1":
             network()
-            work(prepare())
-        else:
+            if WORK == "bare":                # QGIS as it is, without the plugin, to compare
+                sites = QgsVectorLayer("Point", "sites", "memory")
+                sites.setCustomProperty("skipMemoryLayersCheck", 1)
+                QgsProject.instance().addMapLayer(sites)
+                QgsProject.instance().write(OUT + "/proj.qgz")
+                stop()
+                while here():
+                    pump(.05)
+            else:
+                work(prepare())
+        elif WORK != "bare":
             check()
     except Exception:
         L("FAIL exception\n" + traceback.format_exc())

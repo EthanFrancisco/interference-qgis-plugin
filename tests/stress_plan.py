@@ -115,6 +115,8 @@ ROUNDS = {
                + many("with the plugin", "win", "picture_storm", 10, 70, T_ONLY="offline", T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis"),
     # QGIS closed once in a thread of its own, a moment after a weekly run at real size
     "after-run": many("run and search", "win", "speed", 14, 8, T_DEBUG=1, T_PART="run", T_MINUTES=12),
+    # on a Mac QGIS did not end after it was closed by the test. With the plugin only, or always?
+    "mac-close": [job("closing, " + w, v, "killed", system=ARM, T_WORKS=w, T_HOWS="close", T_AFTERS="0.5") for w in ("bare", "nothing", "weeks") for v in ("3.44", "4.4")],
     "board": many("other plugins, old board", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
     "others": [*many("other plugins, random clicks", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
                *[job("other plugins, random clicks", v, "with_others", seeds(14000, 3), T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS) for v in LINUX], job("other plugins, every tool", "4.4", "with_others", T_THEN="smoke", T_WITH=OTHERS),

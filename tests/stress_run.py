@@ -87,7 +87,7 @@ def one(seed, take=None, short=""):
                 at = [n for n, x in enumerate(lines) if x.strip() == "CRASHED"]
                 if at:
                     print("\n".join(x[:200] for x in lines[at[-1]:at[-1] + 400]))
-                print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for n, x in enumerate(lines) if any(y.startswith(("FAIL uncaught", "FAIL exception")) for y in lines[max(0, n - 14):n + 1]) or x.startswith("FAIL")][:60] + lines[-15:]]), flush=True)
+                print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for n, x in enumerate(lines) if any(y.startswith(("FAIL uncaught", "FAIL exception")) for y in lines[max(0, n - 14):n + 1]) or x.startswith("FAIL")][:60] + lines[-250 if test == "killed" else -15:]]), flush=True)
         if test == "random_use" and not env.get("T_HEAP"):
             shorten.main(out, code, lambda take, n: one(seed, take, str(n)), int(env.get("T_STEPS") or 3000))
     if test in ("speed", "faster"):

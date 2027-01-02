@@ -12,9 +12,9 @@ one() {
       --profiles-path "$T_OUT/profile" --code "$ROOT/tests/killed.py" >"$T_OUT/qgis$T_STEP.txt" 2>&1
     CODE=$?
     mv "$T_OUT/log.txt" "$T_OUT/log$T_STEP.txt"
-    [ $T_STEP = 1 ] && [ "$T_HOW" = close ] && [ $CODE != 0 ] && echo "FAIL closing gave $CODE" >>"$T_OUT/log1.txt"
+    [ $T_STEP = 1 ] && [ "$T_HOW" = close ] && [ $CODE != 0 ] && { echo "FAIL closing gave $CODE"; grep -v "^PASS" "$T_OUT/log1.txt" | tail -8 | cut -c1-200 | sed 's/^/ log: /'; head -${T_LINES_SHOWN:-90} "$T_OUT/crash.txt" 2>/dev/null | sed 's/^/ stack: /'; } >"$T_OUT/log3.txt"
   done
-  if grep -h -q '^FAIL' "$T_OUT"/log?.txt || ! grep -q '^END' "$T_OUT/log2.txt"; then BAD=1; echo "FAIL $1 $3 after $2 s: $T_OUT"; grep -h -A12 '^FAIL' "$T_OUT"/log?.txt | cut -c1-600
+  if grep -h -q '^FAIL' "$T_OUT"/log?.txt || ! grep -q '^END' "$T_OUT/log2.txt"; then BAD=1; echo "FAIL $1 $3 after $2 s: $T_OUT"; grep -h -A12 '^FAIL' "$T_OUT"/log?.txt | cut -c1-600; [ -f "$T_OUT/log3.txt" ] && cat "$T_OUT/log3.txt"
   else echo "PASS $1 $3 after $2 s"; fi
 }
 for WORK in ${T_WORKS:-weeks run circles plan}; do

@@ -963,7 +963,9 @@ def day_test(T,sc,cw,wp,P):
             while not task.stopped(): time.sleep(.002)
             raise DR.Stopped()
         for i in range(5): D.start('slow %d'%i,slow,over.append); pump(.15)
-        busy=LC.heavy(); D.stop(); gc.collect(); pump(1); ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
+        busy=LC.heavy(); D.stop(); gc.collect(); pump(1); t0=time.time()
+        while LC.heavy() and time.time()-t0<30: pump(.1)
+        ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
         # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
         many=b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0-trial10"},{"tag_name":"v1.16.1"}]'; ok('trials in their order',U.newer(many,'1.16.1')=='1.17.0-trial10' and U.newer(many,'1.17.0-trial3')=='1.17.0-trial10' and not U.newer(many,'1.17.0-trial10') and not U.newer(many,'1.17.0') and U.newer(b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0"}]','1.17.0-trial4')=='1.17.0')

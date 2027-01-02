@@ -46,6 +46,8 @@ jobs:
         run: |
           $screen = ($env:JOB | ConvertFrom-Json).env.T_SCREEN; if (-not $screen) { $screen = "1366x768" }
           $w, $h = $screen -split "x"
+          $culture = ($env:JOB | ConvertFrom-Json).env.T_CULTURE; if ($culture) { Set-Culture $culture }     # for programs that start from now on
+          $zone = ($env:JOB | ConvertFrom-Json).env.T_ZONE; if ($zone) { Set-TimeZone -Id $zone }
           try { Set-DisplayResolution -Width $w -Height $h -Force } catch { "The screen keeps its size: $_" }
           python tests/stress_run.py older/with-roads.zip
       - uses: actions/upload-artifact@v7
@@ -75,6 +77,13 @@ jobs:
           docker run -d --name qgis --shm-size 1g -v "$PWD:/w" -w /w -e JOB -e QTWEBENGINE_DISABLE_SANDBOX=1 "$IMAGE" sleep infinity
           case $IMAGE in ubuntu*|debian*) docker exec -e DEBIAN_FRONTEND=noninteractive qgis sh -c '
             apt-get update -qq && apt-get install -y -qq --no-install-recommends qgis python3-qgis xvfb xauth unzip >/dev/null';; esac
+      - name: Another date or language
+        if: matrix.job.env.T_DATE || matrix.job.env.LC_ALL
+        env: { LANGUAGE_OF: "${{ matrix.job.env.LC_ALL }}" }
+        run: |
+          docker exec -e DEBIAN_FRONTEND=noninteractive -e LANGUAGE_OF qgis sh -c '
+            apt-get update -qq; apt-get install -y -qq --no-install-recommends libfaketime locales tzdata >/dev/null
+            [ -z "$LANGUAGE_OF" ] || localedef -i "${LANGUAGE_OF%.*}" -f UTF-8 "$LANGUAGE_OF"; ls /usr/lib/x86_64-linux-gnu/faketime'
       - name: Run
         env: { JOB: "${{ toJSON(matrix.job) }}" }
         run: docker exec -e JOB qgis python3 tests/stress_run.py older/plain.zip

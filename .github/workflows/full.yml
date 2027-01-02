@@ -52,13 +52,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           python3 tests/full_plan.py "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT" | cut -c1-200
-          mkdir zips
-          cp "$(python3 scripts/build_zip.py roads-file/philippines.roads zips)" zips/with-roads.zip
-          cp "$(python3 scripts/build_zip.py)" zips/plain.zip
-          # for QGIS versions before the oldest supported one
-          mkdir any && cd any && unzip -q ../zips/plain.zip
-          sed -i 's/^qgisMinimumVersion=.*/qgisMinimumVersion=3.0/' interference_toolkit/metadata.txt && zip -qr ../zips/any.zip interference_toolkit && cd ..
-          gh release download v1.16.1 --pattern '*1.16.1.zip' --dir zips
+          bash tests/zips.sh
       - uses: actions/upload-artifact@v7
         with: { name: zips, path: zips, retention-days: 3 }
 

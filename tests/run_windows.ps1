@@ -6,12 +6,12 @@ $root = Split-Path $PSScriptRoot
 $qgis = Get-ChildItem "C:\Program Files\QGIS*\bin\qgis*.bat" | Where-Object { $_.Name -in "qgis-ltr.bat", "qgis.bat", "qgis-qt6.bat" } | Select-Object -First 1
 if (-not $qgis) { throw "QGIS is not installed" }
 # a folder name with a space and letters that are not English, like the ones people have
-$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme + $Test.Substring(0, 2) + $env:T_SEED)
+$out = Join-Path $root ("out\Pe" + [char]0xF1 + "a Files " + $Theme + $Test.Substring(0, 2) + $env:T_SEED + $env:T_TRY)
 New-Item -ItemType Directory -Force $out | Out-Null
 $env:T_OUT = $out; $env:T_HOME = $out
 if ($env:T_SHARE) { $env:T_OUT = "\\localhost\" + $out.Substring(0, 1) + "$" + $out.Substring(2) }      # the same folder, as a shared one of the network
 if ($Speed) {
-    $script = "speed_check.py"; $log = "$out\speed.txt"; $minutes = 25; $more = @("--noplugins")
+    $script = "speed_check.py"; $log = "$out\speed.txt"; $minutes = $(if ($env:T_MINUTES) { [int]$env:T_MINUTES } else { 25 }); $more = @("--noplugins")
     if (-not $env:T_PKG) { $env:T_PKG = $root }; $env:T_DATA = Join-Path $root "out\data"
     New-Item -ItemType Directory -Force $env:T_DATA | Out-Null
 } else {

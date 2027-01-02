@@ -1,6 +1,7 @@
 """Runs inside QGIS (tests/run.sh light random_use): thousands of random clicks, menus, words and project changes, often faster than the plugin can finish.
 
-T_SEED=n picks another order, T_STEPS=n the number of steps. On an error the log shows the steps before it."""
+T_SEED=n picks another order, T_STEPS=n the number of steps. On an error the log shows the steps before it. Each step has random
+numbers of its own, so T_TAKE="3 17 40" does only these steps, as they were. shorten.py finds the few that matter that way."""
 import os
 import sys
 
@@ -11,6 +12,8 @@ exec(compile(source[:source.index("def sites_page(")], "helpers", "exec"))
 import collections
 
 SEED, STEPS = int(os.environ.get("T_SEED") or 1), int(os.environ.get("T_STEPS") or 3000)
+TAKE = [int(x) for x in os.environ.get("T_TAKE", "").split()] or range(STEPS)
+FAULT = {int(x) for x in os.environ.get("T_FAULT", "").split()}       # steps that fail when all of them were done, to try shorten.py
 R = random.Random(SEED)
 last = collections.deque(maxlen=14)
 trail = open(OUT + "/steps.txt", "w", encoding="utf-8")
@@ -326,7 +329,14 @@ def main():
             (project, 1), (plugin, 1)]
     bag = [j for j, n in jobs for _ in range(n)]
     began, slow = time.time(), []
-    for n in range(STEPS):
+    done = set()
+    for n in TAKE:
+        R.seed("%d step %d" % (SEED, n))
+        print("#%d" % n, file=trail, flush=True)
+        done.add(n)
+        if FAULT and FAULT <= done:
+            FAULT.clear()
+            L("FAIL a mistake on purpose")
         job = R.choice(bag)
         t = time.time()
         try:

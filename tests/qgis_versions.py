@@ -1,4 +1,4 @@
-"""Which QGIS versions there are to test with: python3 tests/qgis_versions.py  ->  {"linux": {version: image}, "windows": {version: installer}}
+"""Which QGIS versions there are to test with: python3 tests/qgis_versions.py  ->  {"linux": {version: image}, "windows": {version: installer}, "mac": {version: installer}}
 
 Linux from the images of the QGIS project on Docker Hub, Windows from the list of installers of qgis.org. Of each minor version the
 newest patch. New versions of QGIS come in by themselves; without an answer the last known list is used."""
@@ -44,9 +44,29 @@ def windows():
     return {"%d.%d" % k: name for k, (_v, name) in sorted(found.items())}
 
 
+MACS = {"3.44": "ltr/qgis_ltr_final-3_44_17.dmg", "4.4": "pr/qgis_pr_final-4_4_1.dmg"}
+
+
+def mac():
+    """The older ones from the list of files, the two newest from Homebrew, which names their files."""
+    found = {}
+    for kind in ("ltr", "pr"):
+        for name, *v in re.findall(r'href="(qgis_[a-z]+_final-(\d+)_(\d+)_(\d+)[^"]*\.dmg)"', ask("https://download.osgeo.org/qgis/mac/macos/%s/" % kind)):
+            v = tuple(map(int, v))
+            if v[1] % 2 == 0 and v > found.get(v[:2], ((0,), ""))[0]:
+                found[v[:2]] = (v, "%s/%s" % (kind, name))
+    for cask in ("qgis", "qgis%40ltr"):
+        url = json.loads(ask("https://formulae.brew.sh/api/cask/%s.json" % cask))["url"]
+        m = re.search(r"/macos/((?:ltr|pr)/[^/]*?(\d+)_(\d+)_(\d+)[^/]*\.dmg)$", url)
+        if m:
+            v = tuple(map(int, m.groups()[1:]))
+            found[v[:2]] = max(found.get(v[:2], ((0,), "")), (v, m.group(1)))
+    return {"%d.%d" % k: name for k, (_v, name) in sorted(found.items())}
+
+
 def versions():
     out = {}
-    for name, ask_for, known in (("linux", linux, {k: "qgis/qgis:" + v for k, v in KNOWN.items()}), ("windows", windows, {})):
+    for name, ask_for, known in (("linux", linux, {k: "qgis/qgis:" + v for k, v in KNOWN.items()}), ("windows", windows, {}), ("mac", mac, MACS)):
         try:
             out[name] = ask_for() or known
         except (OSError, ValueError, KeyError) as e:

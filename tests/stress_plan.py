@@ -5,8 +5,7 @@ env = more settings for the test, see stress_run.py."""
 import json
 import sys
 
-
-MACS = {"3.44": "ltr/qgis_ltr_final-3_44_17.dmg", "4.4": "pr/qgis_pr_final-4_4_1.dmg"}
+from qgis_versions import MACS
 
 
 def job(name, on, test="smoke", seeds="1", at=1, image="", system="", soft=False, **env):
@@ -34,8 +33,17 @@ def split(jobs):
 
 LINUX = ("3.22", "3.44", "4.4")
 ARM, INTEL = "macOS", "macOS Intel"             # a Mac with a chip of Apple, and an older one
+OTHERS = "QuickMapServices,QuickOSM,Lat Lon Tools,qgis2web,Profile tool,Point sampling tool,MMQGIS,KML Tools,Data Plotly,Shape Tools,QuickWKT,Plugin Reloader"
 ROUNDS = {
     "mac": [job("every tool", "3.44", system=ARM), job("every tool", "4.4", system=ARM), job("every tool", "3.44", system=INTEL), job("every button", "3.44", "every_button", system=ARM)],
+    "mac2": [job("every tool", v, image=i, system=INTEL) for v, i in (("3.22", "pr/qgis_pr_final-3_22_3_20220114_155129.dmg"), ("3.28", "ltr/qgis_ltr_final-3_28_15_20240119_170316.dmg"), ("3.34", "ltr/qgis_ltr_final-3_34_15_20250117_182824.dmg"))]
+            + [job("odd files", "3.44", "odd_files", "1 2", system=ARM), job("random clicks", "4.4", "random_use", seeds(1, 3), system=ARM, T_STEPS=1500), job("circles", "3.44", "circle_storm", "1 2", system=ARM),
+               job("two at once", "4.4", "two_at_once", system=ARM), job("published", "3.44", "published", system=ARM)],
+    # the newest parts of the full check, tried on their own
+    "new": [job("two at once", "win", "two_at_once", "1 2"), job("published", "win", "published"), job("published", "3.44", "published"), *[job("two at once", v, "two_at_once", "1 2 3", 3) for v in LINUX],
+            job("twice the size", "win", "speed", T_CELLS=450000, T_MASTER=780000, T_MINUTES=90), job("numbers of Germany", "win", T_CULTURE="de-DE", T_ZONE="W. Europe Standard Time"), job("the Philippines", "win", T_CULTURE="en-PH", T_ZONE="Singapore Standard Time"),
+            job("other plugins", "3.44", "with_others", T_THEN="every_button", T_WITH=OTHERS), job("other plugins", "win", "with_others", T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
+            job("pictures", "3.44", "pictures", "1.16.1", T_DATE="2027-01-04 10:00:00"), job("leap day", "3.22", T_DATE="2028-02-28 12:00:00", TZ="Pacific/Kiritimati"), job("German", "3.44", LC_ALL="de_DE.UTF-8", TZ="Europe/Berlin", T_DATE="2027-03-27 15:00:00")],
     "try": [job("storm", "win", "circle_storm"), job("random", "win", "random_use", "1 2", T_STEPS=300),
             job("random", "3.22", "random_use", "1 2", 2, T_STEPS=300)],
     # Windows with everything that differs between the computers of colleagues, and random clicks everywhere

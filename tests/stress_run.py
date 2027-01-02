@@ -8,6 +8,7 @@ import glob
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -67,7 +68,14 @@ def one(seed, take=None, short=""):
         mine["T_PKG"] = os.path.join(ROOT, "older", older)
         zipfile.ZipFile(env["T_OLDER"]).extractall(mine["T_PKG"])
     with open(os.path.join(out, "run.txt"), "w", encoding="utf-8", errors="replace") as f:
-        code = subprocess.run(command, env=mine, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT).returncode
+        program = subprocess.Popen(command, env=mine, stdout=f, stderr=subprocess.STDOUT, cwd=ROOT, start_new_session=not WIN)
+        try:                               # with a moved clock the command "timeout" in run.sh may never be over
+            code = program.wait(int(mine["T_MAX"]) + 60 if env.get("T_DATE") and "T_MAX" in mine else None)
+        except subprocess.TimeoutExpired:
+            os.killpg(program.pid, signal.SIGKILL)
+            code = program.wait() or 124
+            for path in glob.glob(tmp + "/tmp.*/log.txt"):
+                f.write(open(path, encoding="utf-8", errors="replace").read())
     # what tells why a run stopped
     for path in [] if WIN else glob.glob(tmp + "/tmp.*/steps.txt") + glob.glob(tmp + "/tmp.*/crash.txt") + glob.glob(tmp + "/tmp.*/qgis.txt") + (glob.glob(tmp + "/tmp.*/*.png") if MAC else []):
         shutil.copy(path, out)

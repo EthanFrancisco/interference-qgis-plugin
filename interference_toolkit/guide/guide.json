@@ -347,6 +347,10 @@ true,
 [
 "p",
 "<p>Point at the line to see all of it at once. <b>Interference Toolkit > Show what comes next</b> in the menu switches it off.</p>"
+],
+[
+"p",
+"<p>QGIS tells you when there is a newer version of the plugin. To hear of trial versions too, the ones to try before a release, tick <b>Interference Toolkit > Tell me about trial versions</b>. It is off at first.</p>"
 ]
 ]
 ],
@@ -671,7 +675,7 @@ true,
 ],
 [
 "p",
-"<p>After a wedge run, the new wedges become the interference layer by themselves. A new run updates the wedge layer that is there, so its style and its place in the Layers panel stay. To keep a run on the map beside the next one, rename its layer first. Every run also stays in the output folder. <b>More > Remove only older wedge layers</b> takes out the layers that earlier versions of the plugin left. Tick <i>Export table</i> in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The interference layer can also be the <i>Interfered Cells</i> table or the <i>Interfered Cells (Outdoor)</i> wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.</p>"
+"<p>After a wedge run, the new wedges become the interference layer by themselves. A new run updates the wedge layer that is there, so its style and its place in the Layers panel stay. To keep a run on the map beside the next one, rename its layer first. Every run also stays in the output folder. <b>More > Remove only older wedge layers</b> takes out the layers that earlier versions of the plugin left. Tick <i>Export table</i> in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The week of the file is in the name of both layers, such as <i>2026WK51_Interfered Cells (Outdoor)</i>, and it changes with each run. The interference layer can also be the <i>Interfered Cells</i> table or the <i>Interfered Cells (Outdoor)</i> wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.</p>"
 ],
 [
 "p",

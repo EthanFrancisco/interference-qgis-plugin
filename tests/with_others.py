@@ -17,11 +17,25 @@ def install_others():
 
     import qgis.utils
     from qgis.core import Qgis, QgsApplication
-    from qgis.PyQt.QtCore import QCoreApplication
+    from qgis.PyQt.QtCore import QCoreApplication, QTimer
     from qgis.PyQt.QtWidgets import QApplication, QMessageBox
     out, said = os.environ["T_OUT"], []
     for name in ("question", "warning", "information", "critical"):       # a question at the start would wait for ever
         setattr(QMessageBox, name, staticmethod(lambda *a, **k: QMessageBox.StandardButton.Ok))
+
+    def step(text):                       # when QGIS hangs here, the last line tells where
+        with open(os.path.join(out, "steps.txt"), "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+
+    def hello():                          # a window that another plugin opens at its start would wait for ever
+        w = QApplication.activeModalWidget()
+        if w is not None:
+            step("closed: %s %s" % (type(w).__name__, w.windowTitle()))
+            w.close()
+    timer = QTimer()
+    timer.timeout.connect(hello)
+    timer.start(500)
+
     def get(url):
         return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "QGIS plugin test"}), timeout=120).read()
     version = ".".join(Qgis.QGIS_VERSION.split("-")[0].split(".")[:2])
@@ -35,6 +49,7 @@ def install_others():
         if name not in there:
             said.append("LOG %s is not there for QGIS %s" % (name, version))
             continue
+        step("installing " + name)
         try:
             path = os.path.join(out, re.sub(r"\W", "_", name) + ".zip")
             with open(path, "wb") as f:
@@ -51,6 +66,8 @@ def install_others():
     for w in QApplication.topLevelWidgets():       # windows that say hello
         if w.isModal():
             w.close()
+    timer.stop()
+    step("installed")
     return said
 
 

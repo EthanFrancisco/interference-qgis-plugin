@@ -44,12 +44,12 @@ if ($env:T_DEBUG) {            # the debugger of Windows waits beside QGIS, and 
 $end = (Get-Date).AddMinutes($minutes)
 while ((Get-Date) -lt $end) {
     Start-Sleep 3
-    if ((Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)) { break }
+    if ((Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -CaseSensitive -Quiet)) { break }
     if ((Test-Path "$out\debugger.txt") -and (Select-String -Path "$out\debugger.txt" -Pattern "^ALL THREADS" -Quiet)) { Start-Sleep 8; break }
     if (Get-Process qgiscrashhandler -ErrorAction SilentlyContinue) { Start-Sleep 8; break }       # no need to wait for the rest
 }
 if (Test-Path $log) { Get-Content $log -Encoding UTF8 }
-$ended = (Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -Quiet)
+$ended = (Test-Path $log) -and (Select-String -Path $log -Pattern "^END" -CaseSensitive -Quiet)
 if (-not $ended) {
     Write-Host "QGIS did not finish the test"
     foreach ($f in @("$out\steps.txt", "$out\crash.txt", "$out\debugger.txt") + @(Get-ChildItem "$env:TEMP\qgis-crash-info-*", "$env:TEMP\qgis-python-crash-info-*" -ErrorAction SilentlyContinue | ForEach-Object FullName)) {
@@ -62,5 +62,5 @@ if (-not $ended) {
     Get-Process qgis* | Stop-Process -Force -ErrorAction SilentlyContinue      # the next test starts its own
     exit 1
 }
-if (Select-String -Path $log -Pattern "^FAIL" -Quiet) { exit 1 }
+if (Select-String -Path $log -Pattern "^FAIL" -CaseSensitive -Quiet) { exit 1 }
 exit 0

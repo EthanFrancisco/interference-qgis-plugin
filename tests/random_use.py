@@ -95,7 +95,15 @@ def install():
     QInputDialog.getItem = staticmethod(lambda *a, **k: (R.choice(a[3]), R.random() < .8))
 
 
+def own_log(text, tag, level, *a):
+    """What the plugin writes in the log of QGIS. An error that it caught itself shows nowhere else."""
+    if tag == "Interference Toolkit":
+        bad = "could not start" in text or "unload" in text       # the others, such as a file that isn't there, are expected
+        L("FAIL in the log" if bad else "LOG", text, "after:\n   " + "\n   ".join(last) if bad else "")
+
+
 def main():
+    QgsApplication.messageLog().messageReceived.connect(own_log)
     T, s, r = start()
     install()
     network()

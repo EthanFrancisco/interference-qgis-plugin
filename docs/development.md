@@ -132,7 +132,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
 4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.
 
-For a try before the release: `python3 scripts/build_zip.py philippines.roads FOLDER --trial 2`. That ZIP calls itself 1.17.0-trial2 and is not put in the repository or under Releases, so nobody gets a notice about it. Who has it gets the notice when 1.17.0 is released.
+For a try before the release, change `scripts/trial.md` on a `claude/` branch: the number of the trial in the first line, and below it what changed and what to try. The Trial workflow tests it and publishes the ZIP with roads as a pre-release, such as v1.17.0-trial2. A published ZIP can't be swapped, so each trial gets the next number. The update notice and the website's download link only follow full releases, so colleagues hear nothing. Who has a trial gets the notice when the version itself is released. To make such a ZIP by hand: `python3 scripts/build_zip.py philippines.roads FOLDER --trial 2`.
 
 ## Road file
 

@@ -9,13 +9,14 @@ import datetime
 import json
 import os
 import sqlite3
-from urllib.parse import quote
 
 from qgis.core import QgsProject
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
+
+from .roads import quoted
 
 SUFFIX = '_schedule_copy.json'
 KEEP_DAYS = 365
@@ -103,7 +104,7 @@ def is_damaged(path):
     if not os.path.isfile(path):
         return False
     try:
-        db = sqlite3.connect('file:' + quote(path.replace('\\', '/')) + '?mode=ro', uri=True, timeout=2)
+        db = sqlite3.connect('file:' + quoted(path) + '?mode=ro', uri=True, timeout=2)
         try:
             return db.execute('PRAGMA quick_check(1)').fetchone()[0] != 'ok'
         finally:

@@ -1,6 +1,15 @@
-"""Checks on exported files, shared by the pages."""
+"""Writing files with QGIS, and checks on exported ones, shared by the pages."""
 import os
 import zipfile
+
+from qgis.core import QgsVectorFileWriter
+
+
+def write_layer(layer, path, context, options):
+    """Saves a layer. The first two parts of the answer are the error code and its text."""
+    writer = QgsVectorFileWriter
+    write = getattr(writer, 'writeAsVectorFormatV3', None) or writer.writeAsVectorFormatV2       # V3 came with QGIS 3.20
+    return write(layer, path, context, options)
 
 
 def broken_xlsx(path):

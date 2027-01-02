@@ -9,8 +9,8 @@ exec(compile(source[:source.index("def weeks_test(")], "helpers", "exec"))      
 import gc
 import re
 
-from qgis.PyQt.QtCore import QPoint, QUrl
-from qgis.PyQt.QtGui import QDesktopServices
+from qgis.PyQt.QtCore import QPoint, QRect, QUrl
+from qgis.PyQt.QtGui import QDesktopServices, QFont
 
 USER = Qt.ItemDataRole.UserRole
 
@@ -226,7 +226,7 @@ def sites_page(T, s, r):
     ok("circle found from the menu", T.panel.current() == "search_group")
     T.panel.open("site_circles")
     for choice, answer in (("Visited", None), ("Ongoing", None), ("Planned", None), ("Add note", ("gate locked", True)), ("Add note", ("", False)),
-                           ("Play route", None), ("Open route", None), ("Copy the Google", None), ("Sources", None)):
+                           ("Play route", None), ("Open route", None), ("Copy the Google", None), ("List the sources", None)):
         c.tabs.setCurrentIndex(2)
         A.choice, A.text = choice, answer or A.text
         c.tree_menu(pos)
@@ -472,6 +472,10 @@ def wedge_window(T, s, r):
     w.min_days.setValue(4)
     w.btn_run.click()
     pump(1)
+    end = time.time() + 30
+    while w.busy and time.time() < end:       # a slow computer is still at it, and a run keeps the diagram awake
+        pump(.2)
+    pump(.5)
     w.close()
     # the diagram holds still when nobody uses it, and goes on with the mouse
     from interference_toolkit.tools.cells_interfered_wedge import stage as S
@@ -727,6 +731,108 @@ def full_guide(T):
     h.search.clear()
 
 
+def moving_pictures(T):
+    """The pictures of the guide and the help move while they can be seen, and only then."""
+    from qgis.PyQt.QtGui import QMovie, QTextDocument
+    from interference_toolkit.ui import motion
+    h, run = T.help, QMovie.MovieState.Running
+    motion.set_enabled(True)
+    T.panel.open("help")
+    h.open_guide("weekly-routine")
+    w = h.window_guide
+    w.resize(1100, 800)
+    w.show()
+    pump(.6)
+
+    def now(text, name):
+        image = text.document().resource(QTextDocument.ResourceType.ImageResource, QUrl(name))
+        return image.copy()
+
+    def running(text):
+        return {n for n, m in text.movies.items() if m.state() == run}
+
+    def moves(text, name, seconds=4):
+        first, end = now(text, name), time.time() + seconds
+        while time.time() < end:
+            pump(.1)
+            if now(text, name) != first:
+                return True
+        return False
+
+    def seen():
+        return {n for n in w.text.movies if w.text.area(n).intersects(w.text.viewport().rect())}
+    ok("the guide has moving pictures", len(w.text.movies) > 5 and "guide:week" in running(w.text), sorted(w.text.movies))
+    ok("a picture of the guide moves", moves(w.text, "guide:week"))
+    height = w.text.verticalScrollBar().maximum()
+    used, begin = time.process_time(), time.time()
+    pump(8)
+    L("the processor while a picture of the guide moves, %:", round(100 * (time.process_time() - used) / (time.time() - begin), 1))
+    ok("the text stays where it is", w.text.verticalScrollBar().maximum() == height and w.text.verticalScrollBar().value() == 0)
+    w.text.verticalScrollBar().setValue(height)
+    pump(3)
+    ok("only what can be seen moves", seen() and "guide:week" not in seen() and running(w.text) <= seen(), (running(w.text), seen()))
+    w.text.verticalScrollBar().setValue(0)
+    pump(.3)
+    ok("it moves again after scrolling back", "guide:week" in running(w.text))
+    w.text.REST = 1
+    for _ in range(200):                      # until the longest picture has come around
+        if not running(w.text):
+            break
+        pump(.1)
+    ok("rests without the mouse, complete", not running(w.text) and w.text.movies["guide:week"].currentFrameNumber() == 0)
+    del w.text.REST
+    w.text.used -= 100
+    from qgis.PyQt.QtTest import QTest
+    QTest.keyClick(w.text, Qt.Key.Key_Home)
+    pump(.5)
+    ok("and goes on when someone is there", "guide:week" in running(w.text), running(w.text))
+    w.hide()
+    pump(3)
+    ok("nothing moves in a closed window", not running(w.text), running(w.text))
+    w.show()
+    pump(.5)
+    ok("and again when it opens", "guide:week" in running(w.text))
+    motion.set_enabled(False)
+    pump(3)
+    still = not running(w.text) and now(w.text, "guide:week") == w.text.first["guide:week"]
+    w.text.viewport().update()
+    pump(.3)
+    ok("still and complete without animations", still and not running(w.text))
+    motion.set_enabled(True)
+    w.text.viewport().update()
+    pump(.3)
+    ok("and they move again with them", "guide:week" in running(w.text))
+    w.close()
+    win = iface.mainWindow()                  # high enough for the picture to be in view
+    was = win.size()
+    win.resize(was.width(), 950)
+    pump(.5)
+    bar = h.text.verticalScrollBar()          # as wide as on Windows, and wider than any
+    for wide in (17, 40):
+        bar.setStyleSheet("QScrollBar:vertical { width: %dpx; }" % wide)
+        h.open("source_finder")
+        pump(.6)
+        ok("the page does not scroll sideways, scroll bar %d" % wide, h.text.horizontalScrollBar().maximum() == 0, (h.text.horizontalScrollBar().maximum(), h.wide, h.text.width(), bar.sizeHint().width()))
+    bar.setStyleSheet("")
+    for key in ("cells_interfered_wedge", "source_finder", "site_circles", "week_plan", "week_memory", "search_group"):
+        h.open(key)
+        pump(.5)
+        area, view = h.text.area("help:" + key), h.text.viewport().rect()
+        if not area.intersects(view):             # a low screen
+            h.text.verticalScrollBar().setValue(area.top())
+            pump(.3)
+        L("the help", key, area, view, h.text.horizontalScrollBar().maximum(), h.text.verticalScrollBar().maximum())
+        ok("the picture of the help moves: " + key, moves(h.text, "help:" + key) and h.text.horizontalScrollBar().maximum() == 0, (
+            area, view, h.text.horizontalScrollBar().maximum(), h.text.isVisible(), T.panel.isVisible(), T.panel.visibleRegion().boundingRect(), h.text.resting(), motion.enabled() if hasattr(motion, "enabled") else "",
+            [(m.state(), m.currentFrameNumber(), m.frameCount()) for m in h.text.movies.values()], iface.mainWindow().geometry(), iface.mainWindow().windowState()))
+        shot(T.panel, "help_moving_" + key)
+    win.resize(was)
+    pump(.5)
+    for page, _, _ in w.guide.pages * 3:
+        w.go(page)
+    ok("no movies are left behind", len(w.text.movies) < 20)
+
+
 def help_page(T):
     """Every topic, and every link in it: it must lead to a button that can be seen."""
     from qgis.PyQt.QtWidgets import QTextBrowser
@@ -834,6 +940,55 @@ def help_page(T):
     panel.go("site_circles")
 
 
+def narrow(T):
+    """Every button of every page can be reached, however narrow the panel and however large the letters."""
+    from qgis.PyQt.QtWidgets import QAbstractButton, QTabWidget, QToolButton
+    panel, main, bad, lonely = T.panel, iface.mainWindow(), [], []
+    was, font = panel.width(), QApplication.font()
+    for larger in (0, 4):
+        big = QFont(font)
+        big.setPointSizeF(font.pointSizeF() + larger)
+        QApplication.setFont(big)
+        for key in list(panel.pages):
+            panel.open(key)
+            tabs = [t for t in panel.pages[key][0].findChildren(QTabWidget) if t.isVisible()]
+            for n in range(tabs[0].count() if tabs else 1):
+                if tabs:
+                    tabs[0].setCurrentIndex(n)
+                for width in (200, 330, 620):
+                    main.resizeDocks([panel], [width], Qt.Orientation.Horizontal)
+                    pump(.15)
+                    view = panel.scroll.viewport()
+                    for b in panel.pages[key][0].findChildren(QAbstractButton):
+                        if b.isVisible() and (b.text() or b.objectName() == "qt_toolbar_ext_button"):
+                            box = QRect(b.mapTo(view, QPoint(0, 0)), b.size())
+                            if box.left() < -1 or box.right() > view.width() + 1 or b.width() < b.minimumSizeHint().width() - 1 or b.objectName() == "qt_toolbar_ext_button":
+                                bad.append((key, n, larger, panel.width(), b.text() or b.objectName(), box.left(), box.right(), view.width()))
+                    row = T.tool("site_circles").panel.buttons
+                    if row.isVisible() and not larger and len({b.y() for b in row.all}) > 1:
+                        lonely.append((width, panel.width(), row.width()))
+                    panel.pages[key][0].grab().save(OUT + "/narrow_%s_%d_%d_%d.png" % (key, n, larger, width))
+    QApplication.setFont(font)
+    main.resizeDocks([panel], [was], Qt.Orientation.Horizontal)
+    ok("every button fits in a narrow panel", not bad, bad[:12])
+    ok("the buttons of the schedule are one line", not lonely, lonely)
+    c = T.tool("site_circles").panel
+    ok("the sources inside are in the menu Visit", c.act_list in c.visit_btn.menu().actions())
+    from interference_toolkit.ui.widgets import Buttons
+    row = Buttons(*[QToolButton() for _ in range(5)])
+    for b, name in zip(row.all, ("", "Visit", "Edit", "Route", "Sources")):
+        b.setText(name)
+    row.show()
+    for width in (70, 150, 260, 500):
+        row.resize(width, row.height())
+        pump(.05)
+        row.place()
+        spots = [b.geometry() for b in row.all]
+        bad += [(width, g) for n, g in enumerate(spots) if not row.rect().contains(g) or any(g.intersects(o) for o in spots[:n])]
+    ok("a row of buttons wraps and hides none", not bad and row.height() < 60, (bad, row.size()))
+    row.deleteLater()
+
+
 def toolkit(T):
     for a in T.menu.actions():
         if a.text().startswith("About"):
@@ -841,6 +996,21 @@ def toolkit(T):
     pump(.3)
     said = T.help.text.toPlainText()
     ok("About", T.panel.current() == "help" and "Interference Toolkit" in said and "What is new" in said and "OpenStreetMap" in said, said[:300])
+    h, NS = T.help, T.next_step
+    ok("the settings are on the About page", h.settings.isVisible() and list(h.switches) == ["Animations", "Next-step hints", "Pre-releases"]
+       and not [a.text() for a in T.menu.actions() if a.isCheckable()], [a.text() for a in T.menu.actions() if a.isCheckable()])
+    T.panel.grab().save(OUT + "/about.png")
+    h.switches["Next-step hints"].setChecked(False)
+    off = NS.wanted(), NS.isVisible()
+    h.switches["Next-step hints"].setChecked(True)
+    ok("the hints go off and on", off == (False, False) and NS.wanted() and NS.isVisible(), off)
+    h.search.setText("radius")
+    hidden = not h.settings.isVisible()
+    h.search.clear()
+    h.topic.setCurrentIndex(0)
+    ok("only on the About page", hidden and not h.settings.isVisible())
+    h.show_target("settings")
+    ok("a link goes to the settings", h.settings.isVisible())
     main = iface.mainWindow()
     # a dock that opens on the right joins the tabs of the panel
     other = QDockWidget("Another plugin", main)
@@ -869,10 +1039,42 @@ def toolkit(T):
             w.close()
 
 
+def while_moving():
+    """An update of the plugin while numbers count up, drawers open and a page slides in. A call into what is gone closes QGIS."""
+    circles = [l for l in QgsProject.instance().mapLayers().values() if l.customProperty("circle_site")]
+    ok("there are circles to look at", bool(circles), len(circles))
+    for wait in (0, .02, .1, .3, .45):
+        T = qgis.utils.plugins["interference_toolkit"]
+        T.tool("cells_interfered_wedge").show()
+        w = T.tool("cells_interfered_wedge").window
+        pump(.1)
+        for page, _ in T.panel.pages.values():
+            if hasattr(page, "shell"):
+                page.shell.header.set_count(5000)
+        w.toggle_drawer() if hasattr(w, "toggle_drawer") else w.drawer.click()
+        T.tool("site_circles").panel.refresh_schedule()
+        T.panel.go("week_memory")
+        pump(wait) if wait else None
+        del w, page, _
+        qgis.utils.unloadPlugin("interference_toolkit")
+        gc.collect()                          # Python may clean up before Qt deletes the widgets
+        for l in circles:                     # and nothing may be left behind in the layers
+            l.dataChanged.emit()
+        end = time.time() + .8
+        while time.time() < end:
+            QApplication.processEvents()
+        flush()
+        qgis.utils.loadPlugin("interference_toolkit")
+        qgis.utils.startPlugin("interference_toolkit")
+        del T
+        pump(.3)
+    ok("an update while things move", "interference_toolkit" in qgis.utils.plugins)
+
+
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
-    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, toolkit):
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, moving_pictures, toolkit, narrow):
         try:
             part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
             t = time.time()
@@ -881,6 +1083,7 @@ def main():
             ok("no work left behind by " + part.__name__, not heavy() and gc.isenabled(), [x.description() for x in QgsApplication.taskManager().activeTasks()])
         except Exception:
             ok(part.__name__, False, traceback.format_exc())
+    while_moving()
     # an update of the plugin, or closing QGIS, in the middle of a run and of a replay
     for name in ("btn_run", "btn_replay"):
         T = qgis.utils.plugins["interference_toolkit"]
@@ -905,7 +1108,40 @@ def main():
         qgis.utils.loadPlugin("interference_toolkit")
         qgis.utils.startPlugin("interference_toolkit")
         pump(.5)
+    # the same while the result of the search goes on the map
+    T = qgis.utils.plugins["interference_toolkit"]
+    finder, hit = T.tool("source_finder"), []
+    from interference_toolkit.tools.source_finder import layers as SL
+    add = SL.add_to_map
+
+    def add_and_update(*a):
+        add(*a)
+        hit.append(1)
+        qgis.utils.unloadPlugin("interference_toolkit")
+        flush()
+    SL.add_to_map = add_and_update
+    T.tool("cells_interfered_wedge").show()
+    w = T.tool("cells_interfered_wedge").window
+    w.pace.setCurrentIndex(w.pace.findData("Instant"))
+    for chip, path in ((w.c_weekly, "/weekly.csv"), (w.c_master, "/master.csv"), (w.c_out, "")):
+        chip.set_path(OUT + path)
+    w.btn_run.click()
+    end = time.time() + 60
+    while not hit and time.time() < end:
+        pump(.2)
+    pump(.5)
+    ok("updated while the sources come on the map", hit == [1] and finder.gone and not heavy(), (hit, heavy()))
+    qgis.utils.loadPlugin("interference_toolkit")
+    qgis.utils.startPlugin("interference_toolkit")
+    pump(.5)
+    # the search is over and QGIS deleted its task, but the result is not on the map yet
+    from qgis.PyQt import sip
+    said, over = [], QgsTask.fromFunction("over", lambda task: None)
+    QgsApplication.messageLog().messageReceived.connect(lambda text, tag, *a: tag == "Interference Toolkit" and said.append(text))
+    sip.delete(over)
+    qgis.utils.plugins["interference_toolkit"].tool("source_finder").task = over
     qgis.utils.unloadPlugin("interference_toolkit")
+    ok("updated between the end of the search and its result", not any("Traceback" in x for x in said), said)
     pump(1)
     flush()
     ok("unload", not iface.mainWindow().findChildren(QDockWidget, "InterferenceToolkitPanel"))

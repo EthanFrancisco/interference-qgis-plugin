@@ -10,7 +10,9 @@ from qgis.PyQt.QtCore import QDate, QLocale, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
 from qgis.PyQt.QtWidgets import QAction, QMenu, QMessageBox, QPushButton
 
+from . import online_layers
 from .docks import DockManager
+from .helper_layers import Helpers
 from .history import History
 from .layer_cache import LAYERS, heavy, stop_tasks
 from .registry import OLD_PLUGINS, TOOLS
@@ -59,8 +61,8 @@ class InterferenceToolkit:
         self.shortcuts = []      # (action, default keys)
         self.message = None
         self.used_before = False
-        self.plan_buttons = []   # they say the date of the Sites page, on which they plan
-        self.next_step = self.help = None
+        self.plan_buttons = []   # they say the date of the Visits page, on which they plan
+        self.next_step = self.help = self.helpers = None
 
     # ---------- used by the tools ----------
     def add_action(self, action, shortcut="", toolbar=True):
@@ -201,11 +203,13 @@ class InterferenceToolkit:
         self.panel.place_changed = (self.choose_province, self.choose_town)
         # before the tools connect theirs, so they find the layers filtered already
         QgsProject.instance().readProject.connect(self.project_opened)
+        online_layers.start()
+        self.helpers = Helpers()
         self.waiting = {}                     # name of an answer of the history -> the calls that wait for it
         self.idle = QTimer(self.toolbar)
         self.idle.timeout.connect(self.get_ready)
         self.card = SiteCard(self)
-        self.panel.top.insertLayout(0, self.card.framed())
+        self.panel.top.insertLayout(1, self.card.framed())     # below the territory
         self.next_step = NextStep(self)
         self.panel.hints.addWidget(self.next_step, 1)
         self.iface.mapCanvas().selectionChanged.connect(self.card.map_selection)
@@ -230,18 +234,6 @@ class InterferenceToolkit:
                 Qgis.Critical, 0)
 
         self.menu.addSeparator()
-        moves = QAction("Animations", self.menu)
-        moves.setToolTip("Animations on the map and in the side panel")
-        moves.setCheckable(True)
-        moves.setChecked(motion.enabled())
-        moves.toggled.connect(motion.set_enabled)
-        self.menu.addAction(moves)
-        hint = QAction("Show what comes next", self.menu)
-        hint.setToolTip("The line at the top of the side panel with the next step of the week")
-        hint.setCheckable(True)
-        hint.setChecked(NextStep.wanted())
-        hint.toggled.connect(self.next_step.set_wanted)
-        self.menu.addAction(hint)
         self.plan_date_changed()
         guide = QAction(QgsApplication.getThemeIcon("/mActionHelpContents.svg"), "Help and guide", self.menu)
         guide.setToolTip("Short steps for each page, in the side panel")
@@ -261,18 +253,26 @@ class InterferenceToolkit:
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
         QTimer.singleShot(1500, self.tell_news)
-        QTimer.singleShot(8000, lambda: updates.look(version(), self.tell_update) if self.toolbar is not None else None)
+        self.told = set()                     # newer versions that this QGIS has told of
+        self.update_timer = QTimer(self.toolbar)
+        self.update_timer.timeout.connect(self.look_for_update)
+        self.update_timer.start(8000)
         self.idle.start(25)
         self.territory_changed()
 
     def unload(self):
         self.close_message()
         self.idle.stop()
+        self.update_timer.stop()
+        updates.stop()
         self.waiting = {}
         try:
             QgsProject.instance().readProject.disconnect(self.project_opened)
         except (TypeError, RuntimeError):
             pass
+        if self.helpers is not None:
+            self.helpers.close_down()
+            self.helpers = None
         if self.next_step is not None:
             self.next_step.close_down()
         if self.help is not None:
@@ -289,6 +289,7 @@ class InterferenceToolkit:
                 log(traceback.format_exc())
         self.tools = []
         self.by_folder = {}
+        online_layers.stop()
         motion.unload()
         stop_tasks()
         LAYERS.unload()
@@ -311,7 +312,7 @@ class InterferenceToolkit:
                 button.setText("Plan on " + day)
 
     def new_day(self):
-        """QGIS stayed open overnight: the date on the Sites page follows, unless someone chose one."""
+        """QGIS stayed open overnight: the date on the Visits page follows, unless someone chose one."""
         sites, today = self.tool("site_circles"), QDate.currentDate()
         if sites is not None and sites.panel.own_day != today:
             if sites.panel.date_edit.date() == sites.panel.own_day:
@@ -337,15 +338,34 @@ class InterferenceToolkit:
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 0 if first else 30)
 
+    def look_for_update(self):
+        """A little after the start and then now and again: updates.py knows when the next question may come."""
+        if self.toolbar is not None:
+            self.update_timer.setInterval(updates.LOOK_EVERY)
+            updates.look(version(), self.update_found)
+
+    def update_found(self, newest):
+        if newest not in self.told and updates.first_today(newest):
+            self.told.add(newest)
+            self.tell_update(newest)
+
+    def trials_chosen(self, on):
+        updates.want_trials(on)
+        self.told.clear()
+        self.help.forget_update()
+        if on:
+            self.look_for_update()
+
     def tell_update(self, newest):
         """There is a newer version than this one, see updates.py."""
         if self.toolbar is None:
             return
         bar = self.iface.messageBar()
-        message = bar.createMessage(NAME, "Version %s is there, you have %s" % (newest, version()))
+        message = bar.createMessage(NAME, "%s %s is there, you have %s" % (
+            "Version" if updates.numbers(newest)[1] else "Pre-release", newest, version()))
         button = QPushButton("Download")
         button.setToolTip("Open the page with the newest version in your browser")
-        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.DOWNLOAD)))
+        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.download_page(newest))))
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 30)
 

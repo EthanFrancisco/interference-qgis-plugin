@@ -1,6 +1,7 @@
 """Runs inside QGIS (tests/run.sh light random_use): thousands of random clicks, menus, words and project changes, often faster than the plugin can finish.
 
-T_SEED=n picks another order, T_STEPS=n the number of steps. On an error the log shows the steps before it."""
+T_SEED=n picks another order, T_STEPS=n the number of steps. On an error the log shows the steps before it. Each step has random
+numbers of its own, so T_TAKE="3 17 40" does only these steps, as they were. shorten.py finds the few that matter that way."""
 import os
 import sys
 
@@ -10,7 +11,11 @@ exec(compile(source[:source.index("def sites_page(")], "helpers", "exec"))
 
 import collections
 
+from qgis.PyQt import sip
+
 SEED, STEPS = int(os.environ.get("T_SEED") or 1), int(os.environ.get("T_STEPS") or 3000)
+TAKE = [int(x) for x in os.environ.get("T_TAKE", "").split()] or range(STEPS)
+FAULT = {int(x) for x in os.environ.get("T_FAULT", "").split()}       # steps that fail when all of them were done, to try shorten.py
 R = random.Random(SEED)
 last = collections.deque(maxlen=14)
 trail = open(OUT + "/steps.txt", "w", encoding="utf-8")
@@ -62,7 +67,13 @@ class Someone:
         if R.random() < .7:
             boxes = [b for b in d.findChildren(QPushButton) if b.isEnabled()]
             if boxes:
-                R.choice(boxes).click()
+                b = R.choice(boxes)
+                note("presses", b.text())
+                if b.menu() is not None:         # a real menu would wait for a real mouse
+                    b.menu().aboutToShow.emit()
+                    Someone.menu(b.menu())
+                else:
+                    b.click()
         code = d.result()
         d.hide()
         return code
@@ -86,7 +97,15 @@ def install():
     QInputDialog.getItem = staticmethod(lambda *a, **k: (R.choice(a[3]), R.random() < .8))
 
 
+def own_log(text, tag, level, *a):
+    """What the plugin writes in the log of QGIS. An error that it caught itself shows nowhere else."""
+    if tag == "Interference Toolkit":
+        bad = "could not start" in text or "unload" in text       # the others, such as a file that isn't there, are expected
+        L("FAIL in the log" if bad else "LOG", text, "after:\n   " + "\n   ".join(last) if bad else "")
+
+
 def main():
+    QgsApplication.messageLog().messageReceived.connect(own_log)
     T, s, r = start()
     install()
     network()
@@ -100,7 +119,7 @@ def main():
     for l, name in ((s, "sites"), (r, "sources")):
         o = QgsVectorFileWriter.SaveVectorOptions()
         o.driverName = "GPKG"
-        QgsVectorFileWriter.writeAsVectorFormatV3(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
         g = P.layerTreeRoot().findLayer(l.id()).parent()
         new = QgsVectorLayer(OUT + "/%s.gpkg" % name, name, "ogr")
         P.addMapLayer(new, False)
@@ -253,7 +272,9 @@ def main():
                 n.setItemVisibilityChecked(not n.itemVisibilityChecked())
             elif what == 2:
                 n.layer() and n.layer().setName(n.name() if keep else "renamed %d" % R.randrange(9))
-            elif n.layer() is not None and isinstance(n.layer(), QgsVectorLayer) and not keep:
+            # not a filter on a temporary layer: QGIS 3.22 to 4.4 can crash then, when a layer comes or goes while the map is drawn
+            # (QgsMemoryFeatureSource asks the project from the thread that draws, and QgsProject forgets its variables meanwhile)
+            elif n.layer() is not None and isinstance(n.layer(), QgsVectorLayer) and n.layer().providerType() != "memory" and not keep:
                 n.layer().setSubsetString(R.choice(["", "1=0"]))
 
     def project():
@@ -270,8 +291,21 @@ def main():
     def plugin():
         if R.random() < .15:
             note("reload")
-            qgis.utils.reloadPlugin("interference_toolkit")
             nonlocal T, c, w
+            old = T.tool("week_plan").board
+            T.tool("week_plan").open()
+            quick_pump(.05)
+            before = old.isVisible(), old.isFloating()
+
+            def back(on, old=old):
+                if on:                        # the board of a version that is gone may never show again
+                    L("FAIL uncaught, the old board came back", before, old.isFloating(), "".join(traceback.format_stack(limit=12)[2:]), "after:\n   " + "\n   ".join(last))
+            old.visibilityChanged.connect(back)
+            state = win.saveState(77)
+            qgis.utils.reloadPlugin("interference_toolkit")
+            win.restoreState(state, 77)       # as Data Plotly does when a project opens, which shows every dock with a name it knows
+            if not sip.isdeleted(old) and old.isVisible():
+                L("FAIL uncaught, the old board is still there", before, old.isFloating(), old.parent(), [x.objectName() for x in win.findChildren(QDockWidget) if x.isVisible()])
             T = qgis.utils.plugins["interference_toolkit"]
             c = T.tool("site_circles").panel
             w = diagram()
@@ -279,11 +313,53 @@ def main():
             win.resize(R.randint(1000, 1500), R.randint(650, 950))
             note("resize")
 
+    def states():
+        """What the project knows of each circle. Layers that this test filtered by hand are left out."""
+        M.READ.clear()
+        own = [l for l in M.circle_layers() if l.isValid() and M.OWN_FILTER.fullmatch(l.subsetString().strip())]
+        return {l.id(): (M.circle_info(l), str(l.customProperty("visit_status") or ""), str(l.customProperty("visit_note") or "")) for l in own}
+
+    def rules(step):
+        """What must be true whatever anyone did before (the idea of property-based testing)."""
+        import sqlite3
+        c = T.tool("site_circles").panel
+        layers = M.circle_layers()
+        sites = [l.customProperty("circle_site") for l in layers]
+        ok("no site has two circles, step %d" % step, len(sites) == len(set(sites)), [x for x in sites if sites.count(x) > 1])
+        now = states()
+        ok("every circle has its day, step %d" % step, all(M.day_key(x[0][1]) != x[0][1] for x in now.values()), [x for x in now.values() if M.day_key(x[0][1]) == x[0][1]][:3])
+        T.panel.open("site_circles")
+        c.tabs.setCurrentIndex(2)
+        for combo in (c.week_combo, c.visit_combo) if hasattr(c, "week_combo") and hasattr(c, "visit_combo") else ():
+            combo.setCurrentIndex(0)
+        c.refresh_schedule()
+        group = P.layerTreeRoot().findGroup(M.SCHEDULE_GROUP)
+        for week in group.children() if group is not None else ():
+            days = {M.week_of(d.name()) for d in week.children()} - {""}
+            ok("a week holds its own days, step %d" % step, days <= {week.name()} or not M.WEEK_GROUP.fullmatch(week.name()), (week.name(), days)) if days - {week.name()} else None
+        if not os.path.exists(T.history.path):        # no week was saved yet
+            return
+        db = sqlite3.connect(T.history.path)
+        ok("the saved weeks are whole, step %d" % step, db.execute("PRAGMA quick_check").fetchone()[0] == "ok" and not T.history.damaged)
+        db.close()
+        ok("no half files, step %d" % step, not [f for f in os.listdir(OUT) if f.endswith((".part", "-journal"))], [f for f in os.listdir(OUT) if f.endswith((".part", "-journal"))])
+        P.write(OUT + "/proj.qgz")
+        P.read(OUT + "/proj.qgz")
+        quick_pump(.5)
+        ok("a project opens as it was saved, step %d" % step, states() == now, [(k, v, states().get(k)) for k, v in now.items() if states().get(k) != v][:3])
+
     jobs = [(click, 30), (page, 9), (row, 20), (cards, 9), (header, 4), (tab, 7), (pick, 7), (write, 6), (number, 5), (on_map, 5), (layers_panel, 3),
             (project, 1), (plugin, 1)]
     bag = [j for j, n in jobs for _ in range(n)]
     began, slow = time.time(), []
-    for n in range(STEPS):
+    done = set()
+    for n in TAKE:
+        R.seed("%d step %d" % (SEED, n))
+        print("#%d" % n, file=trail, flush=True)
+        done.add(n)
+        if FAULT and FAULT <= done:
+            FAULT.clear()
+            L("FAIL a mistake on purpose")
         job = R.choice(bag)
         t = time.time()
         try:
@@ -306,7 +382,7 @@ def main():
         if n % 500 == 499:
             from interference_toolkit.layer_cache import heavy      # a reload has made a new one
             t = time.time()
-            while (heavy() or QgsApplication.taskManager().countActiveTasks()) and time.time() - t < 60:
+            while (heavy() or QgsApplication.taskManager().countActiveTasks()) and time.time() - t < 180:       # the real roads of a very large circle
                 quick_pump(.2)
             quick_pump(1)
             T = qgis.utils.plugins["interference_toolkit"]
@@ -318,6 +394,8 @@ def main():
                (heavy(), gc.isenabled(), M.QuietMap.depth, canvas.isFrozen(), w.btn_run.isEnabled(), w.busy, [(p.content.isEnabled(), p.isHidden()) for p in pages],
                 "%d MB, %d circles, %.0f s" % (memory, len(M.circle_layers()), time.time() - began),
                 [(x.description(), int(x.status()), x.isCanceled()) for x in QgsApplication.taskManager().activeTasks()]))
+        if n % 500 == 499 and P.homePath():
+            rules(n + 1)
     L("steps", dict(count))
     L("slow", slow[:20])
     qgis.utils.unloadPlugin("interference_toolkit")

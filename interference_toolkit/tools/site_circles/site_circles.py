@@ -1,5 +1,6 @@
 import contextlib
 import csv
+import hashlib
 import itertools
 import json
 import math
@@ -11,11 +12,11 @@ import uuid
 from urllib.parse import quote, unquote
 
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QEventLoop
-from qgis.PyQt.QtCore import QSize, QTimer, QUrl, QVariant
+from qgis.PyQt.QtCore import QTimer, QUrl, QVariant
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
-from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar
+from qgis.PyQt.QtWidgets import QSizePolicy
 from qgis.PyQt.QtWidgets import QToolButton, QCalendarWidget
 from qgis.PyQt.QtWidgets import QDateEdit, QDialog, QFileDialog, QFormLayout
 from qgis.PyQt.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QLineEdit
@@ -29,15 +30,19 @@ from qgis.gui import QgsMapToolIdentify
 from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
-from ...exports import broken_xlsx
+from ... import site_names
+from ...exports import broken_xlsx, write_layer
+from ...icons import tool_icon
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...turns import goes_first, in_turns
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, compact, counted, row
+from ...ui.widgets import Buttons, PanelShell, StackBar, compact, counted, row
+from ...weeks import say, week_name
 from . import days as day_rule
-from . import check, day_plan, paste, safety, sources
+from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
+from .names_reader import NamesReader
 
 # ---- settings you can edit ----------------------------------------
 # column used to name each circle layer (4th column = index 3)
@@ -49,6 +54,7 @@ SITE_COLS = [
     ('BCF Name', 3),
     ('Site Type', 12),
 ]
+SOURCE_SITE = 'Site'     # no column has this name, see source_site_column()
 SRC_COLS = [
     ('Source Number', 0),
     ('Source Name', 1),
@@ -58,7 +64,7 @@ SRC_COLS = [
     ('Activity', 18),
     ('Last Visit Date', None),
     ('Status', None),
-    ('Affected Site', 10),
+    (SOURCE_SITE, None),
     ('Affected Band', None),
 ]
 
@@ -70,14 +76,17 @@ SOURCES_LAYER = 'appsheet'
 # has no Sites layer
 SAVED_SITES = 'toolkit_sites'
 
+# what the tab and the top of this page say. The help and docs name it too
+PAGE = 'Visits'
+
 DATE_FORMAT = 'MM-dd-yyyy'
 OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
 SAVED_GPKG = 'selected_sources.gpkg'
 
-# layer tree: DT Scheduling > 2026WK53 > 12-28-2026 > site circle
+WEEK_GROUP = re.compile(r"\d{4}WK\d\d")
+# layer tree: DT Scheduling > 2027WK01 > 12-28-2026 > site circle
 SCHEDULE_GROUP = 'DT Scheduling'
-WEEK_FORMAT = '{}WK{:02d}'
 
 # circle colour depends on which basemap is switched on
 OSM_COLOR = '#FF0000'            # red on OpenStreetMap
@@ -169,7 +178,7 @@ def fmt(val):
     if val is None:
         return ''
     if isinstance(val, (QDate, QDateTime)):
-        return val.toString(DATE_FORMAT)
+        return say(val, DATE_FORMAT)
     if val == NULL:
         return ''
     if isinstance(val, float):
@@ -231,9 +240,13 @@ def wgs_place(layer, feat):
     return place if usable(place.x(), place.y()) else None
 
 
-def row_values(lyr, feat, cols):
+def row_values(lyr, feat, cols, wait=True):
     vals = []
     for header, index in cols:
+        if header == SOURCE_SITE:
+            name = source_site_column(lyr, wait)
+            vals.append(fmt(feat[name]) if name else '')
+            continue
         v = get_col(feat, header, index)
         if v == '' and header in ('Longitude', 'Latitude'):
             pt = wgs_place(lyr, feat)
@@ -241,6 +254,102 @@ def row_values(lyr, feat, cols):
                 v = '%.6f' % (pt.x() if header == 'Longitude' else pt.y())
         vals.append(v)
     return vals
+
+
+SITE_KEY = 'InterferenceToolkit/source_site_column'      # chosen by the person
+SITE_HEADER = (12, '9d1baefa186abdab')     # length and hash of a header that is taken first
+FOUND_SITE = {}          # layer id -> (when, the column that was found or '')
+
+
+site_words = site_names.parts
+
+
+NOT_SITES = ('sourcenumber', 'sourcename', 'sourceaddress', 'longitude',
+             'latitude', 'activity', 'status', 'lastvisitdate', 'fid')
+
+
+def site_header(names):
+    """The position of the header that SITE_HEADER means, or None. Capitals,
+    signs and an s at the end do not matter, more words behind it do little."""
+    size, known = SITE_HEADER
+    found = []
+    for i, name in enumerate(names):
+        name = site_names.letters(name)
+        if hashlib.sha256(name[:size].encode()).hexdigest()[:16] == known:
+            rest = name[size:]
+            if not re.search('type|date|status|count|number', rest):
+                found.append((len(rest), i))
+    return min(found)[1] if found else None
+
+
+def source_site_column(lyr, wait=True):
+    """The column of a sources layer with the site of each source: the chosen
+    one, else the one with a known header, else the one in which most cells name a site of the Sites layer or of
+    the masterlist. A header that speaks of a site helps when it is close.
+    wait=False for a click: reading the names of the masterlist takes half a
+    second, so that happens in the background and is used the next time."""
+    fields = lyr.fields()
+    at = find_col(fields, QgsSettings().value(SITE_KEY, '') or ' ', None)
+    if at >= 0:
+        return fields[at].name()
+    at = site_header([f.name() for f in fields])
+    if at is not None:
+        return fields[at].name()
+    when, name = FOUND_SITE.get(lyr.id(), (0, ''))
+    if name and fields.indexOf(name) >= 0 or time.time() - when < 5:
+        return name
+    known = [site_index(x) for x in get_click_layers() if x.id() != lyr.id()]
+    look = [i for i in range(len(fields))
+            if squash(fields[i].name()) not in NOT_SITES]
+    filled, answers = {}, {}
+    req = QgsFeatureRequest().setLimit(300)
+    req.setFlags(QgsFeatureRequest.NoGeometry)
+    rows = [[(i, fmt(f.attribute(i))) for i in look]
+            for f in lyr.getFeatures(req)]
+    for row in rows:
+        for i, text in row:
+            if text:
+                filled[i] = filled.get(i, 0) + 1
+                answers.setdefault(text, False)
+    says = {i: 0.2 * ('site' in site_names.letters(fields[i].name()))
+            for i in look}
+
+    def names_a_site(word):
+        return any(x.find(word) is not None for x in known)
+
+    def count():
+        """The column in which most cells name a site, and its part."""
+        for text, found in answers.items():
+            if not found:
+                answers[text] = any(map(names_a_site, site_words(text)))
+        good = dict.fromkeys(filled, 0)
+        for row in rows:
+            for i, text in row:
+                if text:
+                    good[i] += answers[text]
+        best = max(good, key=lambda i: good[i] / filled[i] + says[i],
+                   default=None)
+        return best, good[best] / filled[best] if best is not None else 0
+
+    best, part = count()
+    panel = SC.get('panel')
+    unsure = False
+    if part < 0.5 and filled and panel is not None:
+        if wait or panel.host.history.names is not None:
+            names_a_site = panel.host.history.names_of()[1].knows
+            best, part = count()
+        else:
+            panel.names.warm()
+            unsure = True
+    if best is None or part < 0.2:
+        # no name is known: the header alone, when only one speaks of a site
+        named = [i for i in filled if says[i] and not re.search(
+            'type|date|status|visit|count|number', fields[i].name().lower())]
+        best = named[0] if len(named) == 1 else None
+    name = fields[best].name() if best is not None else ''
+    if not unsure:
+        FOUND_SITE[lyr.id()] = (time.time(), name)
+    return name
 
 
 def col_pos(cols, header):
@@ -426,6 +535,14 @@ class SiteIndex:
         self.names = {}         # feature id -> (BCF name, site name)
         self.by_bcf = {}        # normal BCF name -> (feature id, geometry)
         self.by_name = {}       # site name -> feature id
+        self.by_norm = {}       # the same for the normal site name
+
+    def find(self, text):
+        """The feature of a site by its name or BCF name, or None."""
+        fid = self.by_name.get(text)
+        if fid is None:
+            fid = self.by_norm.get(norm(text))
+        return self.by_bcf.get(norm(text), (None,))[0] if fid is None else fid
 
 
 def build_site_index(lyr):
@@ -443,7 +560,9 @@ def build_site_index(lyr):
         name = fmt(f.attribute(ni)) if ni >= 0 else ''
         bcf = fmt(f.attribute(bi)) if bi >= 0 else ''
         out.names[f.id()] = (bcf, name)
-        out.by_name.setdefault(name, f.id())
+        if name:
+            out.by_name.setdefault(name, f.id())
+            out.by_norm.setdefault(norm(name), f.id())
         key = norm(bcf)
         if key not in out.by_bcf and f.hasGeometry():
             geom = f.geometry()
@@ -602,7 +721,7 @@ def save_circle(site, date_text, geom, old):
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName = 'GPKG'
         opts.layerName = 'circles'
-        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+        result = write_layer(
             temp, path, QgsProject.instance().transformContext(), opts)
         if result[0] != QgsVectorFileWriter.NoError:
             raise OSError(str(result[1]))
@@ -616,8 +735,12 @@ def save_circle(site, date_text, geom, old):
     f['circle_id'], f['site'], f['date'] = key, site, date_text
     if not data.addFeatures([f])[0]:
         raise OSError('; '.join(data.errors()) or 'Could not write to ' + path)
-    if rows:                    # the new row is safe, so the old one can go
-        data.deleteFeatures(rows)
+    # the new row is safe, so the old one can go
+    if rows and not data.deleteFeatures(rows):
+        new = [x.id() for x in circle_rows(circle) if x.id() not in rows]
+        if data.deleteFeatures(new):            # as it was before
+            raise OSError('Could not write to ' + path)
+        # not even that: the new row counts, one_row_each() repairs the file
     circle.updateExtents()
     return circle
 
@@ -632,6 +755,7 @@ def circle_layers():
 
 
 READ = {}         # layer id -> (when, date, shape), what was read of a circle
+LISTENS = {}      # layer id -> what hears that the circle has changed
 READ_AGE = 10     # seconds, as someone else can have the same project open
 CIRCLE_SIGNALS = ('attributeValueChanged', 'featureAdded', 'featureDeleted',
                   'geometryChanged', 'dataChanged', 'dataSourceChanged',
@@ -657,6 +781,21 @@ def circle_rows(lyr):
     return rows
 
 
+def one_row_each():
+    """QGIS or the computer stopped while a circle was saved again: the new
+    row was there already and the old one not gone yet. Keep the new one."""
+    twice = [lyr for lyr in circle_layers()
+             if CIRCLE_ID.fullmatch(lyr.subsetString().strip())
+             and lyr.featureCount() > 1]
+    if twice:
+        with QuietMap():
+            for lyr in twice:
+                old = sorted(f.id() for f in circle_rows(lyr))[:-1]
+                lyr.dataProvider().deleteFeatures(old)
+                lyr.updateExtents()
+                forget_circle(lyr.id())
+
+
 def forget_circle(key):
     if key in READ:
         READ[key] = None
@@ -670,16 +809,34 @@ def read_circle(lyr):
     if known is not None and time.monotonic() - known[0] < READ_AGE:
         return known[1:]
     feats = circle_rows(lyr)
+    if len(feats) > 1 and CIRCLE_ID.fullmatch(lyr.subsetString().strip()):
+        feats = [max(feats, key=lambda f: f.id())]      # see one_row_each()
     date_text = ''
     if feats and 'date' in feats[0].fields().names():
         date_text = fmt(feats[0]['date'])
     shape = QgsGeometry.unaryUnion([f.geometry() for f in feats])
     if feats:
         if key not in READ:
+            def changed(*a):
+                forget_circle(key)
             for name in CIRCLE_SIGNALS:
-                getattr(lyr, name).connect(lambda *a: forget_circle(key))
+                getattr(lyr, name).connect(changed)
+            LISTENS[key] = changed
         READ[key] = (time.monotonic(), date_text, shape)
     return date_text, shape
+
+
+def stop_listening():
+    """Before the plugin goes: a circle that calls what Python has cleaned up
+    closes QGIS. Only layers that are there, a signal of a gone one does too."""
+    for lyr in circle_layers():
+        slot = LISTENS.get(lyr.id())
+        for name in CIRCLE_SIGNALS if slot is not None else ():
+            try:
+                getattr(lyr, name).disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+    LISTENS.clear()
 
 
 def circle_info(lyr):
@@ -756,7 +913,7 @@ def visit_on(lyr, date, again=False):
     if props['visit_status'] != 'Visited':
         return props
     if not again and date <= QDate.currentDate():
-        props['visit_logged'] = date.toString(DATE_FORMAT)
+        props['visit_logged'] = say(date, DATE_FORMAT)
         return props
     was = {'date': circle_info(lyr)[1], 'logged': props['visit_logged'],
            'note': props['visit_note']}
@@ -850,14 +1007,13 @@ def week_of(date_text):
     d = QDate.fromString(date_text, DATE_FORMAT)
     if not d.isValid():
         return ''
-    week, year = d.weekNumber()
-    return WEEK_FORMAT.format(year, week)
+    return week_name(d)
 
 
 def day_key(date_text):
     d = QDate.fromString(date_text, DATE_FORMAT)
     if d.isValid():
-        return d.toString('yyyy-MM-dd')
+        return say(d, 'yyyy-MM-dd')
     return date_text
 
 
@@ -865,19 +1021,19 @@ def file_circle(layer, date):
     """Put a circle layer in DT Scheduling > week > day."""
     project = QgsProject.instance()
     root = project.layerTreeRoot()
-    text = date.toString(DATE_FORMAT)
-    week, year = date.weekNumber()
-    week_name = WEEK_FORMAT.format(year, week)
+    text = say(date, DATE_FORMAT)
+    week = week_name(date)
 
     old = root.findLayer(layer.id())
 
     dt_group = root.findGroup(SCHEDULE_GROUP)
     if dt_group is None:
         dt_group = root.insertGroup(0, SCHEDULE_GROUP)
+        draw_as_one()
 
-    week_group = dt_group.findGroup(week_name)
+    week_group = dt_group.findGroup(week)
     if week_group is None:
-        week_group = dt_group.insertGroup(0, week_name)
+        week_group = dt_group.insertGroup(0, week)
 
     day_group = week_group.findGroup(text)
     if day_group is None:
@@ -889,6 +1045,16 @@ def file_circle(layer, date):
     # only now, because QGIS deletes a layer that leaves the layer tree
     if old is not None:
         old.parent().removeChildNode(old)
+
+
+def name_weeks():
+    """Until 1.16.1 the groups had the calendar week, see weeks.py."""
+    dt_group = QgsProject.instance().layerTreeRoot().findGroup(SCHEDULE_GROUP)
+    for group in dt_group.children() if dt_group is not None else ():
+        if QgsLayerTree.isGroup(group) and WEEK_GROUP.fullmatch(group.name()):
+            weeks = {week_of(day.name()) for day in group.children()} - {''}
+            if len(weeks) == 1 and group.name() not in weeks:
+                group.setName(weeks.pop())
 
 
 def cleanup_groups():
@@ -904,6 +1070,40 @@ def cleanup_groups():
                 week.removeChildNode(day)
         if not week.children():
             dt_group.removeChildNode(week)
+
+
+def draw_as_one():
+    """Let QGIS draw all circles as one picture ("Render layers as a group",
+    QGIS 3.24 and newer). Otherwise it makes a picture as large as the map for
+    each of them: 40 circles took 0.3 s for every move of a Full HD map, and
+    1.3 s and 1.2 GB on a 4K screen. Who switches it off keeps it off."""
+    project = QgsProject.instance()
+    groups = [x for x in project.layerTreeRoot().children()
+              if QgsLayerTree.isGroup(x) and x.name() == SCHEDULE_GROUP]
+    was_changed = project.isDirty()
+    for group in groups:
+        if not hasattr(group, 'convertToGroupLayer'):
+            # an older QGIS lost the layer of the group, a newer one makes it
+            group.removeCustomProperty(day_pictures.AS_ONE)
+        elif (group.groupLayer() is None
+              and not group.customProperty(day_pictures.AS_ONE)):
+            picture = group.convertToGroupLayer(QgsGroupLayer.LayerOptions(
+                project.transformContext()))
+            if picture is not None:
+                picture.setCustomProperty(day_pictures.AS_ONE, '1')
+                group.setCustomProperty(day_pictures.AS_ONE, '1')
+                project.addMapLayer(picture, False)
+        elif group.groupLayer() is not None and group.customProperty(
+                day_pictures.AS_ONE):       # QGIS does not save this mark
+            group.groupLayer().setCustomProperty(day_pictures.AS_ONE, '1')
+    # the picture of a group that was removed in the Layers panel
+    used = [x.groupLayer().id() for x in groups
+            if hasattr(x, 'groupLayer') and x.groupLayer() is not None]
+    project.removeMapLayers([
+        key for key, lyr in project.mapLayers().items()
+        if lyr.customProperty(day_pictures.AS_ONE) and key not in used])
+    if not was_changed:         # opening a project is not a change to save
+        project.setDirty(False)
 
 
 # ---- circle colour follows the basemap ---------------------------------
@@ -925,6 +1125,20 @@ def classify_basemap(lyr):
     if any(k in name for k in SAT_KEYWORDS):
         return 'sat'
     return None
+
+
+def satellite_layer():
+    """The satellite image for pictures: one without names and shops on it
+    when there is a choice, and it may be switched off on the map."""
+    found = []
+    for ln in QgsProject.instance().layerTreeRoot().findLayers():
+        lyr = ln.layer()
+        if (isinstance(lyr, QgsRasterLayer) and lyr.isValid()
+                and classify_basemap(lyr) == 'sat'):
+            text = (lyr.name() + ' ' + unquote(lyr.source())).lower()
+            found.append(('lyrs=y' in text or 'hybrid' in text,
+                          not ln.isVisible(), len(found), lyr))
+    return min(found, key=lambda x: x[:3])[3] if found else None
 
 
 def basemap_kind():
@@ -1407,7 +1621,7 @@ def write_xlsx(path, sheet, heads, rows):
         opts.driverName = 'XLSX'
         opts.layerName = sheet
         ctx = QgsProject.instance().transformContext()
-        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+        result = write_layer(
             mem, path, ctx, opts)
         if result[0] != QgsVectorFileWriter.NoError:
             return False, str(result[1])
@@ -1608,8 +1822,8 @@ class SiteCirclesPanel(QWidget):
 
         # 3) The two map tools
         self.btn_add = QPushButton(make_icon(False), ' Add circle')
-        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_check = QPushButton(check.icon(), ' Verify')
+        self.btn_sel = QPushButton(make_icon(True), ' Select inside')
         self.btn_add.setToolTip('Tracking: click a site on the map. The roads '
                                 'inside its circle are driven')
         self.btn_sel.setToolTip('Click a site that has a circle, to list what '
@@ -1630,7 +1844,7 @@ class SiteCirclesPanel(QWidget):
                 lambda on, t=tool: self.activate(t, on))
             tool.deactivated.connect(
                 lambda b=btn: b.setChecked(False))
-        lay.addLayout(row(self.btn_add, self.btn_sel, self.btn_check))
+        lay.addLayout(row(self.btn_add, self.btn_check, self.btn_sel))
         self.btn_week = QPushButton('Plan my week')
         self.btn_week.setToolTip('Open the board under the map: suggestions '
                                  'for each day, drag to adjust')
@@ -1750,33 +1964,32 @@ class SiteCirclesPanel(QWidget):
                                  'real roads, in your browser')
         self.act_maps_copy = self.make_action('Copy the Google Maps link',
                                               self.copy_maps)
-        self.act_day = self.make_action('Copy the day plan', self.copy_day)
-        self.act_day.setToolTip('The stops of the selected day as text for the '
-                                'drive test engineer: paste it in a chat')
+        self.act_day = self.make_action('Copy the day plan...', self.copy_day)
+        self.act_day.setToolTip('See the stops of the selected day, and copy '
+                                'them as text for the drive test engineer')
+        self.pictures = day_pictures.DayPictures()
+        self.names = NamesReader(host.history, FOUND_SITE.clear)
+        self.act_pictures = self.make_action('Copy the pictures of the day',
+                                             self.copy_pictures)
+        self.act_pictures.setToolTip('The map around each tracking of the '
+                                     'selected day, with its circle and its '
+                                     'line: paste them in a chat')
         self.act_list = self.make_action(
-            'Sources of selection', self.list_sources)
-        self.act_list.setIconText('Sources')        # short, so the toolbar fits
+            'List the sources inside', self.list_sources)
         self.act_list.setToolTip('List the sources inside the selected week, '
                                  'day or circles')
-
-        bar = QToolBar()
-        bar.setMovable(False)
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        bar.setIconSize(QSize(16, 16))
-        bar.addAction(self.act_refresh)
-        bar.widgetForAction(self.act_refresh).setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonIconOnly)
 
         visit_menu = QMenu(self)
         for a in (self.act_plan, self.act_ongoing, self.act_done):
             visit_menu.addAction(a)
         visit_menu.addSeparator()
         visit_menu.addAction(self.act_note)
+        visit_menu.addSeparator()
+        visit_menu.addAction(self.act_list)
         self.visit_btn = QToolButton()
         self.visit_btn.setText('Visit')
         self.visit_btn.setMenu(visit_menu)
         self.visit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.visit_btn)
 
         edit_menu = QMenu(self)
         edit_menu.addAction(self.act_date)
@@ -1787,10 +2000,10 @@ class SiteCirclesPanel(QWidget):
         self.edit_btn.setText('Edit')
         self.edit_btn.setMenu(edit_menu)
         self.edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.edit_btn)
 
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
+        route_menu.addAction(self.act_pictures)
         route_menu.addSeparator()
         for a in (self.act_route, self.act_maps, self.act_maps_copy):
             route_menu.addAction(a)
@@ -1802,12 +2015,13 @@ class SiteCirclesPanel(QWidget):
         self.route_btn.setText('Route')
         self.route_btn.setMenu(route_menu)
         self.route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.route_btn)
-        bar.addAction(self.act_list)
-        cl.addWidget(bar)
+        self.buttons = Buttons(self.act_refresh, self.visit_btn, self.edit_btn,
+                               self.route_btn)
+        cl.addWidget(self.buttons)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)
         self.gone = {}                  # circles that just left the project
+        self.no_copy = False            # the safety copy could not be written the last time
         self.overdue = []               # circles whose day has passed without a visit
         self.overdue_btn = QPushButton()
         self.overdue_btn.setToolTip('Give all of them one new date. To move only '
@@ -1860,7 +2074,7 @@ class SiteCirclesPanel(QWidget):
         lay.addWidget(more)
 
         # progress bar + Cancel live under the content, like Search Group
-        self.shell = PanelShell(box, make_icon(False), 'Sites',
+        self.shell = PanelShell(box, tool_icon("site_circles"), PAGE,
                                 'circles and drive tests',
                                 'sources')
         self.progress = self.shell.progress
@@ -1942,6 +2156,7 @@ class SiteCirclesPanel(QWidget):
         menu.addAction(self.act_delete)
         menu.addSeparator()
         menu.addAction(self.act_day)
+        menu.addAction(self.act_pictures)
         menu.addAction(self.act_route)
         menu.addAction(self.act_maps)
         menu.addAction(self.act_maps_copy)
@@ -2193,7 +2408,7 @@ class SiteCirclesPanel(QWidget):
         rows = [[str(v) for v in row] for row in rows]
         project = QgsProject.instance()
         folder = project.homePath() or os.path.expanduser('~')
-        stamp = QDate.currentDate().toString('yyyyMMdd')
+        stamp = say(QDate.currentDate(), 'yyyyMMdd')
         default = os.path.join(folder, name + '_' + stamp)
         path, chosen = QFileDialog.getSaveFileName(
             iface.mainWindow(), 'Export ' + name, default,
@@ -2310,7 +2525,7 @@ class SiteCirclesPanel(QWidget):
 
         given = date is not None
         date = date or self.date_edit.date()
-        text = date.toString(DATE_FORMAT)
+        text = say(date, DATE_FORMAT)
         old = circle_for(name, get_col(feat, SITE_COLS[0][0], None))
         if old is not None:
             name = circle_info(old)[0]
@@ -2321,7 +2536,7 @@ class SiteCirclesPanel(QWidget):
             loads = day_loads([old.id()] if old is not None else ())
             if not day_rule.room(loads, date):
                 full, date = date, day_rule.next_with_room(loads, date)
-                text = date.toString(DATE_FORMAT)
+                text = say(date, DATE_FORMAT)
         header, pos = SITE_COLS[0]
         radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
@@ -2512,7 +2727,7 @@ class SiteCirclesPanel(QWidget):
         project = QgsProject.instance()
         if not project.homePath():            # closed while circles were added
             return False
-        text = date.toString(DATE_FORMAT)
+        text = say(date, DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
         # clicking the same site again replaces its old circle,
@@ -2683,7 +2898,7 @@ class SiteCirclesPanel(QWidget):
         ai = col_pos(SRC_COLS, 'Activity')
         si = col_pos(SRC_COLS, 'Status')
         for lyr, f, label in rows:
-            vals = row_values(lyr, f, SRC_COLS)
+            vals = row_values(lyr, f, SRC_COLS, wait=False)
             self.src_vals.append(vals)
             if ai >= 0:
                 acts.add(vals[ai])
@@ -2746,6 +2961,8 @@ class SiteCirclesPanel(QWidget):
             self.sched_dirty = True
             return
         circles = circle_layers()
+        if circles:
+            self.names.warm()           # the day plan needs them
         self.busy_start(len(circles) + 2, 'Reading the schedule...')
         try:
             ctx = self.make_context()
@@ -2861,7 +3078,7 @@ class SiteCirclesPanel(QWidget):
         if data is None:
             return
         plans = data['plans']
-        now = day_key(QDate.currentDate().toString(DATE_FORMAT))
+        now = day_key(say(QDate.currentDate(), DATE_FORMAT))
         late = {dt for dt in plans
                 if QDate.fromString(dt, DATE_FORMAT).isValid() and day_key(dt) < now}
         self.overdue = [r['key'] for dt in late
@@ -2879,7 +3096,7 @@ class SiteCirclesPanel(QWidget):
         red = QColor('#e53935')
 
         if not self.expanded_init and weeks:
-            today = QDate.currentDate().toString(DATE_FORMAT)
+            today = say(QDate.currentDate(), DATE_FORMAT)
             wk = week_of(today)
             if wk not in weeks:
                 wk = sorted(weeks)[-1]
@@ -2963,7 +3180,7 @@ class SiteCirclesPanel(QWidget):
                     d = QDate.fromString(dt, DATE_FORMAT)
                     label = dt
                     if d.isValid():
-                        label = dt + '  (' + d.toString('ddd') + ')'
+                        label = dt + '  (' + say(d, 'ddd') + ')'
                     d_vis = 0
                     d_ong = 0
                     for r in p['ordered']:
@@ -3086,7 +3303,7 @@ class SiteCirclesPanel(QWidget):
             self.ask_date(layers)
 
     def ask_date(self, layers):
-        today = QDate.currentDate().toString(DATE_FORMAT)
+        today = say(QDate.currentDate(), DATE_FORMAT)
         label = ('New date for ' + counted(len(layers), 'circle') + ' ('
                  + DATE_FORMAT.upper() + '):')
         text, ok = QInputDialog.getText(
@@ -3125,11 +3342,14 @@ class SiteCirclesPanel(QWidget):
             if answer != QMessageBox.StandardButton.Yes:
                 self.status.setText('Nothing moved.')
                 return
-        if fixed:
-            self.move_circles(fixed, date)
+        stay = self.move_circles(fixed, date) if fixed else []
         for day, some in shares:
-            self.move_circles(some, day)
+            stay += self.move_circles(some, day)
         self.keep_selection(self.refresh_schedule)
+        if len(stay) == len(layers):
+            self.status.setText('Nothing moved.')
+            return
+        layers = [lyr for lyr in layers if lyr not in stay]
         used = [day for day, _some in shares]
         if fixed and date not in used:
             used.insert(0, date)
@@ -3140,26 +3360,25 @@ class SiteCirclesPanel(QWidget):
     @staticmethod
     def days_text(used):
         if len(used) == 1:
-            return used[0].toString(DATE_FORMAT)
-        return '%d days, %s to %s' % (len(used), used[0].toString(DATE_FORMAT),
-                                      used[-1].toString(DATE_FORMAT))
+            return say(used[0], DATE_FORMAT)
+        return '%d days, %s to %s' % (len(used), say(used[0], DATE_FORMAT),
+                                      say(used[-1], DATE_FORMAT))
 
     def move_circles(self, layers, date):
-        """Give circles another day, without questions."""
-        text = date.toString(DATE_FORMAT)
+        """Give circles another day, without questions. Gives the circles that
+        could not be saved: they stay on their day, and a message says so."""
+        text = say(date, DATE_FORMAT)
+        stay = []
         with QuietMap():
             for lyr in layers:
+                # each try waits 5 seconds for a locked file: one is enough
+                if stay or not self.save_day(lyr, text):
+                    stay.append(lyr)
+                    continue
                 if lyr.customProperty('visit_status') == 'Visited':
                     for prop, val in visit_on(lyr, date).items():
                         lyr.setCustomProperty(prop, val)
                     show_visit(lyr)
-                idx = lyr.fields().indexOf('date')
-                if idx >= 0:
-                    changes = {}
-                    for f in circle_rows(lyr):
-                        changes[f.id()] = {idx: text}
-                    lyr.dataProvider().changeAttributeValues(changes)
-                    forget_circle(lyr.id())
                 file_circle(lyr, date)
             cleanup_groups()
         self.copy_circles(layers)
@@ -3168,14 +3387,42 @@ class SiteCirclesPanel(QWidget):
         self.sched_dirty = True
         QgsProject.instance().setDirty(True)
         self.host.next_step.soon()
+        if stay:
+            names = [str(x.customProperty('circle_site')) for x in stay]
+            iface.messageBar().pushWarning(
+                'Not moved',
+                'The circles file can\'t be changed right now, so %s on %s '
+                'day. Another program or person may be using the file. Try '
+                'again in a moment.' % (
+                    names[0] + ' stays' if len(names) == 1 else
+                    '%d circles stay (%s)' % (
+                        len(names), ', '.join(names[:3])
+                        + (', ...' if len(names) > 3 else '')),
+                    'its' if len(names) == 1 else 'their'))
+        return stay
+
+    @staticmethod
+    def save_day(lyr, text):
+        """Write the day in the file of the circle. False when it can't be."""
+        idx = lyr.fields().indexOf('date')
+        if idx < 0:
+            return lyr.isValid()
+        changes = {f.id(): {idx: text} for f in circle_rows(lyr)}
+        saved = bool(changes) and lyr.dataProvider().changeAttributeValues(
+            changes)
+        forget_circle(lyr.id())
+        return saved
 
     # ---- the safety copy ----
 
     def copy_circles(self, layers, only_new=False):
         self.note_gone()
         problem = safety.record(circle_states(layers)[0], only_new=only_new)
-        if problem:
-            self.status.setText('No safety copy of the schedule: ' + problem)
+        if problem and not self.no_copy:   # the line below says something else a moment later, and once is enough
+            iface.messageBar().pushWarning(
+                'Interference Toolkit', 'The safety copy of the schedule '
+                'could not be saved: %s. Your circles are fine.' % problem)
+        self.no_copy = bool(problem)
 
     def circles_leave(self, ids):
         """Circles that are deleted, here or in the Layers panel. When the
@@ -3265,7 +3512,8 @@ class SiteCirclesPanel(QWidget):
         layers = [x for x in circle_layers()
                   if str(x.customProperty('circle_site')) == site]
         if readable:
-            self.move_circles(layers, date)
+            if self.move_circles(layers, date):
+                return False
         elif not self.make_circle(site, center, date, radius):
             return False
         layers = [x for x in circle_layers()
@@ -3308,7 +3556,7 @@ class SiteCirclesPanel(QWidget):
             self.status.setText('Select a week, day or circle in the '
                                 'Schedule tab first.')
             return
-        stamp = QDate.currentDate().toString(DATE_FORMAT)
+        stamp = say(QDate.currentDate(), DATE_FORMAT)
         for lyr in layers:
             same = lyr.customProperty('visit_status') == status
             lyr.setCustomProperty('visit_status', status)
@@ -3509,36 +3757,235 @@ class SiteCirclesPanel(QWidget):
     def copy_day(self, *args):
         day, stops = self.day_stops()
         if stops:
-            self.copy_plan(day, stops)
+            self.edit_plan(day, stops)
 
-    def copy_plan(self, day, stops):
-        QApplication.clipboard().setText(self.day_text(day, stops))
-        text = ('Copied the plan of %s, %s. Paste it in a chat or a mail.'
-                % (day, counted(len(stops), 'stop')))
+    def look_up_first(self, then):
+        """What to show while the masterlist is read, or '' when its names are
+        known already. then() goes on afterwards."""
+        if not self.names.start(then):
+            return ''
+        return 'Looking up the PLAIDs in the masterlist...'
+
+    def edit_plan(self, day, stops):
+        """Show the day, then copy it as text. '' when it was closed."""
+        def sites(chosen=None):
+            """The columns of the sources, for who knows better which of them
+            has the site. With a choice, everything is read again."""
+            layers = [x for x in map(layer_of, dict.fromkeys(
+                k[0] for r in stops if check.is_check(r['site'])
+                for k in r['src_keys'])) if x is not None]
+            if chosen:
+                QgsSettings().setValue(SITE_KEY, chosen)
+                return self.day_writer(day, stops)
+            return (list(dict.fromkeys(f.name() for x in layers
+                                       for f in x.fields())),
+                    next(filter(None, map(source_site_column, layers)), ''))
+
+        dialog = day_plan.EditPlan(day, *self.day_writer(day, stops),
+                                   parent=iface.mainWindow(), sites=sites)
+
+        def look_up():
+            """The names of the masterlist come in while the window is open."""
+            dialog.looking(self.names.start(lambda: dialog.looked_up(
+                *self.day_writer(day, stops))))
+        dialog.look_up = look_up
+        look_up()
+        done = dialog.exec() == QDialog.DialogCode.Accepted
+        self.names.forget()
+        text = dialog.plan()
+        dialog.deleteLater()
+        return self.plan_copied(day, stops, text) if done else ''
+
+    def plan_copied(self, day, stops, plan):
+        QApplication.clipboard().setText(plan)
+        who = day_plan.read_choice()['dte']
+        text = ('Copied the plan of %s%s, %s. Paste it in a chat or a mail.'
+                % (day, ' for ' + who if who and who in plan else '',
+                   counted(len(stops), 'stop')))
         self.status.setText(text)
         return text
 
-    def day_text(self, day, stops):
+    def day_writer(self, day, stops):
+        """(choice -> heading, stops and cards, choice -> what the layers lack).
+        The stops are looked up once."""
+        ordered, km, hrs = self.day_facts(stops)
+        date = QDate.fromString(day, DATE_FORMAT)
+        return (lambda choice: day_plan.text(date, ordered, km, hrs,
+                                             maps_link, choice),
+                lambda choice: day_plan.missing(ordered, choice,
+                                                self.names.problem))
+
+    def day_facts(self, stops):
+        """(stops in visiting order with all that the day plan says of them,
+        km, hours)."""
         ordered, km, hrs = plan_day(stops)
         for r in ordered:
-            r['known'] = self.known_sources(r)
+            sources = self.known_sources(r)
+            r['known'] = [s['words'] for s in sources]
+            r['source'] = ('', '')
             r['earlier'] = earlier_visits(r['layer'])
             r['radius'] = (circle_state(r['layer']) or {}).get('radius', 0)
-        return day_plan.text(QDate.fromString(day, DATE_FORMAT), ordered, km,
-                             hrs, maps_link)
+            names = [r['site']]
+            if check.is_check(r['site']):
+                source = self.checked_source(r['site'], sources)
+                # without its layer, the name of the stop still says which
+                r['source'] = ('', r['site'][len(check.PREFIX):])
+                r['known'] = [source['words']] if source else []
+                names = []
+                if source:
+                    r['source'] = (source['number'], source['name'])
+                    names = site_words(source['site'])
+            self.add_site_facts(r, names)
+        return ordered, km, hrs
+
+    # ---- its pictures ----
+
+    def copy_pictures(self, *args):
+        day, stops = self.day_stops()
+        if stops:
+            self.make_pictures(day, stops, self.status.setText)
+
+    def make_pictures(self, day, stops, tell):
+        """A picture of each tracking, on the clipboard when they are ready.
+        tell(text) shows how far it is, on the page of the click."""
+        text = self.look_up_first(lambda: self.make_pictures(day, stops, tell))
+        if text:
+            tell(text)
+            return
+        ordered = [(n, r) for n, r in enumerate(self.day_facts(stops)[0], 1)
+                   if not check.is_check(r['site'])]
+        if not ordered:
+            tell('%s has no tracking, so there is no circle to make a picture '
+                 'of.' % day)
+            return
+        choice = day_plan.read_choice()
+        rows = [(n, r['site'], day_plan.line_of(r, choice),
+                 circle_shape(r['layer']), r['spot']) for n, r in ordered]
+        unread = [x[1] for x in rows if x[3].isEmpty()]
+        rows = [x for x in rows if not x[3].isEmpty()]
+        if not rows:
+            tell('No pictures of %s: the circles can\'t be read right now. Is '
+                 'their file in use? Try again in a moment.' % day)
+            return
+
+        def done(files, slow, problem):
+            if problem or not files:
+                tell('No pictures of %s: %s.' % (day, problem or 'nothing to '
+                                                 'show'))
+                return
+            day_pictures.copy_files(files)
+            what = counted(len(files), 'picture')
+            missing = self.pictures.missing
+            tell('Copied %s of %s. Paste in your chat.%s%s%s%s' % (
+                what, day, ' Left out, as the circle can\'t be read right '
+                'now: %s.' % ', '.join(unread) if unread else '', ' %d left out, without a satellite image there.'
+                % missing if missing else '', ' The background of %d is not complete. Is the '
+                'internet slow?' % slow if slow else '', '' if satellite
+                is not None else ' For a satellite image, add a satellite '
+                'layer to the project.'))
+            bar = iface.messageBar()
+            note = bar.createMessage(
+                'Interference Toolkit', 'Copied %s of %s. Paste in your chat'
+                % (what, day))
+            button = QPushButton('Open the folder')
+            folder = os.path.dirname(files[0])
+            button.clicked.connect(lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(folder)))
+            note.layout().addWidget(button)
+            bar.pushWidget(note, Qgis.Info, 30)
+
+        satellite = satellite_layer()
+        iso = say(QDate.fromString(day, DATE_FORMAT), 'yyyy-MM-dd')
+        if satellite is None:
+            self.pictures.start(iso, rows, current_circle_color(), tell, done)
+            return
+        credit = 'Image: %s' % (satellite.attribution() or satellite.name())
+        key = satellite.id()
+
+        def go(roads):
+            layer = QgsProject.instance().mapLayer(key)
+            if layer is None:
+                tell('The satellite layer is gone. Try again.')
+                return
+            self.pictures.start(
+                iso, rows, SAT_COLOR, tell, done, layer, roads, credit
+                + ('. Roads © OpenStreetMap contributors' if roads else ''))
+
+        areas = []
+        for row in rows:
+            box = row[3].boundingBox()
+            box.scale(1.4)
+            areas.append((box.xMinimum(), box.yMinimum(), box.xMaximum(),
+                          box.yMaximum()))
+        if not self.drives.ready():
+            go(None)
+            return
+        tell('Looking for the roads...')
+        self.drives.around(areas, go)
+
+    def add_site_facts(self, record, names):
+        """The name, PLAID and territory of the first of these sites that the
+        Sites layer or the masterlist knows. names = [the whole text, its
+        parts]."""
+        bcf = record['site_name'] = names[0] if names else ''
+        record['spot'] = record['center']    # a circle can be moved by hand
+        known = self.host.history.names_of()[1]
+        in_layer = False
+        for lyr, name in ((x, n) for n in names for x in get_click_layers()):
+            index = site_index(lyr)
+            fid = index.find(name)
+            if fid is not None:
+                bcf, site = index.names[fid]
+                record['site_name'] = site or bcf
+                record['spot'] = wgs_place(
+                    lyr, lyr.getFeature(fid)) or record['center']
+                in_layer = True
+                break
+        # the BCF name is the surest, then the name of the site. A cell with
+        # several sites is for the first one that is known
+        tries = ([bcf, record['site_name']] if in_layer else names
+                 if names and known.same(names[0])
+                 else names[1:] + names[:1])
+        found = [known.find(n) for n in dict.fromkeys(filter(None, tries))]
+        best = next((f for f in found if f.plaid), None)
+        unsure = next((f.remark for f in found if f.remark), '')
+        record['plaid'] = best.plaid if best else ''
+        record['unsure'] = '' if best else unsure
+        if not best and not unsure and record['site_name']:
+            like = known.like(record['site_name'])
+            record['unsure'] = '%s is not in the masterlist%s' % (
+                record['site_name'], '. Is it %s?' % like if like else '')
+        if best and not in_layer:
+            bcf = record['site_name'] = best.site or bcf
+        territory = self.host.territory
+        record['territory'] = (territory.area(bcf).code if bcf
+                               else '') or territory.choice
+
+    def checked_source(self, site, sources):
+        """The source of a verification among those at its pin."""
+        for s in sources:
+            if check.name_for(s['number'], s['name'], s['fid']) == site:
+                return s
+        return sources[0] if sources else None
 
     def known_sources(self, record):
-        """The sources inside a circle, in a few words each."""
+        """The sources inside a circle. words = each in a few words."""
         out, by_layer = [], {}
         for lid, fid in record['src_keys']:
             by_layer.setdefault(lid, []).append(fid)
         for lid, ids in by_layer.items():
             lyr = layer_of(lid)
             for f in get_rows(lyr, sorted(ids)[:30]) if lyr is not None else ():
-                words = [get_col(f, h, None) for h in
-                         ('Source Number', 'Source Name', 'Source Address',
-                          'Status')]
-                out.append([w for w in words if w])
+                number, name, address, status = [
+                    get_col(f, h, None) for h in
+                    ('Source Number', 'Source Name', 'Source Address',
+                     'Status')]
+                column = source_site_column(lyr)
+                site = fmt(f[column]) if column else ''
+                out.append({
+                    'words': [w for w in (number, name, address, status) if w],
+                    'number': number, 'name': name, 'site': site,
+                    'fid': f.id()})
         return out
 
     # ---- list the sources of the selection ----
@@ -3671,7 +4118,7 @@ class SiteCirclesPanel(QWidget):
         if os.path.exists(path):
             opts.actionOnExistingFile = writer.CreateOrOverwriteLayer
         ctx = project.transformContext()
-        result = writer.writeAsVectorFormatV3(temp, path, ctx, opts)
+        result = write_layer(temp, path, ctx, opts)
         if result[0] != writer.NoError:
             QMessageBox.warning(iface.mainWindow(), kind, str(result[1]))
             return
@@ -3704,10 +4151,10 @@ class SiteCirclesTool:
         panel = SiteCirclesPanel(self.host)
         self.panel = panel
         SC['panel'] = panel
-        self.host.panel.add_page('site_circles', panel, make_icon(False),
-                                 'Sites', self.name)
-        self.action = QAction(make_icon(False), self.name, iface.mainWindow())
-        self.action.setToolTip('Show or hide the Sites page')
+        self.host.panel.add_page('site_circles', panel, tool_icon("site_circles"),
+                                 PAGE, self.name)
+        self.action = QAction(tool_icon("site_circles"), self.name, iface.mainWindow())
+        self.action.setToolTip('Show or hide the %s page' % PAGE)
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, PANEL_SHORTCUT)
 
@@ -3718,6 +4165,9 @@ class SiteCirclesTool:
         self._connect(iface.mapCanvas().layersChanged, queue_color_update)
         self._connect(project.readProject, queue_color_update)
         self._connect(project.readProject, panel.restore_choices)
+        self._connect(project.readProject, draw_as_one)
+        self._connect(project.readProject, one_row_each)
+        self._connect(project.readProject, name_weeks)
         self._connect(project.layersWillBeRemoved, panel.circles_leave)
         self._connect(project.layersWillBeRemoved, panel.rows_leave)
         self._connect(project.cleared, panel.project_closed)
@@ -3725,6 +4175,7 @@ class SiteCirclesTool:
         self._connect(project.layersRemoved, panel.watch.soon)
         panel.restore_choices()
         queue_color_update()
+        draw_as_one()
 
     def toggle(self, *args):
         self.host.panel.toggle('site_circles')
@@ -3964,6 +4415,7 @@ class SiteCirclesTool:
             except (TypeError, RuntimeError):
                 pass
         self.connections = []
+        stop_listening()
         READ.clear()
         if 'timer' in SC:
             SC['timer'].stop()
@@ -3976,6 +4428,8 @@ class SiteCirclesTool:
             tool.deleteLater()
         self.panel.progress.cancel()
         self.panel.watch.close_down()
+        self.panel.pictures.stop()
+        self.panel.names.stop()
         self.panel.drives.stop()
         self.panel.drives.forget_pairs()
         self.panel.drives.stop_setup()

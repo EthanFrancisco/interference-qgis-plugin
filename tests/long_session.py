@@ -10,6 +10,7 @@ from collections import Counter
 
 from qgis.PyQt.QtCore import QObject
 
+R = random.Random(7)
 TIMES = int(os.environ.get("T_TIMES") or 150)
 
 
@@ -79,6 +80,16 @@ def main():
         wait()
         w.remove_layers()
 
+    def run_again(n):
+        """The run updates the layer that is there, while the map draws it."""
+        iface.mapCanvas().refreshAllLayers()
+        turn(R.choice([0, .005, .03]))
+        w.btn_run.click()
+        wait()
+        layer = w.wedge_layer
+        if [x.name() for x in P.mapLayers().values()].count(layer.name()) != 1 or not layer.featureCount() or not layer.isValid():
+            L("FAIL wedges after run", n, layer.name(), layer.featureCount(), layer.isValid())
+
     def moved(n):
         c.date_edit.setDate(QDate.currentDate().addDays(n % 7))
         c.do_add(s, feats[n % 6])
@@ -96,6 +107,7 @@ def main():
         ("territory", lambda n: T.choose_territory(CODES[n % 3]), 1),
         ("weeks added", lambda n: (wm.import_files(files[:1], OUT + "/master.csv"), wait()), 5),
         ("run", run, 10),
+        ("run that updates the layer", run_again, 5),
         ("project opened", lambda n: (P.write(OUT + "/proj.qgz"), P.read(OUT + "/proj.qgz"), turn(.2)), 10),
         ("plugin reloaded", lambda n: (qgis.utils.reloadPlugin("interference_toolkit"), turn(.3)), 15),
     ]
@@ -119,10 +131,10 @@ def main():
                 turn(3.5)
             after, more = objects(T), memory() - used
             grown = [b - a for a, b in zip(before, after)]
-            # one or two old copies of the plugin, about 1000 objects each, may still wait to be cleaned up. A copy that
-            # stays each time would be 10 of them
-            each = 300 if name == "plugin reloaded" else 60
-            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < each * times and more < 150
+            # one old copy of the plugin, about 1800 objects, may still wait to be cleaned up. QGIS 4 also keeps about 235
+            # for each reload, the same over 10 and 40 of them. A copy that stays each time would be 18,000 for 10
+            each, waiting = (300, 2000) if name == "plugin reloaded" else (60, 0)
+            fine = grown[0] < 10 and grown[1] < 12 and grown[2] <= 1 and grown[3] < each * times + waiting and more < 150
             text = "%d times, %.0f ms each. widgets %+d, Qt objects %+d, layers %+d, Python objects %+d, memory %+.0f MB" % (
                 times, took * 1000, *grown, more)
             if fine:

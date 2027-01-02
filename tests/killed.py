@@ -77,7 +77,7 @@ def prepare():
     for l, name in ((s, "sites"), (r, "sources")):
         o = QgsVectorFileWriter.SaveVectorOptions()
         o.driverName = "GPKG"
-        QgsVectorFileWriter.writeAsVectorFormatV3(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
         P.addMapLayer(QgsVectorLayer(OUT + "/%s.gpkg" % name, name, "ogr"))
         P.removeMapLayer(l.id())
     c = choose(T)
@@ -226,8 +226,17 @@ def go():
     try:
         if STEP == "1":
             network()
-            work(prepare())
-        else:
+            if WORK == "bare":                # QGIS as it is, without the plugin, to compare
+                sites = QgsVectorLayer("Point", "sites", "memory")
+                sites.setCustomProperty("skipMemoryLayersCheck", 1)
+                QgsProject.instance().addMapLayer(sites)
+                QgsProject.instance().write(OUT + "/proj.qgz")
+                stop()
+                while here():
+                    pump(.05)
+            else:
+                work(prepare())
+        elif WORK != "bare":
             check()
     except Exception:
         L("FAIL exception\n" + traceback.format_exc())
@@ -235,6 +244,8 @@ def go():
     log.flush()
     if STEP == "2" or HOW == "kill" or here():
         os._exit(0)                           # else QGIS is closing by itself, which has to end well
+    if sys.platform == "darwin":              # closed from inside pump(), the loop of a Mac above it never hears of the end
+        QTimer.singleShot(0, lambda: QApplication.exit(0))
 
 
 exec(compile(source[source.index("def hook("):], "end", "exec"))

@@ -4,6 +4,7 @@ from qgis.PyQt.QtGui import QColor
 from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel, QMenu, QPushButton, QTreeWidget,
                                  QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from ... import helper_layers
 from ...territory import fits
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, row
@@ -38,7 +39,14 @@ class LocatePage(QWidget):
         lay.addWidget(self.bar)
         self.weak = QCheckBox("Show weak guesses too")
         self.weak.toggled.connect(self.fill)
-        lay.addWidget(self.weak)
+        self.on_map = QCheckBox("Show on map")
+        self.on_map.setToolTip("The points of the likely sources. They are not in the Layers panel")
+        self.on_map.clicked.connect(self.map_clicked)
+        ticks = QHBoxLayout()
+        ticks.addWidget(self.weak)
+        ticks.addStretch(1)
+        ticks.addWidget(self.on_map)
+        lay.addLayout(ticks)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["#", "Rating", "Cells", "Sites", "Near", "Band", "Found by"])
         self.tree.setRootIsDecorated(False)
@@ -57,7 +65,7 @@ class LocatePage(QWidget):
         lay.addWidget(self.run_button)
         self.plan_button = QPushButton("Plan this source")
         self.plan_button.setObjectName("primary")
-        self.plan_button.setToolTip("Add a circle around the likely source, on the date set on the Sites page")
+        self.plan_button.setToolTip("Add a circle around the likely source, on the date set on the Visits page")
         self.plan_button.clicked.connect(self.plan)
         self.sites_button = QPushButton("Find its sites")
         self.sites_button.setToolTip("Search for the sites this source explains")
@@ -83,6 +91,9 @@ class LocatePage(QWidget):
         self.sites_button.setVisible(bool(self.found))
         self.only_weak = bool(self.found) and not counts["Strong"] + counts["Fair"]
         self.weak.setVisible(counts["Weak"] > 0 and not self.only_weak)
+        layer = layers.find()
+        self.on_map.setVisible(bool(self.found))
+        self.on_map.setChecked(layer is not None and helper_layers.shown(layer))
         facts = layers.facts()
         self.status.setText(self.message(facts))
         self.warning.setText(self.wide_area(facts))
@@ -90,6 +101,11 @@ class LocatePage(QWidget):
         self.read.setText(self.what_was_read(facts))
         self.read.setVisible(bool(self.read.text()))
         self.fill()
+
+    def map_clicked(self, on):
+        for layer in helper_layers.ours():
+            if layer.customProperty(layers.TAG) == "1":
+                helper_layers.show(layer, on)
 
     def fill(self, *args):
         self.tree.clear()

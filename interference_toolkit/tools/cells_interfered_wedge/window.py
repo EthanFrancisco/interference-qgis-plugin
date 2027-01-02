@@ -10,18 +10,20 @@ from qgis.PyQt import sip
 from qgis.PyQt.QtCore import (
     QAbstractTableModel, QEvent, QModelIndex, QSortFilterProxyModel, QTimer, QUrl, Qt, QVariantAnimation,
 )
-from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtGui import QDesktopServices
 from qgis.PyQt.QtWidgets import (
-    QAbstractItemView, QApplication, QTableView, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
+    QAbstractItemView, QApplication, QCheckBox, QTableView, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
     QMessageBox, QPushButton, QSizePolicy, QSpinBox, QSplitter,     QTabWidget, QTextBrowser, QToolButton, QVBoxLayout, QWidget,
 )
 from qgis.core import QgsSettings
 from qgis.utils import iface
 
-from ...exports import broken_xlsx
+from ...exports import broken_xlsx, write_layer
+from ...icons import tool_icon
 from ...layer_cache import heavy_end, heavy_start
-from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
+from ...ui.theme import arrow_style, flags, is_dark_theme, make_style, room_of
 from ...ui.widgets import counted
+from ...weeks import say
 from ...workbook import KINDS
 from . import core, layers
 from . import stage as stage_mod
@@ -34,22 +36,7 @@ INT_HEADERS = ("Days >-105", "Width", "Days", "Lookup")
 FLOAT_HEADERS = ("Longitude", "Latitude", "Azimuth")
 
 def make_icon():
-    """Site point with three red wedges."""
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    for start in (30, 150, 270):
-        c = QColor("#e53935")
-        c.setAlpha(210)
-        p.setBrush(c)
-        p.setPen(QPen(QColor("#1b1b1b"), 2))
-        p.drawPie(4, 4, 56, 56, start * 16, 60 * 16)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#ffffff"))
-    p.drawEllipse(26, 26, 12, 12)
-    p.end()
-    return QIcon(pm)
+    return tool_icon("cells_interfered_wedge")
 
 
 def row(*widgets):
@@ -214,7 +201,7 @@ def write_xlsx(path, sheet, heads, rows):
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName = "XLSX"
         opts.layerName = sheet
-        res = QgsVectorFileWriter.writeAsVectorFormatV3(
+        res = write_layer(
             mem, path, QgsProject.instance().transformContext(), opts)
         code = getattr(QgsVectorFileWriter, "NoError", None)
         if code is None:
@@ -294,7 +281,7 @@ class WedgeWindow(QWidget):
         self.setObjectName("win")
         self.setWindowTitle("Cells Interfered Wedge")
         self.setWindowIcon(make_icon())
-        room = iface.mainWindow().screen().availableGeometry()     # a laptop at 150% scaling has about 1280 x 680
+        room = room_of(iface.mainWindow())     # a laptop at 150% scaling has about 1280 x 680
         self.resize(min(1560, room.width() - 40), min(900, room.height() - 60))
         self.qs = QgsSettings()
         self.res, self.out, self.wedge_layer = None, {}, None
@@ -350,6 +337,12 @@ class WedgeWindow(QWidget):
         self.min_days.setRange(0, 31)
         self.min_days.setValue(core.to_int(self.qs.value(SETTINGS_SCOPE + "min_days", 4)) or 4)
         ctl.addWidget(self.min_days)
+        self.with_table = QCheckBox("Export table")
+        self.with_table.setToolTip("Also make the attribute table of all interfered cells, indoor and outdoor: a CSV file and a table "
+                                   "in the Layers panel. The wedges and the other pages do not need it")
+        self.with_table.setChecked(self.qs.value(SETTINGS_SCOPE + "table", False, type=bool))
+        self.with_table.toggled.connect(self._table_toggled)
+        ctl.addWidget(self.with_table)
         self.pace = QComboBox()
         for name in PACE:
             self.pace.addItem("Speed: " + name, name)
@@ -374,6 +367,7 @@ class WedgeWindow(QWidget):
         menu.addAction("Copy open table", self.copy_table)
         menu.addAction("Open output folder", self.open_folder)
         menu.addSeparator()
+        menu.addAction("Remove only older wedge layers", self.remove_older)
         menu.addAction("Remove wedge layers from project", self.remove_layers)
         more.setMenu(menu)
         ctl.addWidget(more)
@@ -489,6 +483,12 @@ class WedgeWindow(QWidget):
         self.stage.set_sub("weekly", os.path.basename(self.c_weekly.path) or "Excel or CSV")
         self.stage.set_sub("master", os.path.basename(self.c_master.path) or "Excel or CSV")
         self.stage.set_sub("mindays", "keep >= %d days" % self.min_days.value())
+        self._table_toggled(self.with_table.isChecked())
+
+    def _table_toggled(self, on):
+        """The blocks say it too."""
+        self.stage.set_sub("export", "indoor + outdoor" if on else "turned off")
+        self.stage.set_sub("tableout", "CSV + table layer" if on else "turned off")
 
     def pace_seconds(self):
         return PACE.get(self.pace.currentData(), 0.65)
@@ -531,8 +531,11 @@ class WedgeWindow(QWidget):
         self._anim.setDuration(550)
         self._anim.setStartValue(float(cur[1]))
         self._anim.setEndValue(float(target))
-        self._anim.valueChanged.connect(lambda v: self.split.setSizes([max(1, total - int(v)), int(v)]))
+        self._anim.valueChanged.connect(self._drawer_moves)
         self._anim.start()
+
+    def _drawer_moves(self, value):
+        self.split.setSizes([max(1, max(self.split.height(), 600) - int(value)), int(value)])
 
     # ------------------------------------------------------------ the pipeline talks to us through these
     def _overall(self, key, frac):
@@ -618,7 +621,7 @@ class WedgeWindow(QWidget):
         if known is not None:
             return known
         days = [core.newest_day(fits[n]) for n in names]
-        labels = [n + (" (up to %s)" % d.strftime("%d %b %Y").lstrip("0") if d else "") for n, d in zip(names, days)]
+        labels = [n + (" (up to %s)" % say(d, "d MMM yyyy") if d else "") for n, d in zip(names, days)]
         newest = max(range(len(names)), key=lambda i: (days[i] is not None, days[i] or 0, -i))
         label, yes = QInputDialog.getItem(
             self, "Choose the sheet", "%s has %d sheets that fit.\nWhich one is the %s?" % (
@@ -637,7 +640,7 @@ class WedgeWindow(QWidget):
         self.btn_run.setStyle(self.btn_run.style())
         self.setStyleSheet(make_style(self.dark) + arrow_style())
         self.btn_run.setEnabled(True)         # a replay turns it off
-        for w in (self.c_weekly, self.c_master, self.c_sources, self.c_out, self.min_days, self.pace, self.btn_replay):
+        for w in (self.c_weekly, self.c_master, self.c_sources, self.c_out, self.min_days, self.with_table, self.pace, self.btn_replay):
             w.setEnabled(not on)
 
     def build(self):
@@ -652,11 +655,16 @@ class WedgeWindow(QWidget):
             iface.messageBar().pushWarning("Cells Interfered Wedge", problem)
             return
         self.c_out.set_path(out_dir)
-        settings = {"min_days": self.min_days.value()}
+        settings = {"min_days": self.min_days.value(), "table": self.with_table.isChecked()}
         for k, v in (("weekly", weekly_path), ("master", master_path), ("outdir", out_dir),
-                     ("min_days", settings["min_days"]), ("pace", self.pace.currentData())):
+                     ("min_days", settings["min_days"]), ("table", settings["table"]), ("pace", self.pace.currentData())):
             self.qs.setValue(SETTINGS_SCOPE + k, v)
-        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        now = datetime.datetime.now()
+        while True:                           # a run that was cancelled in this second has files with this name already
+            stamp = now.strftime("%Y%m%d_%H%M%S")
+            if not any(os.path.exists(os.path.join(out_dir, n % stamp)) for n in ("cells_interfered_wedge_%s.gpkg", "still_unmatched_%s.csv")):
+                break
+            now += datetime.timedelta(seconds=1)
         self.step_log = []
         self._open_results(False)
         self._reset_stage()
@@ -665,7 +673,7 @@ class WedgeWindow(QWidget):
         try:
             self.begin("read_w")
             c = core.DEFAULT_COLS
-            w_wanted, m_wanted = [c["w_cell"], c["w_days"]], [c["m_lat"], c["m_lon"], c["m_coverage"]]
+            w_wanted, m_wanted = [c["w_cell"], c["w_days"]], core.MASTER
             # both questions come at the start, so that the person can leave the run alone after them
             w_sheet, m_sheet = self.sheet_of(self.c_weekly, w_wanted), self.sheet_of(self.c_master, m_wanted)
             weekly = core.read_table(weekly_path, WEEKLY_HEADER_SKIP, w_wanted, self.tick, sheet=w_sheet,
@@ -674,7 +682,7 @@ class WedgeWindow(QWidget):
                      self.where(weekly)),
                      {"rows": len(weekly.rows)})
             self.begin("read_m")
-            master = core.read_table(master_path, None, m_wanted, self.tick, c.values(), m_sheet, self.kept_file("master"))
+            master = core.read_table(master_path, None, m_wanted, self.tick, core.master_columns, m_sheet, self.kept_file("master"))
             self.end("read_m", "%s rows, %d columns%s" % (format(len(master.rows), ","), len(master.headers),
                      self.where(master)),
                      {"rows": len(master.rows)})
@@ -688,17 +696,21 @@ class WedgeWindow(QWidget):
 
             self.begin("save")
             out = layers.save_outputs(res, wl, tl, out_dir, stamp, self)
+            out["week"] = core.week_of_file(weekly)
             self.out = out
-            self.end("save", "2 CSV files" + (" + GeoPackage" if out["gpkg"] else ""),
-                     {"rows": res["stats"]["table_rows"]})
+            self.end("save", ("2 CSV files" if settings["table"] else "1 CSV file") + (" + GeoPackage" if out["gpkg"] else ""),
+                     {"rows": res["stats"]["table_rows"] if settings["table"] else 0})
 
             if wl.featureCount() == 0:
                 self.skip("layers", "no wedges to draw")
                 self.wedge_layer = None
             else:
                 self.begin("layers")
+                self.tick(0, 1)               # the last moment to cancel: from here on the old wedges are replaced
+                self.btn_run.setEnabled(False)
                 self.wedge_layer = layers.add_to_map(out, settings, stamp, res["table_areas"])
-                self.end("layers", "table + wedge layer added to the project", {})
+                self.end("layers", ("table + wedge layer" if settings["table"] else "wedge layer")
+                         + (" updated" if out["renewed"] else " added to the project"), {})
 
             self.fill_tables(res)
             self._pump()                      # a breath between the long steps, so the window keeps moving
@@ -710,6 +722,9 @@ class WedgeWindow(QWidget):
             if st["bad_coords"] and not st["wedges"]:
                 self.status.setText("Done: no wedges. The %s outdoor cells have no azimuth, or a latitude and longitude that can't be right "
                                     "(empty, zero, swapped or in meters). Check these columns of the masterlist." % format(st["bad_coords"], ","))
+            if out["gpkg_error"]:
+                self.status.setText("Done, but the wedge file could not be saved: %s. The wedges on the map are temporary and are gone "
+                                    "when QGIS closes. Make room or choose another output folder, and run again." % out["gpkg_error"].rstrip("."))
             self._pump()
             self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)
             self.stage.celebrate()
@@ -939,6 +954,11 @@ class WedgeWindow(QWidget):
             self.status.setText("No wedge layer in the project. Press Run first.")
             return
         layers.zoom_to(iface, layer)
+
+    def remove_older(self):
+        k = layers.remove_older()
+        self.status.setText("Removed %s of earlier runs. The files are still in the output folder." % counted(k, "layer") if k
+                            else "No layers of earlier runs in the project.")
 
     def remove_layers(self):
         k = layers.remove_layers()

@@ -2,31 +2,19 @@
 import traceback
 
 from qgis.core import QgsPointXY, QgsProject, QgsTask
-from qgis.PyQt.QtCore import QPointF, Qt, QTimer
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from qgis.PyQt.QtCore import QTimer
 from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
-from ...layer_cache import let_go, start_task, task_over
+from ...icons import tool_icon
+from ...layer_cache import cancel_task, let_go, start_task, task_over
 from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
 
 
 def make_icon():
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    for r, color in ((27, "#ffd54f"), (19, "#fb8c00"), (11, "#d81b60")):
-        p.setBrush(QColor(color))
-        p.drawEllipse(QPointF(32, 32), r, r)
-    p.setPen(QPen(QColor("#ffffff"), 4))
-    for a, b in (((32, 4), (32, 22)), ((32, 42), (32, 60)), ((4, 32), (22, 32)), ((42, 32), (60, 32))):
-        p.drawLine(QPointF(*a), QPointF(*b))
-    p.end()
-    return QIcon(pm)
+    return tool_icon("source_finder")
 
 
 class Cancelled(Exception):
@@ -137,6 +125,7 @@ class SourceFinderTool:
         self.saved = None
         self.best = (None, {})                # (result, site -> its best source)
         self.project = 0                      # goes up when another project is opened
+        self.gone = False                     # the plugin was switched off
 
     def load(self):
         from .page import LocatePage
@@ -178,7 +167,7 @@ class SourceFinderTool:
 
     def cancel(self, *args):
         if self.task is not None:
-            self.task.cancel()
+            cancel_task(self.task)
 
     def finish(self, task):
         if task is not self.task:
@@ -213,8 +202,12 @@ class SourceFinderTool:
             layers.save_facts(task.facts)
             self.host.territory.apply()
         except Exception as e:
+            if self.gone:
+                return
             self.log(traceback.format_exc())
             self.page.status.setText("Could not save the result: %s" % e)
+            return
+        if self.gone:                         # adding layers lets QGIS have turns, and in one of them the plugin was updated
             return
         self.page.refresh()
         self.host.refresh_site()
@@ -248,6 +241,7 @@ class SourceFinderTool:
         return "%s %d%s" % (s["rating"], s["rank"], where)
 
     def unload(self):
+        self.gone = True
         self.cancel()
         self.task = None
         for signal in (QgsProject.instance().readProject, QgsProject.instance().cleared):

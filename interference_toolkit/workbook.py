@@ -10,8 +10,10 @@ import datetime
 import html
 import itertools
 import json
+import lzma
 import os
 import re
+import struct
 import threading
 import zipfile
 import zlib
@@ -142,6 +144,10 @@ class Texts:
         return text
 
 
+# what Python says about a broken ZIP. NotImplementedError and RuntimeError: a damaged line claims a newer ZIP version or a password
+DAMAGE = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, EOFError, KeyError, NotImplementedError, RuntimeError, UnicodeDecodeError, struct.error)
+
+
 class Workbook:
     """with Workbook(path) as book: book.sheets, book.head(name), book.rows(name)"""
 
@@ -150,7 +156,7 @@ class Workbook:
         self.file = open(path, "rb")          # opened here, so that a locked file gives the usual error
         try:
             self._open()
-        except (zipfile.BadZipFile, KeyError) as e:
+        except DAMAGE as e:
             self.file.close()
             raise self.damaged(e)
         except Exception:
@@ -163,7 +169,7 @@ class Workbook:
     def __exit__(self, kind, error, trace):
         self.zip.close()
         self.file.close()
-        if isinstance(error, (zipfile.BadZipFile, zlib.error, EOFError, KeyError)):
+        if isinstance(error, DAMAGE):
             raise self.damaged(error) from error
 
     def sign(self):

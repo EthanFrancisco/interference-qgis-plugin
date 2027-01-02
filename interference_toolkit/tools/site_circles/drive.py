@@ -166,7 +166,7 @@ class Drives:
             self.timer.start(200)
 
     def next_pairs(self):
-        if self.pair_task is not None or not self.wanted:
+        if self.pair_task is not None or not self.wanted or self.setup is not None:      # the file is being replaced
             return
         batch = list(self.wanted)[:BATCH]
 
@@ -213,7 +213,7 @@ class Drives:
         return self.held[key]
 
     def next_held(self):
-        if self.held_task is not None or not self.held_wanted:
+        if self.held_task is not None or not self.held_wanted or self.setup is not None:
             return
         batch = list(self.held_wanted)
 
@@ -253,6 +253,17 @@ class Drives:
         if task is not None:
             task.cancel()
 
+    # ---------- the roads on the pictures of a day ----------
+    def around(self, areas, done):
+        """done([the public roads of each area]) when they are read, or done(None) when that did not work."""
+        def work(task):
+            roads = Roads(self.path, task.stopped)
+            try:
+                return [roads.around(*a) for a in areas]
+            finally:
+                roads.close()
+        self.start("Roads for the pictures", work, lambda task: done(task.result))
+
     # ---------- the route on the map ----------
     def ready(self):
         return os.path.isfile(self.path)
@@ -280,7 +291,7 @@ class Drives:
         if len(spots) < 2 or not self.ready():
             hint = "" if self.ready() or len(spots) < 2 else \
                 ". Straight lines: the roads are being prepared, try again in a moment" if self.setup is not None else \
-                ". Straight lines: use Route > Add roads on the Sites page to follow the roads"
+                ". Straight lines: use Route > Add roads on the Visits page to follow the roads"
             self.show(spots, None)
             tell(title + hint)
         elif spots in self.known:
@@ -356,6 +367,7 @@ class Drives:
                 return
             self.setup = None
             self.known.clear()
+            self.forget_pairs()               # what was asked for meanwhile, it is asked for again
             self.pairs = None
             self.learned_more()               # the lists ask for the distances
             self.measured()

@@ -1,26 +1,16 @@
 """Plan my week: a board under the map with a column for each day. Fill it with one click, drag to adjust."""
 from qgis.core import QgsProject
-from qgis.PyQt.QtCore import QRectF, Qt
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
+from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QAction
+
+from ...docks import leave
+from ...icons import tool_icon
 
 SHORTCUT = "Ctrl+Alt+B"
 
 
 def make_icon():
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    for x, blocks in ((5, ((8, 16), (28, 12))), (25, ((8, 10), (22, 20), (46, 10))), (45, ((8, 24),))):
-        p.setBrush(QColor(120, 144, 156, 90))
-        p.drawRoundedRect(QRectF(x - 2, 4, 18, 56), 4, 4)
-        for n, (y, h) in enumerate(blocks):
-            p.setBrush(QColor(("#558b2f", "#fb8c00", "#4c9be8")[(n + x) % 3]))
-            p.drawRoundedRect(QRectF(x, y, 14, h), 3, 3)
-    p.end()
-    return QIcon(pm)
+    return tool_icon("week_plan")
 
 
 class WeekPlanTool:
@@ -69,6 +59,7 @@ class WeekPlanTool:
                 pass
         self.board.close_down()
         self.host.iface.removeDockWidget(self.board)
+        leave(self.board)
         self.board.deleteLater()
         self.action.deleteLater()
 

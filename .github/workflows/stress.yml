@@ -1,0 +1,61 @@
+# Many tests side by side on the computers that colleagues may have, and one summary. The rounds are in tests/stress_plan.py.
+# Start it by hand, or push a branch with another round in tests/stress.json.
+name: Stress
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: One or more rounds of tests/stress_plan.py
+        default: computers
+  push:
+    branches: ["claude/**"]
+    paths: [tests/stress.json]
+
+permissions:
+  contents: read
+
+jobs:
+  roads:
+    if: ${{ !startsWith(github.event.head_commit.message, 'Merge ') }}      # not when another branch takes this one in
+    uses: ./.github/workflows/roads.yml
+
+  plan:
+    needs: roads
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      win: ${{ steps.jobs.outputs.win }}
+      linux: ${{ steps.jobs.outputs.linux }}
+      mac: ${{ steps.jobs.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: roads, path: roads-file }
+      - id: jobs
+        env: { ROUNDS: "${{ inputs.rounds }}", GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -n "$ROUNDS" ] || ROUNDS=$(python3 -c "import json; print(json.load(open('tests/stress.json'))['rounds'])")
+          python3 tests/stress_plan.py "$ROUNDS" >plan.json
+          for x in win linux mac; do echo "$x=$(jq -c .$x plan.json)" >>"$GITHUB_OUTPUT"; done
+          bash tests/zips.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: zips, path: zips, retention-days: 3 }
+
+  jobs:
+    name: Run
+    needs: plan
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.win }}", linux: "${{ needs.plan.outputs.linux }}", mac: "${{ needs.plan.outputs.mac }}" }
+
+  summary:
+    name: Summary
+    needs: jobs
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { pattern: "result-*", path: all }
+      - run: python3 tests/stress_sum.py all | tee sum.txt; (echo '```'; head -c 60000 sum.txt; echo '```') >>"$GITHUB_STEP_SUMMARY"

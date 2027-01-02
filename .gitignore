@@ -233,3 +233,10 @@ history.sqlite
 circles*.gpkg*
 site_circles.gpkg*
 *_schedule_copy.json*
+
+# logs of tests/stress_run.py
+/result/
+/tmp/
+/older/
+/short/
+/zips/

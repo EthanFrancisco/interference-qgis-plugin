@@ -2,12 +2,13 @@
 import re
 
 from qgis.core import QgsPointXY, QgsProject
-from qgis.PyQt.QtCore import QSettings, Qt, QTimer, QUrl
+from qgis.PyQt.QtCore import QSettings, QSize, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices
-from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+from qgis.PyQt.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                  QMenu, QPushButton, QSlider, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                  QWidget)
 
+from ... import helper_layers
 from ...history import FIRST, STATES, state_text
 from ...layer_cache import Slices
 from ...turns import goes_first
@@ -29,8 +30,15 @@ class Item(QTreeWidgetItem):
         return a < b if a is not None and b is not None else self.text(c).lower() < other.text(c).lower()
 
 
+class List(QTreeWidget):
+    """Asks for its smallest height only. The layout gives it the room there is, so the page does not get longer than the panel."""
+
+    def sizeHint(self):
+        return QSize(super().sizeHint().width(), self.minimumHeight())
+
+
 def make_tree(heads, minimum):
-    tree = QTreeWidget()
+    tree = List()
     tree.setHeaderLabels(heads)
     tree.setRootIsDecorated(False)
     tree.setAlternatingRowColors(True)
@@ -38,6 +46,26 @@ def make_tree(heads, minimum):
     tree.setMinimumHeight(minimum)
     tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     return tree
+
+
+def fit_columns(tree):
+    """All columns in view: the first one takes what the others leave, and long names lose their middle."""
+    head = tree.header()
+    head.setStretchLastSection(False)
+    head.setMinimumSectionSize(40)
+    for c in range(tree.columnCount()):
+        head.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents if c else QHeaderView.ResizeMode.Stretch)
+    tree.setTextElideMode(Qt.TextElideMode.ElideMiddle)
+    tree.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+
+def fit_rows(tree, least):
+    """Never higher than its rows, and at least so many rows are in view."""
+    count = tree.topLevelItemCount()
+    row = max(tree.sizeHintForRow(0), tree.fontMetrics().height() + 2) if count else 0
+    around = tree.header().sizeHint().height() + 2 * tree.frameWidth() + 2
+    tree.setMinimumHeight(around + row * min(count, least))
+    tree.setMaximumHeight(around + row * count)
 
 
 class WeeksPage(QWidget):
@@ -136,7 +164,7 @@ class WeeksPage(QWidget):
         self.tree.itemClicked.connect(self.zoom)
         lay.addWidget(self.tree, 1)
         self.plan_button = QPushButton("Plan selected")
-        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Sites page")
+        self.plan_button.setToolTip("Add a circle for each selected site, on the date set on the Visits page")
         self.plan_button.clicked.connect(self.plan)
         self.host.plan_buttons.append(self.plan_button)
         self.add_button = QPushButton("Add older weeks...")
@@ -144,6 +172,8 @@ class WeeksPage(QWidget):
                                    "The masterlist of the last wedge run is used")
         self.add_button.clicked.connect(self.tool.add_weeks)
         lay.addLayout(row(self.plan_button, self.add_button))
+        self.spare = QWidget()                # without a week, this takes the room of the list
+        lay.addWidget(self.spare, 1)
         return page
 
     def proof_tab(self):
@@ -153,23 +183,29 @@ class WeeksPage(QWidget):
         lay.setSpacing(7)
         self.proof_text = QLabel()
         self.proof_text.setWordWrap(True)
-        lay.addWidget(self.proof_text)
+        top = QHBoxLayout()
+        top.addWidget(self.proof_text, 1)
+        lay.addLayout(top)
         self.proof_bar = StackBar()
         lay.addWidget(self.proof_bar)
-        self.proof_tree = make_tree(["Visit", "Result", "Cells", "Date"], 110)
+        self.proof_tree = make_tree(["Visit", "Result", "Cells", "Date"], 60)
+        fit_columns(self.proof_tree)
         self.proof_tree.currentItemChanged.connect(self.show_case)
         self.proof_tree.itemClicked.connect(self.zoom_case)
-        lay.addWidget(self.proof_tree, 1)
+        lay.addWidget(self.proof_tree, 2)
         self.case_text = QLabel()
         self.case_text.setWordWrap(True)
         lay.addWidget(self.case_text)
-        self.case_cells = make_tree(["Cell", "Before", "After"], 90)
-        lay.addWidget(self.case_cells, 1)
+        self.case_cells = make_tree(["Cell", "Before", "After"], 60)
+        fit_columns(self.case_cells)
+        lay.addWidget(self.case_cells, 3)
+        self.rest = QWidget()                 # takes the room that short lists leave
+        lay.addWidget(self.rest, 1)
         self.pdf_button = QPushButton("Save PDF...")
         self.pdf_button.setObjectName("primary")
         self.pdf_button.setToolTip("One page with the map, the weeks and the cells before and after the visit")
         self.pdf_button.clicked.connect(self.save_pdf)
-        lay.addWidget(self.pdf_button)
+        top.addWidget(self.pdf_button, 0, Qt.AlignmentFlag.AlignTop)
         return page
 
     # ---------- what is shown ----------
@@ -257,6 +293,7 @@ class WeeksPage(QWidget):
         full = bool(self.weeks)
         for w in (self.tree, self.state, self.search, self.plan_button, self.on_map, self.remove_button):
             w.setVisible(full)
+        self.spare.setVisible(not full)
         if not full:
             self.title.setText("No saved week yet")
             self.summary.setText("Every wedge run is saved here by itself. Run the wedges first, or add older weekly files.")
@@ -349,9 +386,15 @@ class WeeksPage(QWidget):
             return
         if layer is None and self.empty:
             return
+        if not self.rows:                     # nothing to draw: no empty layer in the project
+            self.layer_id = ""
+            self.points.stop()
+            weeks_layer.remove()
+            return
         if layer is None:
             layer = weeks_layer.create()
         self.layer_id = layer.id()
+        helper_layers.show(layer, True)       # someone may have switched it off in the Layers panel
         self.points.start(weeks_layer.fill(layer, now["week"], self.rows))
         fresh = [QgsPointXY(r["lon"], r["lat"]) for r in self.rows if r["state"] == "New" and r["lat"] is not None]
         if self.play.isChecked() and fresh:
@@ -441,16 +484,15 @@ class WeeksPage(QWidget):
         self.proof_tree.clear()
         for n, c in enumerate(self.cases):
             done = "%d of %d" % (c["cleared"], c["bad"]) if c["after"] and c["bad"] else str(c["bad"])
-            item = QTreeWidgetItem([c["name"], c["verdict"], done, c["date"]])
+            item = QTreeWidgetItem([c["name"], c["verdict"], done, c["date"][:5]])     # the year is in the tooltip
             item.setToolTip(0, c["name"])
+            item.setToolTip(3, c["date"])
             item.setData(0, Qt.ItemDataRole.UserRole, n)
             item.setData(1, Qt.ItemDataRole.DecorationRole, QColor(visits.COLORS[c["verdict"]]))
             self.proof_tree.addTopLevelItem(item)
             if chosen is not None and (c["name"], c["date"]) == (chosen["name"], chosen["date"]):
                 self.proof_tree.setCurrentItem(item)
-        for c in range(4):
-            self.proof_tree.resizeColumnToContents(c)
-        self.proof_tree.setColumnWidth(0, min(self.proof_tree.columnWidth(0), 130))
+        fit_rows(self.proof_tree, 3)
         counts = {}
         for c in self.cases:
             counts[c["verdict"]] = counts.get(c["verdict"], 0) + 1
@@ -459,11 +501,11 @@ class WeeksPage(QWidget):
         for w in (self.proof_tree, self.case_text, self.case_cells, self.pdf_button):
             w.setVisible(full)
         if full:
-            self.proof_text.setText("Each visited circle: did the cells that were interfered before the visit recover?")
+            self.proof_text.setText("Did the cells recover after the visit?")
             if self.proof_tree.currentItem() is None:
                 self.proof_tree.setCurrentItem(self.proof_tree.topLevelItem(0))
         else:
-            self.proof_text.setText("No visited circles yet. In Sites, open the Schedule tab, select a circle and choose "
+            self.proof_text.setText("No visited circles yet. In Visits, open the Schedule tab, select a circle and choose "
                                     "Visit > Visited. The result shows here once a later week is saved.")
 
     def case(self):
@@ -485,8 +527,7 @@ class WeeksPage(QWidget):
             if c["after"]:
                 item.setData(2, Qt.ItemDataRole.DecorationRole, QColor(visits.cell_color(r)))
             self.case_cells.addTopLevelItem(item)
-        self.case_cells.resizeColumnToContents(1)
-        self.case_cells.setColumnWidth(0, 170)
+        fit_rows(self.case_cells, 4)
 
     def zoom_case(self, *args):
         c = self.case()

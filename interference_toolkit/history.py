@@ -8,8 +8,10 @@ import sqlite3
 import time
 import zlib
 
+from .site_names import SiteNames
 from .territory import CHOICES, Area
 from .turns import in_turns
+from .weeks import from_calendar, week_number
 
 LIMIT_DAYS = 4            # interfered = 4 days or more, as in every tool
 KEEP_WEEKS = 26           # how far back the weeks are compared
@@ -57,14 +59,6 @@ def weekday_text(shares, weeks):
     return "%s (%d week%s)" % (text, weeks, "" if weeks == 1 else "s")
 
 
-def week_number(week):
-    """Weeks since some fixed one, so that weeks can be subtracted. None when it is not like 2026WK52."""
-    try:
-        return datetime.datetime.strptime(week + "-1", "%GWK%V-%u").toordinal() // 7
-    except ValueError:
-        return None
-
-
 class Week(dict):
     """A saved week. Its rows are made when someone looks at it: with 26 weeks most are never opened."""
 
@@ -84,6 +78,8 @@ class Week(dict):
         return rows
 
 
+COUNTED = 1                       # the user_version of files with the week names of weeks.py
+WITH_WEEKS = ("sites", "cells", "impact", "daily", "weekdays")
 TABLES = (
     "CREATE TABLE IF NOT EXISTS sites (week TEXT, site TEXT, name TEXT, cells INTEGER, bad INTEGER,"
     " days INTEGER, level REAL, lat REAL, lon REAL, PRIMARY KEY (week, site)) WITHOUT ROWID;"
@@ -94,6 +90,7 @@ TABLES = (
     "CREATE TABLE IF NOT EXISTS daily (week TEXT PRIMARY KEY, days INTEGER, cells BLOB, levels BLOB);"
     "CREATE TABLE IF NOT EXISTS territories (site TEXT PRIMARY KEY, code TEXT) WITHOUT ROWID;"
     "CREATE TABLE IF NOT EXISTS areas (site TEXT PRIMARY KEY, province TEXT, town TEXT, vendor TEXT) WITHOUT ROWID;"
+    "CREATE TABLE IF NOT EXISTS site_names (name TEXT, plaid TEXT, site TEXT, PRIMARY KEY (name, plaid, site)) WITHOUT ROWID;"
     # shares: for Monday to Sunday the part of the interfered cells that was bad, 0 to 100, MISSING = not known
     "CREATE TABLE IF NOT EXISTS weekdays (site TEXT, week TEXT, shares BLOB, PRIMARY KEY (site, week)) WITHOUT ROWID;")
 
@@ -107,11 +104,13 @@ def in_use(error):
 class History:
     def __init__(self, path):
         self.path = path
+        self.names = None                     # see names_of()
         self.kept = {}                        # name -> (stamp, answer), good until the file changes
         self.begun = {}                       # name -> (stamp, builder), the answers that prepare() works on
         self.pause = 0.0                      # prepare() does nothing until then
         self.read = (None, {})                # (stamp, sites), what weeks_of() has read
         self.known = {}                       # answers of site(), for the moments that a week is being saved
+        self.counted = False                  # the names of the weeks are as the team counts them, see _count_again()
         self.damaged = ""                     # the name of a damaged file that was put aside, until someone was told
 
     def _look_into(self, error):
@@ -193,12 +192,29 @@ class History:
             return True
         return False
 
+    def _count_again(self, db):
+        """Files of 1.16.1 and older have calendar weeks. Once, they get the names of weeks.py, all in one go."""
+        if db.execute("PRAGMA user_version").fetchone()[0] < COUNTED:
+            tables = [t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'") if t in WITH_WEEKS]
+            there, week = [], db.execute("SELECT MAX(week) FROM sites").fetchone()[0]      # by the index, like _weeks()
+            while week is not None:
+                there.append(week)
+                week, = db.execute("SELECT MAX(week) FROM sites WHERE week < ?", (week,)).fetchone()
+            other = {w: from_calendar(w) for w in there if from_calendar(w) != w}
+            for table in tables if other else ():
+                db.executemany("UPDATE %s SET week = ? WHERE week = ?" % table, [("-" + new, old) for old, new in other.items()])
+                db.execute("UPDATE %s SET week = substr(week, 2) WHERE week LIKE '-%%'" % table)      # one name can be the old one of another week
+            db.execute("PRAGMA user_version = %d" % COUNTED)
+            db.commit()
+        self.counted = True
+
     @contextlib.contextmanager
     def _open(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         db = sqlite3.connect(self.path, timeout=WAIT)
         try:
             db.executescript(TABLES)
+            self._count_again(db)
         except sqlite3.DatabaseError as e:
             db.close()
             in_use(e)
@@ -211,6 +227,7 @@ class History:
                 raise
             db = sqlite3.connect(self.path, timeout=5)    # the damaged one is gone, begin a new one
             db.executescript(TABLES)
+            self._count_again(db)
         try:
             yield db
             db.commit()                       # not reached after an error, so a week is saved whole or not at all
@@ -227,6 +244,11 @@ class History:
         """For reading on a click: raises sqlite3.OperationalError at once when a week is being saved."""
         db = sqlite3.connect(self.path, timeout=0.02)
         try:
+            if not self.counted:
+                try:
+                    self._count_again(db)
+                except sqlite3.OperationalError:      # a week is being saved, or the file can't be changed. Reading goes on
+                    db.rollback()
             yield db
         except sqlite3.DatabaseError as e:
             db.close()
@@ -655,6 +677,30 @@ class History:
                            for t in ("territories", "areas"))
             return Area(code[1] if code and code[1] in CHOICES else "", *(v or "" for v in (place or [""] * 4)[1:]))
         return self._read(ask)
+
+    def save_names(self, rows, sign):
+        """What site_names.read() gives for the masterlist with this sign. A newer masterlist takes the place of the old one."""
+        with self._open() as db:
+            db.execute("CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID")
+            db.execute("DELETE FROM site_names")
+            db.executemany("INSERT OR IGNORE INTO site_names VALUES (?,?,?)", in_turns(rows))
+            db.execute("INSERT OR REPLACE INTO facts VALUES ('site_names', ?)", (sign,))
+        self.names = None
+
+    def names_of(self):
+        """(the sign of the masterlist, its SiteNames). The names stay in the memory, they are looked up often."""
+        if self.names is None:
+            def ask(db):
+                here = {t for t, in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+                if not {"site_names", "facts"} <= here:
+                    return "", []
+                sign = db.execute("SELECT value FROM facts WHERE name = 'site_names'").fetchone()
+                return sign[0] if sign else "", db.execute("SELECT name, plaid, site FROM site_names").fetchall()
+            found = self._read(ask)
+            if found is None:                 # no file, or a week is being saved: ask again the next time
+                return "", SiteNames([])
+            self.names = found[0], SiteNames(found[1])
+        return self.names
 
     def _areas(self):
         with self._look() as db:              # a file of an older version does not have these tables yet

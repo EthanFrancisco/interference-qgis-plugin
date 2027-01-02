@@ -91,7 +91,7 @@ jobs:
           failed=0
           for p in "${pids[@]}"; do wait "$p" || failed=1; done
           pids=()
-          for test in odd_files random_use long_session circle_storm; do T_STEPS=1500 bash tests/run.sh light $test >out/$test.txt 2>&1 & pids+=($!); done
+          for test in odd_files random_use long_session circle_storm circles_drawn day_storm; do T_STEPS=1500 bash tests/run.sh light $test >out/$test.txt 2>&1 & pids+=($!); done
           for p in "${pids[@]}"; do wait "$p" || failed=1; done
           for f in out/*.txt; do echo "== $f"; cat "$f"; done
           exit $failed

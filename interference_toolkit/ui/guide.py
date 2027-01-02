@@ -11,8 +11,9 @@ from qgis.PyQt.QtCore import QEvent, Qt, QTimer, QUrl
 from qgis.PyQt.QtGui import QDesktopServices, QImage
 from qgis.PyQt.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from .. import icons
 from . import rich
-from .theme import is_dark_theme, panel_style
+from .theme import is_dark_theme, panel_style, room_of
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guide")
 WIDEST = 860                     # of a picture
@@ -154,13 +155,12 @@ class GuideWindow(QWidget):
 
     def close_down(self):
         self.later.stop()
+        self.text.still()
         self.close()
         self.deleteLater()
 
     def screen_size(self):
-        from qgis.PyQt.QtWidgets import QApplication
-        window = self.parentWidget().windowHandle() if self.parentWidget() else None
-        return (window.screen() if window is not None else QApplication.primaryScreen()).availableGeometry()
+        return room_of(self.parentWidget())
 
     # ---------- the look ----------
     def apply_theme(self):
@@ -234,8 +234,12 @@ class GuideWindow(QWidget):
         self.wide = self.picture_width()
         self.pictures = {k: v for k, v in self.pictures.items() if k[1:] == (self.wide, self.dark)}
         self.folds = 0
+        self.text.still()
         self.text.document().clear()          # also forgets the pictures of the page before
         rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
+        for file in os.listdir(icons.FOLDER):
+            name = file[:-4]
+            self.text.document().addResource(2, QUrl("icon:" + name), icons.tool_icon(name).pixmap(48, 48).toImage())
         title, blocks = next((p[1], p[2]) for p in self.guide.pages if p[0] == self.page)
         body = self.blocks(blocks, self.wide)
         self.text.setHtml("<h2>%s</h2>%s" % (html.escape(title), body))
@@ -279,13 +283,16 @@ class GuideWindow(QWidget):
         """The picture that fits the theme, made smaller by Qt's good way: the text shows it exactly as it is."""
         image = self.pictures.get((name, self.wide, self.dark))
         ratio = self.devicePixelRatioF()
-        if image is None:
-            image = QImage(os.path.join(FOLDER, name + ("-dark.png" if self.dark and not alone else ".png")))
-            if image.isNull():
-                return "<p>%s</p>" % html.escape(says)
+        file = os.path.join(FOLDER, name + ("-dark" if self.dark and not alone else ""))
+        if os.path.exists(file + ".gif"):
+            image = self.text.moving("guide:" + name, file + ".gif", round(wide * ratio))
+        elif image is None:
+            image = QImage(file + ".png")
             if image.width() > wide * ratio:
                 image = image.scaledToWidth(round(wide * ratio), Qt.TransformationMode.SmoothTransformation)
             self.pictures[name, self.wide, self.dark] = image
+        if image.isNull():
+            return "<p>%s</p>" % html.escape(says)
         width = min(wide, image.width())
         self.text.document().addResource(2, QUrl("guide:" + name), image)      # 2 = a picture
         text = '<img src="guide:%s" width="%d" height="%d">' % (name, width, round(image.height() * width / image.width()))
@@ -297,6 +304,7 @@ class GuideWindow(QWidget):
             self.fill()
             return
         found = self.guide.find(words)
+        self.text.still()
         self.text.setHtml("<h2>%s</h2>" % ("Found in the guide" if found else "Nothing found") + "".join(
             '<p><a href="page:%s#%s"><b>%s</b></a><br><span class="top">%s</span></p>' % (
                 p[0], p[1], html.escape(name_of(p)), html.escape(snippet(p, words))) for p in found) + (

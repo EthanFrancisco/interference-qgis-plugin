@@ -7,13 +7,22 @@ One picture for each tool. Open **All details** below it when you want to know m
 <details>
 <summary><b>Names and shortcuts</b></summary>
 
-The tools share one side panel. Switch between them with **Sites**, **Search**, **Wedges**, **Locate** and **Weeks** at the top, or with the shortcuts. The menu and the shortcuts use the full names: *Site Circles*, *Search Group*, *Cells Interfered Wedge*, *Source Finder* and *Week Memory*.
+The tools share one side panel. Switch between them with the tabs at the top, or with the shortcuts. A tab has a short name and the menu has the full name. The picture is the same everywhere.
+
+| | In the menu | On the tab | Shortcut |
+|---|---|---|---|
+| <img alt="" src="../interference_toolkit/icons/site_circles.svg" width="24"> | Site Circles | **Visits** | Ctrl+Alt+D |
+| <img alt="" src="../interference_toolkit/icons/search_group.svg" width="24"> | Search Group | **Search** | Ctrl+Alt+F |
+| <img alt="" src="../interference_toolkit/icons/cells_interfered_wedge.svg" width="24"> | Cells Interfered Wedge | **Wedges** | Ctrl+Alt+W |
+| <img alt="" src="../interference_toolkit/icons/source_finder.svg" width="24"> | Source Finder | **Locate** | Ctrl+Alt+L |
+| <img alt="" src="../interference_toolkit/icons/week_memory.svg" width="24"> | Week Memory | **Weeks** | Ctrl+Alt+K |
+| <img alt="" src="../interference_toolkit/icons/week_plan.svg" width="24"> | Plan My Week | a window of its own | Ctrl+Alt+B |
 
 </details>
 
 ### Help
 
-<a href="images/help.png#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.png"></a><a href="images/help-dark.png#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.png"></a>
+<a href="images/help.gif#gh-light-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help.gif"></a><a href="images/help-dark.gif#gh-dark-mode-only"><img alt="The help in the side panel. 1 press Help on any page, 2 search the help, 3 click a green word to see that button" src="images/help-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -39,10 +48,12 @@ The green line under the page buttons says the next step of the week. Click it t
 2. There are stops today: open the schedule.
 3. Circles of the last four weeks passed their date and are not marked Visited: mark them or plan them again.
 4. Last week is not saved yet: run the wedges when you have its file. After a run this step is done until next Monday, also when the file was of an older week.
-5. Nothing is planned this week (on a weekend, next week): open the plan board.
+5. Nothing is planned this week (when no working day is left, next week): open the plan board.
 6. Else the next stops, or Proof of fix when everything is visited.
 
-Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
+Point at the line to see all of it at once. **Next-step hints** under **Interference Toolkit > About Interference Toolkit** switches it off.
+
+QGIS tells you when there is a newer version of the plugin. It looks a little after the start and every few hours while QGIS is open. **Check for updates** under **Interference Toolkit > About Interference Toolkit** looks at once. When there is a newer version, the same button downloads it. To hear of pre-releases too, the versions to try before a release, tick **Pre-releases** in the same place. It is off at first.
 
 </details>
 
@@ -56,11 +67,12 @@ Press your territory once. Every list follows it, and this computer remembers it
 The buttons **All** and **T1** to **T5** above the pages choose whose sites you see. The choice stays on this computer until you change it, so each colleague sets it once. **Province** and **town** below it narrow this down. The provinces are those of the chosen territory, and the towns those of the chosen province.
 
 - Filtered: the lists of **Wedges**, **Locate** and **Weeks**, the suggestions in **Plan my week**, the results in the wedge window, and the layers *Interfered Cells*, *Interfered Cells (Outdoor)*, *Likely sources* and *Weeks* on the map.
+- The points of *Likely sources* and *Weeks* are on the map but not in the Layers panel. Use **Show on map** on **Locate** and **Weeks**.
 - Not filtered: circles and the schedule, Proof of fix, Search, and the CSV and GeoPackage files that a run saves.
 - The interference priority of a circle counts only the cells that are shown, so near a border it can be lower than under **All**.
 - T1 to T5 are read from the *Territory* column of the weekly file, also when written like `t1`, `Territory 1` or `1`. Without it, `TERR.PROV.TOWN` is tried, then the same columns of the masterlist.
 - Province, town and vendor come from `TERR.PROV.TOWN`, written like `T1.ABC.VENDOR.PROVINCE.TOWN`. What comes after the vendor is the province and then the town, which may have a dot in its name. Without a town there, the *Town* column counts.
-- The *Vendor* column is in the tables of **Wedges**, **Weeks**, **Sites** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
+- The *Vendor* column is in the tables of **Wedges**, **Weeks**, **Visits** and the wedge window, in the CSV of a run and in its layers. There is no filter for it. The card of a site shows its territory, province, town and vendor.
 - All this is saved for each site with every run. After updating from a version before 1.8.0, run the wedges once. Until then the province list is empty.
 - Cells without a territory or province show only under **All**. While a territory or province is chosen, a line under the choices says how many there are. Point at it for an example.
 - Choosing another territory keeps the province when it has sites there too, and else goes back to all provinces.
@@ -76,7 +88,7 @@ The whole round in pictures: [The week, step by step](weekly-routine.md).
 
 1. Press **Ctrl+Alt+W**, choose the files and press **Run**.
 2. In the side panel, open **Wedges**. The worst sites are at the top.
-3. Set the date on the **Sites** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
+3. Set the date on the **Visits** page, then select the sites you want on the **Wedges** page and click **Plan on** with that date. When they do not all fit on that day, it offers the next days with room.
 4. The **Schedule** tab opens with the new circles. Select a day and use **Route > Play route** to see the visiting order on the map.
 
 Sites are matched by BCF Name. Without a Sites layer, the places come from the masterlist, see *Without a Sites layer* below. Sites that already have a circle keep their date.
@@ -92,7 +104,7 @@ One day can have both.
 <details>
 <summary><b>All details</b></summary>
 
-- **Verify** on the Sites page works with a click on the map. For several at once, list sources with **Select inside** or **Sources**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
+- **Verify** on the Visits page works with a click on the map. For several at once, list sources with **Select inside**, or on the **Schedule** tab with **Visit > List the sources inside**, select rows in the **Sources** tab and press **Verify the selected sources**. The right mouse button there, and on a source on the Search page, has it too.
 - Verifications are chosen by people. The board never suggests them, and *Fill the week* only uses the room that they leave for trackings.
 - A verification has a date, a visit state and a note like a circle, and the same safety copy. Its name begins with *Verify:*. It has no area, so it counts no cells, gives no overlap warning and is not in *Proof of fix*. In the file it is a circle of 50 m.
 - The export of the schedule has a column *Activity*.
@@ -119,7 +131,7 @@ Days that already had more keep their stops and are only marked red. Two things 
 
 ### Days off
 
-<a href="images/daysoff.png#gh-light-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff.png"></a><a href="images/daysoff-dark.png#gh-dark-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff-dark.png"></a>
+<a href="images/daysoff.gif#gh-light-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff.gif"></a><a href="images/daysoff-dark.gif#gh-dark-mode-only"><img alt="Days off. 1 press Days off on the plan board, 2 tick a day, national holidays are ticked already, 3 use Several days for a leave" src="images/daysoff-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -128,39 +140,72 @@ Days that already had more keep their stops and are only marked red. Two things 
 - **Several days...** takes the first and the last day of a leave.
 - Untick a holiday to work on it. The right mouse button on the title of a day does the same.
 - The holidays follow the rules for each year, with the extra ones of 2027 (Proclamation 1427). Those of which the date comes later, such as Eid, and local holidays are for you to tick.<!-- github only --> The list is in `daysoff.py` of Site Circles; the extra days of a new year go in `EXTRA`.<!-- end -->
-- Your days off are kept on this computer, for every project.
+- **Days off > My working days**: tick the days of the week that you work. *Fill the week* and the next free day follow it. It is Monday to Saturday until you change it.
+- Your days off and working days are kept on this computer, for every project.
 
 </details>
 
 ### The day plan for the DTE
 
-Select a day in the **Schedule** and choose **Route > Copy the day plan**. Paste it in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
+Select a day in the **Schedule** and choose **Route > Copy the day plan**. A window shows the day. Click **Copy** in it, then paste the text in a chat or a mail. On the plan board, it is under the right mouse button on the title of a day.
+
+The stops are blue for a tracking and purple for a verification. The first time, type the project name and the DTE name. After that they are in the card on top, and the last ones are used. Click the card for another DTE. The boxes are also in **Options**.
+
+An example, with made-up names:
+
+```
+SAMPLE INTERFERENCE SCHEDULE
+
+January 11, 2027
+
+T1 NLZ @Juan Sample
+
+TRACKING_SITE A_P1001_16.123456, 120.123456
+VERIFICATION_SITE B_P1002_31_Booster C_16.234567, 120.234567
+```
 
 <details>
-<summary><b>An example, with made-up names</b></summary>
+<summary><b>Change what is in it</b></summary>
 
-```
-DRIVE TEST, Monday 11 January 2027
-1 tracking and 1 verification. About 15 km between the stops, 30 minutes of driving
+- All stops are always in view. In a small window only their names show; point at one for the rest.
+- **Options > Layout**: *Short* is the one above. *Long* also says why, the known sources, the last visit and your note, with a Google Maps link for each stop.
+- **Your own layout**: click **Options** and change the boxes. The heading is always the same. A word in braces, such as `{site}`, is filled in by the plugin. **Add a field** lists them all.
+- **Only for this copy**: click **Edit as text** and type in it.
+- **DTE names** are kept in a list to choose from. The plugin puts the @ in front. Some chats only notify the person when you pick the name yourself after typing @. **Remove** takes one off.
+- The names of the project and the DTE stay on your computer.
 
-1. SITE A
-TRACKING: drive the roads within 1,500 m
-Why: 14 interfered cells at 5 sites, up to 7 days in the week
-Known sources inside: 1
-  - 24, Booster B, Main Street, Open
-Last visit: 12-14-2026, gate was closed
-Note: ask the guard for the key
-https://www.google.com/maps/dir/?api=1&destination=...
+</details>
 
-2. 31 Booster C
-VERIFICATION: check if this source is still active
-https://www.google.com/maps/dir/?api=1&destination=...
+<details>
+<summary><b>The PLAID is missing</b></summary>
 
-Whole route:
-https://www.google.com/maps/dir/?api=1&origin=...
-```
+- The plugin looks it up in the masterlist that you chose for the wedges. The first time, and after you choose another masterlist, that takes a moment. The window says so.
+- The site of a verification comes from your sources file. The plugin finds the column in which the cells name your sites. With several sites in a cell, it takes the first one that it knows.
+- Names may differ in capitals, spaces and signs. When a name fits two sites, or only looks like one, the line says `[PLAID]` and the window says which site it may be: a wrong PLAID is worse than none.
+- Other parts that are not known stay as `[SITE NAME]`, `[SOURCE NO.]` or `[SOURCE NAME]`.
+- If the plugin takes the wrong column, **Options** has a button for the PLAID and one for the site. Your choice stays on your computer.
 
-The stops are in the order of the route. Each link starts the navigation from where the phone is. It holds names of sites and sources, so only send it to your own group.
+</details>
+
+### Pictures for the DTE
+
+Select a day in the **Schedule** and choose **Route > Copy the pictures of the day**. When it says *Copied*, paste in your chat. On the plan board, it is under the right mouse button on the title of a day.
+
+- There is one picture for each tracking: the satellite image with thin roads, the circle and a red point for the site. The land around the circle is darker. The name is beside the point, on the side with the least road, and the line of that stop is under the image. No stores, no other layers.
+- The image comes from the satellite layer in your project, also when it is hidden. Without one, you get the map as it is.
+- Your map does not move.
+- If your chat does not take the paste, click **Open the folder** and drag the pictures in.
+
+<details>
+<summary><b>Good to know</b></summary>
+
+- The pictures are in `day plan pictures` beside your project, with a folder for each day. Making them again replaces those of that day.
+- They show real sites. The plugin sends them nowhere, only you do.
+- With more than one satellite layer, the one without names on it is used. Google Satellite Hybrid has names and shops, Google Satellite does not.
+- The roads are those of the plugin, from OpenStreetMap: main roads yellow, the others white. Without the road file there are none.
+- The plugin adds no satellite service of its own. Whether you may send its images is up to the terms of the layer that you use. The names of the image and the road data are in the corner, leave them on.
+- It needs internet. An image that takes more than 20 seconds is left as far as it got, and the plugin says so. A circle without any image is left out.
+- The line follows your layout of the day plan. With a layout of several lines it is the short one.
 
 </details>
 
@@ -179,7 +224,7 @@ The places come from the saved weeks, so only sites of weekly files that were ru
 
 ### Site Circles (Ctrl+Alt+D)
 
-<a href="images/sites.png#gh-light-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.png"></a><a href="images/sites-dark.png#gh-dark-mode-only"><img alt="The Sites page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.png"></a>
+<a href="images/sites.gif#gh-light-mode-only"><img alt="The Visits page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites.gif"></a><a href="images/sites-dark.gif#gh-dark-mode-only"><img alt="The Visits page. 1 the date for new circles, 2 Add circle, 3 Verify, 4 Plan my week, 5 the Schedule tab, 6 Visit, 7 Route" src="images/sites-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -202,7 +247,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
 
 When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as `circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
-After a wedge run, the new wedges become the interference layer by themselves. The wedges of the run before are switched off, with their week in the name. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
+After a wedge run, the new wedges become the interference layer by themselves. A new run updates the wedge layer that is there, so its style and its place in the Layers panel stay. To keep a run on the map beside the next one, rename its layer first. Every run also stays in the output folder. **More > Remove only older wedge layers** takes out the layers that earlier versions of the plugin left. Tick *Export table* in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The week of the file is in the name of both layers, such as *2026WK51_Interfered Cells (Outdoor)*, and it changes with each run. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 
@@ -212,7 +257,7 @@ The limit of 40 sources a day and the High and Medium levels are first guesses.<
 
 ### Source Finder (Ctrl+Alt+L)
 
-<a href="images/locate.png#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.png"></a><a href="images/locate-dark.png#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.png"></a>
+<a href="images/locate.gif#gh-light-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate.gif"></a><a href="images/locate-dark.gif#gh-dark-mode-only"><img alt="The Locate page. 1 click a spot in the list, 2 the map goes there" src="images/locate-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -221,7 +266,7 @@ It starts by itself after a wedge run (**Choose files and run** on the empty pag
 
 1. Look at the list. **Strong** and **Fair** spots are worth a drive test. **Weak** ones are hints and stay hidden, unless there is nothing better. The page also says how many cells it read, and why a list is empty.
 2. Click a spot to zoom to it. The sites it explains pulse on the map.
-3. Click **Plan this source** to add a circle there, on the date set on the **Sites** page.
+3. Click **Plan this source** to add a circle there, on the date set on the **Visits** page.
 
 **How it works.** Each interfered cell points along its azimuth, and each clean cell says the source is probably not in front of it. The finder tries every spot on a 200 m grid and scores how well a source there explains the levels around it. Each band is searched by itself. Only outdoor cells are used.
 
@@ -248,11 +293,11 @@ Click a site in any list, or select one site on the map, and its card opens abov
 
 ### Week Memory (Ctrl+Alt+K)
 
-<a href="images/weeks.png#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.png"></a><a href="images/weeks-dark.png#gh-dark-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.png"></a>
+<a href="images/weeks.gif#gh-light-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks.gif"></a><a href="images/weeks-dark.gif#gh-dark-mode-only"><img alt="The Weeks page. 1 the slider, 2 a site with its state: New, Still, Came back or Cleared" src="images/weeks-dark.gif"></a>
 
 **Proof of fix** compares the cells before and after a visit.
 
-<a href="images/proof.png#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.png"></a><a href="images/proof-dark.png#gh-dark-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.png"></a>
+<a href="images/proof.gif#gh-light-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof.gif"></a><a href="images/proof-dark.gif#gh-dark-mode-only"><img alt="Proof of fix. 1 the tab, 2 a visited circle with its result, 3 a cell before and after, 4 Save PDF is below" src="images/proof-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>
@@ -285,9 +330,9 @@ The column **In a row** counts the saved weeks in a row that a site was interfer
 <details>
 <summary><b>All details</b></summary>
 
-1. Open the board with **Plan my week** on the Sites page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
-2. Press **Fill the week**. It uses Monday to Friday without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
-3. Drag cards to other days, also to the weekend. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
+1. Open the board with **Plan my week** on the Visits page. **To plan** holds the circles with the most interfered cells of the newest saved week, at all sites inside, that no other circle covers. "14 cells at 5 sites" is what a circle adds to the ones above it. A card in orange with "visited 8 Dec" is a visited circle that holds interfered cells in a later week. Drag it to a day to go again. *Fill the week* leaves those out. "missed 23 Dec" is a circle whose day passed in the last four weeks without being marked Visited. Those are on top, and *Fill the week* gives them a new day first. The likely sources of Locate are not suggested for now: add one by hand with **Plan this source** on the Locate page, and it shows on its day<!-- github only --> (`SUGGEST_SOURCES` in `week_plan/board.py`)<!-- end -->.
+2. Press **Fill the week**. It uses your working days without the days off, from today on, keeps each day in one area and stays within the daily limits of Site Circles. A site that is usually quiet on some weekdays waits for another day, and gets a quiet one only when the others are full. The daily levels of the last four saved weeks say which days are quiet: fewer than 30% of its interfered cells were over -105 dBm. A card on a quiet day says so in orange. With one saved week, a quiet day can be chance.
+3. Drag cards to other days, also to one that you do not work. Dashed cards are suggestions. A red day is over a limit. "+ about 210 km inside" is the public road inside the circles of that day, for when every road is driven. In practice add about a third, because some roads are driven twice.
 4. Press **Save plan** to turn the suggestions into circles. Click a day to play its route.
 
 A solid card is a circle in the schedule. Dragging it changes its date at once. A site inside a planned circle is not suggested again. A visited circle that gets a date in the future starts a new visit: its earlier date and note are kept for *Proof of fix*, and the safety copy has them too. With a date up to today it stays Visited, and that is then the day of the visit. The order, km and hours of a day follow the real roads once the road file is added (see *Site Circles*). They are looked up in the background, so a new day shows an estimate first: the straight distance times 1.3.
@@ -298,7 +343,7 @@ Suggestions with a day that are not saved yet are kept on this computer for each
 
 ### Search Group (Ctrl+Alt+F)
 
-<a href="images/search.png#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.png"></a><a href="images/search-dark.png#gh-dark-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.png"></a>
+<a href="images/search.gif#gh-light-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search.gif"></a><a href="images/search-dark.gif#gh-dark-mode-only"><img alt="The Search page. 1 the layer group, 2 names or a whole list, 3 Search, 4 click a result" src="images/search-dark.gif"></a>
 
 <details>
 <summary><b>All details</b></summary>

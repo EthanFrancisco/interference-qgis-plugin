@@ -4,7 +4,7 @@ qgisMinimumVersion=3.22
 qgisMaximumVersion=4.99
 description=The interference team's QGIS tools in one plugin: Site Circles, Search Group, Cells Interfered Wedge and Source Finder
 about=One plugin for the interference team, built so more tools can be added. Site Circles draws true-radius circles around sites, selects the sources inside them and plans weekly drive tests with route order, daily limits, interference priority and a visit log. Search Group searches the vector layers of one layer group for one term or a list, and can show only the matches, save them or export them. Cells Interfered Wedge builds interference wedges from the weekly assessment and masterlist CSVs with an animated block diagram. Source Finder shows where the interference probably comes from. Replaces the separate plugins of the same names. Works offline with no extra dependencies.
-version=1.16.1
+version=1.17.0
 author=ethan and Claude
 email=
 homepage=https://ethanfrancisco.github.io/interference-qgis-plugin/
@@ -16,7 +16,19 @@ icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=no
-changelog=1.16.1
+changelog=1.17.0
+    - The map stays quick with many circles: with 100 of them it moves about nine times quicker, with far less memory
+    - See the day plan before you copy it. Territory, region, PLAID and the site of a verification are filled in
+    - Route > Copy the pictures of the day: one picture for each tracking, ready to paste in a chat
+    - A new wedge run updates the wedge layer in your project, so there is no old one to delete
+    - The wedge layer and its table start with the week of the file, such as 2026WK51_Interfered Cells (Outdoor)
+    - Weeks begin with WK01 on January 1 and WK02 on the next Monday, also in the weeks that are saved already
+    - Settings are on the About page now: Animations, Next-step hints, and Pre-releases to hear of versions to try, off at first. Check for updates is there too, and QGIS looks by itself every few hours
+    - Plan my week > Days off: tick the days of the week that you work
+    - The Sites page is now called Visits, with new icons, the same as on the website, and the pictures in the help move
+    - QGIS no longer closes by itself after an update of the plugin without a restart
+    - A circle that can't be saved stays on its day, and a message says so
+ 1.16.1
     - A message says when there is a newer version, with a button to download it
     - QGIS frees its memory again after a route or search that was stopped halfway
  1.16.0

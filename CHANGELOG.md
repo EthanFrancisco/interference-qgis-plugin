@@ -1,9 +1,53 @@
 # Changelog
 
-## Not released yet
+## 1.17.0 (2027-01-02)
+
+### Added
+- **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
+- The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
+- The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
+- **Pre-releases** (*Interference Toolkit > About Interference Toolkit*, off at first): the notice about a newer version then also comes for versions to try before their release. Without it you hear only of released versions.
+- **Check for updates** (*Interference Toolkit > About Interference Toolkit*) looks for a newer version at once and always answers. When there is one, the same button opens its page. QGIS also looks by itself every few hours while it is open; before, only after a start and once a day.
+- **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
+- **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
+
+### Changed
+- When a run can't save its wedge file, for example on a full disk, the status line says so. Before, only the *Summary* tab did.
+- **All buttons of the *Schedule* tab are in view.** In a narrow panel *Sources* was hidden behind a gray arrow. It is now *Visit > List the sources inside*, also under the right mouse button, and the row stays one tidy line.
+- **The settings have moved from the menu to the top of the About page**: *Animations*, *Next-step hints* (was *Show what comes next*) and *Pre-releases*. What you chose stays.
+- **One set of icons for the six tools**, in the menu, on the tabs, on the website and in the documentation. They were drawn for the small size of a toolbar, for light and dark QGIS.
+- *Names and shortcuts* in the guide shows the icon of each tool with its name in the menu and its name on the tab.
+- **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
+- **The *Sites* page is now called *Visits***, because it holds visits to sites and to sources. Only the name changed: shortcuts, settings and projects stay as they are, and so does the *Sites* layer.
+- On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
+- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off.
+- The documentation has nine more moving pictures.
+- **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The heading is a card on top: the boxes for the project name and the DTE name show the first time, then with a click on the card or in *Options*. The DTE name gets an @ in front, for a mention in your chat.
+- **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
+- **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
+- **A new wedge run updates the wedge layer** that is in the project, so there is no old one to delete. Its style, its place in the Layers panel and your choice under *Interference* stay. If a run stops, the old wedges stay. To keep a run on the map beside the next one, rename its layer first. *More > Remove only older wedge layers* clears what earlier versions left.
+- **The names of the wedge layer and its table start with the week of the file**, such as *2026WK51_Interfered Cells (Outdoor)* and *2026WK51_Interfered Cells*. A new run puts the new week there. A name that you typed stays.
+- **Weeks are numbered as the team does it**: WK01 begins on January 1 and WK02 on the next Monday, so January 4 to 10 is 2027WK02. Before, it was the calendar week. In 2026 both are the same. Weeks that are saved already, and the groups of your circles, get their new name by themselves.
+- **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
+- The help says whom to contact about problems.
 
 ### Fixed
+- QGIS could close by itself after the plugin was updated without a restart, when a circle in the open project changed, or while a number on a page was counting up. Both came from parts of the older version that QGIS still called.
+- **The map no longer gets slow with many circles.** QGIS made a picture as large as the whole map for each circle. It now draws all of them as one. With 100 circles, one move of a Full HD map on Windows took 0.7 seconds and now takes 0.08. On a 4K screen it was 2.8 seconds and 3 GB of memory, now 0.14 seconds and 0.1 GB. This works in QGIS 3.24 and newer. To switch it off: *Properties* of the group *DT Scheduling* > *Render layers as a group*.
+- **A moved circle that can't be saved stays on its day, and a message says so.** When another program or person held the file of the circles, the list showed the new day while the file kept the old one.
+- A damaged circles file in a shared network folder is recognised now, so *Bring back circles* works there too.
+- When QGIS was killed in the moment a circle was saved, that circle could stay there twice. It is repaired when the project opens.
+- **QGIS no longer closes by itself when the pictures of a day are made without internet** while the satellite layer is in view. The cause is a fault of QGIS, the plugin now avoids it.
+- A circle that was moved while the disk was full could be on both days. It now stays where it was, and a message says so.
+- A message says so when the safety copy of the schedule can't be written.
+- *Add roads...* while road distances were being looked up could end in an error.
+- On Windows, the help could be scrolled sideways.
+- **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.
+- On *Weeks > Proof of fix*, both lists keep all their columns in view, and the last one is no longer cut off. *Save PDF...* is at the top.
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
+- Dates with English months, such as *21-Dec* in the weekly file or in a pasted list, are read in a QGIS in another language too. On Linux and Mac they were not. Dates that the plugin writes look the same on every computer now, with English months and the digits 0 to 9.
+- An error message could come, or parts of the old version could stay, when the plugin was updated at the moment a search ended.
+- After an update of the plugin, the old plan board could show again beside the plugin Data Plotly, with error messages.
 
 ## 1.16.1 (2027-01-01)
 

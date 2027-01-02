@@ -36,6 +36,7 @@ def main():
     done, bad, blind, last = collections.Counter(), [], collections.Counter(), collections.deque(maxlen=6)
     qgis_old = Qgis.QGIS_VERSION_INT < 32800        # its GDAL opens files in another way
     want = {}                       # site -> its day
+    longest = collections.Counter()
     others = []                     # connections of "another program"
     day = lambda: QDate(2027, 1, 1).addDays(R.randrange(20))
     by_site = lambda: {x.customProperty("circle_site"): x for x in M.circle_layers()}
@@ -81,8 +82,35 @@ def main():
         layers = by_site()
         if layers:
             on, some = day(), R.sample(sorted(layers), min(len(layers), R.randrange(1, 6)))
-            c.move_circles([layers[x] for x in some], on)
-            want.update({x: on.toString(M.DATE_FORMAT) for x in some})
+            stay = [x.customProperty("circle_site") for x in c.move_circles([layers[x] for x in some], on)]
+            want.update({x: on.toString(M.DATE_FORMAT) for x in some if x not in stay})
+            if stay:
+                bad.append("not moved without a reason")
+                L("FAIL not moved without a reason", stay, list(last))
+
+    def move_locked():
+        """Another program writes to the file for a long time: the circle stays on its day, and that is said."""
+        layers = by_site()
+        if not layers or others:
+            return
+        db = sqlite3.connect(M.circles_file(), timeout=2, isolation_level=None)
+        try:
+            db.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError:
+            return db.close()
+        site, on, t, said = R.choice(sorted(layers)), day(), time.time(), iface.messageBar().items()
+        stay = c.move_circles([layers[site]], on)
+        longest["locked"] = max(longest["locked"], time.time() - t)
+        db.execute("ROLLBACK")
+        db.close()
+        if stay:
+            done["stayed, file locked"] += 1
+            if len(iface.messageBar().items()) <= len(said):
+                bad.append("stayed, and nothing said")
+                L("FAIL stayed, and nothing said")
+            iface.messageBar().clearWidgets()
+        else:
+            want[site] = on.toString(M.DATE_FORMAT)
 
     def remove_one():
         layers = by_site()
@@ -125,7 +153,7 @@ def main():
         P.read(OUT + "/storm.qgz")
         quick(R.choice([0, .05]))
 
-    steps = [save_one] * 6 + [move_some] * 6 + [remove_one, draw, draw, draw, other_program, other_program, edit_mode, schedule, schedule]
+    steps = [save_one] * 6 + [move_some] * 6 + [remove_one, draw, draw, draw, other_program, other_program, edit_mode, schedule, schedule, move_locked]
     t0 = time.time()
     for n in range(STEPS):
         step = R.choice(steps) if n % 60 != 59 else open_project
@@ -138,6 +166,7 @@ def main():
     while others:
         others.pop().close()
     ok("every circle keeps its day", not bad, (len(bad), dict(done)))
+    L("LOG longest wait for a locked file: %.1f s" % longest["locked"])
     L("LOG read as empty by QGIS, after:", dict(blind), "%d circles, %d s" % (len(want), time.time() - t0))
     # A layer that has the file open reads nothing once another program turns on WAL mode. Each time with a copy of the
     # project in a new folder, because QGIS keeps a file open for a minute.
@@ -168,7 +197,7 @@ def main():
         look("blind " + step.__name__)
         other.close()
     ok("circles are right while QGIS can't read them", not bad, (len(bad), "unreadable in %d of 16" % turned))
-    ok("they were unreadable", turned or qgis_old)
+    ok("they were unreadable", turned or qgis_old or os.environ.get("T_SHARE"))       # no WAL mode in a shared folder
     # closing the project at once after saving and moving: the file has the last days
     for n in range(6):
         save_one()
@@ -182,6 +211,24 @@ def main():
         M.READ.clear()
         have = sorted(M.circle_info(x)[1] for x in M.circle_layers())
         ok("closed right after a change %d" % n, have == expect, '' if have == expect else (have, expect))
+    # QGIS was killed between the new row of a circle and the end of the old one
+    layer = M.circle_layers()[0]
+    key, site, day_now = M.CIRCLE_ID.search(layer.subsetString()).group(1), layer.customProperty("circle_site"), M.circle_info(layer)[1]
+    P.write()
+    name, path = P.fileName(), M.circles_file()
+    P.clear()
+    f = QgsVectorLayer(path + "|layername=circles", "x", "ogr")
+    first = next(x for x in f.getFeatures() if x["circle_id"] == key)
+    g = QgsFeature(f.fields())
+    g.setGeometry(first.geometry())
+    g["circle_id"], g["site"], g["date"] = key, site, "05-05-2027"
+    ok("a second row for the test", f.dataProvider().addFeatures([g])[0], path)
+    del f
+    P.read(name)
+    pump(.5)
+    M.READ.clear()
+    mine = by_site()[site]
+    ok("a circle that was saved half has one row, the new one", mine.featureCount() == 1 and M.circle_info(mine)[1] == "05-05-2027", (day_now, mine.featureCount(), M.circle_info(mine)))
     db = sqlite3.connect(M.circles_file())
     ok("the file is whole", db.execute("PRAGMA integrity_check").fetchone()[0] == "ok")
     db.close()

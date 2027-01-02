@@ -3,11 +3,10 @@ import os
 import traceback
 
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettings, QgsTask
-from qgis.PyQt.QtCore import QRectF, Qt
-from qgis.PyQt.QtGui import QColor, QIcon, QPainter, QPixmap
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
-from ...layer_cache import let_go, start_task, task_over
+from ...icons import tool_icon
+from ...layer_cache import cancel_task, let_go, start_task, task_over
 from ...ui.widgets import counted
 from ...workbook import KINDS
 
@@ -15,17 +14,7 @@ SHORTCUT = "Ctrl+Alt+K"
 
 
 def make_icon():
-    """Four weeks as bars, going down to a green one."""
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    for i, (height, color) in enumerate(((52, "#e53935"), (42, "#e53935"), (28, "#fb8c00"), (14, "#43a047"))):
-        p.setBrush(QColor(color))
-        p.drawRoundedRect(QRectF(5 + i * 14, 58 - height, 11, height), 3, 3)
-    p.end()
-    return QIcon(pm)
+    return tool_icon("week_memory")
 
 
 class Cancelled(Exception):
@@ -52,7 +41,7 @@ class ImportTask(QgsTask):
                 raise Cancelled()
 
         try:
-            master = core.read_table(self.master, None, [col["m_lat"], col["m_lon"], col["m_coverage"]], tick, col.values(), self.master_sheet, self.kept)
+            master = core.read_table(self.master, None, core.MASTER, tick, core.master_columns, self.master_sheet, self.kept)
             for n, path in enumerate(self.files):
                 self.setProgress(100.0 * n / len(self.files))
                 file, wanted, sizes = os.path.basename(path), [col["w_cell"], col["w_days"]], {}
@@ -178,7 +167,7 @@ class WeekMemoryTool:
         self.page.shell.progress.start("Adding %s. You can keep working." % counted(len(files), "weekly file"), 100)
         self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master),
                                kept_file(os.path.dirname(self.host.history.path), "master"))
-        self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
+        self.task.progressChanged.connect(self.progress)
         start_task(self.task)
 
     def busy(self):
@@ -186,6 +175,10 @@ class WeekMemoryTool:
         self.page.note.show()
 
     # ---------- a week saved by mistake ----------
+    def progress(self, value):
+        if self.page is not None:
+            self.page.shell.progress.bar.setValue(int(value))
+
     def remove_week(self, *args):
         """Asks first, then forgets the week that the page shows."""
         self.page.play.setChecked(False)
@@ -226,7 +219,7 @@ class WeekMemoryTool:
 
     def cancel(self, *args):
         if isinstance(self.task, ImportTask):
-            self.task.cancel()
+            cancel_task(self.task)
 
     def import_done(self, task):
         if task is not self.task:

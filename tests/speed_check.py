@@ -6,7 +6,6 @@ T_PART=run stops after the source search, T_PART=map leaves the search out, T_PA
 and the plan board, with 12 saved weeks, T_PART=excel only the weekly run with Excel files. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
-import faulthandler
 import json
 import math
 import os
@@ -14,6 +13,7 @@ import random
 import re
 import shutil
 import sys
+import threading
 import time
 import traceback
 import zipfile
@@ -21,7 +21,7 @@ from html import escape
 
 from qgis.core import (QgsCoordinateReferenceSystem, QgsFeature, QgsGeometry, QgsPointXY, QgsProject,
                        QgsVectorFileWriter, QgsVectorLayer)
-from qgis.PyQt.QtCore import QCoreApplication, QObject, Qt, QTimer
+from qgis.PyQt.QtCore import QCoreApplication, QDate, QObject, Qt, QTimer
 from qgis.PyQt.QtWidgets import QApplication, QDockWidget, QMessageBox
 from qgis.utils import iface
 
@@ -34,7 +34,27 @@ SOURCES, CIRCLES = 6000, 60
 DAYS = ["12/%d/2026" % d for d in range(21, 28)]
 log = open(OUT + "/speed.txt", "w")
 SLOW = 0.1                                            # seconds that a turn may take during the search
-stuck = open(OUT + "/stuck.txt", "w")
+
+
+class Watch:
+    """Where the main thread was when a turn took long. faulthandler.dump_traceback_later() does that too, but in Python 3.12 it reads
+    the other threads while they run, and that closed QGIS twice on Windows."""
+    began, seen, main = None, [], threading.get_ident()
+
+    @classmethod
+    def look(cls):
+        last = None
+        while True:
+            time.sleep(SLOW / 4)
+            began = cls.began
+            if began is not None and began != last and time.perf_counter() - began > SLOW:
+                last = began
+                frame = sys._current_frames().get(cls.main)
+                if cls.began == began:
+                    cls.seen.append([x.name + ", line %d in %s" % (x.lineno, os.path.basename(x.filename)) for x in reversed(traceback.extract_stack(frame))])
+
+
+threading.Thread(target=Watch.look, daemon=True).start()
 results = []
 
 
@@ -103,7 +123,7 @@ def make_data():
         w.writerow(["Weekly report"])
         w.writerow(["BCF Name", "Town", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks", "Region", "Vendor", "Territory"] + DAYS + ["Avg"] + DAYS)
         m.writerow(["Transceiver Name", "Cell Name", "Valid Cell Name", "U2000 Cell Name w/o 4RFS", "LTE Band", "Azimuth",
-                    "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor"] + extra)
+                    "Coverage Type", "Latitude", "Longitude", "BCF Name", "Town", "Region", "Vendor", "PLAID", "Site Name"] + extra)
         names = ["PLA ID", "Region", "Province", "BCF Name", "SITE NAME", "Town", "Latitude", "Longitude", "Vendor", "Owner",
                  "Height", "Status", "Site Type"]
         s.writerow(names)
@@ -123,7 +143,7 @@ def make_data():
                 if i * PER_SITE + k < CELLS:
                     w.writerow([bcf, town, "T%d.ABC.%s.P%d.%s" % (1 + i % 5, "MGS" if i % 4 else "HUA", i % 30, town), name, days, "", "R1", "V", "T%d" % (1 + i % 5)] + level + [-108] + [60 if v > -105 else 90 for v in level])
                 m.writerow([name, name, name, name, band, (i * 37 + k * 120) % 360, "Outdoor" if i % 9 else "Indoor", la, lo,
-                            bcf, town, "R1", "V"] + [n * 1.5 for n in range(10)])
+                            bcf, town, "R1", "V", "PL%05d" % i, "SITE %05d %s" % (i, town)] + [n * 1.5 for n in range(10)])
     crs = QgsCoordinateReferenceSystem("EPSG:4326")
     ctx = QgsProject.instance().transformContext()
 
@@ -138,7 +158,7 @@ def make_data():
         assert lyr.dataProvider().addFeatures(feats)[0], lyr.dataProvider().errors()
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName, opts.layerName = "GPKG", name
-        QgsVectorFileWriter.writeAsVectorFormatV3(lyr, DATA + "/%s.gpkg" % name, ctx, opts)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(lyr, DATA + "/%s.gpkg" % name, ctx, opts)
 
     with open(DATA + "/sites.csv", newline="") as h:
         r = list(csv.reader(h))
@@ -151,7 +171,7 @@ def make_data():
         rows.append((lo, la, ["S%d" % i, "Booster %d" % i, "%d Some Street, Town" % i, "Scan" if i % 2 else "Visit",
                               "Open" if i % 3 else "Closed", "SITE %05d" % rnd.randrange(SITES)]))
     save("Point?crs=EPSG:4326&field=Source Number:string&field=Source Name:string&field=Source Address:string"
-         "&field=Activity:string&field=Status:string&field=Affected Site:string", "sources", rows)
+         "&field=Activity:string&field=Status:string&field=Near:string", "sources", rows)
 
 
 pulse = Pulse()
@@ -366,6 +386,53 @@ def memory():
     return "%d MB, highest %d MB, in use %d MB" % (c.private // 1024 ** 2, c.peak_private // 1024 ** 2, c.now // 1024 ** 2)
 
 
+def pans(code):
+    """One move of the map on a large and on a 4K screen, with only the circles on it, the way the map of QGIS draws it."""
+    from qgis.core import QgsMapRendererCache, QgsMapRendererParallelJob, QgsMapSettings
+    from qgis.PyQt.QtCore import QSize
+    for size in ((1920, 1080), (3840, 2160)):
+        one, used = QgsMapSettings(iface.mapCanvas().mapSettings()), memory()
+        one.setOutputSize(QSize(*size))
+        one.setLayers([x for x in one.layers() if x.customProperty("circle_site") or x.customProperty("circles_as_one")])
+        took = []
+        for _ in range(5):
+            job, cache = QgsMapRendererParallelJob(one), QgsMapRendererCache()
+            job.setCache(cache)
+            t = time.perf_counter()
+            job.start()
+            job.waitForFinished()
+            job.renderedImage()
+            took.append((time.perf_counter() - t) * 1000)
+        say("one move of the map, %d x %d, %d circles in %d pictures: %.0f ms. Memory %s, before %s" % (
+            *size, len(code.circle_layers()), len(one.layers()), sorted(took)[2], memory(), used))
+
+
+def day_plan(T, c, code, sources):
+    """A day with trackings and verifications: its text in the window, and its pictures."""
+    from interference_toolkit.tools.site_circles import day_plan as plan
+    day = QDate(2027, 3, 1)
+    some = [(sources, f) for n, f in enumerate(sources.getFeatures()) if n % 400 == 7][:5]
+    act("Verify 5 sources", lambda: c.verify(some))
+    c.move_circles(code.circle_layers()[:8] + [x for x in code.circle_layers() if code.check.is_check(x.customProperty("circle_site"))], day)
+    c.tabs.setCurrentIndex(2)
+    c.refresh_schedule()
+    stops = c.sched_data["plans"][day.toString(code.DATE_FORMAT)]["ordered"]
+    say("    stops of the day:", len(stops))
+    plan.EditPlan.exec = lambda self: plan.EditPlan.DialogCode.Accepted
+    act("The names of the masterlist, from the file", lambda: (setattr(T.history, "names", None), T.history.names_of()))
+    say("    names:", len(T.history.names_of()[1].exact))
+    code.FOUND_SITE.clear()
+    act("Copy the day plan, the first time", lambda: c.edit_plan(day.toString(code.DATE_FORMAT), stops))
+    act("Copy the day plan again", lambda: c.edit_plan(day.toString(code.DATE_FORMAT), stops))
+    told = []
+    act("Copy the pictures of the day, the click", lambda: c.make_pictures(day.toString(code.DATE_FORMAT), stops, told.append), 0)
+    pulse.reset()
+    t = time.perf_counter()
+    while not (told and told[-1].startswith(("Copied", "No pictures"))) and time.perf_counter() - t < 120:
+        pump(.02)
+    say("    pictures: %s after %.1f s, frozen %.0f ms" % (told[-1:], time.perf_counter() - t, pulse.worst * 1000))
+
+
 def main():
     win = iface.mainWindow()
     win.resize(1500, 950)
@@ -397,7 +464,7 @@ def main():
             opts.driverName = "CSV"
             if name == "sources":
                 opts.layerOptions = ["GEOMETRY=AS_XY"]
-                QgsVectorFileWriter.writeAsVectorFormatV3(lay[name], path, P.transformContext(), opts)
+                (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(lay[name], path, P.transformContext(), opts)
             x, y = ("X", "Y") if name == "sources" else ("Longitude", "Latitude")
             path = path if name == "sources" else DATA + ("/master.csv" if kind == "cells" else "/sites.csv")
             lay[name] = QgsVectorLayer("file://%s?delimiter=,&xField=%s&yField=%s&crs=EPSG:4326" % (path, x, y),
@@ -453,14 +520,14 @@ def main():
     while sf.task is not None and time.perf_counter() - t < 300:   # QGIS is used while the search runs
         if len(clicked) < len(names) and time.perf_counter() - t > 3 * len(clicked) + 3:
             a = time.perf_counter()
-            faulthandler.dump_traceback_later(SLOW, file=stuck)
+            Watch.began = time.perf_counter()
             T.show_site(names[len(clicked)])
-            faulthandler.cancel_dump_traceback_later()
+            Watch.began = None
             clicked.append(time.perf_counter() - a)
         a = time.perf_counter()
-        faulthandler.dump_traceback_later(SLOW, file=stuck)
+        Watch.began = time.perf_counter()
         QApplication.processEvents()
-        faulthandler.cancel_dump_traceback_later()
+        Watch.began = None
         turns.append(time.perf_counter() - a)
         if turns[-1] > 2 * SLOW:
             say("    a turn of %.0f ms, %.1f s after the start" % (turns[-1] * 1000, a - t))
@@ -469,14 +536,12 @@ def main():
     say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
         "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
     say("    site card during the search: %s ms" % ", ".join("%.0f" % (x * 1000) for x in clicked))
-    stuck.flush()
-    with open(stuck.name) as f:               # where QGIS was when a turn took long
-        for part in f.read().split("Timeout")[1:]:
-            lines = [x.strip().replace("\\", "/").rsplit("/", 1)[-1] for x in part.split("most recent call first")[-1].split("\n") if "File" in x]
-            say("    slow in:", " < ".join(lines[:7]))
+    for lines in Watch.seen:                   # where QGIS was when a turn took long
+        say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     say("memory after the run and the search: %s" % memory())
+    say("memory after a while: %s" % memory())
     # ---- the territory buttons ----
     buttons = {b.text(): b for b in T.panel.territory_buttons.buttons()}
     for key, other in (("cells_interfered_wedge", "T1"), ("source_finder", "T2"), ("week_memory", "T3"), ("site_circles", "T4")):
@@ -619,6 +684,11 @@ def main():
     say("   ", c.status.text())
     act("Compare the schedule with its safety copy", lambda: c.check_copy(code.circle_layers()))
     act("Add a circle, with 100 in the schedule", lambda: c.do_add(sites, rows[41]))
+    pans(code)
+    say("memory before the day plan: %s" % memory())
+    if hasattr(c, "edit_plan"):
+        day_plan(T, c, code, sources)
+    say("memory after the day plan: %s" % memory())
     act("Save the project", P.write)
     n = len(code.circle_layers())
     act("Open the project again, %d circles" % n, lambda: P.read(OUT + "/proj.qgz"), 2.0)

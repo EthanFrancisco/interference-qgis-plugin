@@ -1,13 +1,16 @@
 """Cells Interfered Wedge: the animated window (Ctrl+Alt+W) and the Wedges page of the side panel."""
 import datetime
+import json
 import os
 
-from qgis.core import QgsProject
+from qgis.core import QgsProject, QgsSettings
 from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS, let_go
+from ...ui.motion import still
 from ...ui.next_step import note_run
+from ...weeks import set_week
 from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -22,6 +25,7 @@ class CellsInterferedWedgeTool:
 
     def load(self):
         from .page import WedgePage, read_wedges
+        core.set_plaid(QgsSettings().value("InterferenceToolkit/plaid_column", ""))
         self.read_wedges = read_wedges
         from .window import make_icon
         self.page = WedgePage(self)
@@ -83,11 +87,17 @@ class CellsInterferedWedgeTool:
         self.page.refresh()                   # also when it is closed, so it opens at once
         self.breath()
         history = self.host.history
+        QgsSettings().setValue("InterferenceToolkit/master_columns", json.dumps(master.headers))      # to choose the PLAID from
+        master_sign = core.file_sign(str(QgsSettings().value("CellsInterferedWedge/master", "")))
         layer_id = layer.id() if layer is not None else ""
 
         read = []
 
         def prepare():                        # runs in the background: with 200,000 cells this takes a while
+            try:
+                history.save_names(core.read_sites(master), master_sign)
+            except Exception as e:            # only the day plan needs them, and it reads them itself then
+                print("Interference Toolkit could not keep the names of the sites: %s" % e)
             cells, info = core.cell_levels(weekly, master)
             let_go(weekly.rows)               # the search takes most of the time and does not need the files
             let_go(master.rows)
@@ -111,20 +121,20 @@ class CellsInterferedWedgeTool:
 
         finder = self.host.tool("source_finder")
         if finder is not None:
-            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read)))
+            finder.start(prepare, out_dir, stamp, lambda week: self.week_known(layer_id, week, "".join(read), stamp))
 
     def breath(self):
         """Let the windows draw between two steps of a run."""
         QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         return True
 
-    def week_known(self, layer_id, week, read):
+    def week_known(self, layer_id, week, read, stamp):
         """The week of a run is saved, so the list can show the impact of its sites."""
         if week:
             note_run(week)                    # the line at the top goes on to the next step
         layer = QgsProject.instance().mapLayer(layer_id)
-        if layer is not None and week:
-            layer.setCustomProperty(layers.WEEK, week)
+        if layer is not None and week and layer.customProperty(layers.STAMP) == stamp:      # not a newer run in the same layer
+            set_week(layer, layers.WEEK, week)
             layer.setCustomProperty(layers.READ, read)
             if self.page.isVisible():
                 self.page.refresh()
@@ -151,6 +161,7 @@ class CellsInterferedWedgeTool:
         if self.window is not None:
             self.window.cancel_flag = True    # stops a run that is still going
             self.window.close()
+            still(self.window)
             self.window.deleteLater()
             self.window = None
         self.action.deleteLater()

@@ -1,7 +1,8 @@
-"""Puts the documentation in the plugin, for its full guide: python3 scripts/guide.py
+"""Puts the documentation in the plugin, for its full guide and its help: python3 scripts/guide.py
 
-Reads the pages of docs/ and writes interference_toolkit/guide/guide.json and small, still copies of the pictures. Run it
-after every change of these pages or their pictures. New pictures need the Python packages pillow and imagequant.
+Reads the pages of docs/ and writes interference_toolkit/guide/guide.json and small copies of the pictures. The pictures of
+the help are parts of them, see HELP. Run it
+after every change of these pages or their pictures. New pictures need the Python packages pillow, numpy and imagequant.
 python3 scripts/guide.py --check only says if that was forgotten.
 
 What is between <!-- github only --> and <!-- end --> on a page stays out of the plugin. The Markdown may have what the
@@ -19,7 +20,16 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS, OUT = os.path.join(ROOT, "docs"), os.path.join(ROOT, "interference_toolkit", "guide")
 PAGES = ["getting-started", "weekly-routine", "tools", "files", "troubleshooting", "words"]
-WIDE, COLORS = 900, 32          # sharp enough to read, and small: all of them are in every ZIP
+WIDE, COLORS = 900, 64          # sharp enough to read, and small: all of them are in every ZIP
+HELP_WIDE = 640                 # the help shows them at half of this
+# page of the help -> (moving picture of docs/images, the part of it to show). Sites shows route.gif of the guide, all of it
+HELP = {
+    "cells_interfered_wedge": ("run", (770, 0, 1720, 170)),
+    "source_finder": ("locate", (0, 0, 744, 590)),
+    "week_plan": ("board", (0, 404, 1290, 990)),
+    "week_memory": ("proof", (0, 0, 800, 364)),
+    "search_group": ("search", (0, 0, 800, 800)),
+}
 
 
 def slug(title):
@@ -46,7 +56,12 @@ def inline(text, page):
             to = "page:%s#%s" % (target, anchor)
         return '<a href="%s">%s</a>' % (html.escape(to), name)
 
+    def icon(m):
+        codes.append('<img src="icon:%s" width="24" height="24">' % m[1])
+        return "\0%d\0" % (len(codes) - 1)
+
     text = re.sub(r"`([^`]+)`", code, text)
+    text = re.sub(r'<img alt="" src="\.\./interference_toolkit/icons/(\w+)\.svg" width="24">', icon, text)
     text = re.sub(r"<(?!/?[bi]>|br>)", "&lt;", text)
     text = re.sub(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", link, text)
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
@@ -168,39 +183,74 @@ def read():
     return pages
 
 
-def small(source, target):
-    """The first moment of a moving picture shows everything."""
+def small(source, target, wide=WIDE, part=None):
+    """A smaller copy, of a part if that is given. Moments that look the same become one."""
     import imagequant
-    from PIL import Image
-    picture = Image.open(source).convert("RGBA")
-    if picture.width > WIDE:
-        picture = picture.resize((WIDE, round(picture.height * WIDE / picture.width)), Image.Resampling.LANCZOS)
-    imagequant.quantize_pil_image(picture, 0, COLORS).save(target, optimize=True)
+    import numpy as np
+    from PIL import Image, ImageSequence
+    frames, waits = [], []
+    for frame in ImageSequence.Iterator(Image.open(source)):
+        wait, frame = frame.info.get("duration", 0), frame.convert("RGBA")
+        if part:
+            frame = frame.crop((*part[:3], min(part[3], frame.height)))
+        if frame.width > wide:
+            frame = frame.resize((wide, round(frame.height * wide / frame.width)), Image.Resampling.LANCZOS)
+        if frames and frame.tobytes() == frames[-1].tobytes():
+            waits[-1] = min(1800, waits[-1] + wait)
+        else:
+            frames.append(frame)
+            waits.append(wait)
+    if len(frames) == 1:
+        imagequant.quantize_pil_image(frames[0], 0, COLORS).save(target, optimize=True)
+        return
+    some = frames[::max(1, len(frames) // 8)]
+    sheet = Image.new("RGB", (some[0].width, some[0].height * len(some)))
+    for i, frame in enumerate(some):
+        sheet.paste(frame.convert("RGB"), (0, i * frame.height))
+    colors = imagequant.quantize_pil_image(sheet.convert("RGBA"), 0, COLORS - 1).getpalette("RGB")[:3 * (COLORS - 1)]
+    palette = Image.new("P", (1, 1))
+    palette.putpalette(colors)
+    clear = np.asarray(frames[0].getchannel("A")) < 128                            # the same in every moment
+    out, before = [], None
+    for frame in frames:
+        index = np.array(frame.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE))
+        index[clear] = COLORS - 1
+        new = index if before is None else np.where(index == before, COLORS - 1, index).astype("uint8")      # only what changed: much smaller
+        before = index
+        out.append(Image.fromarray(new, "P"))
+        out[-1].putpalette(colors + [0, 0, 0])
+    out[0].save(target, save_all=True, append_images=out[1:], loop=0, duration=waits, transparency=COLORS - 1, disposal=1, optimize=False)
 
 
 def main():
-    pages, marks = read(), {}
-    for name, file in sorted(pictures.items()):
-        with open(os.path.join(DOCS, "images", file), "rb") as f:
-            marks[name] = hashlib.sha256(f.read()).hexdigest()[:12]
+    pages = read()
+    jobs = {name + os.path.splitext(file)[1]: (file, WIDE, None) for name, file in pictures.items()}       # file in the plugin -> how to make it
+    for page, (name, part) in HELP.items():
+        for end in "", "-dark":
+            jobs["%s%s.gif" % (page, end)] = ("%s%s.gif" % (name, end), HELP_WIDE, part)
+    marks = {}
+    for file, (source, wide, part) in sorted(jobs.items()):
+        with open(os.path.join(DOCS, "images", source), "rb") as f:
+            marks[file] = hashlib.sha256(f.read() + repr((wide, COLORS, part)).encode()).hexdigest()[:12]
     new = {"pages": pages, "pictures": marks}
     path = os.path.join(OUT, "guide.json")
     old = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-    there = {f[:-4] for f in os.listdir(OUT) if f.endswith(".png")} if os.path.isdir(OUT) else set()
+    there = {f for f in os.listdir(OUT) if f.endswith((".png", ".gif"))} if os.path.isdir(OUT) else set()
     if "--check" in sys.argv:
         if json.loads(json.dumps(new)) != old or there != set(marks):
             raise SystemExit("The guide in the plugin is older than docs/. Run: python3 scripts/guide.py")
         print("The guide in the plugin is the same as docs/")
         return
     os.makedirs(OUT, exist_ok=True)
-    for name in there - set(marks):
-        os.remove(os.path.join(OUT, name + ".png"))
-    for name, mark in marks.items():
-        if name not in there or old.get("pictures", {}).get(name) != mark:
-            small(os.path.join(DOCS, "images", pictures[name]), os.path.join(OUT, name + ".png"))
+    for file in there - set(marks):
+        os.remove(os.path.join(OUT, file))
+    for file, mark in marks.items():
+        if file not in there or old.get("pictures", {}).get(file) != mark:
+            source, wide, part = jobs[file]
+            small(os.path.join(DOCS, "images", source), os.path.join(OUT, file), wide, part)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(new, f, ensure_ascii=False, indent=0, separators=(",", ":"))
         f.write("\n")

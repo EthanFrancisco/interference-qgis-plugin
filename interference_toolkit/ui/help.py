@@ -7,18 +7,19 @@ import re
 
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
-from qgis.PyQt.QtGui import QColor, QImage, QPainter, QPen
-from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtGui import QColor, QDesktopServices, QPainter, QPen
+from qgis.PyQt.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from . import guide, motion, rich
+from . import guide, motion, rich, updates
 from .help_text import AUTHOR, CONTACT, TOPICS
+from .next_step import NextStep
 from .theme import is_dark_theme
 from .widgets import compact
 
 PAGE = "help"
 ERROR = "InterferenceToolkit/last_error"
-PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help_pictures")
-WIDE = 320                       # of a picture. The files have twice this size
+CHECK = "Check for updates"
+WIDE = 320                       # of a picture. The files have twice this size, scripts/guide.py makes them
 SITES, WEDGES, LOCATE, WEEKS, SEARCH = "site_circles", "cells_interfered_wedge", "source_finder", "week_memory", "search_group"
 
 # name in the text -> (where it is, how to get its widgets from the tool). "panel" is the top of the side panel.
@@ -26,6 +27,7 @@ TARGETS = {
     "territory": ("panel", lambda p: p.territory_buttons.buttons()),
     "places": ("panel", lambda p: [p.province, p.town]),
     "next": ("panel", lambda p: [p.hints.itemAt(0).widget()]),
+    "settings": ("help", lambda h: h.settings_shown()),
     "setup": (SITES, lambda t: open_setup(t.panel)),
     "date": (SITES, lambda t: [t.panel.date_edit, t.panel.radius]),
     "add": (SITES, lambda t: [t.panel.btn_add]),
@@ -182,6 +184,10 @@ class HelpPage(QWidget):
         self.settle = QTimer(self)            # scrolls back when the page has its height again
         self.settle.setSingleShot(True)
         self.settle.timeout.connect(self.scroll_back)
+        self.fit, self.wide = QTimer(self), WIDE             # the picture gets the width that is there
+        self.fit.setSingleShot(True)
+        self.fit.setInterval(150)
+        self.fit.timeout.connect(self.fit_picture)
         self.dark = None
         self.ring = self.where = None
         self.later = QTimer(self)             # the ring waits until the page has moved in and has its new size
@@ -214,7 +220,7 @@ class HelpPage(QWidget):
         self.search.textChanged.connect(self.fill)
         self.text = rich.Text()
         self.opened = set()                   # the problems whose answer is open
-        self.text.setMinimumHeight(180)
+        self.text.setMinimumHeight(120)
         self.text.anchorClicked.connect(self.link)
         QgsApplication.messageLog().messageReceived.connect(self.logged)
         lay = QVBoxLayout(self)
@@ -223,7 +229,80 @@ class HelpPage(QWidget):
         lay.addLayout(head)
         lay.addWidget(self.topic)
         lay.addWidget(self.search)
+        lay.addWidget(self.settings_box())
         lay.addWidget(self.text, 1)
+
+    # ---------- the settings, on the About page ----------
+    def settings_box(self):
+        self.settings, self.switches = QWidget(), {}
+        lay = QVBoxLayout(self.settings)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        for name, line, on, change in (
+                ("Animations", "Movement on the map and in the side panel", motion.enabled(), motion.set_enabled),
+                ("Next-step hints", "The green line that says what to do next", NextStep.wanted(), self.host.next_step.set_wanted),
+                ("Pre-releases", "Also tell me about versions to try before their release", updates.trials_wanted(), self.host.trials_chosen)):
+            switch, about = QCheckBox(name), QLabel(line)
+            switch.setChecked(on)
+            switch.setToolTip(line)
+            switch.toggled.connect(change)
+            about.setObjectName("tag")
+            about.setWordWrap(True)
+            about.setIndent(22)
+            lay.addWidget(switch)
+            lay.addWidget(about)
+            self.switches[name] = switch
+        self.update_button, self.update_line = QPushButton(CHECK), QLabel()
+        self.update_button.setToolTip("Ask GitHub for the newest version. It also looks by itself every few hours")
+        self.update_button.clicked.connect(self.check_update)
+        self.update_line.setObjectName("tag")
+        self.update_line.setWordWrap(True)
+        self.update_line.hide()
+        self.newest = ""
+        lay.addSpacing(6)
+        lay.addWidget(self.update_button)
+        lay.addWidget(self.update_line)
+        self.settings.hide()
+        return self.settings
+
+    def check_update(self, *args):
+        """Asks for a newer version, and always says something. When there is one, the button leads to it."""
+        if self.newest:
+            QDesktopServices.openUrl(QUrl(updates.download_page(self.newest)))
+            return
+        self.update_button.setEnabled(False)
+        self.say_update("Looking...")
+        from ..plugin import version
+        updates.ask(version(), self.update_answer)
+
+    def update_answer(self, newest, problem):
+        from ..plugin import version
+        now = version()
+        self.update_button.setEnabled(True)
+        self.newest = newest
+        self.update_button.setText("Download " + newest if newest else CHECK)
+        if newest:
+            self.say_update("%s is there, you have %s." % (newest, now))
+        elif problem:
+            self.say_update(problem)
+        elif "-" in now and not updates.trials_wanted():
+            self.say_update("No newer release. You have %s. Tick Pre-releases to hear of the next one to try." % now)
+        else:
+            self.say_update("You have the newest version, %s." % now)
+
+    def say_update(self, line):
+        self.update_line.setText(line)
+        self.update_line.show()
+
+    def forget_update(self):
+        """Pre-releases was switched, so the last answer may be wrong."""
+        self.newest = ""
+        self.update_button.setText(CHECK)
+        self.update_line.hide()
+
+    def settings_shown(self):
+        self.open("about")
+        return [self.settings]
 
     # ---------- coming and going ----------
     def open(self, topic=""):
@@ -291,8 +370,10 @@ class HelpPage(QWidget):
     def fill(self, *args):
         self.dark = is_dark_theme()
         self.text.document().setDefaultStyleSheet(rich.css(self.dark))
+        self.text.still()
         rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
         words = self.search.text().strip()
+        self.settings.setVisible(not words and self.topic.currentData() == "about")
         if words:
             found = find(words)
             more = guide.Guide.get().find(words)[:8]
@@ -317,16 +398,32 @@ class HelpPage(QWidget):
         self.text.setHtml(body)               # this also goes back to the top
 
     def picture(self, key):
-        """The picture of a page, sharp on every screen. Qt would only make it small in a rough way."""
-        image = QImage(os.path.join(PICTURES, "%s.png" % key))
+        """The moving picture of a page, sharp on every screen."""
+        name, self.wide = "help:%s" % key, self.picture_width()
+        wide = self.wide
+        image = self.text.moving(name, os.path.join(guide.FOLDER, "%s%s.gif" % ("route" if key == SITES else key, "-dark" if self.dark else "")), round(wide * self.devicePixelRatioF()))
         if image.isNull():
             return ""
-        wide = round(WIDE * self.devicePixelRatioF())
-        name, high = "help:%s" % key, round(image.height() * WIDE / image.width())
-        self.text.document().addResource(2, QUrl(name),      # 2 = a picture
-                                         image.scaledToWidth(wide, Qt.TransformationMode.SmoothTransformation))
+        self.text.document().addResource(2, QUrl(name), image)      # 2 = a picture
+        high = round(image.height() * wide / image.width())
         credit = '<p class="top" style="margin-top: 0">Made-up sites. Roads: OpenStreetMap contributors</p>' if key in (SITES, LOCATE) else ""
-        return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, WIDE, high, credit)
+        return '<p style="margin-top: 8px"><img src="%s" width="%d" height="%d"></p>%s' % (name, wide, high, credit)
+
+    def picture_width(self):
+        """Room for the scroll bar is kept free, on Windows it is wider. Otherwise the page also scrolls sideways."""
+        text = self.text
+        room = text.width() - 2 * text.frameWidth() - text.verticalScrollBar().sizeHint().width() - 2 * round(text.document().documentMargin())
+        return min(WIDE, room) if text.isVisible() and room > 200 else WIDE
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit.start()
+
+    def fit_picture(self):
+        if self.text.movies and self.text.isVisible() and self.picture_width() != self.wide:
+            at = self.text.verticalScrollBar().value()
+            self.fill()
+            self.text.verticalScrollBar().setValue(at)
 
     def about(self):
         from ..plugin import NAME, news, version
@@ -347,6 +444,8 @@ class HelpPage(QWidget):
     def close_down(self):
         self.later.stop()
         self.settle.stop()
+        self.fit.stop()
+        self.text.still()
         if self.window_guide is not None:
             self.window_guide.close_down()
             self.window_guide = None
@@ -398,9 +497,10 @@ class HelpPage(QWidget):
         if place == "panel":
             tool = panel
             if name != "territory" and name != "places" and not panel.hints.itemAt(0).widget().isVisible():
-                self.host.iface.messageBar().pushInfo("Help", "The green line is off. Switch it on under Plugins > "
-                                                              "Interference Toolkit > Show what comes next.")
+                self.host.iface.messageBar().pushInfo("Help", "The green line is off. Switch on Next-step hints on the About page of this help.")
                 return
+        elif place == "help":
+            tool = over = self
         elif place == "window":
             tool = self.host.tool(WEDGES)
             if tool is not None:

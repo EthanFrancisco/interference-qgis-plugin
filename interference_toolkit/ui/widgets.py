@@ -1,10 +1,10 @@
 """Widgets shared by the side panels, in the Cells Interfered Wedge design."""
 import time
 
-from qgis.PyQt.QtCore import QEasingCurve, QPointF, QRectF, Qt, QTimer, QVariantAnimation
+from qgis.PyQt.QtCore import QEasingCurve, QEvent, QPointF, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from qgis.PyQt.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from qgis.PyQt.QtWidgets import (QApplication, QComboBox, QHBoxLayout, QLabel, QProgressBar, QPushButton,
-                                 QSizePolicy, QVBoxLayout, QWidget)
+                                 QSizePolicy, QToolButton, QVBoxLayout, QWidget)
 
 from . import motion
 
@@ -39,6 +39,64 @@ def row(*widgets):
     for w in widgets:
         layout.addWidget(w)
     return layout
+
+
+class Buttons(QWidget):
+    """A row of buttons that fills the width, and goes on in a second line when there is no room. A QToolBar hides what does not fit behind an arrow."""
+    GAP = 4
+
+    def __init__(self, *items):
+        """items: tool buttons, and actions, which get a button."""
+        super().__init__()
+        self.setObjectName("buttons")
+        self.all = []
+        for item in items:
+            button = item
+            if not isinstance(item, QToolButton):
+                button = QToolButton()
+                button.setDefaultAction(item)
+            button.setParent(self)
+            self.all.append(button)
+
+    def button(self, action):
+        return next((b for b in self.all if b.defaultAction() is action), None)
+
+    def place(self):
+        x = y = high = 0
+        spare = self.width() - sum(b.sizeHint().width() for b in self.all) - self.GAP * (len(self.all) - 1)
+        named = sum(1 for b in self.all if b.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly or b.icon().isNull())
+        for b in self.all:
+            size = b.sizeHint()
+            wide = size.width()
+            if spare > 0 and (b.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly or b.icon().isNull()):
+                more = spare // named          # one line fills the width, like the rows above it
+                wide, spare, named = wide + more, spare - more, named - 1
+            if x and x + wide > self.width():
+                x, y = 0, y + high + self.GAP
+            high = max(high, size.height())
+            b.setGeometry(x, y, wide, size.height())
+            x += wide + self.GAP
+        if y + high != self.height():
+            self.setFixedHeight(y + high)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.place()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.place()
+
+    def event(self, event):
+        if event.type() in (QEvent.Type.LayoutRequest, QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            self.place()
+        return super().event(event)
+
+    def minimumSizeHint(self):
+        return QSize(max(b.sizeHint().width() for b in self.all), 0)
+
+    def sizeHint(self):
+        return QSize(sum(b.sizeHint().width() + self.GAP for b in self.all), self.height())
 
 
 def compact(combo):
@@ -147,13 +205,16 @@ class Header(QWidget):
         self.value = 0
         self.anim = QVariantAnimation(self)
         self.anim.setDuration(500)
-        self.anim.valueChanged.connect(lambda v: self.count.setText(format(int(v), ",")))
+        self.anim.valueChanged.connect(self.show_number)
+
+    def show_number(self, value):
+        self.count.setText(format(int(value), ","))
 
     def set_count(self, value):
         self.anim.stop()
         if not motion.enabled():
             self.value = value
-            self.count.setText(format(int(value), ","))
+            self.show_number(value)
             return
         self.anim.setStartValue(int(self.value))
         self.anim.setEndValue(int(value))

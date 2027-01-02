@@ -9,7 +9,7 @@ from bisect import bisect_right
 
 from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject, QgsRectangle, QgsSettings, QgsVector
 from qgis.gui import QgsMapCanvasItem
-from qgis.PyQt.QtCore import QPointF, QRectF, Qt, QTimer
+from qgis.PyQt.QtCore import QAbstractAnimation, QPointF, QRectF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QConicalGradient, QFont, QPainter, QPen, QPolygonF
 from qgis.utils import iface
 
@@ -281,6 +281,14 @@ def stop():
     if _item is not None:
         _item.effects = []
         _item.step()
+
+
+def still(widget):
+    """Stops every timer and animation in a widget that is about to go. Python may clean up the widget before Qt deletes it, and
+    an animation that calls into it then closes QGIS."""
+    for kind in (QAbstractAnimation, QTimer):
+        for child in widget.findChildren(kind):
+            child.stop()
 
 
 def unload():

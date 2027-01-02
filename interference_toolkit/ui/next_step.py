@@ -4,16 +4,12 @@ from qgis.PyQt.QtCore import QDate, QLocale, QTimer
 from qgis.PyQt.QtWidgets import QPushButton, QSizePolicy
 
 from ..layer_cache import Slices
+from ..weeks import week_name
 from .widgets import counted
 
 SHOW = "InterferenceToolkit/next_step"
 RUN = "InterferenceToolkit/last_run"           # the week of the last run, and the week in which it was run
 MISSED_DAYS = 28                  # an older circle is history, not work that waits
-
-
-def week_name(day):
-    week, year = day.weekNumber()
-    return "%dWK%02d" % (year, week)
 
 
 def short(day):
@@ -41,8 +37,8 @@ def choose(today, saved, circles, ran=False):
     now = sum(1 for d in open_ if d == today)
     missed = sum(1 for d in open_ if 0 < d.daysTo(today) <= MISSED_DAYS)
     due = week_name(today.addDays(-7))
-    # like the plan board: on a weekend the next week counts
-    monday = today.addDays(1 - today.dayOfWeek() + (7 if today.dayOfWeek() > 5 else 0))
+    from ..tools.site_circles.daysoff import week_to_plan
+    monday = week_to_plan(today)              # like the plan board
     plan = week_name(monday)
     planned = sum(1 for d, _ in circles if 0 <= monday.daysTo(d) < 7)
     ahead = min((d for d in open_ if d > today), key=lambda d: d.toJulianDay(), default=None)

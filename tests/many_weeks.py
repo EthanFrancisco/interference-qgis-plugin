@@ -119,7 +119,7 @@ def main():
         l.dataProvider().addFeatures(feats)
         o = QgsVectorFileWriter.SaveVectorOptions()
         o.driverName = "GPKG"
-        QgsVectorFileWriter.writeAsVectorFormatV3(l, OUT + "/%s.gpkg" % l.name(), P.transformContext(), o)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(l, OUT + "/%s.gpkg" % l.name(), P.transformContext(), o)
         P.addMapLayer(QgsVectorLayer(OUT + "/%s.gpkg" % l.name(), l.name(), "ogr"))
     project = OUT + "/work.qgz"
     P.write(project)

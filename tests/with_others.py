@@ -16,7 +16,7 @@ def install_others():
     import zipfile
 
     import qgis.utils
-    from qgis.core import Qgis
+    from qgis.core import Qgis, QgsApplication
     from qgis.PyQt.QtCore import QCoreApplication
     from qgis.PyQt.QtWidgets import QApplication, QMessageBox
     out, said = os.environ["T_OUT"], []
@@ -29,7 +29,7 @@ def install_others():
     for x in ET.fromstring(get("https://plugins.qgis.org/plugins/plugins.xml?qgis=" + version)):
         if x.findtext("experimental") != "True" or x.get("name") not in there:
             there[x.get("name")] = x.findtext("download_url")
-    folder = qgis.utils.home_plugin_path
+    folder = os.path.join(QgsApplication.qgisSettingsDirPath(), "python", "plugins")
     os.makedirs(folder, exist_ok=True)
     for name in os.environ["T_WITH"].split(","):
         if name not in there:

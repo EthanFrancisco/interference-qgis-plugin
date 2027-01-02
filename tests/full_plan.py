@@ -62,7 +62,8 @@ AREAS = {
             job("odd files", "4.4", "odd_files", seeds(NEW + 5, 2), system=ARM), job("circles", "3.44", "circle_storm", seeds(NEW, 3), system=ARM), job("day of trackings", "4.4", "day_storm", system=ARM), job("circles as one", "3.44", "circles_drawn", system=ARM),
             job("a write fails", "3.44", "fails_at", "0", T_OF=3, T_WORKS="run circle move", system=ARM), job("QGIS killed", "3.44", "killed", T_WORKS="weeks circles", system=ARM)],
     # the same work on another day, in another part of the world, and with other ways to write numbers
-    "calendar": [*[job("the day " + name, v, T_DATE=day, TZ=zone) for name, v, day, zone in (("before New Year", "3.44", "2026-12-31 15:00:00", "Asia/Manila"), ("of New Year", "3.22", "2027-01-01 09:00:00", "Asia/Manila"),
+    # 3.22 on Debian, as with the libfaketime of Ubuntu 22.04 QGIS does not start
+    "calendar": [*[job("the day " + name, v, T_DATE=day, TZ=zone, **(dict(system="Debian 12", image="debian:12") if v == "3.22" else {})) for name, v, day, zone in (("before New Year", "3.44", "2026-12-31 15:00:00", "Asia/Manila"), ("of New Year", "3.22", "2027-01-01 09:00:00", "Asia/Manila"),
                      ("after a leap day", "4.4", "2028-03-01 08:00:00", "Pacific/Kiritimati"), ("before a leap day", "3.44", "2028-02-28 12:00:00", "America/St_Johns"), ("in a year of 53 weeks", "3.22", "2032-12-29 10:00:00", "Asia/Manila"),
                      ("before summer time", "4.4", "2027-03-27 16:00:00", "Europe/Berlin"))],
                  job("weeks over New Year", "3.44", "many_weeks", T_DATE="2026-12-31 10:00:00", TZ="Asia/Manila"), job("day of trackings at New Year", "3.44", "day_storm", T_DATE="2026-12-31 15:00:00", TZ="Asia/Manila"),

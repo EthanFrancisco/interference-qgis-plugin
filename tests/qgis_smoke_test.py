@@ -341,7 +341,7 @@ def picks_test(T,sg,cw,sf,wm,win,s,r,P):
     g.tree.sortByColumn(3,Qt.SortOrder.DescendingOrder); v=[g.tree.topLevelItem(i).data(3,0) for i in range(g.tree.topLevelItemCount())]; ok('columns used are named','7 days (12/21/2026 to 12/27/2026), Health Index of 7 days (12/21/2026 (2)' in g.read.text(),g.read.text()); ok('sorted by impact',v==sorted(v,reverse=True) and v[0]>v[-1],v[:5]); shot(T.panel,'impact')
     [T.history.remove(x['week']) for x in T.history.timeline() if x['week']>'2026WK52']; T.show_site(g.tree.topLevelItem(0).text(0)); ok('impact on the card','Impact' in T.card.values['Interfered'].text(),T.card.values['Interfered'].text()); T.card.close_card(); g.tree.sortByColumn(1,Qt.SortOrder.DescendingOrder)
     # close names
-    T.panel.go('search_group'); d=sg.page; s,r=data(); d.refresh_groups(); d.group_box.setCurrentIndex(d.group_box.findText(next(k for k,v in d.groups.items() if v.findLayer(s.id())))); d.refresh_fields(); d.field_box.setCurrentIndex(0)
+    T.panel.go('search_group'); d=sg.page; s,r=data(); d.refresh_groups(); d.group_box.setCurrentIndex(d.group_box.findText(next(k for k,v in d.groups.items() if v.findLayer(s.id()) is not None))); d.refresh_fields(); d.field_box.setCurrentIndex(0)
     def look(text):
         d.text_box.setPlainText(text); d.search(); t=time.time()
         while d.finder.steps is not None and time.time()-t<10: pump(.05)
@@ -965,7 +965,7 @@ def day_test(T,sc,cw,wp,P):
         for i in range(5): D.start('slow %d'%i,slow,over.append); pump(.15)
         busy=LC.heavy(); D.stop(); gc.collect(); pump(1); t0=time.time()
         while LC.heavy() and time.time()-t0<30: pump(.1)
-        ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
+        ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,[(t.description(),str(t.status())) for t in getattr(LC,"_tasks",{}).values()],gc.isenabled(),round(time.time()-t0)))
         # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
         many=b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0-trial10"},{"tag_name":"v1.16.1"}]'; ok('trials in their order',U.newer(many,'1.16.1')=='1.17.0-trial10' and U.newer(many,'1.17.0-trial3')=='1.17.0-trial10' and not U.newer(many,'1.17.0-trial10') and not U.newer(many,'1.17.0') and U.newer(b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0"}]','1.17.0-trial4')=='1.17.0')

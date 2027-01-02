@@ -35,16 +35,18 @@ def install(path):
     return qgis.utils.plugins["interference_toolkit"]
 
 
+SAID = []           # each message as it comes, because findChildren() does not find every one of them
+iface.messageBar().widgetAdded.connect(lambda item: SAID.append(item.text() if hasattr(item, "text") else ""))
+
+
 def notice(seconds=25):
     """What the message bar says of a newer version."""
-    from qgis.gui import QgsMessageBarItem
     end = time.time() + seconds
     while time.time() < end:
-        for item in iface.messageBar().findChildren(QgsMessageBarItem) + iface.mainWindow().findChildren(QgsMessageBarItem):
-            said = item.text() + " ".join(x.text() for x in item.findChildren(QLabel))
-            m = re.search(r"\d+\.\d+\.\d+(?:-trial\d+)?", said)
-            if m and re.search("new|version|available", said, re.I) and "What is new" not in said:
-                return m.group(0)
+        for said in SAID:
+            m = re.search(r"^(?:Version|Pre-release) (\S+) is there", said)
+            if m:
+                return m.group(1)
         pump(.5)
     return ""
 
@@ -66,6 +68,7 @@ def fresh():
     for key in ("update_asked", "update_told", "update_trials"):
         QgsSettings().remove("InterferenceToolkit/" + key)
     iface.messageBar().clearWidgets()
+    del SAID[:]
     pump(.3)
 
 

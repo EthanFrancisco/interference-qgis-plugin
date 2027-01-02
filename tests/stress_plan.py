@@ -43,7 +43,11 @@ ROUNDS = {
     "new": [job("two at once", "win", "two_at_once", "1 2"), job("published", "win", "published"), job("published", "3.44", "published"), *[job("two at once", v, "two_at_once", "1 2 3", 3) for v in LINUX],
             job("twice the size", "win", "speed", T_CELLS=450000, T_MASTER=780000, T_MINUTES=90), job("numbers of Germany", "win", T_CULTURE="de-DE", T_ZONE="W. Europe Standard Time"), job("the Philippines", "win", T_CULTURE="en-PH", T_ZONE="Singapore Standard Time"),
             job("other plugins", "3.44", "with_others", T_THEN="every_button", T_WITH=OTHERS), job("other plugins", "win", "with_others", T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
-            job("pictures", "3.44", "pictures", "1.16.1", T_DATE="2027-01-04 10:00:00"), job("leap day", "3.22", T_DATE="2028-02-28 12:00:00", TZ="Pacific/Kiritimati"), job("German", "3.44", LC_ALL="de_DE.UTF-8", TZ="Europe/Berlin", T_DATE="2027-03-27 15:00:00")],
+            job("pictures", "3.44", "pictures", "1.16.1", T_DATE="2027-01-04 10:00:00"), job("leap day", "3.22", system="Debian 12", image="debian:12", T_DATE="2028-02-28 12:00:00", TZ="Pacific/Kiritimati"), job("German", "3.44", LC_ALL="de_DE.UTF-8", TZ="Europe/Berlin", T_DATE="2027-03-27 15:00:00")],
+    # what failed at first: again after the corrections
+    "corrected": [job("every tool", "3.44", system=INTEL), job("every tool", "3.34", image="ltr/qgis_ltr_final-3_34_15_20250117_182824.dmg", system=INTEL), job("published", "3.44", "published", system=ARM), job("published", "win", "published"), job("published", "3.44", "published"),
+              job("other plugins", "3.44", "with_others", T_THEN="every_button", T_WITH=OTHERS), job("other plugins", "win", "with_others", T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
+              job("leap day", "3.22", system="Debian 12", image="debian:12", T_DATE="2028-02-28 12:00:00", TZ="Pacific/Kiritimati")],
     "try": [job("storm", "win", "circle_storm"), job("random", "win", "random_use", "1 2", T_STEPS=300),
             job("random", "3.22", "random_use", "1 2", 2, T_STEPS=300)],
     # Windows with everything that differs between the computers of colleagues, and random clicks everywhere

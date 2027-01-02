@@ -259,7 +259,9 @@ def add_to_map(out, settings, stamp, areas):
         mark(lyr, areas)
         if not out["renewed"]:
             proj.addMapLayer(lyr, False)
-        node = root.findLayer(lyr.id()) or root.insertLayer(0, lyr)
+        node = root.findLayer(lyr.id())
+        if node is None:                     # not "or": in QGIS 4.0 a node without children counts as False
+            node = root.insertLayer(0, lyr)
         if key == "wedge_layer":
             node.setItemVisibilityCheckedParentRecursive(True)     # who runs the wedges wants to see them
     proj.setDirty(True)

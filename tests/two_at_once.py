@@ -29,7 +29,7 @@ def both_work(T):
     """Each has weeks and sites of its own, and some that both want."""
     from interference_toolkit.tools.site_circles import site_circles as M
     P, c, wm = QgsProject.instance(), T.tool("site_circles").panel, T.tool("week_memory")
-    told = []
+    told, failed = [], []
 
     def week():
         n = R.choice([*WEEKS, 50, 51])
@@ -45,11 +45,18 @@ def both_work(T):
         n = R.choice([*SITES, *SITES, 25])
         day = QDate.currentDate().addDays(R.randrange(6))
         c.date_edit.setDate(day)
+        before, was = len(A.said), {l.customProperty("circle_site"): M.circle_info(l)[1] for l in circles()}
         c.do_add(s, s.getFeature(n))
         now = {l.customProperty("circle_site"): M.circle_info(l)[1] for l in circles()}
-        site = s.getFeature(n)["SITE NAME"]
-        ok("the circle that was asked for is there", now.get(site) == day.toString(M.DATE_FORMAT), (site, now.get(site), c.status.text())) if now.get(site) != day.toString(M.DATE_FORMAT) else None
-        made[site] = now.get(site)
+        site, text = s.getFeature(n)["SITE NAME"], c.status.text()
+        if now.get(site) and "%s (%s" % (site, now[site]) in text:        # a full day gives the next one with room, and says so
+            made[site] = now[site]
+        elif len(A.said) > before and site not in text:                   # not saved, and a message said so
+            L("LOG not saved:", site, A.said[before:])
+            failed.append(site)
+            ok("a circle that could not be saved stays as it was", now.get(site) == was.get(site), (was.get(site), now.get(site)))
+        else:
+            ok("the circle that was asked for is there", False, (site, "asked " + day.toString(M.DATE_FORMAT), now.get(site), text))
 
     def visit():
         mine = [l for l in circles() if l.customProperty("circle_site") in made]

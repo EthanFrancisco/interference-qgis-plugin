@@ -113,6 +113,8 @@ ROUNDS = {
     # only the first tiles that fail after the start of QGIS are dangerous, so many short runs
     "offline": many("QGIS alone", "win", "picture_storm", 10, 70, T_ONLY="offline", T_RAW=1, T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis")
                + many("with the plugin", "win", "picture_storm", 10, 70, T_ONLY="offline", T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis"),
+    # QGIS closed once in a thread of its own, a moment after a weekly run at real size
+    "after-run": many("run and search", "win", "speed", 14, 8, T_DEBUG=1, T_PART="run", T_MINUTES=12),
     "debugger": [job("crash on purpose, " + (how or "no"), "win", "crash_on_purpose", "1 2", T_DEBUG=1, T_CRASH=how, T_MINUTES=2, T_QGIS=q) for how in ("heap", "nowhere") for q in ("qgis", "qgis-ltr")],
     # one closed by itself with 611 before 1.17.0: the same clicks again and again, with the debugger beside it
     "again611": [job("clicks %d" % i, "win", "random_use", "611 " + seeds(2000 + i * 10, 5), T_DEBUG=1, T_STEPS=2500) for i in range(16)],

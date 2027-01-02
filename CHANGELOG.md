@@ -11,6 +11,7 @@
 - **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
 ### Changed
+- When a run can't save its wedge file, for example on a full disk, the status line says so. Before, only the *Summary* tab did.
 - **All buttons of the *Schedule* tab are in view.** In a narrow panel *Sources* was hidden behind a gray arrow. The buttons take a second line now when there is no room.
 - **The settings have moved from the menu to the top of the About page**: *Animations*, *Next-step hints* (was *Show what comes next*) and *Pre-releases*. What you chose stays.
 - **One set of icons for the six tools**, in the menu, on the tabs, on the website and in the documentation. They were drawn for the small size of a toolbar, for light and dark QGIS.

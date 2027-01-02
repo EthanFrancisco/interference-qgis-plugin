@@ -718,6 +718,9 @@ class WedgeWindow(QWidget):
             if st["bad_coords"] and not st["wedges"]:
                 self.status.setText("Done: no wedges. The %s outdoor cells have no azimuth, or a latitude and longitude that can't be right "
                                     "(empty, zero, swapped or in meters). Check these columns of the masterlist." % format(st["bad_coords"], ","))
+            if out["gpkg_error"]:
+                self.status.setText("Done, but the wedge file could not be saved: %s. The wedges on the map are temporary and are gone "
+                                    "when QGIS closes. Make room or choose another output folder, and run again." % out["gpkg_error"].rstrip("."))
             self._pump()
             self.on_done(self.wedge_layer, weekly, master, out_dir, stamp)
             self.stage.celebrate()

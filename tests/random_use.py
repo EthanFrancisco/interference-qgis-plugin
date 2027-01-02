@@ -311,6 +311,8 @@ def main():
         for week in group.children() if group is not None else ():
             days = {M.week_of(d.name()) for d in week.children()} - {""}
             ok("a week holds its own days, step %d" % step, days <= {week.name()} or not M.WEEK_GROUP.fullmatch(week.name()), (week.name(), days)) if days - {week.name()} else None
+        if not os.path.exists(T.history.path):        # no week was saved yet
+            return
         db = sqlite3.connect(T.history.path)
         ok("the saved weeks are whole, step %d" % step, db.execute("PRAGMA quick_check").fetchone()[0] == "ok" and not T.history.damaged)
         db.close()

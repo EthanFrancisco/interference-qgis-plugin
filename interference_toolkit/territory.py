@@ -307,6 +307,8 @@ class Territory:
             places = has_places(layer)
             if not (known or places) or not isinstance(layer, QgsVectorLayer) or layer.isEditable():
                 continue
+            if layer.providerType() == "memory":      # only when a run could not save its file. QGIS can crash on a filter there
+                continue
             old, new = layer.subsetString(), subset(self.chosen, known, places)
             if old != new and (not old or old.startswith(('"%s" ' % FIELD, '"%s" ' % PLACES))):
                 layer.setSubsetString(new)

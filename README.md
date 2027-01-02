@@ -4,7 +4,7 @@ A QGIS plugin for interference teams: interference wedges, group search and site
 
 <a href="docs/images/week.gif#gh-light-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week.gif"></a><a href="docs/images/week-dark.gif#gh-dark-mode-only"><img alt="The week in six pictures: 1 run the file, 2 see what changed, 3 find a source, 4 plan the days, 5 drive, 6 check if it helped" src="docs/images/week-dark.gif"></a>
 
-**[Open the website](https://ethanfrancisco.github.io/interference-qgis-plugin/)** to download the plugin and see each step in pictures. The same pages are in the **[wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki)**.
+**[Open the website](https://ethanfrancisco.github.io/interference-qgis-plugin/)** to see what it does and try the six tools in a made-up town. Every detail is in the **[wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki)**.
 
 - <img alt="" src="interference_toolkit/icons/site_circles.svg" width="20"> **[Site Circles](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#site-circles-ctrlaltd)** (Ctrl+Alt+D): draws circles around sites, selects the sources inside them and plans the weekly drive tests
 - <img alt="" src="interference_toolkit/icons/search_group.svg" width="20"> **[Search Group](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools#search-group-ctrlaltf)** (Ctrl+Alt+F): searches inside one layer group, for one term or a list

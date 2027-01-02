@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Interference Toolkit for QGIS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="You can't see noise. Interference Toolkit makes it visible: a free QGIS plugin for interference teams.">
+<meta property="og:title" content="Interference Toolkit for QGIS">
+<meta property="og:description" content="Interference Toolkit makes radio noise visible: a free QGIS plugin for interference teams, from the weekly file to the visit that helps.">
+<meta property="og:image" content="https://ethanfrancisco.github.io/interference-qgis-plugin/social.png">
+<meta property="og:url" content="https://ethanfrancisco.github.io/interference-qgis-plugin/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://ethanfrancisco.github.io/interference-qgis-plugin/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="skip" href="#install">Skip to the download</a>
+<canvas id="light" aria-hidden="true"></canvas><div id="glow" aria-hidden="true"></div><div class="grain" aria-hidden="true"></div>
+<div id="aim" aria-hidden="true"><svg viewBox="-40 -40 80 80"><path d="M0 0L30 -16A34 34 0 0 1 30 16Z"/></svg></div>
+<div id="gate" role="region" aria-label="Welcome"><p class="name">Interference Toolkit</p><p>Let's go find that noise.</p><button id="enter" type="button"><span id="load">Getting ready</span><span class="mouse">Click anywhere to start</span><span class="touch">Tap anywhere to start</span></button></div>
+<div id="hear" class="dbm" aria-hidden="true"></div>
+<div id="split"><span aria-hidden="true">Before</span><button id="grab" type="button" role="slider" aria-label="Line between the week before and the week after the visit" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6L3 12l5.5 6M15.5 6L21 12l-5.5 6"/></svg></button><span aria-hidden="true">After</span></div>
+<header>
+<a class="name" href="#home" aria-label="Interference Toolkit, start"><canvas class="dots" data-src="icon.svg" data-tile="1" aria-hidden="true"></canvas><span>Interference Toolkit</span></a>
+<nav aria-label="Main"><a href="#tools">Try the tools</a><a href="#about">About</a><a href="https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest">Download</a></nav>
+<button id="sound" type="button" aria-label="Turn the sound off"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="box" d="M3 9.2h3.6L11.4 5v14l-4.8-4.2H3Z"/><path class="on" d="M14.8 9a4.4 4.4 0 0 1 0 6"/><path class="on" d="M17.6 6.2a8.4 8.4 0 0 1 0 11.6"/><path class="off" d="M15.5 9.3l5.4 5.4M20.9 9.3l-5.4 5.4"/></svg></button>
+<button id="theme" type="button" aria-label="Switch to dark"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3M4.8 4.8l2.1 2.1M17.1 17.1l2.1 2.1M4.8 19.2l2.1-2.1M17.1 6.9l2.1-2.1"/></g><path class="moon" d="M20 14.6A8.6 8.6 0 0 1 9.4 4 8.6 8.6 0 1 0 20 14.6Z"/></svg></button>
+</header>
+<nav id="steps" aria-label="Chapters"><a href="#noise"><span>Noise</span></a><a href="#hunt"><span>Find one</span></a><a href="#file"><span>The file</span></a><a href="#map"><span>The map</span></a><a href="#source"><span>The source</span></a><a href="#drive"><span>The drive</span></a><a href="#silence"><span>Silence</span></a><a href="#six-tools"><span>Six tools</span></a><a href="#install"><span>Install</span></a></nav>
+<main id="home" class="film">
+<section id="noise" class="mid hero"><div class="pin"><h1 class="big">You can't | see noise.</h1><p>Interference Toolkit makes it visible. A free QGIS plugin for the teams who hunt it.</p><p class="go"><a class="button" href="https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest">Download</a></p></div></section>
+<section id="hunt" class="high"><div class="pin"><h2 class="big">Try to find one.</h2><p id="say" aria-live="polite"></p><p class="meter"><b class="dbm"></b><span class="bar"></span></p><p class="go"><button class="button line" id="again" type="button" hidden>Hide another one</button></p></div></section>
+<section id="file" class="left"><div class="pin"><h2 class="big">The answer | is in a file.</h2><p>Every cell, every day of the week, in Excel or CSV. Choose the new one and press Run.</p></div></section>
+<section id="map" class="left"><div class="pin"><h2 class="big">Now it's | a map.</h2><p>Each cell becomes a wedge that points where its antenna points. The red ones were interfered on 4 days or more.</p></div></section>
+<section id="source" class="left"><div class="pin"><h2 class="big">Red points | at it.</h2><p>The red wedges look at the same place from different sides. Source Finder rates where the noise probably comes from, from Strong to Weak. Move over the town: it gets louder where the noise is.</p></div></section>
+<section id="drive" class="left"><div class="pin"><h2 class="big">Go there.</h2><p>Plan My Week fills your days. The route follows the roads, even without internet. Keep scrolling to drive.</p></div></section>
+<section id="silence" class="right"><div class="pin"><h2 class="big">Then, silence.</h2><p>Drag the line over the town. Before the visit <b id="was"></b> cells were red, a week later <b id="left"></b>. Green cells recovered. It shows that they changed, not what caused it.</p></div></section>
+<section id="six-tools" class="left list"><div class="pin"><h2 class="small">Six tools. Open one and try it.</h2><div id="six"></div></div></section>
+<section id="install" class="left end"><div class="pin"><h2 class="big">Put it in | your QGIS.</h2><ol><li>Download the ZIP that ends in <b>with-roads</b>. Don't unpack it.</li><li>In QGIS, open <b>Plugins &gt; Manage and Install Plugins &gt; Install from ZIP</b>.</li><li>Choose the ZIP and click <b>Install Plugin</b>.</li></ol><p class="go"><a class="button" href="https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest">Download</a> <a class="button line" href="https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Getting-started">How to start</a></p><p class="fine">Needs QGIS 3.22 or later, or QGIS 4. Your site data is not uploaded anywhere. Once a day the plugin asks GitHub if there is a newer version, and that question holds nothing about you or your project.</p></div></section>
+</main>
+<main id="about" class="film" hidden>
+<section id="why" class="left"><div class="pin"><h1 class="big">Why it | exists.</h1><p>A weekly file, a map, a guess, a plan, a drive, and a check if it helped. That was a lot of small steps in a lot of places. Interference Toolkit keeps them together, in QGIS.</p></div></section>
+<section id="three" class="left"><div class="pin"><h2 class="big">Three | became one.</h2><p>It began as three separate plugins: Site Circles, Search Group and Cells Interfered Wedge. On December 29, 2026 they became one toolkit, and they started to hand work to each other.</p></div></section>
+<section id="growing" class="left"><div class="pin"><h2 class="big">Then it | grew.</h2><ol id="grew"><li><b>1.2</b><span>Source Finder rates where the noise probably comes from.</span></li><li><b>1.3</b><span>Week Memory remembers the weeks. Plan My Week fills the days.</span></li><li><b>1.10</b><span>The roads come with it, so a route works without internet.</span></li><li><b>1.15</b><span>It reads Excel files, and has Help inside.</span></li></ol></div></section>
+<section id="makers" class="left"><div class="pin"><h2 class="big">By ethan | and Claude.</h2><p>ethan decides what the plugin should do and tries it in QGIS. Claude, an AI made by Anthropic, writes the code and the tests. This website is made the same way.</p></div></section>
+<section id="open" class="left end"><div class="pin"><h2 class="big">Open to | everyone.</h2><p>The plugin is free, and its code is public under the GNU General Public License, version 3 or later. You may use it, change it and share it under the same license.</p><p class="go"><a class="button" href="https://github.com/EthanFrancisco/interference-qgis-plugin">See the code</a> <a class="button line" href="https://github.com/EthanFrancisco/interference-qgis-plugin/wiki">Read the wiki</a> <a class="button line" href="https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new/choose">Report a problem</a></p><p class="fine">Made for <a href="https://qgis.org">QGIS</a>. Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, published by the <a href="https://overturemaps.org">Overture Maps Foundation</a>, under the Open Database License. The letters on this website are Archivo, under the SIL Open Font License.</p></div></section>
+</main>
+<main id="tools" hidden>
+<div id="stage" tabindex="0" role="application"><canvas id="town"></canvas><div id="tags" aria-hidden="true"></div><div id="cursor" hidden></div></div>
+<div class="grain" aria-hidden="true"></div>
+<section id="talk" aria-labelledby="head"><h1 class="big" id="head"></h1><p id="tell" aria-live="polite"></p><div id="hands"></div><p class="go"><button class="button" id="next" type="button"></button></p><p id="where"></p></section>
+<nav id="kit" aria-label="The six tools"></nav>
+<noscript>This page needs JavaScript. The wiki has the same tools in words and pictures.</noscript>
+<p class="none">This browser can't draw the town. The <a href="https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Tools">wiki</a> shows each tool in pictures.</p>
+</main>
+<footer>
+<p><a href="#about">About</a> <a href="https://github.com/EthanFrancisco/interference-qgis-plugin/wiki">Wiki, the full reference</a> <a href="https://github.com/EthanFrancisco/interference-qgis-plugin/wiki/Problems-and-fixes">Problems and fixes</a> <a href="https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new/choose">Report a problem</a> <a href="https://github.com/EthanFrancisco/interference-qgis-plugin">Code</a> <a href="https://github.com/EthanFrancisco/interference-qgis-plugin/blob/main/LICENSE">License: GPL 3 or later</a></p>
+<p>By ethan and Claude. The town, its sites and its noise are made up.</p>
+</footer>
+<script src="town.js" defer></script>
+<script src="dots.js" defer></script>
+<script src="light.js" defer></script>
+<script src="home.js" defer></script>
+<script src="play.js" defer></script>
+</body>
+</html>

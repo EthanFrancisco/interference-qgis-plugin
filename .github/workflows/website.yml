@@ -1,11 +1,11 @@
-# Makes the website and the wiki again from docs/ after every change on main. Does nothing while the repository is private.
+# Makes the website (scripts/web/site/) and the wiki (docs/) again after every change on main. Does nothing while the repository is private.
 # Once, by hand: Settings > Pages > Source "GitHub Actions", and the first page of the wiki.
 name: Website
 
 on:
   push:
     branches: [main]
-    paths: [docs/**, CHANGELOG.md, interference_toolkit/icon.svg, scripts/web/**, .github/workflows/website.yml]
+    paths: [docs/**, CHANGELOG.md, interference_toolkit/icon.svg, interference_toolkit/icons/**, scripts/web/**, .github/workflows/website.yml]
   workflow_dispatch:
 
 permissions:

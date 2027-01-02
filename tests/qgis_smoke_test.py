@@ -710,8 +710,9 @@ def wedge_update_test(P,WL):
     g,o=run('s7',2,saved=False); ok('without a file it is a new layer',g is not e and count(g)==2 and count(e)==1,old()); h,o=run('s8',3); ok('and the next run updates it',h is g and g.providerType()=='ogr' and count(g)==3)
     n=WL.remove_older(); ok('only the older layers go',n==3 and old()==sorted(['Kept',WL.WEDGE_LAYER,'on top']),(n,old()))
     # the week in the names
+    old=lambda:sorted(l.name() for l in P.mapLayers().values() if l.customProperty(WL.TAG)=='1' or l.name()=='on top')      # opening a project also brings the points of Weeks
     wk='2026WK52_'+WL.WEDGE_LAYER; h2,o=run('s9',3,table=True,week='2026WK52'); ok('a layer with the old name gets the week',h2 is g and {wk,'2026WK52_'+WL.TABLE_LAYER}<=set(old()),old())
-    P.write(OUT+'/names.qgz'); P.read(OUT+'/names.qgz'); i,o=run('t1',4,table=True,week='2026WK53'); ok('the next week renames the same layers, also after opening the project',o['renewed'] and len(P.mapLayers())==4 and {'2026WK53_'+WL.WEDGE_LAYER,'2026WK53_'+WL.TABLE_LAYER}<=set(old()),old())
+    P.write(OUT+'/names.qgz'); P.read(OUT+'/names.qgz'); i,o=run('t1',4,table=True,week='2026WK53'); ok('the next week renames the same layers, also after opening the project',o['renewed'] and len(old())==4 and {'2026WK53_'+WL.WEDGE_LAYER,'2026WK53_'+WL.TABLE_LAYER}<=set(old()),old())
     i.setName(wk); j,o=run('t2',2,week='2026WK53'); ok('a week typed by hand is kept',j is not i and wk in old() and count(i)==4 and '2026WK53_Interfered Cells, older' in old(),old())
     n=WL.remove_older(); ok('a typed name is not an older layer',n==1 and old()==sorted(['Kept','on top',wk,'2026WK53_'+WL.WEDGE_LAYER]),(n,old()))
     P.clear()

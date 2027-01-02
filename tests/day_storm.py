@@ -70,7 +70,7 @@ def main():
     c = T.tool("site_circles").panel
     T.panel.open("site_circles")
     P.write(OUT + "/day.qgz")
-    want = DAY.toString(M.DATE_FORMAT)
+    want = written(DAY,M.DATE_FORMAT)
 
     def fill():
         for n in range(STOPS):

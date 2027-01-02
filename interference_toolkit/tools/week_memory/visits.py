@@ -4,10 +4,10 @@ import sqlite3
 from bisect import bisect_left, bisect_right
 
 from qgis.core import QgsDistanceArea, QgsGeometry, QgsPointXY
-from qgis.PyQt.QtCore import QDate
 
 from ...history import key, proof
 from ...layer_cache import finish
+from ...weeks import say
 from ...weeks import week_name as week_key
 
 COLORS = {"Cleared": "#43a047", "Better": "#c0ca33", "Not yet": "#e53935", "Came back": "#ad1457", "Waiting": "#fb8c00",
@@ -45,7 +45,7 @@ def visited():
                 continue
             # planned for one day and marked on another: it was on one of them, or in between
             day, last = min(days), max(days)
-            out.append({"name": name, "day": day, "last": last, "date": day.toString(sc.DATE_FORMAT), "place": place, "dlat": half,
+            out.append({"name": name, "day": day, "last": last, "date": say(day, sc.DATE_FORMAT), "place": place, "dlat": half,
                         "radius": round(ground(place, half), -1), "note": str(note or ""), "until": until})
             until = week_key(day)
     return sorted(out, key=lambda c: c["day"].toJulianDay(), reverse=True)
@@ -124,7 +124,7 @@ def explain(c):
             "1 cell was" if c["bad"] == 1 else "%d cells were" % c["bad"], c["before"], c["last_week"])
         if c["last_week"] != c["week"]:
             text += (" It was planned for %s and marked on %s, so only later weeks count. Were you there earlier? Use Edit > "
-                     "Change date on the Visits page." % (c["date"], c["last"].toString("MM-dd-yyyy")))
+                     "Change date on the Visits page." % (c["date"], say(c["last"], "MM-dd-yyyy")))
         return text
     if v == "No week after":
         return "No full week is saved between this visit and the next one, so it has no result of its own."

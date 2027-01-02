@@ -56,7 +56,7 @@ def both_work(T):
             failed.append(site)
             ok("a circle that could not be saved stays as it was", now.get(site) == was.get(site), (was.get(site), now.get(site)))
         else:
-            ok("the circle that was asked for is there", False, (site, "asked " + day.toString(M.DATE_FORMAT), now.get(site), text))
+            ok("the circle that was asked for is there", False, (site, "asked " + written(day,M.DATE_FORMAT), now.get(site), text))
 
     def visit():
         mine = [l for l in circles() if l.customProperty("circle_site") in made]

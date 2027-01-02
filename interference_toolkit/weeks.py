@@ -22,6 +22,13 @@ def read_day(text, form):
     return datetime.datetime.strptime(text, form)
 
 
+def say(day, form):
+    """A day like QDate.toString(form) writes it, but with English names and the digits 0 to 9 on every computer. Dates
+    are written and read this way in the circles, so QDate.toString(form), which follows the computer, is not for this plugin."""
+    from qgis.PyQt.QtCore import QDate, QLocale
+    return QLocale(QLocale.Language.English).toString(QDate(day.year, day.month, day.day) if isinstance(day, datetime.date) else day, form)
+
+
 def monday_of(day):
     return day - datetime.timedelta(day.weekday())
 

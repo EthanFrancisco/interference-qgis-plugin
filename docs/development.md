@@ -143,6 +143,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 - Give a button that is grey a tooltip that says why.
 - Open message boxes with `iface.mainWindow()` as the parent. With `None` they can hide behind QGIS.
 - Rows that keep a layer or a feature must go when `layersWillBeRemoved` names that layer. See `rows_leave()` in Site Circles.
+- Write a date with `weeks.say(day, form)` and read a month name with `weeks.read_day`. `QDate.toString(form)` and `strftime("%b")` follow the computer: German months, or Arabic digits.
 
 ## Files of other people
 

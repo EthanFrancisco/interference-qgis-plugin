@@ -45,7 +45,7 @@
 - **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.
 - On *Weeks > Proof of fix*, both lists keep all their columns in view, and the last one is no longer cut off. *Save PDF...* is at the top.
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
-- Dates with English months, such as *21-Dec* in the weekly file or in a pasted list, are read in a QGIS in another language too. On Linux and Mac they were not.
+- Dates with English months, such as *21-Dec* in the weekly file or in a pasted list, are read in a QGIS in another language too. On Linux and Mac they were not. Dates that the plugin writes look the same on every computer now, with English months and the digits 0 to 9.
 - An error message could come when the plugin was updated at the moment a search put its sources on the map.
 
 ## 1.16.1 (2027-01-01)

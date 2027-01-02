@@ -23,6 +23,7 @@ from ...icons import tool_icon
 from ...layer_cache import heavy_end, heavy_start
 from ...ui.theme import arrow_style, flags, is_dark_theme, make_style, room_of
 from ...ui.widgets import counted
+from ...weeks import say
 from ...workbook import KINDS
 from . import core, layers
 from . import stage as stage_mod
@@ -620,7 +621,7 @@ class WedgeWindow(QWidget):
         if known is not None:
             return known
         days = [core.newest_day(fits[n]) for n in names]
-        labels = [n + (" (up to %s)" % d.strftime("%d %b %Y").lstrip("0") if d else "") for n, d in zip(names, days)]
+        labels = [n + (" (up to %s)" % say(d, "d MMM yyyy") if d else "") for n, d in zip(names, days)]
         newest = max(range(len(names)), key=lambda i: (days[i] is not None, days[i] or 0, -i))
         label, yes = QInputDialog.getItem(
             self, "Choose the sheet", "%s has %d sheets that fit.\nWhich one is the %s?" % (

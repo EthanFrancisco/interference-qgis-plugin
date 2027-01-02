@@ -14,6 +14,7 @@ from ...layer_cache import Slices
 from ...ui import motion
 from ...ui.theme import dress, flags, is_dark_theme, panel_style
 from ...ui.widgets import counted, hours_text, km_text
+from ...weeks import say
 from ..site_circles import days as day_rule
 from ..site_circles import daysoff
 from ..site_circles import site_circles as sc
@@ -440,7 +441,7 @@ class Board(QDockWidget):
             self.context = panel.make_context()
             self.records, self.names, self.stale = {}, {}, False      # names: BCF name -> (name, place) in the Sites layer
             self.weekdays = {}
-        days = [self.monday.addDays(n).toString("yyyy-MM-dd") for n in range(7)]
+        days = [say(self.monday.addDays(n), "yyyy-MM-dd") for n in range(7)]
         kept = {i: c for i, c in self.cards.items() if i in self.drafts}
         self.cards = {}
         self.places = []                      # of every circle in the project, any week
@@ -487,7 +488,7 @@ class Board(QDockWidget):
                 stops[self.drafts[i]].append(card)
         too_many = self.keep_to_limit(loads, stops)
         waiting = self.candidates(names) + self.unsolved() + self.not_visited()
-        today = today.toString("yyyy-MM-dd")
+        today = say(today, "yyyy-MM-dd")
         back = {c["id"]: self.restore[c["id"]] for c in waiting if self.restore.get(c["id"], "") >= today}
         if waiting:
             self.restore = {}
@@ -697,8 +698,8 @@ class Board(QDockWidget):
 
     # ---------- drawing ----------
     def draw(self, days, waiting):
-        today = QDate.currentDate().toString("yyyy-MM-dd")
-        self.week_button.setText(sc.week_of(self.monday.toString(sc.DATE_FORMAT)))
+        today = say(QDate.currentDate(), "yyyy-MM-dd")
+        self.week_button.setText(sc.week_of(say(self.monday, sc.DATE_FORMAT)))
         self.fill_column(0, "", waiting)
         self.heads[0].setText("To plan (%d)" % len(waiting))
         self.heads[0].setToolTip("Circles that hold the most interfered cells and are not planned yet. Orange: missed, or visited but "
@@ -733,7 +734,7 @@ class Board(QDockWidget):
 
     def draw_heads(self):
         """The title of each day, with what it holds."""
-        today = QDate.currentDate().toString("yyyy-MM-dd")
+        today = say(QDate.currentDate(), "yyyy-MM-dd")
         drives, loads = self.host.tool("site_circles").panel.drives, self.loads()
         for n, (day, (stops, km, hours, keys, flags)) in enumerate(self.sums.items(), 1):
             head = self.heads[n]
@@ -803,7 +804,7 @@ class Board(QDockWidget):
     def fill_week(self, *args):
         if self.stale:                        # another project was opened a moment ago, and the lists still show the old one
             self.refresh()
-        today = QDate.currentDate().toString("yyyy-MM-dd")
+        today = say(QDate.currentDate(), "yyyy-MM-dd")
         days = {c.day: self.stops[c.day] for c in self.columns[1:] if c.day >= today and daysoff.works(as_date(c.day)) and not day_rule.off(as_date(c.day))}
         waiting = [self.cards.get(self.columns[0].item(i).data(KEY)) for i in range(self.columns[0].count())]
         # "again": its source may be known and waiting for the owner. Verifications are chosen by people only
@@ -1024,14 +1025,14 @@ class Board(QDockWidget):
         """The saved stops of a day as text for the drive test engineer."""
         stops = [c for c in self.stops[day] if not c["draft"]]
         panel = self.host.tool("site_circles").panel
-        text = panel.edit_plan(as_date(day).toString(sc.DATE_FORMAT), stops)
+        text = panel.edit_plan(say(as_date(day), sc.DATE_FORMAT), stops)
         if not text:
             return
         self.tell(text + (" The dashed cards are not in it, save the plan first." if len(stops) < len(self.stops[day]) else ""))
 
     def copy_pictures(self, day):
         stops = [c for c in self.stops[day] if not c["draft"]]
-        self.host.tool("site_circles").panel.make_pictures(as_date(day).toString(sc.DATE_FORMAT), stops, self.tell)
+        self.host.tool("site_circles").panel.make_pictures(say(as_date(day), sc.DATE_FORMAT), stops, self.tell)
 
     def show_day(self, day):
         stops = self.sum_up(self.stops.get(day, []))[0] if day else []

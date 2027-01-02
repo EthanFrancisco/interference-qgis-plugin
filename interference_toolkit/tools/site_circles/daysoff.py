@@ -7,6 +7,8 @@ import json
 from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QDate
 
+from ...weeks import say
+
 WEEK = 'InterferenceToolkit/working_days'  # '1,2,3' = Monday to Wednesday
 KEY = 'InterferenceToolkit/days_off'       # {'yyyy-MM-dd': 1 = off, 0 = worked, although it is a holiday}
 # the same date each year
@@ -18,7 +20,7 @@ EXTRA = {'2027-02-06': 'Chinese New Year', '2027-11-02': "All Souls' Day", '2027
 
 
 def iso(date):
-    return date.toString('yyyy-MM-dd')
+    return say(date, 'yyyy-MM-dd')
 
 
 def easter(year):
@@ -32,7 +34,7 @@ def easter(year):
 
 def holiday(date):
     """The name of a national holiday, or ''. Holidays that get their date later, such as Eid, are not known here."""
-    name = FIXED.get(date.toString('MM-dd')) or EXTRA.get(iso(date))
+    name = FIXED.get(say(date, 'MM-dd')) or EXTRA.get(iso(date))
     if name:
         return name
     if date.month() == 8 and date.dayOfWeek() == 1 and date.day() > 24:

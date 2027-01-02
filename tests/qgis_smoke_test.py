@@ -1,6 +1,6 @@
 """Runs inside QGIS (see run.sh): installs the ZIP, uses every tool on made-up data, reloads and unloads."""
 import os,re,sys,traceback,csv,random,time
-from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
+from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl,QItemSelectionModel
 from qgis.PyQt.QtWidgets import *
 from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor,QImage
 from qgis.core import *
@@ -10,6 +10,7 @@ OUT=os.environ['T_OUT']; DARK=os.environ.get('T_DARK')=='1'; OLD=os.environ.get(
 log=open(OUT+'/log.txt','w',encoding='utf-8')
 def L(*a): print(*a,file=log,flush=True)
 def ok(n,c,extra=''): L('PASS' if c else 'FAIL',n,extra)
+def written(day,form): return QLocale(QLocale.Language.English).toString(day,form)      # QDate.toString() writes ٢٠٢٧ on some computers
 def pump(s=0.5):
     t=time.time()
     while time.time()-t<s: QApplication.processEvents(); time.sleep(.01)
@@ -72,7 +73,7 @@ def count_days(M):
 def no_holidays():
     """The tests plan on the days after today, whatever is in the calendar."""
     import json
-    QgsSettings().setValue('InterferenceToolkit/days_off',json.dumps({QDate.currentDate().addDays(i).toString('yyyy-MM-dd'):0 for i in range(-90,250)}))
+    QgsSettings().setValue('InterferenceToolkit/days_off',json.dumps({written(QDate.currentDate().addDays(i),'yyyy-MM-dd'):0 for i in range(-90,250)}))
 def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     import datetime
     from qgis.PyQt.QtCore import QMimeData,QPointF,QPoint
@@ -448,7 +449,7 @@ def review_test(T,sc,P):
 def overdue_test(T,sc,P):
     """Circles whose day has passed without a visit can be moved together."""
     from interference_toolkit.tools.site_circles import site_circles as M
-    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); day=lambda n:QDate.currentDate().addDays(n); text=lambda n:day(n).toString(M.DATE_FORMAT)
+    c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); day=lambda n:QDate.currentDate().addDays(n); text=lambda n:written(day(n),M.DATE_FORMAT)
     P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
     for i,n in enumerate((-9,-2,-1,0,3)): c.make_circle('LATE%d'%i,QgsPointXY(121+i*.1,17),day(n))
     of=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
@@ -463,7 +464,7 @@ def copy_test(T,sc,P):
     c=sc.panel; T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); P.removeMapLayers([l.id() for l in M.circle_layers()]); M.cleanup_groups()
     pump(.1); gone={k:v['removed'] for k,v in S.read(S.copy_path()).items() if k.startswith('LATE')}; os.remove(S.copy_path()); c.make_circle('LATE0',QgsPointXY(121,17),QDate.currentDate()); P.removeMapLayers([l.id() for l in M.circle_layers()]); c.refresh_schedule()
     ok('deleted circles are not reported',len(gone)==5 and all(gone.values()) and not c.lost_btn.isVisibleTo(c) and S.read(S.copy_path())['LATE0']['removed']!='',(gone,c.lost_btn.text()))
-    of=lambda n:next((l for l in M.circle_layers() if M.circle_info(l)[0]==n),None); day=QDate.currentDate().addDays(2); text=day.toString(M.DATE_FORMAT); ask=c.ask_back; sel=c.selected_circles
+    of=lambda n:next((l for l in M.circle_layers() if M.circle_info(l)[0]==n),None); day=QDate.currentDate().addDays(2); text=written(day,M.DATE_FORMAT); ask=c.ask_back; sel=c.selected_circles
     for i in range(3): c.make_circle('KEEP%d'%i,QgsPointXY(122+i*.1,17),day,1500)
     P.write(); c.selected_circles=lambda:[of('KEEP0')]; c.set_visit('Visited')
     keep=QInputDialog.getText; QInputDialog.getText=staticmethod(lambda *x,**k:('Booster off',True)); c.edit_note(); QInputDialog.getText=keep; c.selected_circles=sel
@@ -519,7 +520,7 @@ def list_test(T,sc,P):
     text='Site Name\tDate\tRemark\n%s\t01/05/2027\tbooster\n%s\t2027-01-06\tx\n%s\t15/31/2027\n%s, %s; NOWHERE\n%s\n%s'%(names[1],keys[2],names[3],names[4],names[5].lower(),names[1],names[0])
     planned=dict(M.circle_info(x) for x in M.circle_layers()); d=L_.PasteList(c.site_finder(),planned,QDate(2027,1,4),M.DATE_FORMAT,iface.mainWindow()); ok('empty list adds nothing',not d.add.isEnabled() and not d.new)
     d.show(); d.box.setPlainText(text); pump(.5); shot(d,'paste'); got=[tuple(d.table.item(i,k).text() for k in range(3)) for i in range(d.table.rowCount())]
-    ok('list is read',[(x[0][2],x[1].toString('yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
+    ok('list is read',[(x[0][2],written(x[1],'yyyy-MM-dd')) for x in d.new]==[(names[1],'2027-01-05'),(names[2],'2027-01-06'),(names[4],'2027-01-04'),(names[5],'2027-01-04')],got)
     ok('list says what is wrong',[g[2].split(',')[0] for g in got]==['New circle','New circle','Date not understood','New circle','New circle','Not found','Twice in the list','Has a circle already'] and not d.sum.text() and d.add.text()=='Add 4 circles',(got,d.sum.text()))
     new=d.new; d.close(); ask=c.ask_list; c.ask_list=lambda:new; c.btn_list.click(); pump(.5); c.ask_list=ask; have=dict(M.circle_info(x) for x in M.circle_layers())
     place=M.wgs_point(lyr,M.get_rows(lyr,[idx.by_bcf[keys[2]][0]])[0]); mid=M.circle_state(next(x for x in M.circle_layers() if M.circle_info(x)[0]==names[2]))
@@ -641,11 +642,11 @@ def again_test(T,sc,P):
     P.clear(); P.write(OUT+'/again.qgz'); M.new_circles_file(); s_,r_=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1.2); b.refresh(); pump(.3)
     today=QDate.currentDate(); monday=QDate(WE.first_day(b.week_used)); before=monday.addDays(-14); card=next(x for x in b.cards.values() if x['draft'] and x['bcf']); name=card['name']; L('board',b.week_used,name,card['text'])
     one=lambda:next(l for l in M.circle_layers() if M.circle_info(l)[0]==name)
-    c.make_circle(name,card['center'],before,1500); one().setCustomProperty('visit_status','Visited'); one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); one().setCustomProperty('visit_note','first')
+    c.make_circle(name,card['center'],before,1500); one().setCustomProperty('visit_status','Visited'); one().setCustomProperty('visit_logged',written(before,M.DATE_FORMAT)); one().setCustomProperty('visit_note','first')
     b.stale=True; b.refresh(); pump(.4); i='again:'+name; x=b.cards.get(i); waiting=lambda:[b.columns[0].item(k).data(Qt.ItemDataRole.UserRole) for k in range(b.columns[0].count())]
     ok('a visited circle that is still bad comes back',x is not None and i in waiting() and 'draft:'+name not in b.cards and x['warn']=='visited '+QLocale(QLocale.Language.English).toString(before,'d MMM') and 'keeps the earlier' in b.columns[0].item(waiting().index(i)).toolTip() and x['radius']==1500 and 'In orange' in b.status.text(),(x and (x['warn'],x['text'],x['radius']),b.status.text())); shot(b,'again')
     b.monday=today.addDays(8-today.dayOfWeek()); b.refresh(); b.fill_week(); pump(.3); ok('Fill the week leaves it',i not in b.drafts and i in waiting()); b.clear()
-    b.move([i],b.columns[1].day); pump(.2); b.save(); pump(1); was=M.earlier_visits(one()); ok('a new visit keeps the first',one().customProperty('visit_status')=='Planned' and not one().customProperty('visit_note') and [v['note'] for v in was]==['first'] and was[0]['date']==before.toString(M.DATE_FORMAT) and M.day_key(M.circle_info(one())[1])==b.columns[1].day and i not in b.cards and not b.drafts,(was,b.status.text()))
+    b.move([i],b.columns[1].day); pump(.2); b.save(); pump(1); was=M.earlier_visits(one()); ok('a new visit keeps the first',one().customProperty('visit_status')=='Planned' and not one().customProperty('visit_note') and [v['note'] for v in was]==['first'] and was[0]['date']==written(before,M.DATE_FORMAT) and M.day_key(M.circle_info(one())[1])==b.columns[1].day and i not in b.cards and not b.drafts,(was,b.status.text()))
     c.make_circle('SITE004',QgsPointXY(120.58,16),today,500); x4=next(l for l in M.circle_layers() if M.circle_info(l)[0]=='SITE004'); x4.setCustomProperty('visits_before','[{"date": "12-01-2026"}]'); ok('the site card tells of it','Visited before on 12-01-2026' in sc.site_info('BCF004')['plan'],sc.site_info('BCF004')['plan']); P.removeMapLayer(x4.id())
     ok('Proof of fix still has it',[(v['name'],v['note'],v['until']) for v in V.visited() if v['name']==name]==[(name,'first','')],V.visited())
     # the safety copy
@@ -656,19 +657,19 @@ def again_test(T,sc,P):
         if M.tree_tag(it.value())=='c|'+one().id(): it.value().setSelected(True)
         it+=1
     c.set_visit('Visited'); ok('marking keeps the selection',[M.circle_info(l)[0] for l in c.selected_circles()]==[name],c.status.text())
-    one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); c.set_visit('Visited'); ok('marked twice, the first day counts',one().customProperty('visit_logged')==before.toString(M.DATE_FORMAT))
-    c.move_circles([one()],today); ok('a date up to today corrects the visit',one().customProperty('visit_status')=='Visited' and one().customProperty('visit_logged')==today.toString(M.DATE_FORMAT) and len(M.earlier_visits(one()))==1)
+    one().setCustomProperty('visit_logged',written(before,M.DATE_FORMAT)); c.set_visit('Visited'); ok('marked twice, the first day counts',one().customProperty('visit_logged')==written(before,M.DATE_FORMAT))
+    c.move_circles([one()],today); ok('a date up to today corrects the visit',one().customProperty('visit_status')=='Visited' and one().customProperty('visit_logged')==written(today,M.DATE_FORMAT) and len(M.earlier_visits(one()))==1)
     v=[x for x in V.visited() if x['name']==name]; ok('both visits in Proof of fix',[x['until'] for x in v]==['',V.week_key(today)] and [x['note'] for x in v]==['','first'],[(x['date'],x['until']) for x in v])
     # a whole day to the future: visited circles stay
-    c.make_circle('OTHER',QgsPointXY(121.5,17),today,500); get=M.QInputDialog.getText; far=today.addDays(9); M.QInputDialog.getText=staticmethod(lambda *a,**k:(far.toString(M.DATE_FORMAT),True)); day=lambda n:next(M.circle_info(l)[1] for l in M.circle_layers() if M.circle_info(l)[0]==n)
-    c.ask_date(M.circle_layers()); ok('visited circles stay on their day',day(name)==today.toString(M.DATE_FORMAT) and day('OTHER')==far.toString(M.DATE_FORMAT) and '1 visited circle stayed' in c.status.text(),c.status.text())
-    c.ask_date([one()]); ok('or get another visit when chosen',day(name)==far.toString(M.DATE_FORMAT) and len(M.earlier_visits(one()))==2 and 'another visit' in c.status.text(),c.status.text()); M.QInputDialog.getText=get
+    c.make_circle('OTHER',QgsPointXY(121.5,17),today,500); get=M.QInputDialog.getText; far=today.addDays(9); M.QInputDialog.getText=staticmethod(lambda *a,**k:(written(far,M.DATE_FORMAT),True)); day=lambda n:next(M.circle_info(l)[1] for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    c.ask_date(M.circle_layers()); ok('visited circles stay on their day',day(name)==written(today,M.DATE_FORMAT) and day('OTHER')==written(far,M.DATE_FORMAT) and '1 visited circle stayed' in c.status.text(),c.status.text())
+    c.ask_date([one()]); ok('or get another visit when chosen',day(name)==written(far,M.DATE_FORMAT) and len(M.earlier_visits(one()))==2 and 'another visit' in c.status.text(),c.status.text()); M.QInputDialog.getText=get
     T.panel.open('week_memory'); p=T.tool('week_memory').page; p.tabs.setCurrentIndex(1); pump(.8); ok('proof page with earlier visits',len([x for x in p.cases if x['name']==name])==2,[(x['date'],x['verdict'],V.explain(x)) for x in p.cases]); shot(T.panel,'proof_again'); p.tabs.setCurrentIndex(0)
     # a circle that was missed comes back too, and gets the first days
     late=today.addDays(-3); free=next(x for k,x in b.cards.items() if k.startswith('draft:')) if any(k.startswith('draft:') for k in b.cards) else None
     c.make_circle('LATE',QgsPointXY(121.9,17.5),late,700); m='missed:LATE'; b.stale=True; b.monday=today.addDays(8-today.dayOfWeek()); T.tool('week_plan').open(); b.refresh(); pump(.6)
     ok('a missed circle is on top',waiting()[:1]==[m] and b.cards[m]['warn'].startswith('missed') and b.cards[m]['radius']==700 and 'not marked Visited' in b.status.text(),(waiting()[:3],b.status.text())); shot(b,'missed')
-    b.fill_week(); pump(.3); ok('Fill the week gives it a day',m in b.drafts,b.drafts); b.save(); pump(.8); lay=[l for l in M.circle_layers() if M.circle_info(l)[0]=='LATE']; ok('and saving moves it',len(lay)==1 and M.circle_info(lay[0])[1]!=late.toString(M.DATE_FORMAT) and M.circle_state(lay[0])['radius']==700 and m not in b.cards and m not in b.drafts,[M.circle_info(l) for l in lay])
+    b.fill_week(); pump(.3); ok('Fill the week gives it a day',m in b.drafts,b.drafts); b.save(); pump(.8); lay=[l for l in M.circle_layers() if M.circle_info(l)[0]=='LATE']; ok('and saving moves it',len(lay)==1 and M.circle_info(lay[0])[1]!=written(late,M.DATE_FORMAT) and M.circle_state(lay[0])['radius']==700 and m not in b.cards and m not in b.drafts,[M.circle_info(l) for l in lay])
     # the board after some days, and a plan that can't be saved
     b.monday=before; b.opened=today.addDays(-3); b.hide(); pump(.2); T.tool('week_plan').open(); pump(.8); ok('the board opens at the week of today',b.monday>=today.addDays(-6),b.monday.toString())
     i=next((k for k,x in b.cards.items() if k.startswith('draft:')),None)
@@ -722,7 +723,7 @@ def limit_test(T,sc,P):
     """Never more than 5 sites on a day, whichever way they come."""
     from interference_toolkit.tools.site_circles import site_circles as M, days as D
     c=sc.panel; today=QDate.currentDate(); P.clear(); P.write(OUT+'/limit.qgz'); s_,r_=data(); P.write(OUT+'/limit.qgz'); M.new_circles_file(); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); c.src_combo.setCurrentIndex(0)
-    mon=today.addDays(15-today.dayOfWeek()); sat=mon.addDays(5); iso=lambda d:d.toString('yyyy-MM-dd'); many=lambda:count_days(M); on=lambda d:many().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
+    mon=today.addDays(15-today.dayOfWeek()); sat=mon.addDays(5); iso=lambda d:written(d,'yyyy-MM-dd'); many=lambda:count_days(M); on=lambda d:many().get(iso(d),0); lay=lambda n:next(l for l in M.circle_layers() if M.circle_info(l)[0]==n)
     ok('after the last working day comes Monday',D.next_with_room({iso(sat):35},sat)==mon.addDays(7) and D.next_with_room({},today.addDays(-30))>=today and [(iso(d),len(x)) for d,x in D.share_out(range(13),sat,{iso(sat):21})]==[(iso(sat),2),(iso(mon.addDays(7)),5),(iso(mon.addDays(8)),5),(iso(mon.addDays(9)),1)])
     feats=list(s_.getFeatures()); asked=[]; answer=[M.QMessageBox.StandardButton.No]; keep=M.QMessageBox.question; M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),answer[0])[1]); get=M.QInputDialog.getText
     try:
@@ -730,12 +731,12 @@ def limit_test(T,sc,P):
         c.date_edit.setDate(mon); c.do_add(s_,feats[0]); no=(on(mon),len(asked),len(M.circle_layers())); answer[0]=M.QMessageBox.StandardButton.Yes; c.do_add(s_,feats[0])
         ok('a sixth site is offered the next day',no==(5,1,5) and 'is full' in asked[0] and on(mon)==5 and on(mon.addDays(1))==1 and c.date_edit.date()==mon.addDays(1),(no,asked,many()))
         c.date_edit.setDate(mon); del asked[:]; c.make_circle('FULL0',QgsPointXY(122,17),mon,600); ok('a site that is there already is no sixth',on(mon)==5)
-        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.toString(M.DATE_FORMAT),True)); c.ask_date([lay(M.name_of(feats[0]))]); ok('change date',on(mon)==5 and on(mon.addDays(1))==1 and len(asked)==1 and 'is full' in asked[0],(asked,many()))
-        old=today.addDays(-20); [c.make_circle('PAST%d'%i,QgsPointXY(123+i*.1,17),old,500) for i in range(5)]; v=lay(M.name_of(feats[0])); v.setCustomProperty('visit_status','Visited'); M.QInputDialog.getText=staticmethod(lambda *a,**k:(old.toString(M.DATE_FORMAT),True)); del asked[:]; c.ask_date([v]); ok('the real day of a visit can always be written down',on(old)==6 and not asked,(asked,many()))
-        n=many(); c.refresh_schedule(); ok('a day that had more stays and is marked',c.sched_data['plans'][old.toString(M.DATE_FORMAT)]['flags']==['6 trackings'] and many()==n)
-        M.QInputDialog.getText=staticmethod(lambda *a,**k:(mon.addDays(2).toString(M.DATE_FORMAT),True)); c.ask_date([lay('PAST%d'%i) for i in range(5)]+[lay('FULL0'),lay('FULL1')]); ok('many circles go over several days',on(mon.addDays(2))==5 and on(mon.addDays(3))==2 and '2 days' in c.status.text(),(asked,many(),c.status.text()))
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(written(mon,M.DATE_FORMAT),True)); c.ask_date([lay(M.name_of(feats[0]))]); ok('change date',on(mon)==5 and on(mon.addDays(1))==1 and len(asked)==1 and 'is full' in asked[0],(asked,many()))
+        old=today.addDays(-20); [c.make_circle('PAST%d'%i,QgsPointXY(123+i*.1,17),old,500) for i in range(5)]; v=lay(M.name_of(feats[0])); v.setCustomProperty('visit_status','Visited'); M.QInputDialog.getText=staticmethod(lambda *a,**k:(written(old,M.DATE_FORMAT),True)); del asked[:]; c.ask_date([v]); ok('the real day of a visit can always be written down',on(old)==6 and not asked,(asked,many()))
+        n=many(); c.refresh_schedule(); ok('a day that had more stays and is marked',c.sched_data['plans'][written(old,M.DATE_FORMAT)]['flags']==['6 trackings'] and many()==n)
+        M.QInputDialog.getText=staticmethod(lambda *a,**k:(written(mon.addDays(2),M.DATE_FORMAT),True)); c.ask_date([lay('PAST%d'%i) for i in range(5)]+[lay('FULL0'),lay('FULL1')]); ok('many circles go over several days',on(mon.addDays(2))==5 and on(mon.addDays(3))==2 and '2 days' in c.status.text(),(asked,many(),c.status.text()))
         # the pasted list
-        text=mon.toString(M.DATE_FORMAT); d=M.paste.PasteList(c.site_finder(),{'A%d'%i:text for i in range(3)},mon,M.DATE_FORMAT); N=[M.name_of(f) for f in feats[1:9]]
+        text=written(mon,M.DATE_FORMAT); d=M.paste.PasteList(c.site_finder(),{'A%d'%i:text for i in range(3)},mon,M.DATE_FORMAT); N=[M.name_of(f) for f in feats[1:9]]
         d.box.setPlainText('\n'.join(N[:4]+[x+'\t'+text for x in N[4:7]])); d.preview(); got={}; [got.setdefault(iso(q),[]).append(x[2]) for x,q in d.new]
         ok('pasted list',got=={iso(mon):N[4:6],iso(mon.addDays(1)):N[:4]} and 'Not added' in d.table.item(6,2).text() and '1 of the sites is on a full day or a day off' in d.sum.text(),(got,d.sum.text(),[d.table.item(i,2).text() for i in range(7)])); shot(d,'paste_full'); d.close()
         # the board
@@ -786,7 +787,7 @@ def next_test(T,sc,cw,wm,P):
     try:
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.No)[1]); had=len(M.circle_layers()); sc.plan(names); no=(len(asked),len(M.circle_layers())-had)
         M.QMessageBox.question=staticmethod(lambda *a,**k:(asked.append(a[2]),M.QMessageBox.StandardButton.Yes)[1]); sc.plan(names); pump(.5)
-        per=count_days(M); ok('one question for many sites, five on a day',no==(1,0) and len(asked)==2 and 'has room for 5 of these' in asked[1] and len(M.circle_layers())-had>5 and max(per.values())==5 and per[far.toString('yyyy-MM-dd')]==5 and not c.agreed,(no,asked,per,c.status.text()))
+        per=count_days(M); ok('one question for many sites, five on a day',no==(1,0) and len(asked)==2 and 'has room for 5 of these' in asked[1] and len(M.circle_layers())-had>5 and max(per.values())==5 and per[written(far,'yyyy-MM-dd')]==5 and not c.agreed,(no,asked,per,c.status.text()))
         del asked[:]; sc.plan(names[:2]); ok('planned already: no question',not asked,asked)
     finally: M.QMessageBox.question=keep
     c.date_edit.setDate(today)
@@ -828,16 +829,16 @@ def day_test(T,sc,cw,wp,P):
         for f in feats[:2]: c.do_add(s_,f)
         ok('both kinds on one day',many(mon)==5 and not any('Verify' in a for a in asked),(asked,count_days(M))); c.do_add(s_,feats[2]); ok('a third tracking has no room beside three verifications',many(mon)==5 and many(mon.addDays(1))==1,(asked,count_days(M)))
         c.date_edit.setDate(mon.addDays(2)); c.verify(rows[10:19]); ok('nine verifications take two days',many(mon.addDays(2))==7 and many(mon.addDays(3))==2,count_days(M))
-        c.refresh_schedule(); p=c.sched_data['plans'][mon.toString(M.DATE_FORMAT)]; ok('no day is over',not any(x['flags'] for x in c.sched_data['plans'].values()) and len(p['ordered'])==5)
+        c.refresh_schedule(); p=c.sched_data['plans'][written(mon,M.DATE_FORMAT)]; ok('no day is over',not any(x['flags'] for x in c.sched_data['plans'].values()) and len(p['ordered'])==5)
         ok('the export says the activity',{r[3].startswith('Verify'):r[-1] for r in c.sched_flat}=={True:'Verification',False:'Tracking'} and all(len(r)==len(M.SCHED_FLAT_HEADS) for r in c.sched_flat))
         v=lay('Verify: S0 Booster 0'); v.setCustomProperty('visit_status','Visited'); M.show_visit(v); pin=[v.renderer().symbol().symbolLayer(i) for i in range(v.renderer().symbol().symbolLayerCount())]
         ok('the pin turns green',any(isinstance(x,QgsCentroidFillSymbolLayer) and x.subSymbol().color().name()==K.DONE for x in pin)); v.setCustomProperty('visit_status','Planned'); M.show_visit(v)
-        c.set_sources([(r_,f,'x') for _r,f in rows[20:24]]); c.src_table.selectRow(1); ok('selected rows',len(c.chosen_sources())==1); c.btn_verify.click(); ok('verify from the table',any(M.circle_info(l)[0]=='Verify: '+K.name_for(*[M.get_col(f,h,None) for h in('Source Number','Source Name')],0)[len(K.PREFIX):] for l in M.circle_layers() for _r,f in rows[20:24]),c.status.text())
+        c.set_sources([(r_,f,'x') for _r,f in rows[20:24]]); F=QItemSelectionModel.SelectionFlag; m=c.src_table.selectionModel(); m.select(c.src_table.model().index(1,0),F.ClearAndSelect|F.Rows); ok('selected rows',len(c.chosen_sources())==1); c.btn_verify.click(); ok('verify from the table',any(M.circle_info(l)[0]=='Verify: '+K.name_for(*[M.get_col(f,h,None) for h in('Source Number','Source Name')],0)[len(K.PREFIX):] for l in M.circle_layers() for _r,f in rows[20:24]),c.status.text())
         shot(T.panel,'verify')
         # the text for the engineer
         lay('SITE000').setCustomProperty('visit_note','Gate code at\nthe guard'); c.sched_dirty=True; c.refresh_schedule(); c.tree.clearSelection(); it=QTreeWidgetItemIterator(c.tree)
         while it.value():
-            if it.value().text(0).startswith(mon.toString(M.DATE_FORMAT)): it.value().setSelected(True)
+            if it.value().text(0).startswith(written(mon,M.DATE_FORMAT)): it.value().setSelected(True)
             it+=1
         from interference_toolkit.tools.site_circles import day_plan as DP; from interference_toolkit.tools.cells_interfered_wedge import core as WC_
         DP.keep_choice({'layout':'long'}); QApplication.clipboard().clear(); real_exec=DP.EditPlan.exec; auto=lambda self:(self.show(),pump(.2),self.accept(),1)[-1]; DP.EditPlan.exec=auto; c.copy_day(); DP.EditPlan.exec=real_exec; t=QApplication.clipboard().text(); open(OUT+'/day_plan.txt','w',encoding='utf-8').write(t)
@@ -928,7 +929,7 @@ def day_test(T,sc,cw,wp,P):
         # no Sites layer
         c.combo.setCurrentIndex(0); iface.setActiveLayer(r_); ok('a Sites layer is found by itself',M.get_click_layers()==[s_]); P.removeMapLayer(s_.id()); pump(.8); own=M.own_site_layers(); saved=M.get_click_layers(); ok('else the masterlist',not own and len(saved)==1 and saved[0].featureCount()>20 and P.mapLayer(saved[0].id()) is None and M.get_click_layers()[0] is saved[0],(own,saved))
         had=len(M.circle_layers()); c.date_edit.setDate(mon.addDays(8)); sc.plan(['BCF011','NBCF040']); pump(.3); ok('plan without a Sites layer',len(M.circle_layers())==had+2 and 'come from the masterlist' in c.status.text(),c.status.text())
-        c.sched_dirty=True; c.refresh_schedule(); T.show_site('BCF011'); pump(.3); ok('card and plans know it',sc.planned(['BCF011'])=={'BCF011':mon.addDays(8).toString(M.DATE_FORMAT)} and not T.card.plan_button.isEnabled() and T.card.values['Drive test'].text().endswith('Planned'),T.card.values['Drive test'].text()); T.card.close_card()
+        c.sched_dirty=True; c.refresh_schedule(); T.show_site('BCF011'); pump(.3); ok('card and plans know it',sc.planned(['BCF011'])=={'BCF011':written(mon.addDays(8),M.DATE_FORMAT)} and not T.card.plan_button.isEnabled() and T.card.values['Drive test'].text().endswith('Planned'),T.card.values['Drive test'].text()); T.card.close_card()
         c.btn_add.setChecked(True); ok('add by hand too',c.btn_add.isChecked() and 'wedges of a site meet' in c.status.text(),c.status.text()); q=saved[0].getFeature(5); iface.mapCanvas().setCenter(q.geometry().asPoint()); iface.mapCanvas().zoomScale(20000); pump(.5); at=iface.mapCanvas().getCoordinateTransform().transform(q.geometry().asPoint()); got=[]; c.tool_add.callback=lambda l,f:got.append(M.name_of(f)); c.tool_add.nearest(at.toQPointF().toPoint(),saved[0]); c.tool_add.callback=c.do_add; ok('click on the place',got==[M.name_of(q)],got); c.btn_add.setChecked(False)
         s2,r2=data(); P.removeMapLayer(r2.id()); P.write(OUT+'/day.qgz'); pump(.6); ok('with a Sites layer again it is used',M.get_click_layers()==[s2]); f=next(x for x in s2.getFeatures() if x['BCF Name']=='BCF011'); ok('the same site under its other name',sc.has_circle(f) and sc.planned(['BCF011']))
         # a newer Appsheet

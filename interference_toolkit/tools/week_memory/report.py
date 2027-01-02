@@ -8,6 +8,7 @@ from ...history import LIMIT_DAYS
 from ...ui import motion
 from ...ui.theme import flags
 from ...ui.widgets import counted
+from ...weeks import say
 from . import visits
 
 WIDTH, HEIGHT = 1190.0, 1684.0      # A4 in the units used below
@@ -100,7 +101,7 @@ def draw(p, case, image, spot):
     p.drawRoundedRect(QRectF(WIDTH - EDGE - size, 94, size, 46), 23, 23)
     text(WIDTH - EDGE - size, 94, size, 46, tag, 24, QColor("#ffffff") if color.lightness() < 150 else INK, True, Qt.AlignmentFlag.AlignCenter)
     text(EDGE, 148, wide, 28, "Visited %s (%s)   |   %.4f, %.4f   |   circle of %s m, %s inside" % (
-        case["day"].toString("d MMMM yyyy"), case["week"], case["place"].y(), case["place"].x(),
+        say(case["day"], "d MMMM yyyy"), case["week"], case["place"].y(), case["place"].x(),
         format(int(round(case["radius"], -1)), ","), counted(len(case["sites"]), "site")), 19, SOFT)
     words = (visits.explain(case) + " " + visits.sources_now(case)).strip()
     text(EDGE, 186, wide, 66, words, 21 if len(words) < 190 else 17, wrap=True)
@@ -185,7 +186,7 @@ def draw(p, case, image, spot):
     p.drawLine(QPointF(EDGE, 1602), QPointF(WIDTH - EDGE, 1602))
     text(EDGE, 1610, wide, 24, "Compares the last saved week before the visit with the newest one after it%s. "
          "It shows that the cells changed, not what caused it." % (", up to the next visit" if case["until"] else ""), 15, SOFT)
-    text(EDGE, 1632, wide, 24, "Interference Toolkit, %s" % QDate.currentDate().toString("d MMMM yyyy"), 15, SOFT)
+    text(EDGE, 1632, wide, 24, "Interference Toolkit, %s" % say(QDate.currentDate(), "d MMMM yyyy"), 15, SOFT)
 
 
 def bars(p, case, box, text):

@@ -7,7 +7,7 @@ from qgis.PyQt.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout,
 )
 
-from ...weeks import read_day
+from ...weeks import read_day, say
 from . import days as day_rule
 
 DATES = ('%m-%d-%Y', '%m/%d/%Y', '%m/%d/%y', '%m-%d-%y', '%Y-%m-%d', '%Y/%m/%d', '%d-%b-%Y', '%d-%b-%y', '%d %b %Y')
@@ -79,7 +79,7 @@ class PasteList(QDialog):
         self.new = []           # [(site, QDate)]
         note = QLabel('Paste site names or BCF names, one per line or as columns from Excel. Write dates like '
                       '%s. A line without a date gets %s, or the next day with room. %s.'
-                      % (date_format.upper(), day.toString(date_format), day_rule.RULE))
+                      % (date_format.upper(), say(day, date_format), day_rule.RULE))
         note.setWordWrap(True)
         self.box = QPlainTextEdit()
         self.box.setPlaceholderText('SITE A\t01-05-2027\nSITE B\t01-06-2027')
@@ -136,7 +136,7 @@ class PasteList(QDialog):
         placed, full = {}, 0
         for n, site, date in sorted(fresh, key=lambda x: x[2] is None):      # lines with a date have the first right to it
             wanted = date or self.day
-            show = lambda d: d.toString(self.form) + d.toString(' (ddd)')
+            show = lambda d: say(d, self.form) + say(d, ' (ddd)')
             if day_rule.room(loads, wanted):
                 more = ', the date has passed' if wanted < today else ''
             else:

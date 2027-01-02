@@ -38,7 +38,7 @@ from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...turns import goes_first, in_turns
 from ...ui import motion
 from ...ui.widgets import Buttons, PanelShell, StackBar, compact, counted, row
-from ...weeks import week_name
+from ...weeks import say, week_name
 from . import days as day_rule
 from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
@@ -178,7 +178,7 @@ def fmt(val):
     if val is None:
         return ''
     if isinstance(val, (QDate, QDateTime)):
-        return val.toString(DATE_FORMAT)
+        return say(val, DATE_FORMAT)
     if val == NULL:
         return ''
     if isinstance(val, float):
@@ -913,7 +913,7 @@ def visit_on(lyr, date, again=False):
     if props['visit_status'] != 'Visited':
         return props
     if not again and date <= QDate.currentDate():
-        props['visit_logged'] = date.toString(DATE_FORMAT)
+        props['visit_logged'] = say(date, DATE_FORMAT)
         return props
     was = {'date': circle_info(lyr)[1], 'logged': props['visit_logged'],
            'note': props['visit_note']}
@@ -1013,7 +1013,7 @@ def week_of(date_text):
 def day_key(date_text):
     d = QDate.fromString(date_text, DATE_FORMAT)
     if d.isValid():
-        return d.toString('yyyy-MM-dd')
+        return say(d, 'yyyy-MM-dd')
     return date_text
 
 
@@ -1021,7 +1021,7 @@ def file_circle(layer, date):
     """Put a circle layer in DT Scheduling > week > day."""
     project = QgsProject.instance()
     root = project.layerTreeRoot()
-    text = date.toString(DATE_FORMAT)
+    text = say(date, DATE_FORMAT)
     week = week_name(date)
 
     old = root.findLayer(layer.id())
@@ -2408,7 +2408,7 @@ class SiteCirclesPanel(QWidget):
         rows = [[str(v) for v in row] for row in rows]
         project = QgsProject.instance()
         folder = project.homePath() or os.path.expanduser('~')
-        stamp = QDate.currentDate().toString('yyyyMMdd')
+        stamp = say(QDate.currentDate(), 'yyyyMMdd')
         default = os.path.join(folder, name + '_' + stamp)
         path, chosen = QFileDialog.getSaveFileName(
             iface.mainWindow(), 'Export ' + name, default,
@@ -2525,7 +2525,7 @@ class SiteCirclesPanel(QWidget):
 
         given = date is not None
         date = date or self.date_edit.date()
-        text = date.toString(DATE_FORMAT)
+        text = say(date, DATE_FORMAT)
         old = circle_for(name, get_col(feat, SITE_COLS[0][0], None))
         if old is not None:
             name = circle_info(old)[0]
@@ -2536,7 +2536,7 @@ class SiteCirclesPanel(QWidget):
             loads = day_loads([old.id()] if old is not None else ())
             if not day_rule.room(loads, date):
                 full, date = date, day_rule.next_with_room(loads, date)
-                text = date.toString(DATE_FORMAT)
+                text = say(date, DATE_FORMAT)
         header, pos = SITE_COLS[0]
         radius = self.radius_for(*(sites or [get_col(feat, header, pos)]))
 
@@ -2727,7 +2727,7 @@ class SiteCirclesPanel(QWidget):
         project = QgsProject.instance()
         if not project.homePath():            # closed while circles were added
             return False
-        text = date.toString(DATE_FORMAT)
+        text = say(date, DATE_FORMAT)
         ring = circle_ring(center, radius or self.radius_for(name))
         new_geom = QgsGeometry.fromPolygonXY([ring])
         # clicking the same site again replaces its old circle,
@@ -3078,7 +3078,7 @@ class SiteCirclesPanel(QWidget):
         if data is None:
             return
         plans = data['plans']
-        now = day_key(QDate.currentDate().toString(DATE_FORMAT))
+        now = day_key(say(QDate.currentDate(), DATE_FORMAT))
         late = {dt for dt in plans
                 if QDate.fromString(dt, DATE_FORMAT).isValid() and day_key(dt) < now}
         self.overdue = [r['key'] for dt in late
@@ -3096,7 +3096,7 @@ class SiteCirclesPanel(QWidget):
         red = QColor('#e53935')
 
         if not self.expanded_init and weeks:
-            today = QDate.currentDate().toString(DATE_FORMAT)
+            today = say(QDate.currentDate(), DATE_FORMAT)
             wk = week_of(today)
             if wk not in weeks:
                 wk = sorted(weeks)[-1]
@@ -3180,7 +3180,7 @@ class SiteCirclesPanel(QWidget):
                     d = QDate.fromString(dt, DATE_FORMAT)
                     label = dt
                     if d.isValid():
-                        label = dt + '  (' + d.toString('ddd') + ')'
+                        label = dt + '  (' + say(d, 'ddd') + ')'
                     d_vis = 0
                     d_ong = 0
                     for r in p['ordered']:
@@ -3303,7 +3303,7 @@ class SiteCirclesPanel(QWidget):
             self.ask_date(layers)
 
     def ask_date(self, layers):
-        today = QDate.currentDate().toString(DATE_FORMAT)
+        today = say(QDate.currentDate(), DATE_FORMAT)
         label = ('New date for ' + counted(len(layers), 'circle') + ' ('
                  + DATE_FORMAT.upper() + '):')
         text, ok = QInputDialog.getText(
@@ -3360,14 +3360,14 @@ class SiteCirclesPanel(QWidget):
     @staticmethod
     def days_text(used):
         if len(used) == 1:
-            return used[0].toString(DATE_FORMAT)
-        return '%d days, %s to %s' % (len(used), used[0].toString(DATE_FORMAT),
-                                      used[-1].toString(DATE_FORMAT))
+            return say(used[0], DATE_FORMAT)
+        return '%d days, %s to %s' % (len(used), say(used[0], DATE_FORMAT),
+                                      say(used[-1], DATE_FORMAT))
 
     def move_circles(self, layers, date):
         """Give circles another day, without questions. Gives the circles that
         could not be saved: they stay on their day, and a message says so."""
-        text = date.toString(DATE_FORMAT)
+        text = say(date, DATE_FORMAT)
         stay = []
         with QuietMap():
             for lyr in layers:
@@ -3556,7 +3556,7 @@ class SiteCirclesPanel(QWidget):
             self.status.setText('Select a week, day or circle in the '
                                 'Schedule tab first.')
             return
-        stamp = QDate.currentDate().toString(DATE_FORMAT)
+        stamp = say(QDate.currentDate(), DATE_FORMAT)
         for lyr in layers:
             same = lyr.customProperty('visit_status') == status
             lyr.setCustomProperty('visit_status', status)
@@ -3895,7 +3895,7 @@ class SiteCirclesPanel(QWidget):
             bar.pushWidget(note, Qgis.Info, 30)
 
         satellite = satellite_layer()
-        iso = QDate.fromString(day, DATE_FORMAT).toString('yyyy-MM-dd')
+        iso = say(QDate.fromString(day, DATE_FORMAT), 'yyyy-MM-dd')
         if satellite is None:
             self.pictures.start(iso, rows, current_circle_color(), tell, done)
             return

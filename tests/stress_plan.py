@@ -78,8 +78,9 @@ ROUNDS = {
     "memory": many("the day, memory checked", "win", "smoke", 8, 1, first=100, T_DEBUG=1, T_HEAP=1, T_QGIS="qgis", T_MINUTES=100)
               + many("the day, memory checked, LTR", "win", "smoke", 4, 1, first=200, T_DEBUG=1, T_HEAP=1, T_MINUTES=100) + many("the day, newest", "win", "smoke", 8, 8, first=300, T_DEBUG=1, T_QGIS="qgis"),
     # online layers that fail, as QGIS is and with what the plugin does about it
-    "offline": many("QGIS alone", "win", "picture_storm", 12, 4, T_ONLY="offline", T_RAW=1, T_STEPS=40, T_DEBUG=1, T_MINUTES=25, T_QGIS="qgis")
-               + many("with the plugin", "win", "picture_storm", 8, 4, T_ONLY="offline", T_STEPS=40, T_DEBUG=1, T_MINUTES=25, T_QGIS="qgis"),
+    # only the first tiles that fail after the start of QGIS are dangerous, so many short runs
+    "offline": many("QGIS alone", "win", "picture_storm", 10, 70, T_ONLY="offline", T_RAW=1, T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis")
+               + many("with the plugin", "win", "picture_storm", 10, 70, T_ONLY="offline", T_STEPS=1, T_DEBUG=1, T_MINUTES=3, T_QGIS="qgis"),
     "debugger": [job("crash on purpose, " + (how or "no"), "win", "crash_on_purpose", "1 2", T_DEBUG=1, T_CRASH=how, T_MINUTES=2, T_QGIS=q) for how in ("heap", "nowhere") for q in ("qgis", "qgis-ltr")],
     "help": [job("every button", "win", "every_button")],
     "speed": [job("speed", "win", "speed"), job("speed of 1.16.1", "win", "speed", T_OLDER="1.16.1")],

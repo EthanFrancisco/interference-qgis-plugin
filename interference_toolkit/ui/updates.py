@@ -18,9 +18,10 @@ WAITING = []
 
 
 def numbers(version):
-    """(1, 17, 0), also of a trial of it like 1.17.0-trial."""
+    """((1, 17, 0), True). A trial like 1.17.0-trial2 is older than 1.17.0: ((1, 17, 0), False)."""
+    plain, trial, _ = str(version).strip().partition("-")
     try:
-        return tuple(int(x) for x in str(version).strip().split("-")[0].split("."))
+        return tuple(int(x) for x in plain.split(".")), not trial
     except ValueError:
         return ()
 

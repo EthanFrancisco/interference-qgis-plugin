@@ -52,6 +52,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 - `long_session`: the same actions up to 150 times each, as in a QGIS that stays open for days. Widgets, Qt objects, layers, Python objects and memory may not grow with each time. `T_ONLY="run"` does one of them.
 - `circle_storm`: circles are saved, moved, removed and read in a random order while another program uses their file and projects close. After each step every circle must have the day it was given, also while QGIS reads the file as empty.
 - `circles_drawn`: all circles are one picture for QGIS ("Render layers as a group"), and hiding, identifying, saving and switching that off still work. Without it 40 circles make every move of a Full HD map take 0.3 s
+- `picture_storm` and `two_maps_offline`: pictures and maps with online layers that fail, again and again, to look for crashes of QGIS. They run only in the Stress workflow
 - `day_storm`: a day with 12 trackings, and its pictures with an online satellite layer that is quick, slow, half there, broken, full of junk or never answers, while circles are moved, removed and the project closes
 - `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
 
@@ -130,6 +131,8 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 2. Run the tests in light and dark.
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
 4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.
+
+For a try before the release: `python3 scripts/build_zip.py philippines.roads FOLDER --trial 2`. That ZIP calls itself 1.17.0-trial2 and is not put in the repository or under Releases, so nobody gets a notice about it. Who has it gets the notice when 1.17.0 is released.
 
 ## Road file
 

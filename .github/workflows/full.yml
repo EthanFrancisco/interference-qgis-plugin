@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: "${{ matrix.python }}" }
-      - run: pip install -q openpyxl
+      - run: pip install -q numpy openpyxl
       - name: Same facts, same answer
         run: python tests/same_answer.py 1 150 sums.json
       - name: Networks nobody tried before
@@ -102,7 +102,7 @@ jobs:
         part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
-      - run: pip install -q openpyxl
+      - run: pip install -q numpy openpyxl
       - run: |      # four at a time, each with files of its own
           pids=(); bad=0
           for i in 0 1 2 3; do python3 tests/changed_files.py $(( (${{ needs.plan.outputs.first }} * 16 + ${{ matrix.part }} * 4 + i) * 10000 )) 8000 & pids+=($!); done
@@ -189,7 +189,7 @@ jobs:
         part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
-      - run: pip install -q openpyxl
+      - run: pip install -q numpy openpyxl
       - env: { T_SEED: "${{ github.run_number }}" }
         run: python3 tests/mistakes.py ${{ matrix.part }} 6 250 | tee mistakes.txt; exit "${PIPESTATUS[0]}"
       - uses: actions/upload-artifact@v7

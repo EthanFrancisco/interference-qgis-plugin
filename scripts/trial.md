@@ -2,7 +2,7 @@
 A version to try before 1.17.0 is released. It is not the official version: the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) is. QGIS tells you when 1.17.0 itself is out.
 
 **New since trial 4**
-- QGIS could close by itself after an update of the plugin without a restart, when a circle in the open project changed. All versions so far had this. It is fixed.
+- QGIS could close by itself after an update of the plugin without a restart, when a circle in the open project changed. All versions so far had this. It is fixed, and tested by updating from 1.16.1.
 - The same while the plugin was updated or switched off just as a number on a page was counting up.
 - When a run can't save its wedge file, for example on a full disk, the status line says so.
 

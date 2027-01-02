@@ -66,6 +66,7 @@ ROUNDS = {
         job("newest QGIS", "win", T_QGIS="qgis"), job("every button", "win", "every_button"), job("newest QGIS, buttons", "win", "every_button", T_QGIS="qgis"),
         job("every button, 150%", "win", "every_button", QT_SCALE_FACTOR="1.5", T_SCREEN="1920x1080"), job("odd files", "win", "odd_files"),
         job("shared folder, odd files", "win", "odd_files", T_SHARE=1), job("long session", "win", "long_session"), job("long session, newest QGIS", "win", "long_session", T_QGIS="qgis"),
+        job("long session", "3.22", "long_session"),
         job("circles as one", "win", "circles_drawn"), job("circles as one, newest QGIS", "win", "circles_drawn", T_QGIS="qgis"),
         job("circles", "win", "circle_storm", "1 2 3 4"), job("shared folder, circles", "win", "circle_storm", "1 2", T_SHARE=1), job("day of trackings", "win", "day_storm"),
         job("day of trackings, newest QGIS", "win", "day_storm", T_QGIS="qgis"), job("newest QGIS, random", "win", "random_use", seeds(650, 8), T_QGIS="qgis", T_STEPS=2500),

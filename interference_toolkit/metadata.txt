@@ -23,12 +23,11 @@ changelog=1.17.0
     - A new wedge run updates the wedge layer in your project, so there is no old one to delete
     - The wedge layer and its table start with the week of the file, such as 2026WK51_Interfered Cells (Outdoor)
     - Weeks begin with WK01 on January 1 and WK02 on the next Monday, also in the weeks that are saved already
-    - New icons, the same as on the website
     - Settings are on the About page now: Animations, Next-step hints, and Pre-releases to hear of versions to try, off at first
     - Plan my week > Days off: tick the days of the week that you work
-    - The Sites page is now called Visits, and the pictures in the help move
-    - A circle that can't be saved stays on its day, and a message says so
+    - The Sites page is now called Visits, with new icons, the same as on the website, and the pictures in the help move
     - QGIS no longer closes by itself after an update of the plugin without a restart
+    - A circle that can't be saved stays on its day, and a message says so
  1.16.1
     - A message says when there is a newer version, with a button to download it
     - QGIS frees its memory again after a route or search that was stopped halfway

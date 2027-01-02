@@ -119,6 +119,7 @@ ROUNDS = {
     "mac-close": [job("closing, " + w, v, "killed", system=ARM, T_WORKS=w, T_HOWS="close", T_AFTERS="0.5") for w in ("bare", "nothing", "weeks") for v in ("3.44", "4.4")]
                  # and with a 3.22 that has its fault at the end corrected
                  + [job("closing", "3.22", "killed", system="Debian 12", image="debian:12", T_WORKS=w, T_HOWS="close", T_AFTERS="0.3 0.4 0.5 0.6 0.5 0.7 0.5 0.9 0.5") for w in ("run", "plan", "circles")],
+    "who": [job("old board, " + x, "3.44", "with_others", "14000 14002", T_THEN="random_use", T_STEPS=1500, T_WITH=x) for x in OTHERS.split(",")],
     "board": many("other plugins, old board", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
     "others": [*many("other plugins, random clicks", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
                *[job("other plugins, random clicks", v, "with_others", seeds(14000, 3), T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS) for v in LINUX], job("other plugins, every tool", "4.4", "with_others", T_THEN="smoke", T_WITH=OTHERS),

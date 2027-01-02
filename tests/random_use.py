@@ -297,11 +297,11 @@ def main():
 
             def back(on, old=old):
                 if on:                        # the board of a version that is gone may never show again
-                    L("FAIL the old board came back", before, old.isFloating(), "".join(traceback.format_stack()[-12:]), "after:\n   " + "\n   ".join(last))
+                    L("FAIL uncaught, the old board came back", before, old.isFloating(), "".join(traceback.format_stack(limit=12)[2:]), "after:\n   " + "\n   ".join(last))
             old.visibilityChanged.connect(back)
             qgis.utils.reloadPlugin("interference_toolkit")
             if not sip.isdeleted(old) and old.isVisible():
-                L("FAIL the old board is still there", before, old.isFloating(), old.parent(), [x.objectName() for x in win.findChildren(QDockWidget) if x.isVisible()])
+                L("FAIL uncaught, the old board is still there", before, old.isFloating(), old.parent(), [x.objectName() for x in win.findChildren(QDockWidget) if x.isVisible()])
             T = qgis.utils.plugins["interference_toolkit"]
             c = T.tool("site_circles").panel
             w = diagram()

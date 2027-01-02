@@ -78,7 +78,7 @@ except Exception as e:
 exec(compile(then, THEN, "exec"))
 for line in OTHERS:
     L(line)
-ok("several other plugins are active", sum(": active" in x for x in OTHERS) >= 3, OTHERS)
+ok("several other plugins are active", sum(": active" in x for x in OTHERS) >= min(3, len(os.environ["T_WITH"].split(","))), OTHERS)
 # what goes wrong in another plugin alone is not ours
 _hook = sys.excepthook
 

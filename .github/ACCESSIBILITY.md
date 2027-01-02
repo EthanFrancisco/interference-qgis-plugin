@@ -16,13 +16,15 @@ What works today, and what doesn't yet. This comes from looking at the code and 
 
 ### The website
 
-- Every picture has a description, and there is a light and a dark mode.
-- The text has a contrast of at least 4.5 to 1 with its background.
-- It works at phone size, and a link at the start skips the menu.
+- It follows the light or dark theme of your device, and has a button for it.
+- On a device set to less motion the picture stands still.
+- Everything can be used with the keyboard, and a link at the start skips the menu.
+- Without WebGL 2 the text, the download and the links still work.
+- An automatic check (axe) found nothing wrong with names, roles and contrast, at desktop and phone size.
 
 **Not good yet**
-- The moving pictures can't be paused, also not when your device asks for less motion.
-- Much of the guide is in pictures. Their descriptions are shorter than what the pictures show.
+- The moving points can't be paused on the page itself, only with your device's setting for less motion.
+- *Try the tools* is mostly a picture. The [wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki) says the same in words.
 - It has not been tried with a screen reader.
 
 Does something get in your way? [Tell us](https://github.com/EthanFrancisco/interference-qgis-plugin/issues/new/choose). Please leave out real site data.

@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 2 }     # a pull request is checked out merged, so its parent is main
-      - name: The guide, the website and the wiki can be made from docs/
+      - name: The guide, the website and the wiki can be made
         run: |
           python3 scripts/guide.py --check
           pip install -q markdown-it-py==4.4.0

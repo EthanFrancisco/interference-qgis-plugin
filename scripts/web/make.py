@@ -1,9 +1,9 @@
-"""Makes the website and the wiki from docs/: python3 scripts/web/make.py FOLDER  ->  FOLDER/site and FOLDER/wiki
+"""Makes the website and the wiki: python3 scripts/web/make.py FOLDER  ->  FOLDER/site and FOLDER/wiki
 
-Nobody edits the website or the wiki by hand: .github/workflows/website.yml makes both again after every change of docs/.
+The website is the folder site/ next to this file, with the plugin's own icons. The wiki is made from docs/, so nobody edits it by hand.
+.github/workflows/website.yml makes both again after every change on main.
 Needs the Python package markdown-it-py. A link to a page, heading or picture that is not there stops the script.
 """
-import html
 import os
 import re
 import shutil
@@ -17,7 +17,7 @@ REPO = "https://github.com/EthanFrancisco/interference-qgis-plugin"
 RAW = "https://raw.githubusercontent.com/EthanFrancisco/interference-qgis-plugin/main/"
 ICONS = "interference_toolkit/icons/"         # the pictures of the tools
 SITE = "https://ethanfrancisco.github.io/interference-qgis-plugin/"
-# file in the repository: (name on the website, name in the wiki, name in the menu)
+# file in the repository: (its old name on the website, name in the wiki, name in the menu)
 PAGES = {
     "docs/README.md": ("index", "Home", "Home"),
     "docs/getting-started.md": ("getting-started", "Getting-started", "Getting started"),
@@ -66,68 +66,58 @@ def render(text):
 
 
 def website(folder):
-    done = {page: render(read(page)) for page in PAGES}
-    with open(os.path.join(HERE, "page.html"), encoding="utf-8") as f:
-        frame = f.read()
-    for page, (name, _, label) in PAGES.items():
-        body = done[page][0]
-
-        def link(m):
-            to = html.unescape(m[2])
-            mode = re.search(r"#gh-(light|dark)-mode-only$", to)
-            there = find(page, to[:mode.start()] if mode else to)
-            if there:
-                path, anchor = there
-                if path in PAGES:
-                    if anchor and anchor not in done[path][1]:
-                        raise SystemExit("%s: %s has no heading %s" % (page, path, anchor))
-                    to = PAGES[path][0] + ".html" if path != page else "" if anchor else name + ".html"
-                    to = ("./" if to == "index.html" else to) + ("#" + anchor if anchor else "")
-                elif path.startswith("docs/images/"):
-                    to = path[5:]
-                else:
-                    to = "%s/%s/main/%s" % (REPO, "tree" if os.path.isdir(os.path.join(ROOT, path)) else "blob", path)
-            return '<a %s%shref="%s"' % ('class="only-%s" ' % mode[1] if mode else "", m[1], html.escape(to))
-
-        def picture(m):
-            path, to = find(page, m[1])[0], m[1]
-            if path.startswith(ICONS):
-                to = "icons/" + path[len(ICONS):]
-            return '<img loading="lazy"%s src="%s"' % (m[0][4:m.start(1) - m.start() - 6], to)
-
-        body = re.sub(r'<a ([^>]*?)href="([^"]*)"', link, body)
-        body = re.sub(r'<img [^>]*?src="([^"]*)"', picture, body)
-        body = body.replace("<table>", '<div class="wide"><table>').replace("</table>", "</table></div>")
-        title = re.search(r"<h1[^>]*>(.*?)</h1>", body, re.S)
-        title = re.sub(r"<[^>]+>", "", title[1])
-        if name == "index":
-            body, title = re.sub(r"<h1.*?</h1>", "", body, count=1, flags=re.S), "Interference Toolkit for QGIS"
-        else:
-            title += " · Interference Toolkit"
-        menu = "".join('<a href="%s"%s>%s</a>' % ("./" if n == "index" else n + ".html", ' aria-current="page"' if n == name else "", text)
-                       for n, _, text in PAGES.values())
-        out = frame.replace("{{title}}", title).replace("{{menu}}", menu).replace("{{page}}", name)
-        out = out.replace("{{address}}", SITE + ("" if name == "index" else name + ".html"))
-        out = out.replace("{{repo}}", REPO).replace("{{site}}", SITE).replace("{{body}}", body)
-        if name != "index":
-            out = re.sub(r"<!-- home -->.*?<!-- /home -->", "", out, flags=re.S)
-        with open(os.path.join(folder, name + ".html"), "w", encoding="utf-8") as f:
-            f.write(out)
-    shutil.copytree(os.path.join(ROOT, "docs", "images"), os.path.join(folder, "images"))
+    """The website, and the addresses of the pages it had before: they lead to the same page and heading in the wiki."""
+    shutil.copytree(os.path.join(HERE, "site"), folder, dirs_exist_ok=True)
     shutil.copytree(os.path.join(ROOT, ICONS), os.path.join(folder, "icons"))
-    for name in ("style.css", "theme.js"):
-        shutil.copy(os.path.join(HERE, name), folder)
     shutil.copy(os.path.join(ROOT, "interference_toolkit", "icon.svg"), folder)
+    shutil.copy(os.path.join(ROOT, "docs", "images", "social.png"), folder)
+    check_site(folder)
+    for old, name, label in PAGES.values():
+        if old == "index":
+            continue
+        to = "%s/wiki/%s" % (REPO, name)
+        with open(os.path.join(folder, old + ".html"), "w", encoding="utf-8") as f:
+            f.write('<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>%s · Interference Toolkit</title>'
+                    '<link rel="canonical" href="%s"><script>location.replace("%s" + location.hash)</script>'
+                    '<meta http-equiv="refresh" content="1; url=%s"></head><body><p>This page is in the wiki now: '
+                    '<a href="%s">%s</a></p></body></html>\n' % (label, to, to, to, to, label))
+
+
+def check_site(folder):
+    """Stops when the website names a file, a wiki page or a tool's heading that is not there."""
+    text = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith((".html", ".css", ".js")):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                text[name] = f.read()
+    for name, page in text.items():
+        for to in re.findall(r'(?:src|href)="([\w./-]+\.\w+)"|url\(([\w./-]+)\)', page):
+            to = to[0] or to[1]
+            if not os.path.exists(os.path.join(folder, to)):
+                raise SystemExit("%s: there is no %s" % (name, to))
+        for to in re.findall(re.escape(REPO) + r"/wiki/([\w-]+)", page):
+            if to not in [wiki_name for _, wiki_name, _ in PAGES.values()]:
+                raise SystemExit("%s: the wiki has no page %s" % (name, to))
+    headings = render(read("docs/tools.md"))[1]
+    tools = re.findall(r'^  \["[^"]+", "[^"]+", "[^"]+", "([^"]+)", "([^"]+)"', text["town.js"], re.M)
+    for heading, icon in tools:
+        if heading not in headings or not os.path.exists(os.path.join(folder, "icons", icon + ".svg")):
+            raise SystemExit("town.js: no heading or icon for %s" % heading)
+    if len(tools) != 6:
+        raise SystemExit("town.js: the list of tools looks different now")
 
 
 def wiki(folder):
     """The same pages as Markdown. A wiki knows nothing of GitHub's light and dark endings, so it gets <picture>."""
+    names = {page: render(read(page))[1] for page in PAGES}
     for page, (_, name, _) in PAGES.items():
         def address(to):
             there = find(page, to)
             if not there:
                 return to
             path, anchor = there
+            if anchor and path in PAGES and anchor not in names[path]:
+                raise SystemExit("%s: %s has no heading %s" % (page, path, anchor))
             if path.startswith(("docs/images/", ICONS)):
                 return RAW + path
             if path in PAGES:

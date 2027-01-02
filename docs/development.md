@@ -140,14 +140,15 @@ For a try before the release, change `scripts/trial.md` on a `claude/` branch: t
 
 ## Website and wiki
 
-`docs/` is the only source. After each change on `main`, `.github/workflows/website.yml` makes the [website](https://ethanfrancisco.github.io/interference-qgis-plugin/) and the [wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki) from it with `scripts/web/make.py`. Edits made in the wiki itself are replaced. To look first:
+The [website](https://ethanfrancisco.github.io/interference-qgis-plugin/) is a page of its own, in `scripts/web/site/`: plain HTML, CSS and JavaScript without libraries. `light.js` draws the points of light with WebGL 2, `home.js` is the front page and About, `play.js` is *Try the tools*, `town.js` has the made-up town and the names of the tools. The icons come from `interference_toolkit/icons/`, so a changed icon changes there too. The [wiki](https://github.com/EthanFrancisco/interference-qgis-plugin/wiki) is the full reference and is made from `docs/`. Edits made in the wiki itself are replaced. After each change on `main`, `.github/workflows/website.yml` makes both with `scripts/web/make.py`. To look first:
 
 ```
 pip install markdown-it-py
-python3 scripts/web/make.py /tmp/web          # then open /tmp/web/site/index.html
+python3 scripts/web/make.py /tmp/web
+python3 -m http.server --directory /tmp/web/site          # then open http://localhost:8000
 ```
 
-The script stops at a link to a page or heading that is not there, also on a pull request. A new page of `docs/` needs a line in `PAGES`. The first page of the repository (`README.md`) links to the website and the wiki, so when a heading it links to gets another name, change it there too.
+The script stops at a link to a page, heading or icon that is not there, also on a pull request. The pages that the website had before (`tools.html` and so on) lead to the same page in the wiki. Renaming a tool, its tab, its shortcut or its heading in `docs/tools.md` needs the same change in `town.js`. A new page of `docs/` needs a line in `PAGES`. The first page of the repository (`README.md`) links to the website and the wiki, so when a heading it links to gets another name, change it there too.
 
 ## Documentation
 

@@ -1,0 +1,45 @@
+# Publishes a ZIP to try before a release, as a pre-release. Pushing a changed scripts/trial.md starts it: the number of the trial
+# in the first line, what to try below. The update notice and the link to the latest release skip pre-releases.
+name: Trial
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [scripts/trial.md]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  roads:
+    uses: ./.github/workflows/roads.yml
+
+  publish:
+    needs: [tests, roads]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: roads, path: /tmp/roads }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          number=$(head -1 scripts/trial.md | tr -dc 0-9)
+          version=$(sed -n 's/^version=//p' interference_toolkit/metadata.txt | tr -d '\r')
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<<"$tags"; then echo "$version is released already"; exit 1; fi
+          name="$version-trial$number"
+          tail -n +2 scripts/trial.md >/tmp/notes.md
+          gh release create "v$name" "$(python3 scripts/build_zip.py /tmp/roads/philippines.roads /tmp --trial "$number")" \
+            --target "$GITHUB_SHA" --title "Interference Toolkit $name, to try" --notes-file /tmp/notes.md --prerelease --latest=false
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "Published v$name. The latest release is still $latest" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$latest" != "v$name" ]

@@ -33,6 +33,7 @@
 - **A moved circle that can't be saved stays on its day, and a message says so.** When another program or person held the file of the circles, the list showed the new day while the file kept the old one.
 - A damaged circles file in a shared network folder is recognised now, so *Bring back circles* works there too.
 - When QGIS was killed in the moment a circle was saved, that circle could stay there twice. It is repaired when the project opens.
+- **QGIS no longer closes by itself when the pictures of a day are made without internet** while the satellite layer is in view. The cause is a fault of QGIS, the plugin now avoids it.
 - *Add roads...* while road distances were being looked up could end in an error.
 - On Windows, the help could be scrolled sideways.
 - **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.

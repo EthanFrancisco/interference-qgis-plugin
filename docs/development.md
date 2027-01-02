@@ -56,7 +56,7 @@ A tool that fails to start is reported in QGIS and does not stop the others.
 - `day_storm`: a day with 12 trackings, and its pictures with an online satellite layer that is quick, slow, half there, broken, full of junk or never answers, while circles are moved, removed and the project closes
 - `many_weeks`: 13 weeks of a team on a moved clock, with a run, plan, visits, notes and a restart each week. The answers are compared with what really happened. `T_SITES=60000 T_WEEKS=5 T_MAX=2000` tries it at real size.
 
-`tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was.
+`tests/killed.sh` kills or closes QGIS in the middle of adding weeks, a run, moving circles and planning, starts it again and looks if anything was lost. When one of these fails, `crash.txt` in the folder that it prints says where Python was. In QGIS 3.22.4, *closing gave 134* during planning is a fault of QGIS itself: `QgsMapCanvas::cancelJobs` deletes the previews of the map twice. It comes now and then, after everything is saved, also with 1.16.1. The source of 3.22.16 and newer has it corrected.
 
 - `fails_at`: the disk fails at each single write of a run, a save, a move, a visit and a plan, as SQLite is tested. Nothing that was saved may be lost, and the person is told.
 

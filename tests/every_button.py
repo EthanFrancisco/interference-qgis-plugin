@@ -226,7 +226,7 @@ def sites_page(T, s, r):
     ok("circle found from the menu", T.panel.current() == "search_group")
     T.panel.open("site_circles")
     for choice, answer in (("Visited", None), ("Ongoing", None), ("Planned", None), ("Add note", ("gate locked", True)), ("Add note", ("", False)),
-                           ("Play route", None), ("Open route", None), ("Copy the Google", None), ("Sources", None)):
+                           ("Play route", None), ("Open route", None), ("Copy the Google", None), ("List the sources", None)):
         c.tabs.setCurrentIndex(2)
         A.choice, A.text = choice, answer or A.text
         c.tree_menu(pos)

@@ -44,6 +44,8 @@ The green line under the page buttons says the next step of the week. Click it t
 
 Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
 
+QGIS tells you when there is a newer version of the plugin. To hear of trial versions too, the ones to try before a release, tick **Interference Toolkit > Tell me about trial versions**. It is off at first.
+
 </details>
 
 ### Territory, province and town
@@ -236,7 +238,7 @@ Save the QGIS project first. Circles are stored in `circles.gpkg` beside it. Tho
 
 When the file of the circles is damaged, QGIS asks what to do with unavailable layers. Either answer is fine. Then bring the circles back: they go to a new file, such as `circles_2.gpkg`, and the damaged one is left alone. The copy holds real site names, so keep it with the project and do not share it.
 
-After a wedge run, the new wedges become the interference layer by themselves. A new run updates the wedge layer that is there, so its style and its place in the Layers panel stay. To keep a run on the map beside the next one, rename its layer first. Every run also stays in the output folder. **More > Remove only older wedge layers** takes out the layers that earlier versions of the plugin left. Tick *Export table* in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
+After a wedge run, the new wedges become the interference layer by themselves. A new run updates the wedge layer that is there, so its style and its place in the Layers panel stay. To keep a run on the map beside the next one, rename its layer first. Every run also stays in the output folder. **More > Remove only older wedge layers** takes out the layers that earlier versions of the plugin left. Tick *Export table* in the wedge window before a run to get the table of all interfered cells too, indoor and outdoor. The week of the file is in the name of both layers, such as *2026WK51_Interfered Cells (Outdoor)*, and it changes with each run. The interference layer can also be the *Interfered Cells* table or the *Interfered Cells (Outdoor)* wedge layer from Cells Interfered Wedge, or any layer with a BCF Name column and a days column. Cells with 4 days or more count as interfered.
 
 The layer of active sources is found by its name, `Appsheet`, when no Sources layer was chosen. Points made by the toolkit itself (Weeks, Likely sources) never count as sources.
 

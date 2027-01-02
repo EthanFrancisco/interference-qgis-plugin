@@ -706,6 +706,7 @@ class WedgeWindow(QWidget):
 
             self.begin("save")
             out = layers.save_outputs(res, wl, tl, out_dir, stamp, self)
+            out["week"] = core.week_of_file(weekly)
             self.out = out
             self.end("save", ("2 CSV files" if settings["table"] else "1 CSV file") + (" + GeoPackage" if out["gpkg"] else ""),
                      {"rows": res["stats"]["table_rows"] if settings["table"] else 0})

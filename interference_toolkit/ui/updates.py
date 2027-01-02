@@ -1,9 +1,11 @@
-"""Says so when there is a newer version: it asks GitHub for the newest release of the plugin.
+"""Says so when there is a newer version: it asks GitHub for the newest release of the plugin. Trial versions, the
+pre-releases on GitHub, count only for people who chose to hear of them.
 
 It asks at most once a day, sends nothing about the person or the project, and stays silent when there is no internet or no
 release that it may see."""
 import datetime
 import json
+import re
 
 from qgis.core import QgsNetworkAccessManager, QgsSettings
 from qgis.PyQt.QtCore import QTimer, QUrl
@@ -11,17 +13,19 @@ from qgis.PyQt.QtNetwork import QNetworkReply, QNetworkRequest
 
 REPOSITORY = "EthanFrancisco/interference-qgis-plugin"
 PAGE = "https://api.github.com/repos/%s/releases/latest" % REPOSITORY
+TRIALS_PAGE = "https://api.github.com/repos/%s/releases?per_page=10" % REPOSITORY      # the page above leaves trials out
 DOWNLOAD = "https://github.com/%s/releases/latest" % REPOSITORY
+TRIALS = "InterferenceToolkit/update_trials"
 ASKED = "InterferenceToolkit/update_asked"
 MOST = 500000                    # bytes, an answer with more than that is something else
 WAITING = []
 
 
 def numbers(version):
-    """((1, 17, 0), True). A trial like 1.17.0-trial2 is older than 1.17.0: ((1, 17, 0), False)."""
+    """((1, 17, 0), True, 0). A trial like 1.17.0-trial2 is older than 1.17.0 and trial3: ((1, 17, 0), False, 2)."""
     plain, trial, _ = str(version).strip().partition("-")
     try:
-        return tuple(int(x) for x in plain.split(".")), not trial
+        return tuple(int(x) for x in plain.split(".")), not trial, int((re.findall(r"\d+$", trial) or [0])[0])
     except ValueError:
         return ()
 
@@ -29,15 +33,31 @@ def numbers(version):
 def newer(answer, now):
     """The newest version when it is newer than this one, or ''."""
     try:
-        there = str(json.loads(bytes(answer[:MOST]).decode("utf-8"))["tag_name"]).strip().lstrip("v")
+        found = json.loads(bytes(answer[:MOST]).decode("utf-8"))
+        names = [str(x["tag_name"]).strip().lstrip("v") for x in (found if isinstance(found, list) else [found])]
     except (ValueError, KeyError, TypeError):
         return ""
+    there = max(names, key=numbers, default="")
     return there if numbers(there) > numbers(now) and numbers(now) else ""
+
+
+def trials_wanted():
+    return QgsSettings().value(TRIALS, False, type=bool)
+
+
+def want_trials(on):
+    """The choice in the menu. The next question may come at once, as the one of today had the other choice."""
+    QgsSettings().setValue(TRIALS, bool(on))
+    QgsSettings().remove(ASKED)
+
+
+def download_page(version):
+    return DOWNLOAD if numbers(version)[1] else "https://github.com/%s/releases/tag/v%s" % (REPOSITORY, version)
 
 
 def look(now, tell, page=None):
     """Ask the page in the background. tell(version) is called only when there is a newer one."""
-    page, today = PAGE if page is None else page, datetime.date.today().isoformat()
+    page, today = (TRIALS_PAGE if trials_wanted() else PAGE) if page is None else page, datetime.date.today().isoformat()
     if not page or QgsSettings().value(ASKED, "") == today:
         return None
     return Question(page, now, tell)

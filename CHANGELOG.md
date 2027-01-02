@@ -6,6 +6,7 @@
 - **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
 - The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
 - The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
+- **Tell me about trial versions** (the *Interference Toolkit* menu, off at first): the notice about a newer version then also comes for versions to try before their release. Without it you hear only of released versions.
 - **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
 - **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
@@ -19,6 +20,7 @@
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 - **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
 - **A new wedge run updates the wedge layer** that is in the project, so there is no old one to delete. Its style, its place in the Layers panel and your choice under *Interference* stay. If a run stops, the old wedges stay. To keep a run on the map beside the next one, rename its layer first. *More > Remove only older wedge layers* clears what earlier versions left.
+- **The names of the wedge layer and its table start with the week of the file**, such as *2026WK51_Interfered Cells (Outdoor)* and *2026WK51_Interfered Cells*. A new run puts the new week there. A name that you typed stays.
 - **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
 - The help says whom to contact about problems.
 

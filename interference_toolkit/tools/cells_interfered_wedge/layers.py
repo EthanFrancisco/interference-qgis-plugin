@@ -1,5 +1,6 @@
 """Map side: builds the two model outputs (table and wedge layer), saves them and adds them to the project."""
 import os
+import re
 import tempfile
 from urllib.parse import quote
 
@@ -16,8 +17,10 @@ TAG = "cells_interfered_wedge"
 STAMP = TAG + "_run"
 READ = TAG + "_read"        # which columns of the weekly file were used
 WEEK = TAG + "_week"        # the saved week of this run, for the impact of its sites
+NAME = TAG + "_name"        # the name that the plugin gave, so a name given by hand can be told from it
 WEDGE_LAYER = "Interfered Cells (Outdoor)"
-TABLE_LAYER = "Interfered Cells"
+TABLE_LAYER = "Interfered Cells"     # the week comes in front of both, such as 2026WK51_Interfered Cells
+OLDER = re.compile(r"(\d{4}WK\d\d_.*, older|(%s|%s), .*)$" % (re.escape(WEDGE_LAYER), re.escape(TABLE_LAYER)))
 # same field names as the model's "Clean fields" step, so wedge_style.qml keeps working
 # string(0): no length limit. With plain "string" one text over 255 characters makes QGIS refuse all rows
 WEDGE_URI = ("Polygon?crs=EPSG:4326&field=bcf_name:string(0)&field=transceiver_name:string(0)"
@@ -162,6 +165,21 @@ def find_style():
     return path if os.path.isfile(path) else None
 
 
+def layer_name(kind, week):
+    return "%s_%s" % (week, kind) if week else kind
+
+
+def has_our_name(layer, kind):
+    """True when nobody renamed this layer. Before 1.17.0 the names had no week."""
+    name = layer.name()
+    return name == kind or name == layer.customProperty(NAME) and re.fullmatch(r"\d{4}WK\d\d_" + re.escape(kind), name) is not None
+
+
+def give_name(layer, name):
+    layer.setName(name)
+    layer.setCustomProperty(NAME, name)
+
+
 def put_aside(proj, root, stay=()):
     """Wedges of earlier runs that do not get the new ones, such as the extra layers of an older version of the plugin.
     They look the same as the new ones, so they are switched off and get their week in the name. Layers with a name of
@@ -169,19 +187,21 @@ def put_aside(proj, root, stay=()):
     ours = [l for l in proj.mapLayers().values() if l.customProperty(TAG) == "1"]
     weeks = {l.customProperty(STAMP): l.customProperty(WEEK) for l in ours if l.customProperty(WEEK)}      # only the wedges have it
     for lyr in ours:
-        if lyr.name() in (WEDGE_LAYER, TABLE_LAYER) and lyr not in stay:
+        kind = next((k for k in (WEDGE_LAYER, TABLE_LAYER) if has_our_name(lyr, k)), None)
+        if kind and lyr not in stay:
             stamp = lyr.customProperty(STAMP)
-            lyr.setName("%s, %s" % (lyr.name(), weeks.get(stamp) or stamp or "earlier"))
+            week = lyr.name()[:-len(kind) - 1] or weeks.get(stamp)
+            give_name(lyr, layer_name(kind, week) + ", older" if week else "%s, %s" % (kind, stamp or "earlier"))
             node = root.findLayer(lyr.id())
             if node is not None:
                 node.setItemVisibilityChecked(False)
 
 
-def last_layer(proj, name):
+def last_layer(proj, kind):
     """The layer that gets the new run: the newest one that still has the plugin's name. None when there is none, or when
     someone is editing it."""
     found = [l for l in proj.mapLayers().values()
-             if isinstance(l, QgsVectorLayer) and l.customProperty(TAG) == "1" and l.name() == name]
+             if isinstance(l, QgsVectorLayer) and l.customProperty(TAG) == "1" and has_our_name(l, kind)]
     last = max(found, key=lambda l: str(l.customProperty(STAMP, "")), default=None)
     return None if last is None or last.isEditable() else last
 
@@ -215,11 +235,11 @@ def add_to_map(out, settings, stamp, areas):
     proj = QgsProject.instance()
     root = proj.layerTreeRoot()
     areas = set(areas)
-    jobs = [(key, out[key], last_layer(proj, name))      # table first, so the wedge layer ends up on top
-            for key, name in (("table_layer", TABLE_LAYER), ("wedge_layer", WEDGE_LAYER)) if out[key] is not None]
-    waiting = [old for _key, _new, old in jobs if old is not None]
+    jobs = [(key, out[key], last_layer(proj, kind), layer_name(kind, out.get("week")))      # table first, so the wedge layer ends up on top
+            for key, kind in (("table_layer", TABLE_LAYER), ("wedge_layer", WEDGE_LAYER)) if out[key] is not None]
+    waiting = [old for _key, _new, old, _name in jobs if old is not None]
     put_aside(proj, root, waiting)
-    for key, lyr, old in jobs:
+    for key, lyr, old, name in jobs:
         out["renewed"] = old is not None and renew(old, lyr)       # the wedges come last, so it is about them
         if out["renewed"]:
             lyr = out[key] = old
@@ -232,6 +252,7 @@ def add_to_map(out, settings, stamp, areas):
                     lyr.loadNamedStyle(qml)
                 else:
                     style_wedges(lyr)
+        give_name(lyr, name)
         lyr.setCustomProperty(TAG, "1")
         lyr.setCustomProperty(STAMP, stamp)
         mark(lyr, areas)
@@ -248,7 +269,7 @@ def remove_older():
     """Take the wedges out that put_aside() switched off. Their files stay, so rows that are in no file stay too."""
     proj = QgsProject.instance()
     ids = [l.id() for l in proj.mapLayers().values() if l.customProperty(TAG) == "1" and l.providerType() != "memory"
-           and l.name().startswith((WEDGE_LAYER + ", ", TABLE_LAYER + ", "))]
+           and l.name() == l.customProperty(NAME, l.name()) and OLDER.match(l.name())]
     proj.removeMapLayers(ids)
     return len(ids)
 

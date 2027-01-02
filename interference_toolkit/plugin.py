@@ -246,6 +246,12 @@ class InterferenceToolkit:
         hint.setChecked(NextStep.wanted())
         hint.toggled.connect(self.next_step.set_wanted)
         self.menu.addAction(hint)
+        trials = QAction("Tell me about trial versions", self.menu)
+        trials.setToolTip("Also say so when there is a version to try before its release. Without it you hear only of released versions")
+        trials.setCheckable(True)
+        trials.setChecked(updates.trials_wanted())
+        trials.toggled.connect(self.trials_chosen)
+        self.menu.addAction(trials)
         self.plan_date_changed()
         guide = QAction(QgsApplication.getThemeIcon("/mActionHelpContents.svg"), "Help and guide", self.menu)
         guide.setToolTip("Short steps for each page, in the side panel")
@@ -265,7 +271,7 @@ class InterferenceToolkit:
         self.check.timeout.connect(self.check_old_plugins)
         self.check.start(4000)
         QTimer.singleShot(1500, self.tell_news)
-        QTimer.singleShot(8000, lambda: updates.look(version(), self.tell_update) if self.toolbar is not None else None)
+        QTimer.singleShot(8000, self.look_for_update)
         self.idle.start(25)
         self.territory_changed()
 
@@ -345,15 +351,25 @@ class InterferenceToolkit:
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 0 if first else 30)
 
+    def look_for_update(self):
+        if self.toolbar is not None:
+            updates.look(version(), self.tell_update)
+
+    def trials_chosen(self, on):
+        updates.want_trials(on)
+        if on:
+            self.look_for_update()
+
     def tell_update(self, newest):
         """There is a newer version than this one, see updates.py."""
         if self.toolbar is None:
             return
         bar = self.iface.messageBar()
-        message = bar.createMessage(NAME, "Version %s is there, you have %s" % (newest, version()))
+        message = bar.createMessage(NAME, "%s %s is there, you have %s" % (
+            "Version" if updates.numbers(newest)[1] else "The trial version", newest, version()))
         button = QPushButton("Download")
         button.setToolTip("Open the page with the newest version in your browser")
-        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.DOWNLOAD)))
+        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(updates.download_page(newest))))
         message.layout().addWidget(button)
         bar.pushWidget(message, Qgis.Info, 30)
 

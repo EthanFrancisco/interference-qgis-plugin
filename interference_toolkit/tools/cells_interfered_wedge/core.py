@@ -742,6 +742,12 @@ def week_name(day):
     return "%dWK%02d" % (year, week)
 
 
+def week_of_file(weekly):
+    """The week of a weekly file, by the dates in its headers. Without them it is the week of today."""
+    dates = header_dates(level_columns(weekly, weekly.col(DEFAULT_COLS["w_days"])))
+    return week_name(max(dates) if dates else datetime.date.today())
+
+
 def to_index(v):
     """A Health Index value, with or without a percent sign."""
     return to_float(v.strip().rstrip("%") if isinstance(v, str) else v)

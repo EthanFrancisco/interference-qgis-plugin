@@ -1,5 +1,5 @@
 """Runs inside QGIS (see run.sh): installs the ZIP, uses every tool on made-up data, reloads and unloads."""
-import os,sys,traceback,csv,random,time
+import os,re,sys,traceback,csv,random,time
 from qgis.PyQt.QtCore import QTimer,Qt,QDate,QSettings,QLocale,QUrl
 from qgis.PyQt.QtWidgets import *
 from qgis.PyQt.QtGui import QPalette,QColor,QTextCursor,QImage
@@ -676,7 +676,7 @@ def again_test(T,sc,P):
     # wedges of an older run step back
     from interference_toolkit.tools.cells_interfered_wedge import layers as WL
     P.clear(); P.write(OUT+'/after.qgz'); M.new_circles_file(); mk=lambda n,st:(lambda l:(l.setCustomProperty(WL.TAG,'1'),l.setCustomProperty(WL.STAMP,st),P.addMapLayer(l),l)[-1])(QgsVectorLayer('Point?crs=EPSG:4326',n,'memory')); a=mk(WL.WEDGE_LAYER,'s1'); a.setCustomProperty(WL.WEEK,'2026WK51'); t2=mk(WL.TABLE_LAYER,'s1'); own=mk('Kept by me','s0'); root=P.layerTreeRoot(); WL.put_aside(P,root); on=lambda l:root.findLayer(l.id()).itemVisibilityChecked()
-    ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==(WL.WEDGE_LAYER+', 2026WK51',WL.TABLE_LAYER+', 2026WK51','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
+    ok('older wedges are switched off and named',(a.name(),t2.name(),own.name())==('2026WK51_Interfered Cells (Outdoor), older','2026WK51_Interfered Cells, older','Kept by me') and (on(a),on(t2),on(own))==(False,False,True),(a.name(),t2.name()))
     wedge_update_test(P,WL)
 def wedge_update_test(P,WL):
     """A new run goes into the layer that is there."""
@@ -684,8 +684,8 @@ def wedge_update_test(P,WL):
     from interference_toolkit.territory import CODES, FIELD, Area
     from interference_toolkit.layer_cache import LAYERS
     P.clear(); root=P.layerTreeRoot()
-    def run(stamp,n,code='T1',table=False,saved=True):
-        out={'table_layer':None}
+    def run(stamp,n,code='T1',table=False,saved=True,week=''):
+        out={'table_layer':None,'week':week}
         for key,uri,name in (('wedge_layer',WL.WEDGE_URI,WL.WEDGE_LAYER),)+((('table_layer','none?field=a:string&field=%s:string'%FIELD,WL.TABLE_LAYER),) if table else ()):
             m=QgsVectorLayer(uri,name,'memory'); fs=[]
             for i in range(n):
@@ -703,12 +703,17 @@ def wedge_update_test(P,WL):
     ok('what belongs to the old run is gone',not a.subsetString() and not a.customProperty(WL.WEEK) and a.customProperty(CODES)=='T2' and P.isDirty(),a.subsetString())
     ok('the cache watches the new file',LAYERS._entry(a).path.endswith('up_s2_wedge_layer.gpkg'),LAYERS._entry(a).path)
     a.setSubsetString('"fid" < 3'); c,o=run('s3',4,table=True); ok('a filter by hand stays, and a table can join',c is a and a.subsetString()=='"fid" < 3' and a.name()==WL.WEDGE_LAYER and node(a).isVisible() and WL.TABLE_LAYER in old(),(a.subsetString(),old())); a.setSubsetString('')
-    a.setCustomProperty(WL.WEEK,'2026WK52'); run('s4',2); ok('a table without a new one steps back',WL.TABLE_LAYER+', 2026WK52' in old() and count(a)==2,old())
+    a.setCustomProperty(WL.WEEK,'2026WK52'); run('s4',2); ok('a table without a new one steps back','2026WK52_Interfered Cells, older' in old() and count(a)==2,old())
     a.setName('Kept'); d,o=run('s5',6); ok('a renamed layer is kept',d is not a and count(a)==2 and count(d)==6 and {'Kept',WL.WEDGE_LAYER}<=set(old()),old())
     bad=QgsVectorLayer('/nowhere.gpkg|layername=x','x','ogr'); ok('a file that does not open changes nothing',not WL.renew(d,bad) and d.isValid() and count(d)==6)
     d.startEditing(); e,o=run('s6',1); ok('a layer that is edited is left alone',e is not d and count(d)==6 and d.name()!=WL.WEDGE_LAYER,old()); d.rollBack()
     g,o=run('s7',2,saved=False); ok('without a file it is a new layer',g is not e and count(g)==2 and count(e)==1,old()); h,o=run('s8',3); ok('and the next run updates it',h is g and g.providerType()=='ogr' and count(g)==3)
     n=WL.remove_older(); ok('only the older layers go',n==3 and old()==sorted(['Kept',WL.WEDGE_LAYER,'on top']),(n,old()))
+    # the week in the names
+    wk='2026WK52_'+WL.WEDGE_LAYER; h2,o=run('s9',3,table=True,week='2026WK52'); ok('a layer with the old name gets the week',h2 is g and {wk,'2026WK52_'+WL.TABLE_LAYER}<=set(old()),old())
+    P.write(OUT+'/names.qgz'); P.read(OUT+'/names.qgz'); i,o=run('t1',4,table=True,week='2026WK53'); ok('the next week renames the same layers, also after opening the project',o['renewed'] and len(P.mapLayers())==4 and {'2026WK53_'+WL.WEDGE_LAYER,'2026WK53_'+WL.TABLE_LAYER}<=set(old()),old())
+    i.setName(wk); j,o=run('t2',2,week='2026WK53'); ok('a week typed by hand is kept',j is not i and wk in old() and count(i)==4 and '2026WK53_Interfered Cells, older' in old(),old())
+    n=WL.remove_older(); ok('a typed name is not an older layer',n==1 and old()==sorted(['Kept','on top',wk,'2026WK53_'+WL.WEDGE_LAYER]),(n,old()))
     P.clear()
 def limit_test(T,sc,P):
     """Never more than 5 sites on a day, whichever way they come."""
@@ -958,6 +963,8 @@ def day_test(T,sc,cw,wp,P):
         busy=LC.heavy(); D.stop(); gc.collect(); pump(1); ok('stopped tasks end',busy and ran and not LC.heavy() and not getattr(LC,"_tasks",{}) and gc.isenabled() and not over,(busy,len(ran),LC._busy,len(getattr(LC,"_tasks",{})),gc.isenabled()))
         # the update notice: from the answer of GitHub, silent when there is none
         from interference_toolkit.ui import updates as U
+        many=b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0-trial10"},{"tag_name":"v1.16.1"}]'; ok('trials in their order',U.newer(many,'1.16.1')=='1.17.0-trial10' and U.newer(many,'1.17.0-trial3')=='1.17.0-trial10' and not U.newer(many,'1.17.0-trial10') and not U.newer(many,'1.17.0') and U.newer(b'[{"tag_name":"v1.17.0-trial3"},{"tag_name":"v1.17.0"}]','1.17.0-trial4')=='1.17.0')
+        ok('trials only for who wants them',not U.trials_wanted()); U.want_trials(True); on_=U.trials_wanted(); U.want_trials(False); ok('the choice is kept',on_ and not U.trials_wanted() and U.download_page('1.17.0')==U.DOWNLOAD and U.download_page('1.17.0-trial3').endswith('/tag/v1.17.0-trial3'))
         ok('newer versions',U.newer(b'{"tag_name":"v1.17.0"}','1.16.1')=='1.17.0' and U.newer(b'{"tag_name":"v1.16.10"}','1.16.9')=='1.16.10' and U.newer(b'{"tag_name":"v1.16.2"}','1.16.1-trial')=='1.16.2' and U.newer(b'{"tag_name":"v1.16.1"}','1.16.1-trial2')=='1.16.1' and not U.newer(b'{"tag_name":"v1.16.1"}','1.17.0-trial') and not any(U.newer(x,'1.16.1') for x in (b'{"tag_name":"v1.16.1"}',b'{"tag_name":"v1.9.0"}',b'{"tag_name":"new"}',b'{"tag_name":null}',b'{"message":"Not Found"}',b'[]',b'<html>',b'\xff')))
         home_=os.environ.get('T_HOME') or OUT; got=[]; QgsSettings().setValue(U.ASKED,''); open(home_+'/v.json','w').write('{"tag_name": "v99.0.0"}'); gone=U.look('1.0.0',got.append,QUrl.fromLocalFile(home_+'/none.json').toString()); pump(.5); ok('no answer says nothing, and it asks again later',got==[] and not QgsSettings().value(U.ASKED,''))
         import datetime, gc; U.look('1.0.0',got.append,QUrl.fromLocalFile(home_+'/v.json').toString()); gc.collect(); t=time.time()
@@ -1039,7 +1046,7 @@ def main():
     L('status',w.status.text()); ok('wedge run',w.status.text().startswith('Done')); shot(w,'wedge')
     exp=sum(1 for i in range(30) for k in range(3) if (i+k)%8>=4 and i%5); wl=w.out['wedge_layer']; ok('one colour for all wedges',wl.renderer().type()=='singleSymbol' and wl.renderer().symbol().color().name()=='#e53935',wl.renderer().type()); ok('wedge count',wl.featureCount()==exp,(wl.featureCount(),exp)); ok('gpkg',bool(w.out['gpkg']),w.out['gpkg_error']); ok('wedge on map',wl.id() in QgsProject.instance().mapLayers())
     # wedge -> circles
-    c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; ok('wedge layers offered',{'Interfered Cells (Outdoor)','Interfered Cells'}<=set(names),names)
+    c.refresh_targets(); names=[c.int_combo.itemText(i) for i in range(c.int_combo.count())]; wk=w.out['week']; ok('wedge layers offered, with the week of the file',re.fullmatch(r'\d{4}WK\d\d',wk) and {wk+'_Interfered Cells (Outdoor)',wk+'_Interfered Cells'}<=set(names),names)
     ok('new wedges picked by themselves',c.int_combo.currentData()=='l:'+wl.id()); c.tabs.setCurrentIndex(2); c.refresh_schedule(); L('flat',c.sched_flat); ok('priority filled',any(x[5] not in('','0') for x in c.sched_flat))
     c.tree.topLevelItem(0).setSelected(True); c.set_visit('Ongoing'); ok('visit',all(x[8]=='Ongoing' for x in c.sched_flat)); w.close(); pump(1); shot(c,'schedule')
     ok('4 days counts',M.INT_MIN_DAYS==4); ok('visit bar',[p[1] for p in c.visit_bar.parts]==[0,4,0],c.visit_bar.parts)
@@ -1082,7 +1089,7 @@ def main():
     c.make_circle('OLD 1',QgsPointXY(121.4,17),QDate(2026,12,31)); now=mine('OLD 1'); ok('a circle of an older version',d0[1]=='12-30-2026' and len(now)==1 and now[0].source().startswith(M.circles_file()) and now[0].customProperty('visit_note')=='from before' and where('OLD 1')==[121.4],(d0,[l.source() for l in now])); QgsProject.instance().removeMapLayers([l.id() for l in now])
     for n in names: QgsProject.instance().removeMapLayers([l.id() for l in mine(n)])
     M.cleanup_groups(); pump(.3)
-    QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()=='Interfered Cells (Outdoor)',c.int_combo.currentText())
+    QgsProject.instance().write(); QgsProject.instance().read(OUT+'/proj.qgz'); pump(1); ok('circles after reopen',len(M.circle_layers())==4); ok('choice kept',c.int_combo.currentText()==wk+'_Interfered Cells (Outdoor)',c.int_combo.currentText())
     # tools hand work to each other
     s,r=[QgsProject.instance().mapLayersByName(n)[0] for n in ('sites','sources')] if QgsProject.instance().mapLayersByName('sites')[0].featureCount() else data()
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))

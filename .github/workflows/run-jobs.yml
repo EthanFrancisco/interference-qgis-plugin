@@ -80,11 +80,14 @@ jobs:
           docker exec qgis rm -f /usr/bin/gnome-keyring-daemon        # QGIS 4.0 would wait for someone who types a password for it
       - name: Another date or language
         if: matrix.job.env.T_DATE || matrix.job.env.LC_ALL
-        env: { LANGUAGE_OF: "${{ matrix.job.env.LC_ALL }}" }
+        env: { LANGUAGE_OF: "${{ matrix.job.env.LC_ALL }}", IMAGE: "${{ matrix.job.image }}" }
         run: |
           docker exec -e DEBIAN_FRONTEND=noninteractive -e LANGUAGE_OF qgis sh -c '
             apt-get update -qq; apt-get install -y -qq --no-install-recommends libfaketime locales tzdata >/dev/null
             [ -z "$LANGUAGE_OF" ] || localedef -i "${LANGUAGE_OF%.*}" -f UTF-8 "$LANGUAGE_OF"; ls /usr/lib/x86_64-linux-gnu/faketime'
+          # QGIS 4.4 hangs with the libfaketime of its own Debian, the one of Ubuntu 24.04 works there
+          case $IMAGE in *trixie*) (cd /tmp; sudo apt-get update -qq; apt-get download -qq libfaketime; dpkg -x libfaketime_*.deb faketime)
+            docker cp /tmp/faketime/usr/lib/x86_64-linux-gnu/faketime/. qgis:/usr/lib/x86_64-linux-gnu/faketime/;; esac
           # with the clock moved, no certificate is valid and QGIS would wait for an answer about that
           docker network disconnect bridge qgis
       - name: Run

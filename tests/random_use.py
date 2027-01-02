@@ -293,13 +293,17 @@ def main():
             note("reload")
             nonlocal T, c, w
             old = T.tool("week_plan").board
+            T.tool("week_plan").open()
+            quick_pump(.05)
             before = old.isVisible(), old.isFloating()
 
             def back(on, old=old):
                 if on:                        # the board of a version that is gone may never show again
                     L("FAIL uncaught, the old board came back", before, old.isFloating(), "".join(traceback.format_stack(limit=12)[2:]), "after:\n   " + "\n   ".join(last))
             old.visibilityChanged.connect(back)
+            state = win.saveState(77)
             qgis.utils.reloadPlugin("interference_toolkit")
+            win.restoreState(state, 77)       # as Data Plotly does when a project opens, which shows every dock with a name it knows
             if not sip.isdeleted(old) and old.isVisible():
                 L("FAIL uncaught, the old board is still there", before, old.isFloating(), old.parent(), [x.objectName() for x in win.findChildren(QDockWidget) if x.isVisible()])
             T = qgis.utils.plugins["interference_toolkit"]

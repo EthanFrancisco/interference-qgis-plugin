@@ -47,6 +47,7 @@
 - **The green line goes on after a run.** When the file of last week was not there yet, it kept saying "Newest week is 2026WK51. Run the wedges for a newer one", also right after running 2026WK51. Now it goes to the next step, and asks for the newer file again in the next week, by its name.
 - Dates with English months, such as *21-Dec* in the weekly file or in a pasted list, are read in a QGIS in another language too. On Linux and Mac they were not. Dates that the plugin writes look the same on every computer now, with English months and the digits 0 to 9.
 - An error message could come when the plugin was updated at the moment a search put its sources on the map.
+- After an update of the plugin, the old plan board could show again beside the plugin Data Plotly, with error messages.
 
 ## 1.16.1 (2027-01-01)
 

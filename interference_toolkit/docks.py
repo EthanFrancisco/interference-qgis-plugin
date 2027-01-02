@@ -12,6 +12,13 @@ from .ui.motion import still
 PANEL_MODE = 'tab'
 
 
+def leave(dock):
+    """A dock that was removed is deleted a moment later. Until then another plugin that restores the window of QGIS, as Data Plotly does
+    when a project opens, would show it again. It finds docks by their name."""
+    dock.setObjectName("")
+    still(dock)
+
+
 class DockManager(QObject):
     def __init__(self, iface):
         super().__init__()
@@ -37,7 +44,7 @@ class DockManager(QObject):
             self.panels.remove(panel)
         self.forget(panel)
         self.iface.removeDockWidget(panel)
-        still(panel)
+        leave(panel)
         panel.deleteLater()
 
     # ---------- placement ----------

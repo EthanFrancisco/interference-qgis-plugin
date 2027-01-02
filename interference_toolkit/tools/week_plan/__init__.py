@@ -3,8 +3,8 @@ from qgis.core import QgsProject
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QAction
 
+from ...docks import leave
 from ...icons import tool_icon
-from ...ui.motion import still
 
 SHORTCUT = "Ctrl+Alt+B"
 
@@ -58,8 +58,8 @@ class WeekPlanTool:
             except (TypeError, RuntimeError):
                 pass
         self.board.close_down()
-        still(self.board)
         self.host.iface.removeDockWidget(self.board)
+        leave(self.board)
         self.board.deleteLater()
         self.action.deleteLater()
 

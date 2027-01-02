@@ -72,8 +72,7 @@ def report(folder, plugin):
         sys.exit(1)
 
 
-if os.environ.get("T_LINES") and "qgis.core" in sys.modules:
-    if hasattr(sys, "monitoring"):
-        watch(os.environ["T_LINES"])
-elif __name__ == "__main__" and len(sys.argv) == 3:
+if sys.argv and os.path.basename(sys.argv[0]) == "lines.py":
     report(*sys.argv[1:])
+elif os.environ.get("T_LINES") and hasattr(sys, "monitoring"):
+    watch(os.environ["T_LINES"])

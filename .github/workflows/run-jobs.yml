@@ -71,12 +71,12 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc      # the older images take 10 GB
           for n in 1 2 3; do docker pull -q "$IMAGE" && break; sleep 30; done
           # kept running, so an older system in it needs nothing of what GitHub's own steps need
-          docker run -d --name q --shm-size 1g -v "$PWD:/w" -w /w -e JOB -e QTWEBENGINE_DISABLE_SANDBOX=1 "$IMAGE" sleep infinity
-          case $IMAGE in ubuntu*|debian*) docker exec -e DEBIAN_FRONTEND=noninteractive q sh -c '
+          docker run -d --name qgis --shm-size 1g -v "$PWD:/w" -w /w -e JOB -e QTWEBENGINE_DISABLE_SANDBOX=1 "$IMAGE" sleep infinity
+          case $IMAGE in ubuntu*|debian*) docker exec -e DEBIAN_FRONTEND=noninteractive qgis sh -c '
             apt-get update -qq && apt-get install -y -qq --no-install-recommends qgis python3-qgis xvfb xauth unzip >/dev/null';; esac
       - name: Run
         env: { JOB: "${{ toJSON(matrix.job) }}" }
-        run: docker exec -e JOB q python3 tests/stress_run.py older/plain.zip
+        run: docker exec -e JOB qgis python3 tests/stress_run.py older/plain.zip
       - run: sudo chown -R "$USER" result
         if: always()
       - uses: actions/upload-artifact@v7

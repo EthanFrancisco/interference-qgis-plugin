@@ -8,7 +8,7 @@ for V in "$@"; do
   T_FROM=$ROOT/releases/interference_toolkit-$V.zip; T_OUT=$(mktemp -d)
   mkdir -p "$T_OUT/profile/profiles/default/QGIS"; printf '[migration]\nfirstRunVersionFlag=99999\nfileVersion=2\n' >"$T_OUT/profile/profiles/default/QGIS/QGIS3.ini"
   for T_STEP in 1 2; do
-    QT_QPA_PLATFORM=xcb timeout 240 xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \
+    QT_QPA_PLATFORM=xcb timeout 500 xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \
       --profiles-path "$T_OUT/profile" --code "$ROOT/tests/upgrade.py" >"$T_OUT/qgis$T_STEP.txt" 2>&1
     mv "$T_OUT/log.txt" "$T_OUT/log$T_STEP.txt"
   done

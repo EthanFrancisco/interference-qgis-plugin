@@ -103,4 +103,6 @@ ROUNDS = {
 
 if __name__ == "__main__":
     names = sys.argv[1].split("#")[0].split()           # what follows # only starts the same round again
-    print(json.dumps(split([dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])])))
+    only = [names.pop(names.index(x))[5:] for x in ("only-win", "only-linux") if x in names]       # one of the two systems
+    jobs = split([dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])])
+    print(json.dumps({k: v if k in (only or jobs) else [] for k, v in jobs.items()}))

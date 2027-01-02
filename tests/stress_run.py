@@ -60,8 +60,14 @@ def one(seed, take=None, short=""):
     if not WIN:
         os.makedirs(tmp, exist_ok=True)
         mine["TMPDIR"] = tmp
-    if env.get("T_DATE"):                  # the clock begins at this moment for each program that starts, see run-jobs.yml
-        mine.update(LD_PRELOAD="/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1", FAKETIME="@" + env["T_DATE"])
+    if env.get("T_DATE"):                  # the clock begins at this moment when QGIS starts, see run-jobs.yml
+        # only QGIS gets it: programs such as xvfb-run and timeout may never end with it
+        os.makedirs(tmp + "/bin", exist_ok=True)
+        with open(tmp + "/bin/qgis", "w") as f:
+            f.write("#!/bin/sh\nexport LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME='@%s'\nexec %s \"$@\"\n"
+                    % (env["T_DATE"], shutil.which("qgis")))
+        os.chmod(tmp + "/bin/qgis", 0o755)
+        mine["PATH"] = tmp + "/bin:" + os.environ["PATH"]
     if env.get("T_COVER"):
         mine.update(PYQGIS_STARTUP=os.path.join(ROOT, "tests", "lines.py"), T_LINES=out)
     if test == "speed" and older:          # the same actions with an earlier release

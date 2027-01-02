@@ -117,7 +117,11 @@ ROUNDS = {
     "after-run": many("run and search", "win", "speed", 14, 8, T_DEBUG=1, T_PART="run", T_MINUTES=12),
     # on a Mac QGIS did not end after it was closed by the test. With the plugin only, or always?
     "mac-close": [job("closing, " + w, v, "killed", system=ARM, T_WORKS=w, T_HOWS="close", T_AFTERS="0.5") for w in ("bare", "weeks circles") for v in ("3.44", "4.4")],
-    "clock": [job("before summer time", "4.4", T_DATE="2027-03-27 16:00:00", TZ="Europe/Berlin"), job("pages against 1.16.1", "4.4", "pictures", "1.16.1", T_THEME="light", T_DATE="2027-01-04 10:00:00")],
+    # every test with a moved clock
+    "clock": [*[job("the day", v, T_DATE=day, TZ=zone, **(dict(system="Debian 12", image="debian:12") if v == "3.22" else {})) for v, day, zone in (("3.44", "2026-12-31 15:00:00", "Asia/Manila"), ("3.22", "2027-01-01 09:00:00", "Asia/Manila"),
+                  ("4.4", "2028-03-01 08:00:00", "Pacific/Kiritimati"), ("3.44", "2028-02-28 12:00:00", "America/St_Johns"), ("3.22", "2032-12-29 10:00:00", "Asia/Manila"), ("4.4", "2027-03-27 16:00:00", "Europe/Berlin"))],
+              job("weeks over New Year", "3.44", "many_weeks", T_DATE="2026-12-31 10:00:00", TZ="Asia/Manila"), job("day of trackings", "3.44", "day_storm", T_DATE="2026-12-31 15:00:00", TZ="Asia/Manila"),
+              *[job("pages against 1.16.1", v, "pictures", "1.16.1", T_THEME="light", T_DATE="2027-01-04 10:00:00") for v in ("3.44", "4.4")]],
     "who": [job("old board, " + x, "3.44", "with_others", "14000 14002", T_THEN="random_use", T_STEPS=1500, T_WITH=x) for x in OTHERS.split(",")],
     "board": many("other plugins, old board", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
     "others": [*many("other plugins, random clicks", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),

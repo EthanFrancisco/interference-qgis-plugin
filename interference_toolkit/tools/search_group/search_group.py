@@ -7,7 +7,7 @@ import re
 from datetime import datetime
 
 from qgis.PyQt.QtCore import Qt, QSettings, QTimer, QUrl
-from qgis.PyQt.QtGui import QDesktopServices, QIcon, QKeySequence
+from qgis.PyQt.QtGui import QDesktopServices, QKeySequence
 from qgis.PyQt.QtWidgets import (QAction, QApplication, QCheckBox, QComboBox,
                                  QFileDialog, QInputDialog, QLabel, QMenu, QPlainTextEdit, QPushButton,
                                  QShortcut, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
@@ -19,6 +19,7 @@ from qgis.gui import QgsCollapsibleGroupBox
 from qgis.PyQt.QtWidgets import QFormLayout
 from qgis.utils import iface
 
+from ...icons import tool_icon
 from ...layer_cache import LAYERS, Slices
 from ...turns import goes_first
 from ...ui import motion
@@ -31,7 +32,6 @@ MAX_ROWS = 1000
 HISTORY = "search_group/history"
 MAX_HISTORY = 10
 SHORTCUT = "Ctrl+Alt+F"
-ICON_PATH = os.path.join(os.path.dirname(__file__), "search_group.svg")
 
 
 STEP = 500                # rows to read at a time
@@ -206,7 +206,7 @@ class SearchGroupPage(QWidget):
         self.results.setRootIsDecorated(False)
         self.results.setColumnWidth(0, 130)
         self.results.setMinimumHeight(150)
-        self.shell = PanelShell(box, QIcon(ICON_PATH), "Search",
+        self.shell = PanelShell(box, tool_icon("search_group"), "Search",
                                 "one layer group, one term or a list", "matches")
         self.progress = self.shell.progress
         outer = QVBoxLayout(self)
@@ -847,8 +847,8 @@ class SearchGroupTool:
 
     def load(self):
         self.page = SearchGroupPage(self.host)
-        self.host.panel.add_page("search_group", self.page, QIcon(ICON_PATH), "Search", self.name)
-        self.action = QAction(QIcon(ICON_PATH), self.name, iface.mainWindow())
+        self.host.panel.add_page("search_group", self.page, tool_icon("search_group"), "Search", self.name)
+        self.action = QAction(tool_icon("search_group"), self.name, iface.mainWindow())
         self.action.setToolTip("Show or hide the Search page")
         self.action.triggered.connect(self.toggle)
         self.host.add_action(self.action, SHORTCUT)

@@ -34,6 +34,7 @@
 | Help for the page you are on, a first run and About inside the plugin, for colleagues who need something while they work (ethan, 2026-12-31) | Done in 1.15.0. The contact is ethan (2027-01-01) |
 | Edit what the day plan holds before copying it, in the team's own format (ethan, 2027-01-01) | Done, goes out with the next version |
 | Call the Sites page Visits, for now, as it also has the sources. Add circle and Verify beside each other (ethan, 2027-01-01) | Done, goes out with the next version |
+| The same names and icons for the tools everywhere: plugin, website, wiki, documentation and help (ethan, 2027-01-02) | The icons are done, for the version after 1.17.0. The names stay as they are: the long ones in the menu, the short ones on the tabs |
 | A picture of each tracking circle with its line, to send with the day plan (ethan, 2027-01-01) | Done, goes out with the next version |
 
 ## To decide

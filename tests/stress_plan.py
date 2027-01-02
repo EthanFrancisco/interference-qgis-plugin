@@ -117,7 +117,7 @@ ROUNDS = {
     "after-run": many("run and search", "win", "speed", 14, 8, T_DEBUG=1, T_PART="run", T_MINUTES=12),
     "others": [*many("other plugins, random clicks", "win", "with_others", 4, 2, first=14000, T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS),
                *[job("other plugins, random clicks", v, "with_others", seeds(14000, 3), T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS) for v in LINUX], job("other plugins, every tool", "4.4", "with_others", T_THEN="smoke", T_WITH=OTHERS),
-               job("a write fails", "win", "fails_at", "1", T_WORKS="visit plan csv", T_MINUTES=40)],
+               *[job("a write fails: " + w, "win", "fails_at", "1", T_WORKS=w, T_MINUTES=40) for w in ("weeks circle", "visit plan csv")]],
     "debugger": [job("crash on purpose, " + (how or "no"), "win", "crash_on_purpose", "1 2", T_DEBUG=1, T_CRASH=how, T_MINUTES=2, T_QGIS=q) for how in ("heap", "nowhere") for q in ("qgis", "qgis-ltr")],
     # one closed by itself with 611 before 1.17.0: the same clicks again and again, with the debugger beside it
     "again611": [job("clicks %d" % i, "win", "random_use", "611 " + seeds(2000 + i * 10, 5), T_DEBUG=1, T_STEPS=2500) for i in range(16)],

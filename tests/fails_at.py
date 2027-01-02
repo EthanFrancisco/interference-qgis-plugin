@@ -147,7 +147,7 @@ TOLD = re.compile(r"(?i)could not|couldn't|can't|cannot|not saved|failed|no spac
 
 
 # drawn again with the next window, and read again from the masterlist with the next look: nobody misses these
-QUIET = re.compile(r"in theme\.py|save_names")
+QUIET = re.compile(r"in theme\.py|save_names|in drive\.py")      # drive.py: distances by road, looked up again
 
 
 def states():

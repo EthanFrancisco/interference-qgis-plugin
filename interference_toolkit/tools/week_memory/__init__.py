@@ -6,7 +6,7 @@ from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject, QgsSettin
 from qgis.PyQt.QtWidgets import QAction, QFileDialog, QMessageBox
 
 from ...icons import tool_icon
-from ...layer_cache import let_go, start_task, task_over
+from ...layer_cache import cancel_task, let_go, start_task, task_over
 from ...ui.widgets import counted
 from ...workbook import KINDS
 
@@ -219,7 +219,7 @@ class WeekMemoryTool:
 
     def cancel(self, *args):
         if isinstance(self.task, ImportTask):
-            self.task.cancel()
+            cancel_task(self.task)
 
     def import_done(self, task):
         if task is not self.task:

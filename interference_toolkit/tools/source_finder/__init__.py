@@ -7,7 +7,7 @@ from qgis.PyQt.QtWidgets import QAction
 
 from ...history import key
 from ...icons import tool_icon
-from ...layer_cache import let_go, start_task, task_over
+from ...layer_cache import cancel_task, let_go, start_task, task_over
 from ...turns import give_way, in_turns
 
 SHORTCUT = "Ctrl+Alt+L"
@@ -167,7 +167,7 @@ class SourceFinderTool:
 
     def cancel(self, *args):
         if self.task is not None:
-            self.task.cancel()
+            cancel_task(self.task)
 
     def finish(self, task):
         if task is not self.task:

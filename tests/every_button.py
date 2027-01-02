@@ -472,6 +472,10 @@ def wedge_window(T, s, r):
     w.min_days.setValue(4)
     w.btn_run.click()
     pump(1)
+    end = time.time() + 30
+    while w.busy and time.time() < end:       # a slow computer is still at it, and a run keeps the diagram awake
+        pump(.2)
+    pump(.5)
     w.close()
     # the diagram holds still when nobody uses it, and goes on with the mouse
     from interference_toolkit.tools.cells_interfered_wedge import stage as S
@@ -1130,7 +1134,14 @@ def main():
     qgis.utils.loadPlugin("interference_toolkit")
     qgis.utils.startPlugin("interference_toolkit")
     pump(.5)
+    # the search is over and QGIS deleted its task, but the result is not on the map yet
+    from qgis.PyQt import sip
+    said, over = [], QgsTask.fromFunction("over", lambda task: None)
+    QgsApplication.messageLog().messageReceived.connect(lambda text, tag, *a: tag == "Interference Toolkit" and said.append(text))
+    sip.delete(over)
+    qgis.utils.plugins["interference_toolkit"].tool("source_finder").task = over
     qgis.utils.unloadPlugin("interference_toolkit")
+    ok("updated between the end of the search and its result", not any("Traceback" in x for x in said), said)
     pump(1)
     flush()
     ok("unload", not iface.mainWindow().findChildren(QDockWidget, "InterferenceToolkitPanel"))

@@ -306,8 +306,16 @@ def task_over(task):
         heavy_end()
 
 
+def cancel_task(task):
+    """Stop a background task. One that is over may be deleted by QGIS already, a moment before its result is on the map."""
+    try:
+        task.cancel()
+    except RuntimeError:
+        pass
+
+
 def stop_tasks():
     """The plugin is switched off: nothing of it may go on, and Python cleans up again."""
     for task in list(_tasks.values()):
-        task.cancel()
+        cancel_task(task)
         task_over(task)

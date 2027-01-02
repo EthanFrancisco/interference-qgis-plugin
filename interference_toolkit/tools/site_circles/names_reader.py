@@ -5,7 +5,7 @@ import os
 
 from qgis.core import QgsSettings
 
-from ...layer_cache import start_task
+from ...layer_cache import cancel_task, start_task
 from ..cells_interfered_wedge import core
 from ..cells_interfered_wedge.window import SETTINGS_SCOPE, chosen_sheet, kept_file
 from .day_plan import COLUMNS
@@ -73,7 +73,4 @@ class NamesReader:
         tasks, self.task, self.warming, self.then = (self.task, self.warming), None, None, None
         for task in tasks:
             if task is not None:
-                try:
-                    task.cancel()
-                except RuntimeError:
-                    pass                      # it is over, and QGIS deleted it
+                cancel_task(task)

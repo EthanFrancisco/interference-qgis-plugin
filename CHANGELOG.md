@@ -31,6 +31,7 @@
 - The help says whom to contact about problems.
 
 ### Fixed
+- QGIS could close by itself after the plugin was updated without a restart, when a circle in the open project changed, or while a number on a page was counting up. Both came from parts of the older version that QGIS still called.
 - **The map no longer gets slow with many circles.** QGIS made a picture as large as the whole map for each circle. It now draws all of them as one. With 100 circles, one move of a Full HD map on Windows took 0.7 seconds and now takes 0.08. On a 4K screen it was 2.8 seconds and 3 GB of memory, now 0.14 seconds and 0.1 GB. This works in QGIS 3.24 and newer. To switch it off: *Properties* of the group *DT Scheduling* > *Render layers as a group*.
 - **A moved circle that can't be saved stays on its day, and a message says so.** When another program or person held the file of the circles, the list showed the new day while the file kept the old one.
 - A damaged circles file in a shared network folder is recognised now, so *Bring back circles* works there too.

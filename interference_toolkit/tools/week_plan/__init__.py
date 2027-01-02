@@ -4,6 +4,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import QAction
 
 from ...icons import tool_icon
+from ...ui.motion import still
 
 SHORTCUT = "Ctrl+Alt+B"
 
@@ -57,6 +58,7 @@ class WeekPlanTool:
             except (TypeError, RuntimeError):
                 pass
         self.board.close_down()
+        still(self.board)
         self.host.iface.removeDockWidget(self.board)
         self.board.deleteLater()
         self.action.deleteLater()

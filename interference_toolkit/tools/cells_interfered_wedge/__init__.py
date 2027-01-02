@@ -8,6 +8,7 @@ from qgis.PyQt.QtCore import QEventLoop, QTimer
 from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS, let_go
+from ...ui.motion import still
 from ...ui.next_step import note_run
 from ...weeks import set_week
 from . import core, layers
@@ -160,6 +161,7 @@ class CellsInterferedWedgeTool:
         if self.window is not None:
             self.window.cancel_flag = True    # stops a run that is still going
             self.window.close()
+            still(self.window)
             self.window.deleteLater()
             self.window = None
         self.action.deleteLater()

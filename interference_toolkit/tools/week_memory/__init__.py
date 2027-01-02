@@ -167,7 +167,7 @@ class WeekMemoryTool:
         self.page.shell.progress.start("Adding %s. You can keep working." % counted(len(files), "weekly file"), 100)
         self.task = ImportTask(files, master, self.host.history, self.import_done, chosen_sheet("master", master),
                                kept_file(os.path.dirname(self.host.history.path), "master"))
-        self.task.progressChanged.connect(lambda v: self.page.shell.progress.bar.setValue(int(v)))
+        self.task.progressChanged.connect(self.progress)
         start_task(self.task)
 
     def busy(self):
@@ -175,6 +175,10 @@ class WeekMemoryTool:
         self.page.note.show()
 
     # ---------- a week saved by mistake ----------
+    def progress(self, value):
+        if self.page is not None:
+            self.page.shell.progress.bar.setValue(int(value))
+
     def remove_week(self, *args):
         """Asks first, then forgets the week that the page shows."""
         self.page.play.setChecked(False)

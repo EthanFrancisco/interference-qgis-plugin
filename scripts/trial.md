@@ -1,5 +1,10 @@
-4
+5
 A version to try before 1.17.0 is released. It is not the official version: the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) is. QGIS tells you when 1.17.0 itself is out.
+
+**New since trial 4**
+- QGIS could close by itself after an update of the plugin without a restart, when a circle in the open project changed. All versions so far had this. It is fixed.
+- The same while the plugin was updated or switched off just as a number on a page was counting up.
+- When a run can't save its wedge file, for example on a full disk, the status line says so.
 
 **New since trial 3**
 - Weeks are numbered as your files are: WK01 starts on January 1, WK02 on the next Monday. So January 4 to 10 is *2027WK02*, also on the plan board, the *Visits* page, the map and in the weeks that you saved before. December 28 to January 3 is *2027WK01* for now.

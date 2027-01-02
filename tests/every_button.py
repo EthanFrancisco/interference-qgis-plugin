@@ -1030,6 +1030,38 @@ def toolkit(T):
             w.close()
 
 
+def while_moving():
+    """An update of the plugin while numbers count up, drawers open and a page slides in. A call into what is gone closes QGIS."""
+    circles = [l for l in QgsProject.instance().mapLayers().values() if l.customProperty("circle_site")]
+    ok("there are circles to look at", bool(circles), len(circles))
+    for wait in (0, .02, .1, .3, .45):
+        T = qgis.utils.plugins["interference_toolkit"]
+        T.tool("cells_interfered_wedge").show()
+        w = T.tool("cells_interfered_wedge").window
+        pump(.1)
+        for page, _ in T.panel.pages.values():
+            if hasattr(page, "shell"):
+                page.shell.header.set_count(5000)
+        w.toggle_drawer() if hasattr(w, "toggle_drawer") else w.drawer.click()
+        T.tool("site_circles").panel.refresh_schedule()
+        T.panel.go("week_memory")
+        pump(wait) if wait else None
+        del w, page, _
+        qgis.utils.unloadPlugin("interference_toolkit")
+        gc.collect()                          # Python may clean up before Qt deletes the widgets
+        for l in circles:                     # and nothing may be left behind in the layers
+            l.dataChanged.emit()
+        end = time.time() + .8
+        while time.time() < end:
+            QApplication.processEvents()
+        flush()
+        qgis.utils.loadPlugin("interference_toolkit")
+        qgis.utils.startPlugin("interference_toolkit")
+        del T
+        pump(.3)
+    ok("an update while things move", "interference_toolkit" in qgis.utils.plugins)
+
+
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
@@ -1042,6 +1074,7 @@ def main():
             ok("no work left behind by " + part.__name__, not heavy() and gc.isenabled(), [x.description() for x in QgsApplication.taskManager().activeTasks()])
         except Exception:
             ok(part.__name__, False, traceback.format_exc())
+    while_moving()
     # an update of the plugin, or closing QGIS, in the middle of a run and of a replay
     for name in ("btn_run", "btn_replay"):
         T = qgis.utils.plugins["interference_toolkit"]

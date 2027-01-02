@@ -3,6 +3,7 @@ from qgis.PyQt.QtCore import QObject, Qt, QTimer
 from qgis.PyQt.QtWidgets import QDockWidget
 
 from .layer_cache import heavy
+from .ui.motion import still
 
 # Where the side panel goes:
 #   'tab'   = share one tab group with the other right-hand panels
@@ -36,6 +37,7 @@ class DockManager(QObject):
             self.panels.remove(panel)
         self.forget(panel)
         self.iface.removeDockWidget(panel)
+        still(panel)
         panel.deleteLater()
 
     # ---------- placement ----------

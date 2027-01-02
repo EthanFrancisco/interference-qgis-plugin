@@ -755,6 +755,7 @@ def circle_layers():
 
 
 READ = {}         # layer id -> (when, date, shape), what was read of a circle
+LISTENS = {}      # layer id -> what hears that the circle has changed
 READ_AGE = 10     # seconds, as someone else can have the same project open
 CIRCLE_SIGNALS = ('attributeValueChanged', 'featureAdded', 'featureDeleted',
                   'geometryChanged', 'dataChanged', 'dataSourceChanged',
@@ -816,10 +817,26 @@ def read_circle(lyr):
     shape = QgsGeometry.unaryUnion([f.geometry() for f in feats])
     if feats:
         if key not in READ:
+            def changed(*a):
+                forget_circle(key)
             for name in CIRCLE_SIGNALS:
-                getattr(lyr, name).connect(lambda *a: forget_circle(key))
+                getattr(lyr, name).connect(changed)
+            LISTENS[key] = changed
         READ[key] = (time.monotonic(), date_text, shape)
     return date_text, shape
+
+
+def stop_listening():
+    """Before the plugin goes: a circle that calls what Python has cleaned up
+    closes QGIS. Only layers that are there, a signal of a gone one does too."""
+    for lyr in circle_layers():
+        slot = LISTENS.get(lyr.id())
+        for name in CIRCLE_SIGNALS if slot is not None else ():
+            try:
+                getattr(lyr, name).disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+    LISTENS.clear()
 
 
 def circle_info(lyr):
@@ -4397,6 +4414,7 @@ class SiteCirclesTool:
             except (TypeError, RuntimeError):
                 pass
         self.connections = []
+        stop_listening()
         READ.clear()
         if 'timer' in SC:
             SC['timer'].stop()

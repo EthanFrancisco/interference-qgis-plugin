@@ -530,8 +530,11 @@ class WedgeWindow(QWidget):
         self._anim.setDuration(550)
         self._anim.setStartValue(float(cur[1]))
         self._anim.setEndValue(float(target))
-        self._anim.valueChanged.connect(lambda v: self.split.setSizes([max(1, total - int(v)), int(v)]))
+        self._anim.valueChanged.connect(self._drawer_moves)
         self._anim.start()
+
+    def _drawer_moves(self, value):
+        self.split.setSizes([max(1, max(self.split.height(), 600) - int(value)), int(value)])
 
     # ------------------------------------------------------------ the pipeline talks to us through these
     def _overall(self, key, frac):

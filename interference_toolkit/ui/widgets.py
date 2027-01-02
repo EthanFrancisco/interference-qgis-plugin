@@ -199,13 +199,16 @@ class Header(QWidget):
         self.value = 0
         self.anim = QVariantAnimation(self)
         self.anim.setDuration(500)
-        self.anim.valueChanged.connect(lambda v: self.count.setText(format(int(v), ",")))
+        self.anim.valueChanged.connect(self.show_number)
+
+    def show_number(self, value):
+        self.count.setText(format(int(value), ","))
 
     def set_count(self, value):
         self.anim.stop()
         if not motion.enabled():
             self.value = value
-            self.count.setText(format(int(value), ","))
+            self.show_number(value)
             return
         self.anim.setStartValue(int(self.value))
         self.anim.setEndValue(int(value))

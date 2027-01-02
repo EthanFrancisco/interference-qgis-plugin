@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   roads:
+    if: ${{ !startsWith(github.event.head_commit.message, 'Merge ') }}      # not when another branch takes this one in
     uses: ./.github/workflows/roads.yml
 
   plan:

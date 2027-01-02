@@ -49,6 +49,19 @@ def notice(seconds=25):
     return ""
 
 
+def refused():
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(sys.modules["interference_toolkit.ui.updates"].PAGE, timeout=30).read()
+        return ""
+    except urllib.error.HTTPError as e:
+        return "HTTP %d" % e.code
+    except OSError as e:
+        L("LOG", e)
+        return ""
+
+
 def fresh():
     for key in ("update_asked", "update_told", "update_trials"):
         QgsSettings().remove("InterferenceToolkit/" + key)
@@ -93,6 +106,11 @@ def colleague():
                 QgsSettings().setValue("InterferenceToolkit/update_trials", True)
             install(renumbered(path, number))
             told = notice(40 if want else 20)
+            if want and not told:             # many computers share an address at GitHub, which answers 60 questions an hour for each
+                why = refused()
+                if why:
+                    L("LOG GitHub gave no answer here (%s), so this was not tested: %s as %s" % (why, name, number))
+                    continue
             ok("%s as %s%s hears of %s" % (name, number, ", trials chosen" if trials else "", want or "nothing"), told == want, told)
 
 

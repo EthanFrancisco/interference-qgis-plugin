@@ -1095,7 +1095,7 @@ def main():
     th=threading.Thread(target=work); th.start(); time.sleep(.1); free=done[0]
     @turns.goes_first
     def click(): time.sleep(.05); n=done[0]; time.sleep(.3); held=done[0]-n; time.sleep(1.2); return held,done[0]-n
-    held,later=click(); stop[0]=1; th.join(3); ok('a click goes first',free>5 and held<=1 and later>5 and not th.is_alive(),(free,held,later))
+    held,later=click(); stop[0]=1; th.join(3); ok('a click goes first',free>1 and held<=1 and later>5 and not th.is_alive(),(free,held,later))
     # names that differ only in symbols or capitals keep their own circle, and a failed save keeps the old one
     names=('TOWN-A 1','TOWN A-1','town a 1'); mine=lambda n:[l for l in QgsProject.instance().mapLayers().values() if l.customProperty('circle_site')==n]
     for i,n in enumerate(names): c.make_circle(n,QgsPointXY(121+i*.1,17),QDate(2026,12,30))

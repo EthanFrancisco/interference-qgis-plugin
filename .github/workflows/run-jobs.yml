@@ -77,6 +77,7 @@ jobs:
           docker run -d --name qgis --shm-size 1g -v "$PWD:/w" -w /w -e JOB -e QTWEBENGINE_DISABLE_SANDBOX=1 "$IMAGE" sleep infinity
           case $IMAGE in ubuntu*|debian*) docker exec -e DEBIAN_FRONTEND=noninteractive qgis sh -c '
             apt-get update -qq && apt-get install -y -qq --no-install-recommends qgis python3-qgis xvfb xauth unzip >/dev/null';; esac
+          docker exec qgis rm -f /usr/bin/gnome-keyring-daemon        # QGIS 4.0 would wait for someone who types a password for it
       - name: Another date or language
         if: matrix.job.env.T_DATE || matrix.job.env.LC_ALL
         env: { LANGUAGE_OF: "${{ matrix.job.env.LC_ALL }}" }

@@ -76,9 +76,26 @@ The **Windows** workflow (*Actions > Windows > Run workflow*) installs the ZIP w
 
 To move a layer between groups, add it to the new group first and remove the old node after that. QGIS deletes a layer that leaves the layer tree.
 
-The **Stress** workflow runs many tests side by side: Windows and Linux, all QGIS versions, small and scaled screens, another language, a shared folder, an update from the last release, and random clicks in many orders. `tests/stress_plan.py` has the rounds. Push `tests/stress.json` with the names of the rounds on a `claude/` branch to start them (what follows a `#` only makes the file different). One summary lists every kind of problem once. Run the rounds `before older` ahead of each version.
+The **Stress** workflow runs many tests side by side: Windows, Linux and Mac, all QGIS versions, small and scaled screens, another language, a shared folder, an update from the last release, and random clicks in many orders. `tests/stress_plan.py` has the rounds. Push `tests/stress.json` with the names of the rounds on a `claude/` branch to start them (what follows a `#` only makes the file different). One summary lists every kind of problem once. Run the rounds `before older` ahead of each version.
 
-The **Full check** workflow (`full.yml`, jobs in `tests/full_plan.py`) does everything in stages: the calculations on Linux, Windows and Mac, then every QGIS version that there is, then each area side by side, then long use, then a report. It runs each night on main, where a problem that is new becomes an issue with the label *nightly*. Push `tests/full.json` on a `claude/` branch to start it.
+The **Full check** workflow (`full.yml`, jobs in `tests/full_plan.py`) does everything there is, in stages that wait for each other. It runs each night on main, where a problem that is new becomes an issue with the label *nightly*. Push `tests/full.json` on a `claude/` branch to start it (`"site"` in that file names a website in another branch to test).
+
+| Stage | What it looks for |
+|---|---|
+| Numbers | The calculations without QGIS on Linux, Windows and Mac: known answers (`known_answers.py`), and the same facts written in many ways give the same answer (`same_answer.py`) |
+| Damaged files | Thousands of files with something broken in them (`changed_files.py`) |
+| Nothing private, Security | No addresses, keys or data files in the repository and the ZIPs (`private.py`), mistakes in the code and the workflows that let someone in (CodeQL, zizmor) |
+| Website | Every page in Chromium, Firefox and WebKit, from a small phone to a large screen (`website.cjs`) |
+| Versions | Every QGIS version on Linux, Windows and Mac |
+| Files, Upgrades, Map, Computers, On a Mac | One area each, side by side |
+| Dates, time zones and languages | New Year, a leap day, a year with 53 weeks, other time zones, commas for decimals (`T_DATE`, `T_CULTURE`) |
+| Beside other programs | Two QGIS with the same saved weeks and project (`two_at_once.py`), and other plugins that many people have (`with_others.py`) |
+| Like a colleague | The newest published version, downloaded and installed in a new profile, and who gets its update notice (`published.py`) |
+| Pictures of every page | Older and new side by side, with what changed in red (`pictures.sh`) |
+| Speed and memory, Long use | Nothing slower than the last release, files of twice the real size, weeks of use, random clicks |
+| Mistakes on purpose, Lines | How good the tests are themselves (`mistakes.py`, `lines.py`) |
+
+Random clicks that find a problem are repeated with fewer and fewer steps, and the log then has the few that matter: `T_SEED=5 T_TAKE="31 77" tests/run.sh light random_use` does only those. When results of the calculations change on purpose, run `python3 tests/known_answers.py new`.
 
 GitHub Actions runs all of these except the last two on every pull request that touches the plugin or its tests, in QGIS 3.44 (light and dark), 4.4 and 3.22, the oldest supported version. A failed run keeps its logs and screenshots for 7 days under **Actions**. The last check, **Tests passed**, also reports when a pull request touches only documentation, and then the QGIS tests are left out. The rule “Protect main” (`.github/protect_main.json`, imported under Settings > Rules > Rulesets) asks for that check and for a pull request, but not for another person's approval. The repository is public, so runs on GitHub's standard runners are free. Still push finished work rather than every small step, and keep real site data out: everyone can read the logs.
 

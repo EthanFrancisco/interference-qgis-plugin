@@ -1,4 +1,4 @@
-# Everything there is, in stages that wait for each other: what needs no QGIS first, then every QGIS version, then each area side by
+# Everything there is, in stages that wait for each other: what needs no QGIS first (and the website), then every QGIS version, then each area side by
 # side, then long use, and at the end one report. Runs every night on main, by hand, and when a claude/ branch changes tests/full.json.
 # The jobs are in tests/full_plan.py. Every test is described in docs/development.md.
 name: Full check
@@ -44,6 +44,18 @@ jobs:
       long_win: ${{ steps.jobs.outputs.long_win }}
       long_linux: ${{ steps.jobs.outputs.long_linux }}
       lines_linux: ${{ steps.jobs.outputs.lines_linux }}
+      versions_mac: ${{ steps.jobs.outputs.versions_mac }}
+      mac_mac: ${{ steps.jobs.outputs.mac_mac }}
+      calendar_win: ${{ steps.jobs.outputs.calendar_win }}
+      calendar_linux: ${{ steps.jobs.outputs.calendar_linux }}
+      together_win: ${{ steps.jobs.outputs.together_win }}
+      together_linux: ${{ steps.jobs.outputs.together_linux }}
+      together_mac: ${{ steps.jobs.outputs.together_mac }}
+      colleague_win: ${{ steps.jobs.outputs.colleague_win }}
+      colleague_linux: ${{ steps.jobs.outputs.colleague_linux }}
+      colleague_mac: ${{ steps.jobs.outputs.colleague_mac }}
+      pictures_linux: ${{ steps.jobs.outputs.pictures_linux }}
+      long_mac: ${{ steps.jobs.outputs.long_mac }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -77,6 +89,8 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "${{ matrix.python }}" }
       - run: pip install -q numpy openpyxl
+      - name: Known answers
+        run: python tests/known_answers.py
       - name: Same facts, same answer
         run: python tests/same_answer.py 1 150 sums.json
       - name: Networks nobody tried before
@@ -125,13 +139,94 @@ jobs:
           sys.exit(bool(bad) or len(all_sums) < 8)
           END
 
+  private:
+    name: Nothing private
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: zips, path: zips }
+      - env: { PRIVATE_WORDS: "${{ secrets.PRIVATE_WORDS }}" }        # may be empty
+        run: python3 tests/private.py zips/plain.zip zips/with-roads.zip zips/published.zip
+
+  # mistakes that let someone in: in the code, in what we use, and in these workflows
+  security:
+    name: Security, ${{ matrix.language }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with: { languages: "${{ matrix.language }}", build-mode: none, queries: security-and-quality }
+      - uses: github/codeql-action/analyze@v4
+        with: { upload: never, output: found }        # GitHub's own weekly check uploads, this one only reads the answer
+      - run: python3 tests/security.py found
+  parts:
+    name: Security, what we use
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q zizmor pip-audit
+      - name: The workflows
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: zizmor --min-severity high --no-progress .github/workflows
+      - name: Packages with known faults
+        if: always()
+        run: |
+          grep -rhoE 'pip install[^&|;#]*' .github/workflows | grep -oE '[A-Za-z0-9_-]+==[0-9.]+' | sort -u | tee used.txt
+          pip-audit -r used.txt
+          # the plugin brings no packages of its own, and takes none from the internet
+          ! grep -rnE 'pip install|ensurepip|pip\.main|(^|[^.[:alnum:]_])(eval|exec)\(|pickle\.loads?|os\.system|shell=True' interference_toolkit --include='*.py'
+
+  website:
+    name: Website, ${{ matrix.browser }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Make the website
+        run: |
+          pip install -q markdown-it-py==4.4.0
+          ref=$(python3 -c "import json; print(json.load(open('tests/full.json')).get('site', ''))")       # a website that waits in another branch
+          if [ -n "$ref" ]; then git fetch -q origin "$ref" && git worktree add -q other FETCH_HEAD && python3 other/scripts/web/make.py web; else python3 scripts/web/make.py web; fi
+      - run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps ${{ matrix.browser }}
+          NODE_PATH=$PWD/node_modules node tests/website.cjs web ${{ matrix.browser }}
+      - name: Links to other websites
+        if: matrix.browser == 'chromium'
+        run: |
+          bad=0
+          while read -r url; do
+            [ -n "$url" ] || continue
+            code=$(curl -sL -o /dev/null -w '%{http_code}' --retry 2 --max-time 40 -A 'Mozilla/5.0' "$url" || true)
+            echo "$code $url"; case $code in 404|410) bad=1; echo "FAIL this page is gone: $url";; esac
+          done <outside.txt
+          exit $bad
+
   # ---- stage 2: every QGIS there is
   versions:
     name: Versions
     needs: [plan, same, damaged]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     uses: ./.github/workflows/run-jobs.yml
-    with: { win: "${{ needs.plan.outputs.versions_win }}", linux: "${{ needs.plan.outputs.versions_linux }}" }
+    with: { win: "${{ needs.plan.outputs.versions_win }}", linux: "${{ needs.plan.outputs.versions_linux }}", mac: "${{ needs.plan.outputs.versions_mac }}" }
 
   # ---- stage 3: each area, side by side
   files:
@@ -165,13 +260,44 @@ jobs:
     uses: ./.github/workflows/run-jobs.yml
     with: { win: "${{ needs.plan.outputs.speed_win }}", linux: "${{ needs.plan.outputs.speed_linux }}" }
 
+  mac:
+    name: On a Mac
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { mac: "${{ needs.plan.outputs.mac_mac }}" }
+  calendar:
+    name: Dates, time zones and languages
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.calendar_win }}", linux: "${{ needs.plan.outputs.calendar_linux }}" }
+  together:
+    name: Beside other programs
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.together_win }}", linux: "${{ needs.plan.outputs.together_linux }}", mac: "${{ needs.plan.outputs.together_mac }}" }
+  colleague:
+    name: Like a colleague
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.colleague_win }}", linux: "${{ needs.plan.outputs.colleague_linux }}", mac: "${{ needs.plan.outputs.colleague_mac }}" }
+  pictures:
+    name: Pictures of every page
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { linux: "${{ needs.plan.outputs.pictures_linux }}" }
+
   # ---- stage 4: long use, in whatever order
   long:
     name: Long use
-    needs: [plan, files, upgrades, map, computers]
+    needs: [plan, files, upgrades, map, computers, mac, calendar, together]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     uses: ./.github/workflows/run-jobs.yml
-    with: { win: "${{ needs.plan.outputs.long_win }}", linux: "${{ needs.plan.outputs.long_linux }}" }
+    with: { win: "${{ needs.plan.outputs.long_win }}", linux: "${{ needs.plan.outputs.long_linux }}", mac: "${{ needs.plan.outputs.long_mac }}" }
 
   # ---- beside them: how good are the tests themselves?
   mistakes:
@@ -219,7 +345,7 @@ jobs:
   # ---- the end: one report. At night a problem that is new becomes an issue
   report:
     name: Report
-    needs: [plan, numbers, damaged, same, versions, files, upgrades, map, computers, speed, long, lines, tested]
+    needs: [plan, numbers, damaged, same, private, security, parts, website, versions, files, upgrades, map, computers, mac, calendar, together, colleague, pictures, speed, long, lines, tested]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -235,7 +361,7 @@ jobs:
         run: |
           python3 tests/stress_sum.py all >sum.txt; code=$?
           cat table.md sum.txt
-          { echo "## Where the plugin works"; cat table.md; echo; echo '```'; head -c 60000 sum.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          { echo "## Where the plugin works"; cat table.md; echo; echo '```'; head -c 60000 sum.txt; echo '```'; echo "## Pages that look different from the last release"; cat all/result-pictures-000/*/pictures/pictures.md; } >>"$GITHUB_STEP_SUMMARY"
           bad=$(jq -r 'to_entries[] | select(.value.result == "failure") | .key' <<<"$STAGES" | xargs)
           echo "stages with a problem: ${bad:-none}" | tee -a "$GITHUB_STEP_SUMMARY" stages.txt
           [ $code = 0 ] && [ -z "$bad" ]

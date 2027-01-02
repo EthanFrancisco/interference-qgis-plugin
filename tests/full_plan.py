@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qgis_versions
-from stress_plan import LINUX, job, many, seeds, split
+from stress_plan import ARM, INTEL, LINUX, OTHERS, job, many, seeds, split
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN = int(sys.argv[1]) if len(sys.argv) > 1 else 1
@@ -29,6 +29,10 @@ def versions():
             jobs.append(job("every tool", v, image=image, system=system, soft=old, **more))
             if not old:
                 jobs.append(job("random clicks", v, "random_use", seeds(NEW, 3), 3, image, system, T_STEPS=1500))
+    for v, image in lists["mac"].items():      # before 3.44 there is none for the chips of Apple
+        number = tuple(map(int, v.split(".")))
+        if number >= SUPPORTED:
+            jobs.append(job("every tool", v, image=image, system=ARM if number >= (3, 44) else INTEL))
     jobs.append(job("every tool", "nightly", image="qgis/qgis:nightly", system="Linux", soft=True))
     for system, v, image in (("Ubuntu 22.04", "3.22", "ubuntu:22.04"), ("Ubuntu 24.04", "3.34", "ubuntu:24.04"), ("Debian 12", "3.22", "debian:12"), ("Debian 13", "3.40", "debian:13")):
         jobs.append(job("every tool", v, image=image, system=system))
@@ -54,8 +58,26 @@ AREAS = {
                   job("screen at 125%", "win", QT_SCALE_FACTOR="1.25"), job("screen at 150%", "win", QT_SCALE_FACTOR="1.5", T_SCREEN="1920x1080"), job("shared folder", "win", T_SHARE=1),
                   job("QGIS in German", "win", T_LANG="de"), job("every button", "win", "every_button"), job("every button, 150%", "win", "every_button", QT_SCALE_FACTOR="1.5", T_SCREEN="1920x1080"),
                   job("every button, newest QGIS", "win", "every_button", T_QGIS="qgis"), job("circles, shared folder", "win", "circle_storm", "1 2", T_SHARE=1)],
-    "speed": [job("against 1.16.1", v, "faster", "1.16.1", T_MAX=6000) for v in LINUX] + [job("times", "win", "speed")],
-    "long": [*[job("weeks of use", v, "many_weeks") for v in LINUX], *[job("long session", v, "long_session") for v in LINUX], job("long session", "win", "long_session"),
+    "mac": [job("every tool", "3.44", system=INTEL), job("every button", "3.44", "every_button", system=ARM), job("every button", "4.4", "every_button", system=ARM), job("odd files", "3.44", "odd_files", seeds(NEW, 3), system=ARM),
+            job("odd files", "4.4", "odd_files", seeds(NEW + 5, 2), system=ARM), job("circles", "3.44", "circle_storm", seeds(NEW, 3), system=ARM), job("day of trackings", "4.4", "day_storm", system=ARM), job("circles as one", "3.44", "circles_drawn", system=ARM),
+            job("a write fails", "3.44", "fails_at", "0", T_OF=3, T_WORKS="run circle move", system=ARM), job("QGIS killed", "3.44", "killed", T_WORKS="weeks circles", system=ARM)],
+    # the same work on another day, in another part of the world, and with other ways to write numbers
+    "calendar": [*[job("the day " + name, v, T_DATE=day, TZ=zone) for name, v, day, zone in (("before New Year", "3.44", "2026-12-31 15:00:00", "Asia/Manila"), ("of New Year", "3.22", "2027-01-01 09:00:00", "Asia/Manila"),
+                     ("after a leap day", "4.4", "2028-03-01 08:00:00", "Pacific/Kiritimati"), ("before a leap day", "3.44", "2028-02-28 12:00:00", "America/St_Johns"), ("in a year of 53 weeks", "3.22", "2032-12-29 10:00:00", "Asia/Manila"),
+                     ("before summer time", "4.4", "2027-03-27 16:00:00", "Europe/Berlin"))],
+                 job("weeks over New Year", "3.44", "many_weeks", T_DATE="2026-12-31 10:00:00", TZ="Asia/Manila"), job("day of trackings at New Year", "3.44", "day_storm", T_DATE="2026-12-31 15:00:00", TZ="Asia/Manila"),
+                 *[job("numbers of " + name, v, test, LC_ALL=lang + ".UTF-8") for name, v, test, lang in (("Germany", "3.44", "smoke", "de_DE"), ("France", "4.4", "every_button", "fr_FR"), ("Egypt", "3.44", "smoke", "ar_EG"), ("Germany, files", "3.22", "odd_files", "de_DE"))],
+                 job("the Philippines", "win", T_CULTURE="en-PH", T_ZONE="Singapore Standard Time"), job("numbers of Germany", "win", T_CULTURE="de-DE", T_ZONE="W. Europe Standard Time"),
+                 job("numbers of Germany, buttons", "win", "every_button", T_CULTURE="de-DE", T_ZONE="W. Europe Standard Time")],
+    # other programs at the same time, and other plugins
+    "together": [*[job("two QGIS at once", v, "two_at_once", seeds(NEW, 4), 2) for v in LINUX], job("two QGIS at once", "win", "two_at_once", seeds(NEW, 3)), job("two QGIS at once", "3.44", "two_at_once", system=ARM),
+                 job("other plugins, buttons", "3.44", "with_others", T_THEN="every_button", T_WITH=OTHERS), job("other plugins, every tool", "4.4", "with_others", T_THEN="smoke", T_WITH=OTHERS),
+                 job("other plugins, random clicks", "win", "with_others", seeds(NEW, 2), T_THEN="random_use", T_STEPS=1500, T_WITH=OTHERS)],
+    # the newest version on GitHub, downloaded and installed like a colleague does
+    "colleague": [job("published version", "win", "published"), job("published version", "3.44", "published"), job("published version", "4.4", "published"), job("published version", "3.44", "published", system=ARM)],
+    "pictures": [job("pages against 1.16.1, " + theme, v, "pictures", "1.16.1", T_THEME=theme, T_DATE="2027-01-04 10:00:00") for v, theme in (("3.44", "light"), ("3.44", "dark"), ("4.4", "light"))],
+    "speed": [job("against 1.16.1", v, "faster", "1.16.1", T_MAX=6000) for v in LINUX] + [job("times", "win", "speed"), job("files twice the real size", "win", "speed", T_CELLS=450000, T_MASTER=780000, T_MINUTES=90)],
+    "long": [*[job("weeks of use", v, "many_weeks") for v in LINUX], *[job("long session", v, "long_session") for v in LINUX], job("long session", "win", "long_session"), job("long session", "3.44", "long_session", system=ARM), *many("random clicks", "4.4", "random_use", 2, 4, first=NEW + 400, system=ARM, T_STEPS=2500),
              *many("random clicks", "win", "random_use", 4, 6, first=NEW + 100, T_STEPS=2500), *[x for v in LINUX for x in many("random clicks", v, "random_use", 2, 12, 3, first=NEW + 200, T_STEPS=2500)]],
     "lines": [job(name, "3.44", test, "1", T_COVER=1, **env) for name, test, env in (
         ("every tool", "smoke", {}), ("every button", "every_button", {}), ("odd files", "odd_files", {}), ("random clicks", "random_use", {"T_STEPS": 1500}), ("day of trackings", "day_storm", {}),

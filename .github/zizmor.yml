@@ -1,0 +1,8 @@
+# The actions of GitHub itself may follow their version. Any other one needs the exact commit.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "actions/*": ref-pin
+        "github/*": ref-pin
+        "*": hash-pin

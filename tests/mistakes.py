@@ -14,8 +14,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["weeks.py", "history.py", "workbook.py", "rows.py", "tools/cells_interfered_wedge/core.py", "tools/source_finder/core.py", "tools/site_circles/day_core.py"]
-TESTS = [["same_answer.py", "1", "6"], ["source_finder_check.py", "1", "0"], ["changed_files.py", "1", "60"]]
+FILES = ["weeks.py", "history.py", "workbook.py", "rows.py", "tools/cells_interfered_wedge/core.py", "tools/source_finder/core.py", "tools/week_plan/planner.py", "site_names.py", "territory.py"]
+TESTS = [["known_answers.py"], ["same_answer.py", "1", "6"], ["source_finder_check.py", "1", "0"], ["changed_files.py", "1", "60"]]
 COMPARE = {ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is}
 MATH = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult, ast.FloorDiv: ast.Mult, ast.Mod: ast.Mult}
 

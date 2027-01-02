@@ -4,7 +4,7 @@ A version to try before 1.17.0 is released. It is not the official version: the 
 **New since trial 5**
 - *Schedule* tab: the buttons are one tidy line that fills the width. *Sources* is now *Visit > List the sources inside*, also under the right mouse button.
 - **Check for updates** on the *About* page looks for a newer version at once and always answers. When there is one, the same button opens its page.
-- QGIS also looks by itself every four hours while it is open, no longer only after a start.
+- QGIS also looks by itself every four hours while it is open. Before, it was only after a start, once a day.
 
 **New since trial 4**
 - QGIS could close by itself after an update of the plugin without a restart, when a circle in the open project changed. All versions so far had this. It is fixed, and tested by updating from 1.16.1.

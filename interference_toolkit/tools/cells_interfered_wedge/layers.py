@@ -11,6 +11,7 @@ from qgis.core import (
 )
 
 from ...territory import FIELD, PLACES, area_values, mark
+from ...weeks import get_week
 from . import core
 
 TAG = "cells_interfered_wedge"
@@ -185,7 +186,7 @@ def put_aside(proj, root, stay=()):
     They look the same as the new ones, so they are switched off and get their week in the name. Layers with a name of
     their own were kept on purpose, and stay as they are."""
     ours = [l for l in proj.mapLayers().values() if l.customProperty(TAG) == "1"]
-    weeks = {l.customProperty(STAMP): l.customProperty(WEEK) for l in ours if l.customProperty(WEEK)}      # only the wedges have it
+    weeks = {l.customProperty(STAMP): get_week(l, WEEK) for l in ours if l.customProperty(WEEK)}      # only the wedges have it
     for lyr in ours:
         kind = next((k for k in (WEDGE_LAYER, TABLE_LAYER) if has_our_name(lyr, k)), None)
         if kind and lyr not in stay:

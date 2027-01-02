@@ -10,6 +10,7 @@ from ...layer_cache import LAYERS
 from ...territory import CODES, has_places
 from ...ui import motion
 from ...ui.widgets import PanelShell, StackBar, counted, row
+from ...weeks import get_week
 from . import core, layers
 from .window import make_icon
 
@@ -139,7 +140,7 @@ class WedgePage(QWidget):
                                     "one. Run again to see only yours." % ("province" if layer.customProperty(CODES) else "territory"))
 
     def show_impact(self, layer):
-        week = str(layer.customProperty(layers.WEEK) or "") if layer is not None else ""
+        week = get_week(layer, layers.WEEK) if layer is not None else ""
         found = self.host.history.impact(week) if week else {}
         points = {name: found[key(name)] for name in self.recs if key(name) in found}
         self.tree.setColumnHidden(3, not points)

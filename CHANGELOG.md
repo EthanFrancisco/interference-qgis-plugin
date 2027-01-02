@@ -6,23 +6,26 @@
 - **See the day plan before you copy it** (*Schedule > Route > Copy the day plan*, or the right mouse button on a day of the board). You can type in the text and choose what each line holds. Your layout is kept for the next time. The names of the project and the DTE are typed once; the DTE names are kept in a list on your computer.
 - The territory, its region and the PLAID of each site are filled in by themselves. The plugin looks the PLAID up in the masterlist that you chose for the wedges, also when the name is written a little differently there. A part that is not known stays in the line, such as `[PLAID]`, and the window says why.
 - The site of a verification comes from your sources file. The plugin finds the column by its values. A name that fits two sites gives a remark, never a guess.
-- **Tell me about trial versions** (the *Interference Toolkit* menu, off at first): the notice about a newer version then also comes for versions to try before their release. Without it you hear only of released versions.
+- **Pre-releases** (*Interference Toolkit > About Interference Toolkit*, off at first): the notice about a newer version then also comes for versions to try before their release. Without it you hear only of released versions.
 - **My working days** (*Plan my week > Days off*): tick the days of the week that you work, and the plan follows.
 - **Pictures for the DTE** (*Schedule > Route > Copy the pictures of the day*, or the right mouse button on a day of the board). One picture for each tracking: the satellite layer of your project with the plugin's roads drawn thin, the circle and a point for the site, without stores and other layers. The land around the circle is darker, the name is beside the point where it covers the least road, and the line of that stop is under the image. Without a satellite layer it is the map as it is. They are made in the background while your map stays where it is, and one paste puts them all in a chat.
 
 ### Changed
+- **All buttons of the *Schedule* tab are in view.** In a narrow panel *Sources* was hidden behind a gray arrow. The buttons take a second line now when there is no room.
+- **The settings have moved from the menu to the top of the About page**: *Animations*, *Next-step hints* (was *Show what comes next*) and *Pre-releases*. What you chose stays.
 - **One set of icons for the six tools**, in the menu, on the tabs, on the website and in the documentation. They were drawn for the small size of a toolbar, for light and dark QGIS.
 - *Names and shortcuts* in the guide shows the icon of each tool with its name in the menu and its name on the tab.
 - **The day plan is now short**: a top with the date, the territory and the DTE, and one line for each stop. The longer text with reasons and map links is still there, as the layout *Long*.
 - **The *Sites* page is now called *Visits***, because it holds visits to sites and to sources. Only the name changed: shortcuts, settings and projects stay as they are, and so does the *Sites* layer.
 - On that page, *Add circle* and *Verify* are beside each other, and *Select inside* is at the right.
-- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off in the menu.
+- **The pictures in the help and the full guide move.** They show the steps one after the other, and how a route is drawn. They also fit the dark theme in the help now. A picture stops when you can't see it and after a minute without the mouse. They stand still, with everything in them, when *Animations* is turned off.
 - The documentation has nine more moving pictures.
 - **The day plan fits its window.** All stops are in view on any screen: with less room the lines get tighter, then only the names show, if needed in two columns. The heading is a card on top: the boxes for the project name and the DTE name show the first time, then with a click on the card or in *Options*. The DTE name gets an @ in front, for a mention in your chat.
 - **The plan board needs less room**: days without work get narrower, and full days show the names only when the board is low.
 - **The points of *Weeks* and *Likely sources* no longer crowd the Layers panel.** They are still on the map, and *Show on map* on their page shows or hides them. Someone who opens your project without the plugin sees them in the panel as before.
 - **A new wedge run updates the wedge layer** that is in the project, so there is no old one to delete. Its style, its place in the Layers panel and your choice under *Interference* stay. If a run stops, the old wedges stay. To keep a run on the map beside the next one, rename its layer first. *More > Remove only older wedge layers* clears what earlier versions left.
 - **The names of the wedge layer and its table start with the week of the file**, such as *2026WK51_Interfered Cells (Outdoor)* and *2026WK51_Interfered Cells*. A new run puts the new week there. A name that you typed stays.
+- **Weeks are numbered as the team does it**: WK01 begins on January 1 and WK02 on the next Monday, so January 4 to 10 is 2027WK02. Before, it was the calendar week. In 2026 both are the same. Weeks that are saved already, and the groups of your circles, get their new name by themselves.
 - **The export table of a wedge run is optional**, and off at first: tick *Export table* beside *Min days interfered* for the attribute table of all interfered cells, indoor and outdoor. Without it, a run makes one file less and no extra table in the Layers panel.
 - The help says whom to contact about problems.
 
@@ -32,6 +35,8 @@
 - A damaged circles file in a shared network folder is recognised now, so *Bring back circles* works there too.
 - When QGIS was killed in the moment a circle was saved, that circle could stay there twice. It is repaired when the project opens.
 - **QGIS no longer closes by itself when the pictures of a day are made without internet** while the satellite layer is in view. The cause is a fault of QGIS, the plugin now avoids it.
+- A circle that was moved while the disk was full could be on both days. It now stays where it was, and a message says so.
+- A message says so when the safety copy of the schedule can't be written.
 - *Add roads...* while road distances were being looked up could end in an error.
 - On Windows, the help could be scrolled sideways.
 - **QGIS no longer grows past the screen** when another panel opens above or below the plugin's panel. The plugin asks for less height now, and its page scrolls instead.

@@ -1,14 +1,16 @@
-3
+4
 A version to try before 1.17.0 is released. It is not the official version: the [latest release](https://github.com/EthanFrancisco/interference-qgis-plugin/releases/latest) is. QGIS tells you when 1.17.0 itself is out.
 
-**New since trial 2**
-- The wedge layer and its table have the week of the file in their name, such as *2026WK51_Interfered Cells (Outdoor)* and *2026WK51_Interfered Cells*. The next run puts the new week there. A name that you typed stays.
-- The six tools have the same icons in the plugin as on the website, drawn for small sizes, for light and dark QGIS.
-- *Interference Toolkit > Tell me about trial versions*, off at first: then you also hear of the next trial, not only of released versions.
+**New since trial 3**
+- Weeks are numbered as your files are: WK01 starts on January 1, WK02 on the next Monday. So January 4 to 10 is *2027WK02*, also on the plan board, the *Visits* page, the map and in the weeks that you saved before. December 28 to January 3 is *2027WK01* for now.
+- *Schedule* tab: *Sources* was hidden behind a gray arrow in a narrow panel. All buttons are in view now.
+- *Animations*, *Next-step hints* and *Pre-releases* are on the *About* page (*Interference Toolkit > About Interference Toolkit*), no longer in the menu. Your choices stay.
+- A message says so when the safety copy of your circles can't be written, and when a circle could not be moved.
+- Damaged Excel files get a clear message.
 
 **Worth a try**
 - A weekly run with your real files. It should update the wedge layer that is there.
-- Move and zoom the map with many circles.
+- The week names on *Plan my week*, *Visits* and *Weeks*.
 - *Visits > Schedule > Route*: the day plan, and the pictures of the day.
 
 Everything that is new in 1.17.0 is in the [changelog](https://github.com/EthanFrancisco/interference-qgis-plugin/blob/claude/project-thread-pltgg2/CHANGELOG.md).

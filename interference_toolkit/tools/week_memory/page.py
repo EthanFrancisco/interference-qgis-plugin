@@ -172,6 +172,8 @@ class WeeksPage(QWidget):
                                    "The masterlist of the last wedge run is used")
         self.add_button.clicked.connect(self.tool.add_weeks)
         lay.addLayout(row(self.plan_button, self.add_button))
+        self.spare = QWidget()                # without a week, this takes the room of the list
+        lay.addWidget(self.spare, 1)
         return page
 
     def proof_tab(self):
@@ -291,6 +293,7 @@ class WeeksPage(QWidget):
         full = bool(self.weeks)
         for w in (self.tree, self.state, self.search, self.plan_button, self.on_map, self.remove_button):
             w.setVisible(full)
+        self.spare.setVisible(not full)
         if not full:
             self.title.setText("No saved week yet")
             self.summary.setText("Every wedge run is saved here by itself. Run the wedges first, or add older weekly files.")

@@ -2,7 +2,12 @@
 import csv
 import datetime
 import math
+import os
 import random
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "interference_toolkit"))
+from weeks import week_name
 
 FIRST = ["GREEN", "BLUE", "SUNNY", "QUIET", "NORTH", "SOUTH", "EAST", "WEST", "OLD", "NEW"]
 LAST = ["HILL", "LAKE", "RIVER", "BRIDGE", "GARDEN", "MARKET", "FARM", "HARBOR"]
@@ -39,7 +44,7 @@ def write(folder):
     files = []
     for week, monday in enumerate(MONDAYS):
         days = [(monday + datetime.timedelta(d)).strftime("%m/%d/%Y") for d in range(7)]
-        files.append(folder + "/Weekly assessment %dWK%02d.csv" % monday.isocalendar()[:2])
+        files.append(folder + "/Weekly assessment %s.csv" % week_name(monday))
         with open(files[-1], "w", newline="") as f:
             out = csv.writer(f)
             out.writerow(["BCF Name", "Town", "Territory", "TERR.PROV.TOWN", "CellName_NORFS", "Days >-105", "Remarks"] + days

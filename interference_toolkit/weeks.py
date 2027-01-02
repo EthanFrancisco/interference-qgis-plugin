@@ -1,0 +1,54 @@
+"""The names of the weeks, like 2026WK51, as the team counts them: WK01 begins on January 1, WK02 on the next Monday.
+
+Everything that names a week asks here. Until 1.16.1 it was the calendar week (ISO), which is one lower all year when January 1 is
+a Friday, Saturday or Sunday, as in 2027."""
+import datetime
+import re
+
+WEEK = datetime.timedelta(7)
+
+
+def monday_of(day):
+    return day - datetime.timedelta(day.weekday())
+
+
+def week_name(day):
+    """The week of a date. The days from Monday to Sunday stay together, so a week over New Year needs one name: the one of
+    its last day. Change that here if the team wants it in another way."""
+    if hasattr(day, "toPyDate"):
+        day = day.toPyDate()
+    last = monday_of(day) + datetime.timedelta(6)
+    return "%dWK%02d" % (last.year, (last - monday_of(datetime.date(last.year, 1, 1))).days // 7 + 1)
+
+
+def first_day(week):
+    """The Monday of a week, None when it is not like 2026WK52."""
+    found = re.fullmatch(r"(\d{4})WK(\d\d)", str(week or ""))
+    if not found or not 1 <= int(found.group(2)) <= 54 or not 1 < int(found.group(1)) < 9999:
+        return None
+    return monday_of(datetime.date(int(found.group(1)), 1, 1)) + WEEK * (int(found.group(2)) - 1)
+
+
+def week_number(week):
+    """Weeks since some fixed one, so that weeks can be subtracted. None when it is not like 2026WK52."""
+    monday = first_day(week)
+    return None if monday is None else monday.toordinal() // 7
+
+
+def from_calendar(week):
+    """The name of a week that was written down as a calendar week."""
+    try:
+        return week_name(datetime.datetime.strptime(str(week) + "-1", "%GWK%V-%u").date())
+    except ValueError:
+        return week
+
+
+def set_week(layer, name, week):
+    """Keep the week in this property of a layer, with a mark that it is not a calendar week."""
+    layer.setCustomProperty(name, week)
+    layer.setCustomProperty(name + "_counted", "1")
+
+
+def get_week(layer, name):
+    week = str(layer.customProperty(name) or "")
+    return week if layer.customProperty(name + "_counted") else from_calendar(week)

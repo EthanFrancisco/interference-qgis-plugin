@@ -106,7 +106,7 @@ def main():
     for l, name in ((s, "sites"), (r, "sources")):
         o = QgsVectorFileWriter.SaveVectorOptions()
         o.driverName = "GPKG"
-        QgsVectorFileWriter.writeAsVectorFormatV3(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
         g = P.layerTreeRoot().findLayer(l.id()).parent()
         new = QgsVectorLayer(OUT + "/%s.gpkg" % name, name, "ogr")
         P.addMapLayer(new, False)
@@ -287,6 +287,39 @@ def main():
             win.resize(R.randint(1000, 1500), R.randint(650, 950))
             note("resize")
 
+    def states():
+        """What the project knows of each circle. Layers that this test filtered by hand are left out."""
+        M.READ.clear()
+        own = [l for l in M.circle_layers() if l.isValid() and M.OWN_FILTER.fullmatch(l.subsetString().strip())]
+        return {l.id(): (M.circle_info(l), str(l.customProperty("visit_status") or ""), str(l.customProperty("visit_note") or "")) for l in own}
+
+    def rules(step):
+        """What must be true whatever anyone did before (the idea of property-based testing)."""
+        import sqlite3
+        c = T.tool("site_circles").panel
+        layers = M.circle_layers()
+        sites = [l.customProperty("circle_site") for l in layers]
+        ok("no site has two circles, step %d" % step, len(sites) == len(set(sites)), [x for x in sites if sites.count(x) > 1])
+        now = states()
+        ok("every circle has its day, step %d" % step, all(M.day_key(x[0][1]) != x[0][1] for x in now.values()), [x for x in now.values() if M.day_key(x[0][1]) == x[0][1]][:3])
+        T.panel.open("site_circles")
+        c.tabs.setCurrentIndex(2)
+        for combo in (c.week_combo, c.visit_combo) if hasattr(c, "week_combo") and hasattr(c, "visit_combo") else ():
+            combo.setCurrentIndex(0)
+        c.refresh_schedule()
+        group = P.layerTreeRoot().findGroup(M.SCHEDULE_GROUP)
+        for week in group.children() if group is not None else ():
+            days = {M.week_of(d.name()) for d in week.children()} - {""}
+            ok("a week holds its own days, step %d" % step, days <= {week.name()} or not M.WEEK_GROUP.fullmatch(week.name()), (week.name(), days)) if days - {week.name()} else None
+        db = sqlite3.connect(T.history.path)
+        ok("the saved weeks are whole, step %d" % step, db.execute("PRAGMA quick_check").fetchone()[0] == "ok" and not T.history.damaged)
+        db.close()
+        ok("no half files, step %d" % step, not [f for f in os.listdir(OUT) if f.endswith((".part", "-journal"))], [f for f in os.listdir(OUT) if f.endswith((".part", "-journal"))])
+        P.write(OUT + "/proj.qgz")
+        P.read(OUT + "/proj.qgz")
+        quick_pump(.5)
+        ok("a project opens as it was saved, step %d" % step, states() == now, [(k, v, states().get(k)) for k, v in now.items() if states().get(k) != v][:3])
+
     jobs = [(click, 30), (page, 9), (row, 20), (cards, 9), (header, 4), (tab, 7), (pick, 7), (write, 6), (number, 5), (on_map, 5), (layers_panel, 3),
             (project, 1), (plugin, 1)]
     bag = [j for j, n in jobs for _ in range(n)]
@@ -326,6 +359,8 @@ def main():
                (heavy(), gc.isenabled(), M.QuietMap.depth, canvas.isFrozen(), w.btn_run.isEnabled(), w.busy, [(p.content.isEnabled(), p.isHidden()) for p in pages],
                 "%d MB, %d circles, %.0f s" % (memory, len(M.circle_layers()), time.time() - began),
                 [(x.description(), int(x.status()), x.isCanceled()) for x in QgsApplication.taskManager().activeTasks()]))
+        if n % 500 == 499 and P.homePath():
+            rules(n + 1)
     L("steps", dict(count))
     L("slow", slow[:20])
     qgis.utils.unloadPlugin("interference_toolkit")

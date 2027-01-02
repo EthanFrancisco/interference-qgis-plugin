@@ -9,6 +9,7 @@ from qgis.PyQt.QtWidgets import QAction, QApplication
 
 from ...layer_cache import LAYERS, let_go
 from ...ui.next_step import note_run
+from ...weeks import set_week
 from . import core, layers
 
 SHORTCUT = "Ctrl+Alt+W"
@@ -132,7 +133,7 @@ class CellsInterferedWedgeTool:
             note_run(week)                    # the line at the top goes on to the next step
         layer = QgsProject.instance().mapLayer(layer_id)
         if layer is not None and week and layer.customProperty(layers.STAMP) == stamp:      # not a newer run in the same layer
-            layer.setCustomProperty(layers.WEEK, week)
+            set_week(layer, layers.WEEK, week)
             layer.setCustomProperty(layers.READ, read)
             if self.page.isVisible():
                 self.page.refresh()

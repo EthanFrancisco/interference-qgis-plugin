@@ -51,9 +51,9 @@ The green line under the page buttons says the next step of the week. Click it t
 5. Nothing is planned this week (when no working day is left, next week): open the plan board.
 6. Else the next stops, or Proof of fix when everything is visited.
 
-Point at the line to see all of it at once. **Interference Toolkit > Show what comes next** in the menu switches it off.
+Point at the line to see all of it at once. **Next-step hints** under **Interference Toolkit > About Interference Toolkit** switches it off.
 
-QGIS tells you when there is a newer version of the plugin. To hear of trial versions too, the ones to try before a release, tick **Interference Toolkit > Tell me about trial versions**. It is off at first.
+QGIS tells you when there is a newer version of the plugin. To hear of pre-releases too, the versions to try before a release, tick **Pre-releases** in the same place. It is off at first.
 
 </details>
 

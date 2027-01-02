@@ -24,6 +24,7 @@ Sites, known sources and the background look as in your own project. Circles are
 - **Weekly file**: the weekly assessment: one row for each cell, with the levels of seven days
 - **Masterlist**: the list of all cells with place, direction and coverage type
 - **Saved week**: a run that the plugin remembers on this computer, named like 2026WK51
+- **Week number**: WK01 begins on January 1, and WK02 on the next Monday. A week over New Year has the name of its last day, so December 28 to January 3 is 2027WK01
 - **Impact**: how much worse the Health Index was on the days with interference
 - **Planned, Ongoing, Visited**: the visit state of a circle
 - **Missed**: a circle whose day has passed without being marked Visited

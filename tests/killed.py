@@ -77,7 +77,7 @@ def prepare():
     for l, name in ((s, "sites"), (r, "sources")):
         o = QgsVectorFileWriter.SaveVectorOptions()
         o.driverName = "GPKG"
-        QgsVectorFileWriter.writeAsVectorFormatV3(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(l, OUT + "/%s.gpkg" % name, P.transformContext(), o)
         P.addMapLayer(QgsVectorLayer(OUT + "/%s.gpkg" % name, name, "ogr"))
         P.removeMapLayer(l.id())
     c = choose(T)

@@ -6,7 +6,7 @@ import os
 import tempfile
 
 from qgis.PyQt.QtCore import Qt
-from qgis.PyQt.QtGui import QPalette
+from qgis.PyQt.QtGui import QGuiApplication, QPalette
 from qgis.PyQt.QtWidgets import QDialog, QInputDialog
 from qgis.utils import iface
 
@@ -107,7 +107,7 @@ def _arrow_style():
 
 
 # ---- side panels -----------------------------------------------------------
-# QToolButton is only styled inside a QToolBar: a general rule would hide the fold arrows of the group boxes.
+# QToolButton is only styled inside a row of Buttons (widgets.py): a general rule would hide the fold arrows of the group boxes.
 PANEL_DARK = """
 QWidget#win { background: #070d1a; color: #e8eef9; }
 QWidget#header { background: #0e1930; border: 1px solid #2c3f63; border-radius: 8px; }
@@ -133,12 +133,10 @@ QPushButton#next { padding: 3px 4px; border: none; background: transparent; colo
 QPushButton#help { padding: 2px 10px; }
 QPushButton#next:hover { background: transparent; text-decoration: underline; }
 QPushButton#nav:checked { background: #1b3a12; color: #d7f5b0; border-color: #558b2f; }
-QToolBar { border: none; spacing: 4px; background: transparent; }
-QToolBar QToolButton { padding: 5px 9px; border: 1px solid #2c3f63; border-radius: 8px; background: #121f3a; color: #e8eef9; }
-QToolBar QToolButton:hover { border-color: #7cb342; background: #17264a; }
-QToolBar QToolButton[popupMode="2"] { padding-right: 18px; }
-QToolBar QToolButton#qt_toolbar_ext_button { padding: 0; border: none; background: #5a6d8c; min-width: 16px; }
-QToolBar QToolButton::menu-indicator { subcontrol-origin: padding; subcontrol-position: center right; right: 5px; }
+QWidget#buttons QToolButton { padding: 5px 9px; border: 1px solid #2c3f63; border-radius: 8px; background: #121f3a; color: #e8eef9; }
+QWidget#buttons QToolButton:hover { border-color: #7cb342; background: #17264a; }
+QWidget#buttons QToolButton[popupMode="2"] { padding-right: 18px; }
+QWidget#buttons QToolButton::menu-indicator { subcontrol-origin: padding; subcontrol-position: center right; right: 5px; }
 QSpinBox, QDateEdit, QComboBox, QLineEdit, QPlainTextEdit { border: 1px solid #2c3f63; border-radius: 8px;
     padding: 4px 7px; background: #0e1930; color: #e8eef9; selection-background-color: #4b7d29; selection-color: white; }
 QSpinBox:focus, QDateEdit:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus { border-color: #7cb342; }
@@ -198,6 +196,12 @@ QSlider::handle:horizontal:hover { background: #aed581; }
 
 def panel_style(dark):
     return _themed(PANEL_DARK, dark) + arrow_style()
+
+
+def room_of(window):
+    """The free part of the screen that this window is on. Qt before 5.14 has no screen() for that."""
+    handle = window.window().windowHandle() if window is not None else None
+    return (handle.screen() if handle is not None else QGuiApplication.primaryScreen()).availableGeometry()
 
 
 def dress(window):

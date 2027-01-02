@@ -4,16 +4,12 @@ from qgis.PyQt.QtCore import QDate, QLocale, QTimer
 from qgis.PyQt.QtWidgets import QPushButton, QSizePolicy
 
 from ..layer_cache import Slices
+from ..weeks import week_name
 from .widgets import counted
 
 SHOW = "InterferenceToolkit/next_step"
 RUN = "InterferenceToolkit/last_run"           # the week of the last run, and the week in which it was run
 MISSED_DAYS = 28                  # an older circle is history, not work that waits
-
-
-def week_name(day):
-    week, year = day.weekNumber()
-    return "%dWK%02d" % (year, week)
 
 
 def short(day):

@@ -10,6 +10,8 @@ export T_PREV=${T_PREV-$PREV}
 export T_TEST=$ROOT/tests/qgis_smoke_test.py T_ZIP T_OUT=$(mktemp -d) T_DARK=0
 TEST=$ROOT/tests/${2:-qgis_smoke_test}.py
 [ "$1" = dark ] && T_DARK=1
+# QGIS before 3.20 asks a question at its first start, and a ZIP for tests of these versions says that it may be used there
+mkdir -p "$T_OUT/profile/profiles/default/QGIS"; printf '[migration]\nfirstRunVersionFlag=99999\nfileVersion=2\n' >"$T_OUT/profile/profiles/default/QGIS/QGIS3.ini"
 QT_QPA_PLATFORM=xcb timeout ${T_MAX:-600} xvfb-run -a -s "-screen 0 1600x1000x24" qgis --nologo --noversioncheck \
   --profiles-path "$T_OUT/profile" --code "$TEST" >"$T_OUT/qgis.txt" 2>&1 || true
 cat "$T_OUT/log.txt"

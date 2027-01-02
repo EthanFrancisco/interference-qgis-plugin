@@ -19,6 +19,7 @@ from ...history import code, pack
 from ...rows import Rows
 from ...territory import Area, parse, split_place
 from ...turns import empty, in_turns
+from ...weeks import week_name
 from ...workbook import Kept, Workbook, is_workbook
 
 DEFAULT_COLS = {
@@ -735,11 +736,6 @@ def header_dates(headers, today=None):
         if len(days) == 1 or (max(days) - min(days)).days == len(set(days)) - 1 == len(days) - 1:
             return days
     return []
-
-
-def week_name(day):
-    year, week, _ = day.isocalendar()
-    return "%dWK%02d" % (year, week)
 
 
 def week_of_file(weekly):

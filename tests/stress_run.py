@@ -19,8 +19,10 @@ env = dict(os.environ, **job["env"], T_ZIP=ZIP)
 result = os.path.join(ROOT, "result", job["id"])
 os.makedirs(result, exist_ok=True)
 json.dump(job, open(os.path.join(result, "job.json"), "w"))
-WIN, test, theme = job["on"] == "win", job["test"], env.get("T_THEME", "light")
+WIN, test, theme = os.name == "nt", job["test"], env.get("T_THEME", "light")
 older = env.get("T_OLDER", "")
+if env.get("T_ANY"):           # a ZIP that says it works in any QGIS, for the versions before the oldest supported one
+    ZIP = env["T_ZIP"] = os.path.join(ROOT, "older", "any.zip")
 if "with-roads" in ZIP:
     env["T_ROADS"] = "1"
 if older:
@@ -36,13 +38,19 @@ def one(seed):
         command += ["-Speed"] if test == "speed" else [ZIP, theme] + ([] if older else ["-First"]) + ([] if test == "smoke" else ["-Test", test])
     elif test == "killed":
         command = ["bash", os.path.join(ROOT, "tests", "killed.sh")]
+    elif test == "upgrade":              # the seed is a release
+        command = ["bash", os.path.join(ROOT, "tests", "upgrade.sh"), seed]
+    elif test == "faster":               # the seed is a release that is in the folder older/
+        command = ["python3", os.path.join(ROOT, "tests", "faster.py"), os.path.join(ROOT, "older", "interference_toolkit-%s.zip" % seed)]
     else:
-        mine.setdefault("T_MAX", "1500" if test == "many_weeks" else "900")
+        mine.setdefault("T_MAX", "1500" if test in ("many_weeks", "fails_at") else "900")
         command = ["bash", os.path.join(ROOT, "tests", "run.sh"), theme] + ([] if test == "smoke" else [test])
     tmp = os.path.join(ROOT, "tmp", job["id"] + "-" + seed)
     if not WIN:
         os.makedirs(tmp, exist_ok=True)
         mine["TMPDIR"] = tmp
+    if env.get("T_COVER"):
+        mine.update(PYQGIS_STARTUP=os.path.join(ROOT, "tests", "lines.py"), T_LINES=out)
     if test == "speed" and older:          # the same actions with an earlier release
         mine["T_PKG"] = os.path.join(ROOT, "older", older)
         zipfile.ZipFile(env["T_OLDER"]).extractall(mine["T_PKG"])
@@ -66,7 +74,7 @@ def one(seed):
                 if at:
                     print("\n".join(x[:200] for x in lines[at[-1]:at[-1] + 400]))
                 print("\n".join(["--- %s, the end" % name] + [x[:300] for x in [x for n, x in enumerate(lines) if any(y.startswith(("FAIL uncaught", "FAIL exception")) for y in lines[max(0, n - 14):n + 1]) or x.startswith("FAIL")][:60] + lines[-15:]]), flush=True)
-    if test == "speed":
+    if test in ("speed", "faster"):
         print(open(os.path.join(out, "run.txt"), encoding="utf-8", errors="replace").read(), flush=True)
     return code
 

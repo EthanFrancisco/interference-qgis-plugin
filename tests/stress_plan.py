@@ -6,9 +6,12 @@ import json
 import sys
 
 
-def job(name, on, test="smoke", seeds="1", at=1, **env):
-    image = {"3.22": "ubuntu:22.04", "3.44": "qgis/qgis:3.44-noble", "4.4": "qgis/qgis:4.4-trixie"}.get(on, "")
-    return {"name": name, "on": on, "image": image, "test": test, "seeds": seeds, "at": at, "env": {k: str(v) for k, v in env.items()}}
+def job(name, on, test="smoke", seeds="1", at=1, image="", system="", soft=False, **env):
+    """soft: a problem there is told, but the run does not fail for it."""
+    image = image or {"3.22": "ubuntu:22.04", "3.44": "qgis/qgis:3.44-noble", "4.4": "qgis/qgis:4.4-trixie"}.get(on, "")
+    system = system or ("Windows" if on == "win" else "Linux")
+    label = "%s, %s" % ("Windows" if on == "win" else "QGIS " + on if system == "Linux" else system + " " + on, name)
+    return {"name": name, "on": on, "system": system, "label": label, "image": image, "test": test, "seeds": seeds, "at": at, "soft": soft, "env": {k: str(v) for k, v in env.items()}}
 
 
 def seeds(first, n):
@@ -17,6 +20,10 @@ def seeds(first, n):
 
 def many(name, on, test, jobs, runs, at=1, first=1, **env):
     return [job("%s %d" % (name, i + 1), on, test, seeds(first + i * runs, runs), at, **env) for i in range(jobs)]
+
+
+def split(jobs):
+    return {"win": [x for x in jobs if x["system"] == "Windows"], "linux": [x for x in jobs if x["system"] != "Windows"]}
 
 
 LINUX = ("3.22", "3.44", "4.4")
@@ -92,5 +99,4 @@ ROUNDS = {
 
 if __name__ == "__main__":
     names = sys.argv[1].split("#")[0].split()           # what follows # only starts the same round again
-    jobs = [dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])]
-    print(json.dumps({"win": [x for x in jobs if x["on"] == "win"], "linux": [x for x in jobs if x["on"] != "win"]}))
+    print(json.dumps(split([dict(x, id="%s-%02d" % (r, n)) for r in names for n, x in enumerate(ROUNDS[r])])))

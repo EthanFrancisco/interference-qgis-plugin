@@ -8,6 +8,7 @@ from qgis.PyQt.QtCore import QDate
 
 from ...history import key, proof
 from ...layer_cache import finish
+from ...weeks import week_name as week_key
 
 COLORS = {"Cleared": "#43a047", "Better": "#c0ca33", "Not yet": "#e53935", "Came back": "#ad1457", "Waiting": "#fb8c00",
           "Was clean": "#90a4ae", "Not in the file": "#b0bec5", "No week before": "#b0bec5", "No week after": "#b0bec5"}
@@ -19,11 +20,6 @@ def ground(place, dlat):
     area = QgsDistanceArea()
     area.setEllipsoid("WGS84")
     return area.measureLine(place, QgsPointXY(place.x(), place.y() + dlat))
-
-
-def week_key(day):
-    week, year = day.weekNumber()
-    return "%dWK%02d" % (year, week)
 
 
 def visited():

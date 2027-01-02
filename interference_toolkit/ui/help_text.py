@@ -237,7 +237,7 @@ TOPICS = [
             "Press **Ctrl+Alt+D**, or a button on the Interference Toolkit toolbar.",
         ]),
         ("It feels slow", "lag slow animations freeze", [
-            "Switch off **Plugins > Interference Toolkit > Animations**.",
+            "Switch off **Animations** in the [settings](show:settings).",
             "Hide map layers that you don't need.",
         ]),
         ("I still need help", "ask contact report problem error bug version colleague", [
@@ -248,6 +248,9 @@ TOPICS = [
     ]),
     # what is new and the versions are put above this by help.py
     ("about", "About", [
+        ("Settings", "settings options switch animations next-step hints green line pre-releases trial updates notice", [
+            "The switches are at the top of [About](show:settings): Animations, Next-step hints and Pre-releases.",
+        ]),
         ("Report a problem", "contact bug error copy details version about", [
             "[Copy the details](copy:details). They hold the versions and the last error, and no site data.",
             "Send them to CONTACT with a screenshot, and say what you clicked last.",

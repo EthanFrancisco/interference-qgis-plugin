@@ -13,7 +13,7 @@ from qgis.PyQt.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QSplitter, 
 
 from .. import icons
 from . import rich
-from .theme import is_dark_theme, panel_style
+from .theme import is_dark_theme, panel_style, room_of
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "guide")
 WIDEST = 860                     # of a picture
@@ -160,9 +160,7 @@ class GuideWindow(QWidget):
         self.deleteLater()
 
     def screen_size(self):
-        from qgis.PyQt.QtWidgets import QApplication
-        window = self.parentWidget().windowHandle() if self.parentWidget() else None
-        return (window.screen() if window is not None else QApplication.primaryScreen()).availableGeometry()
+        return room_of(self.parentWidget())
 
     # ---------- the look ----------
     def apply_theme(self):

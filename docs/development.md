@@ -132,7 +132,7 @@ Before using a signal or method of QGIS for the first time, look up its *since* 
 3. Run `python3 scripts/build_zip.py` and commit the ZIP in `releases/`.
 4. Merge to `main`. The Release workflow tests the new version and publishes it under **Releases** with its ZIP and changelog section. If the tests fail, nothing is published.
 
-For a try before the release, change `scripts/trial.md` on a `claude/` branch: the number of the trial in the first line, and below it what changed and what to try. The Trial workflow tests it and publishes the ZIP with roads as a pre-release, such as v1.17.0-trial2. A published ZIP can't be swapped, so each trial gets the next number. The website's download link and the update notice only follow full releases, so colleagues hear nothing. Only who ticked *Tell me about trial versions* in the menu hears of trials. Who has a trial gets the notice when the version itself is released. To make such a ZIP by hand: `python3 scripts/build_zip.py philippines.roads FOLDER --trial 2`.
+For a try before the release, change `scripts/trial.md` on a `claude/` branch: the number of the trial in the first line, and below it what changed and what to try. The Trial workflow tests it and publishes the ZIP with roads as a pre-release, such as v1.17.0-trial2. A published ZIP can't be swapped, so each trial gets the next number. The website's download link and the update notice only follow full releases, so colleagues hear nothing. Only who ticked *Pre-releases* on the About page hears of trials. Who has a trial gets the notice when the version itself is released. To make such a ZIP by hand: `python3 scripts/build_zip.py philippines.roads FOLDER --trial 2`.
 
 ## Road file
 
@@ -206,7 +206,7 @@ python3 scripts/guide.py          # needs pillow, numpy and imagequant, but only
 
 It writes `interference_toolkit/guide/`: the text, and small copies of the pictures, 900 points wide with 64 colors. The pictures of the help are parts of them, listed in `HELP` in the script. Commit that folder with the page. The tests stop when it was forgotten. The rows that open, the numbers and the points are drawn by `ui/rich.py`, for the help too. The script also stops at a link that leads nowhere, and at Markdown it does not know.
 
-Moving pictures are GIFs that `Text` in `ui/rich.py` plays. They stop when they are scrolled away, when the window is hidden, after a minute without the mouse, and when **Animations** is turned off in the menu. Then they show their first moment, so that one must have everything in it.
+Moving pictures are GIFs that `Text` in `ui/rich.py` plays. They stop when they are scrolled away, when the window is hidden, after a minute without the mouse, and when **Animations** is turned off on the About page. Then they show their first moment, so that one must have everything in it.
 
 Put what is only for GitHub, such as names of code files or a link to the issues, between `<!-- github only -->` and `<!-- end -->`. GitHub does not show these marks, and the plugin leaves out what is between them. Do not begin a line with one when text follows on it, because GitHub then shows the Markdown of that line as it is typed.
 

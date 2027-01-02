@@ -138,7 +138,7 @@ def make_data():
         assert lyr.dataProvider().addFeatures(feats)[0], lyr.dataProvider().errors()
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName, opts.layerName = "GPKG", name
-        QgsVectorFileWriter.writeAsVectorFormatV3(lyr, DATA + "/%s.gpkg" % name, ctx, opts)
+        (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(lyr, DATA + "/%s.gpkg" % name, ctx, opts)
 
     with open(DATA + "/sites.csv", newline="") as h:
         r = list(csv.reader(h))
@@ -444,7 +444,7 @@ def main():
             opts.driverName = "CSV"
             if name == "sources":
                 opts.layerOptions = ["GEOMETRY=AS_XY"]
-                QgsVectorFileWriter.writeAsVectorFormatV3(lay[name], path, P.transformContext(), opts)
+                (getattr(QgsVectorFileWriter, "writeAsVectorFormatV3", None) or QgsVectorFileWriter.writeAsVectorFormatV2)(lay[name], path, P.transformContext(), opts)
             x, y = ("X", "Y") if name == "sources" else ("Longitude", "Latitude")
             path = path if name == "sources" else DATA + ("/master.csv" if kind == "cells" else "/sites.csv")
             lay[name] = QgsVectorLayer("file://%s?delimiter=,&xField=%s&yField=%s&crs=EPSG:4326" % (path, x, y),

@@ -1,0 +1,258 @@
+# Everything there is, in stages that wait for each other: what needs no QGIS first, then every QGIS version, then each area side by
+# side, then long use, and at the end one report. Runs every night on main, by hand, and when a claude/ branch changes tests/full.json.
+# The jobs are in tests/full_plan.py. Every test is described in docs/development.md.
+name: Full check
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 16 * * *"            # 00:17 in Manila
+  push:
+    branches: ["claude/**"]
+    paths: [tests/full.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  roads:
+    name: Roads
+    if: ${{ !startsWith(github.event.head_commit.message, 'Merge ') }}      # not when another branch takes this one in
+    uses: ./.github/workflows/roads.yml
+
+  plan:
+    name: Plan and ZIPs
+    needs: roads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      first: ${{ steps.jobs.outputs.first }}
+      versions_win: ${{ steps.jobs.outputs.versions_win }}
+      versions_linux: ${{ steps.jobs.outputs.versions_linux }}
+      files_win: ${{ steps.jobs.outputs.files_win }}
+      files_linux: ${{ steps.jobs.outputs.files_linux }}
+      upgrades_linux: ${{ steps.jobs.outputs.upgrades_linux }}
+      map_win: ${{ steps.jobs.outputs.map_win }}
+      map_linux: ${{ steps.jobs.outputs.map_linux }}
+      computers_win: ${{ steps.jobs.outputs.computers_win }}
+      speed_win: ${{ steps.jobs.outputs.speed_win }}
+      speed_linux: ${{ steps.jobs.outputs.speed_linux }}
+      long_win: ${{ steps.jobs.outputs.long_win }}
+      long_linux: ${{ steps.jobs.outputs.long_linux }}
+      lines_linux: ${{ steps.jobs.outputs.lines_linux }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: roads, path: roads-file }
+      - id: jobs
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          python3 tests/full_plan.py "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT" | cut -c1-200
+          mkdir zips
+          cp "$(python3 scripts/build_zip.py roads-file/philippines.roads zips)" zips/with-roads.zip
+          cp "$(python3 scripts/build_zip.py)" zips/plain.zip
+          # for QGIS versions before the oldest supported one
+          mkdir any && cd any && unzip -q ../zips/plain.zip
+          sed -i 's/^qgisMinimumVersion=.*/qgisMinimumVersion=3.0/' interference_toolkit/metadata.txt && zip -qr ../zips/any.zip interference_toolkit && cd ..
+          gh release download v1.16.1 --pattern '*1.16.1.zip' --dir zips
+      - uses: actions/upload-artifact@v7
+        with: { name: zips, path: zips, retention-days: 3 }
+
+  # ---- stage 1: the calculations, without QGIS
+  numbers:
+    name: Numbers, ${{ matrix.on }}, Python ${{ matrix.python }}
+    needs: plan
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.12", "3.14"]
+        include:
+          - { on: macos-latest, python: "3.12" }
+          - { on: ubuntu-24.04-arm, python: "3.12" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -q openpyxl
+      - name: Same facts, same answer
+        run: python tests/same_answer.py 1 150 sums.json
+      - name: Networks nobody tried before
+        run: python tests/same_answer.py ${{ needs.plan.outputs.first }} 150
+      - name: Likely sources on invented networks
+        run: python tests/source_finder_check.py 1 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "sums-${{ matrix.on }}-${{ matrix.python }}", path: sums.json, retention-days: 3 }
+
+  damaged:
+    name: Damaged files ${{ matrix.part }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q openpyxl
+      - run: |      # four at a time, each with files of its own
+          pids=(); bad=0
+          for i in 0 1 2 3; do python3 tests/changed_files.py $(( (${{ needs.plan.outputs.first }} * 16 + ${{ matrix.part }} * 4 + i) * 10000 )) 8000 & pids+=($!); done
+          for p in "${pids[@]}"; do wait "$p" || bad=1; done; exit $bad
+
+  same:
+    name: Same numbers on every system
+    needs: numbers
+    if: ${{ !cancelled() && needs.numbers.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with: { pattern: "sums-*", path: all }
+      - run: |
+          python3 - <<'END'
+          import glob, json, sys
+          all_sums = {p.split("/")[1]: json.load(open(p)) for p in sorted(glob.glob("all/*/sums.json"))}
+          first, *others = all_sums
+          bad = [(o, seed, k) for o in others for seed, parts in all_sums[first].items() for k, v in parts.items() if all_sums[o].get(seed, {}).get(k) != v]
+          print("%d systems, %d networks" % (len(all_sums), len(all_sums[first])))
+          for x in bad[:40]:
+              print("FAIL %s, network %s: other %s than on %s" % (*x, first))
+          sys.exit(bool(bad) or len(all_sums) < 8)
+          END
+
+  # ---- stage 2: every QGIS there is
+  versions:
+    name: Versions
+    needs: [plan, same, damaged]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.versions_win }}", linux: "${{ needs.plan.outputs.versions_linux }}" }
+
+  # ---- stage 3: each area, side by side
+  files:
+    name: Files and disk
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.files_win }}", linux: "${{ needs.plan.outputs.files_linux }}" }
+  upgrades:
+    name: Upgrades
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { linux: "${{ needs.plan.outputs.upgrades_linux }}" }
+  map:
+    name: Map and circles
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.map_win }}", linux: "${{ needs.plan.outputs.map_linux }}" }
+  computers:
+    name: Computers
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.computers_win }}" }
+  speed:
+    name: Speed and memory
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.speed_win }}", linux: "${{ needs.plan.outputs.speed_linux }}" }
+
+  # ---- stage 4: long use, in whatever order
+  long:
+    name: Long use
+    needs: [plan, files, upgrades, map, computers]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { win: "${{ needs.plan.outputs.long_win }}", linux: "${{ needs.plan.outputs.long_linux }}" }
+
+  # ---- beside them: how good are the tests themselves?
+  mistakes:
+    name: Mistakes on purpose ${{ matrix.part }}
+    needs: [plan, same]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+      - run: pip install -q openpyxl
+      - env: { T_SEED: "${{ github.run_number }}" }
+        run: python3 tests/mistakes.py ${{ matrix.part }} 6 250 | tee mistakes.txt; exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v7
+        with: { name: "mistakes-${{ matrix.part }}", path: mistakes.txt, retention-days: 7 }
+  lines:
+    name: Lines
+    needs: [plan, versions]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    uses: ./.github/workflows/run-jobs.yml
+    with: { linux: "${{ needs.plan.outputs.lines_linux }}" }
+  tested:
+    name: What is not tested
+    needs: [plan, lines, mistakes]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { pattern: "result-lines-*", path: all }
+      - uses: actions/download-artifact@v7
+        with: { name: zips, path: zips }
+      - uses: actions/download-artifact@v7
+        with: { pattern: "mistakes-*", path: mistakes }
+      - run: |
+          set -o pipefail
+          { echo "## Mistakes put in on purpose"; cat mistakes/*/mistakes.txt | awk '/^MISTAKES/{a+=$2; b+=$5} END{printf "The tests without QGIS noticed %d of %d.\n\n", a, b}'
+            echo '<details><summary>Not noticed</summary>'; echo; echo '```'; grep -h '^NOT' mistakes/*/mistakes.txt | sort | head -400; echo '```'; echo '</details>'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tests/lines.py all zips/plain.zip | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # ---- the end: one report. At night a problem that is new becomes an issue
+  report:
+    name: Report
+    needs: [plan, numbers, damaged, same, versions, files, upgrades, map, computers, speed, long, lines, tested]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { pattern: "result-*", path: all }
+      - name: One report
+        env: { TABLE: table.md, KEYS: keys.json, STAGES: "${{ toJSON(needs) }}" }
+        run: |
+          python3 tests/stress_sum.py all >sum.txt; code=$?
+          cat table.md sum.txt
+          { echo "## Where the plugin works"; cat table.md; echo; echo '```'; head -c 60000 sum.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          bad=$(jq -r 'to_entries[] | select(.value.result == "failure") | .key' <<<"$STAGES" | xargs)
+          echo "stages with a problem: ${bad:-none}" | tee -a "$GITHUB_STEP_SUMMARY" stages.txt
+          [ $code = 0 ] && [ -z "$bad" ]
+        shell: bash {0}
+      - name: Tell it
+        if: failure() && github.event_name == 'schedule'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=nightly&per_page=100" --jq '.[].body' >known.txt
+          jq -r '.[]' keys.json | while IFS= read -r key; do grep -qF -- "$key" known.txt || echo "$key"; done >new.txt
+          { [ -s keys.json ] && [ "$(cat keys.json)" != "[]" ]; } || { [ -s known.txt ] || cat stages.txt >new.txt; }
+          [ -s new.txt ] || { echo "Nothing that is not in an open issue already"; exit 0; }
+          { echo "The full check of last night found something new: $run"; echo; echo '```'; head -c 5000 new.txt; echo '```'; echo; echo "The report at the end of the run has the logs and the seeds. The same seed does the same again."; } >body.md
+          gh label create nightly --color D93F0B --description "Found by the full check at night" 2>/dev/null || true
+          gh issue create --title "Full check: $(head -1 new.txt | cut -c1-80)" --body-file body.md --label nightly

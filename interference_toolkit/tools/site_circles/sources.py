@@ -11,6 +11,7 @@ from qgis.PyQt.QtCore import QTimer, QVariant
 from qgis.PyQt.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QPushButton
 from qgis.utils import iface
 
+from ...exports import write_layer
 from ...ui.widgets import counted
 from ...workbook import is_workbook
 from ..cells_interfered_wedge import core
@@ -175,7 +176,7 @@ def write(headers, rows, folder):
         path, n = '%s_%d.gpkg' % (base, n), n + 1
     options = QgsVectorFileWriter.SaveVectorOptions()
     options.driverName, options.layerName = 'GPKG', 'sources'
-    result = QgsVectorFileWriter.writeAsVectorFormatV3(temp, path, QgsProject.instance().transformContext(), options)
+    result = write_layer(temp, path, QgsProject.instance().transformContext(), options)
     if result[0] != QgsVectorFileWriter.NoError:
         raise OSError(str(result[1]))
     return path

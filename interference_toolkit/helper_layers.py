@@ -7,7 +7,7 @@ from qgis.core import QgsMapLayer, QgsProject
 from qgis.PyQt.QtCore import QTimer
 
 TAGS = ("week_memory", "source_finder")
-PRIVATE = QgsMapLayer.LayerFlag.Private
+PRIVATE = getattr(QgsMapLayer.LayerFlag, "Private", None)       # QGIS before 3.18 has no hidden layers
 
 
 def ours():
@@ -15,7 +15,7 @@ def ours():
 
 
 def hide(layer, on=True):
-    if bool(layer.flags() & PRIVATE) == on:
+    if PRIVATE is None or bool(layer.flags() & PRIVATE) == on:
         return
     flag = QgsMapLayer.LayerFlag
     kept = [f for f in (flag.Identifiable, flag.Removable, flag.Searchable) if layer.flags() & f] + [PRIVATE] * on

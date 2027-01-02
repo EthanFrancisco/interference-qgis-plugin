@@ -9,8 +9,8 @@ exec(compile(source[:source.index("def weeks_test(")], "helpers", "exec"))      
 import gc
 import re
 
-from qgis.PyQt.QtCore import QPoint, QUrl
-from qgis.PyQt.QtGui import QDesktopServices
+from qgis.PyQt.QtCore import QPoint, QRect, QUrl
+from qgis.PyQt.QtGui import QDesktopServices, QFont
 
 USER = Qt.ItemDataRole.UserRole
 
@@ -936,6 +936,50 @@ def help_page(T):
     panel.go("site_circles")
 
 
+def narrow(T):
+    """Every button of every page can be reached, however narrow the panel and however large the letters."""
+    from qgis.PyQt.QtWidgets import QAbstractButton, QTabWidget, QToolButton
+    panel, main, bad = T.panel, iface.mainWindow(), []
+    was, font = panel.width(), QApplication.font()
+    for larger in (0, 4):
+        big = QFont(font)
+        big.setPointSizeF(font.pointSizeF() + larger)
+        QApplication.setFont(big)
+        for key in list(panel.pages):
+            panel.open(key)
+            tabs = [t for t in panel.pages[key][0].findChildren(QTabWidget) if t.isVisible()]
+            for n in range(tabs[0].count() if tabs else 1):
+                if tabs:
+                    tabs[0].setCurrentIndex(n)
+                for width in (200, 330, 620):
+                    main.resizeDocks([panel], [width], Qt.Orientation.Horizontal)
+                    pump(.15)
+                    view = panel.scroll.viewport()
+                    for b in panel.pages[key][0].findChildren(QAbstractButton):
+                        if b.isVisible() and (b.text() or b.objectName() == "qt_toolbar_ext_button"):
+                            box = QRect(b.mapTo(view, QPoint(0, 0)), b.size())
+                            if box.left() < -1 or box.right() > view.width() + 1 or b.width() < b.minimumSizeHint().width() - 1 or b.objectName() == "qt_toolbar_ext_button":
+                                bad.append((key, n, larger, panel.width(), b.text() or b.objectName(), box.left(), box.right(), view.width()))
+                    if width != 330:
+                        panel.pages[key][0].grab().save(OUT + "/narrow_%s_%d_%d_%d.png" % (key, n, larger, width))
+    QApplication.setFont(font)
+    main.resizeDocks([panel], [was], Qt.Orientation.Horizontal)
+    ok("every button fits in a narrow panel", not bad, bad[:12])
+    from interference_toolkit.ui.widgets import Buttons
+    row = Buttons(*[QToolButton() for _ in range(5)])
+    for b, name in zip(row.all, ("", "Visit", "Edit", "Route", "Sources")):
+        b.setText(name)
+    row.show()
+    for width in (70, 150, 260, 500):
+        row.resize(width, row.height())
+        pump(.05)
+        row.place()
+        spots = [b.geometry() for b in row.all]
+        bad += [(width, g) for n, g in enumerate(spots) if not row.rect().contains(g) or any(g.intersects(o) for o in spots[:n])]
+    ok("a row of buttons wraps and hides none", not bad and row.height() < 60, (bad, row.size()))
+    row.deleteLater()
+
+
 def toolkit(T):
     for a in T.menu.actions():
         if a.text().startswith("About"):
@@ -943,6 +987,21 @@ def toolkit(T):
     pump(.3)
     said = T.help.text.toPlainText()
     ok("About", T.panel.current() == "help" and "Interference Toolkit" in said and "What is new" in said and "OpenStreetMap" in said, said[:300])
+    h, NS = T.help, T.next_step
+    ok("the settings are on the About page", h.settings.isVisible() and list(h.switches) == ["Animations", "Next-step hints", "Pre-releases"]
+       and not [a.text() for a in T.menu.actions() if a.isCheckable()], [a.text() for a in T.menu.actions() if a.isCheckable()])
+    T.panel.grab().save(OUT + "/about.png")
+    h.switches["Next-step hints"].setChecked(False)
+    off = NS.wanted(), NS.isVisible()
+    h.switches["Next-step hints"].setChecked(True)
+    ok("the hints go off and on", off == (False, False) and NS.wanted() and NS.isVisible(), off)
+    h.search.setText("radius")
+    hidden = not h.settings.isVisible()
+    h.search.clear()
+    h.topic.setCurrentIndex(0)
+    ok("only on the About page", hidden and not h.settings.isVisible())
+    h.show_target("settings")
+    ok("a link goes to the settings", h.settings.isVisible())
     main = iface.mainWindow()
     # a dock that opens on the right joins the tabs of the panel
     other = QDockWidget("Another plugin", main)
@@ -974,7 +1033,7 @@ def toolkit(T):
 def main():
     T, s, r = start()
     from interference_toolkit.layer_cache import heavy
-    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, moving_pictures, toolkit):
+    for part in (sites_page, search_page, wedge_window, weeks_page, card_and_board, locate_page, help_page, full_guide, moving_pictures, toolkit, narrow):
         try:
             part(T, s, r) if part in (sites_page, search_page, wedge_window, weeks_page, card_and_board) else part(T)
             t = time.time()

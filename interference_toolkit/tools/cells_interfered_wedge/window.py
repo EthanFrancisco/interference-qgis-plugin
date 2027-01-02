@@ -18,10 +18,10 @@ from qgis.PyQt.QtWidgets import (
 from qgis.core import QgsSettings
 from qgis.utils import iface
 
-from ...exports import broken_xlsx
+from ...exports import broken_xlsx, write_layer
 from ...icons import tool_icon
 from ...layer_cache import heavy_end, heavy_start
-from ...ui.theme import arrow_style, flags, is_dark_theme, make_style
+from ...ui.theme import arrow_style, flags, is_dark_theme, make_style, room_of
 from ...ui.widgets import counted
 from ...workbook import KINDS
 from . import core, layers
@@ -200,7 +200,7 @@ def write_xlsx(path, sheet, heads, rows):
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName = "XLSX"
         opts.layerName = sheet
-        res = QgsVectorFileWriter.writeAsVectorFormatV3(
+        res = write_layer(
             mem, path, QgsProject.instance().transformContext(), opts)
         code = getattr(QgsVectorFileWriter, "NoError", None)
         if code is None:
@@ -280,7 +280,7 @@ class WedgeWindow(QWidget):
         self.setObjectName("win")
         self.setWindowTitle("Cells Interfered Wedge")
         self.setWindowIcon(make_icon())
-        room = iface.mainWindow().screen().availableGeometry()     # a laptop at 150% scaling has about 1280 x 680
+        room = room_of(iface.mainWindow())     # a laptop at 150% scaling has about 1280 x 680
         self.resize(min(1560, room.width() - 40), min(900, room.height() - 60))
         self.qs = QgsSettings()
         self.res, self.out, self.wedge_layer = None, {}, None

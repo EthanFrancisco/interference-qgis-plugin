@@ -8,10 +8,11 @@ import re
 from qgis.core import Qgis, QgsApplication, QgsSettings
 from qgis.PyQt.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl, QVariantAnimation
 from qgis.PyQt.QtGui import QColor, QPainter, QPen
-from qgis.PyQt.QtWidgets import QApplication, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from qgis.PyQt.QtWidgets import QApplication, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from . import guide, motion, rich
+from . import guide, motion, rich, updates
 from .help_text import AUTHOR, CONTACT, TOPICS
+from .next_step import NextStep
 from .theme import is_dark_theme
 from .widgets import compact
 
@@ -25,6 +26,7 @@ TARGETS = {
     "territory": ("panel", lambda p: p.territory_buttons.buttons()),
     "places": ("panel", lambda p: [p.province, p.town]),
     "next": ("panel", lambda p: [p.hints.itemAt(0).widget()]),
+    "settings": ("help", lambda h: h.settings_shown()),
     "setup": (SITES, lambda t: open_setup(t.panel)),
     "date": (SITES, lambda t: [t.panel.date_edit, t.panel.radius]),
     "add": (SITES, lambda t: [t.panel.btn_add]),
@@ -226,7 +228,35 @@ class HelpPage(QWidget):
         lay.addLayout(head)
         lay.addWidget(self.topic)
         lay.addWidget(self.search)
+        lay.addWidget(self.settings_box())
         lay.addWidget(self.text, 1)
+
+    # ---------- the settings, on the About page ----------
+    def settings_box(self):
+        self.settings, self.switches = QWidget(), {}
+        lay = QVBoxLayout(self.settings)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        for name, line, on, change in (
+                ("Animations", "Movement on the map and in the side panel", motion.enabled(), motion.set_enabled),
+                ("Next-step hints", "The green line that says what to do next", NextStep.wanted(), self.host.next_step.set_wanted),
+                ("Pre-releases", "Also tell me about versions to try before their release", updates.trials_wanted(), self.host.trials_chosen)):
+            switch, about = QCheckBox(name), QLabel(line)
+            switch.setChecked(on)
+            switch.setToolTip(line)
+            switch.toggled.connect(change)
+            about.setObjectName("tag")
+            about.setWordWrap(True)
+            about.setIndent(22)
+            lay.addWidget(switch)
+            lay.addWidget(about)
+            self.switches[name] = switch
+        self.settings.hide()
+        return self.settings
+
+    def settings_shown(self):
+        self.open("about")
+        return [self.settings]
 
     # ---------- coming and going ----------
     def open(self, topic=""):
@@ -297,6 +327,7 @@ class HelpPage(QWidget):
         self.text.still()
         rich.register(self.text.document(), self.dark, self.devicePixelRatioF())
         words = self.search.text().strip()
+        self.settings.setVisible(not words and self.topic.currentData() == "about")
         if words:
             found = find(words)
             more = guide.Guide.get().find(words)[:8]
@@ -420,9 +451,10 @@ class HelpPage(QWidget):
         if place == "panel":
             tool = panel
             if name != "territory" and name != "places" and not panel.hints.itemAt(0).widget().isVisible():
-                self.host.iface.messageBar().pushInfo("Help", "The green line is off. Switch it on under Plugins > "
-                                                              "Interference Toolkit > Show what comes next.")
+                self.host.iface.messageBar().pushInfo("Help", "The green line is off. Switch on Next-step hints on the About page of this help.")
                 return
+        elif place == "help":
+            tool = over = self
         elif place == "window":
             tool = self.host.tool(WEDGES)
             if tool is not None:

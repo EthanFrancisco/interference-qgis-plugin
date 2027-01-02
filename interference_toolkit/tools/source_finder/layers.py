@@ -11,7 +11,9 @@ from qgis.core import (
 from qgis.PyQt.QtGui import QColor
 
 from ... import helper_layers
+from ...exports import write_layer
 from ...territory import FIELD, PLACES, area_values, mark
+from ...weeks import get_week, set_week
 from . import core
 
 TAG = "source_finder"
@@ -38,7 +40,7 @@ def point_layer(found, path):
     mem.updateExtents()
     opts = QgsVectorFileWriter.SaveVectorOptions()
     opts.driverName, opts.layerName = "GPKG", "likely_sources"
-    result = QgsVectorFileWriter.writeAsVectorFormatV3(mem, path, QgsProject.instance().transformContext(), opts)
+    result = write_layer(mem, path, QgsProject.instance().transformContext(), opts)
     if result[0] != QgsVectorFileWriter.NoError:
         raise RuntimeError(str(result[1]))
     layer = QgsVectorLayer(path + "|layername=likely_sources", POINTS, "ogr")
@@ -83,7 +85,7 @@ def add_to_map(found, week, folder, stamp):
     if not layer.isValid():
         raise RuntimeError("Could not open " + layer.name())
     layer.setCustomProperty(TAG, "1")
-    layer.setCustomProperty(WEEK, week)
+    set_week(layer, WEEK, week)
     mark(layer, {a for s in found for a in s["areas"]})
     helper_layers.add(layer)
 
@@ -112,7 +114,7 @@ def current():
                             "bands": f["bands"] or "", "sites": [s for s in str(f["site_list"] or "").split("; ") if s],
                             "found_by": str(f[how] or "") if how >= 0 else "",
                             "place": QgsPointXY(p.x(), p.y())})
-            return str(layer.customProperty(WEEK) or ""), sorted(out, key=lambda s: s["rank"])
+            return get_week(layer, WEEK), sorted(out, key=lambda s: s["rank"])
     return "", []
 
 

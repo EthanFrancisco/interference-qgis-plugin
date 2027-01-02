@@ -53,7 +53,10 @@ def map_picture(case, size):
 def write(path, case):
     image, spot = map_picture(case, QSize(1030, 560))
     pdf = QPdfWriter(path)
-    pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    try:
+        pdf.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    except TypeError:                         # Qt before 5.15
+        pdf.setPageSize(pdf.PageSize.A4 if hasattr(pdf.PageSize, "A4") else pdf.A4)
     pdf.setPageOrientation(QPageLayout.Orientation.Portrait)
     pdf.setPageMargins(QMarginsF(0, 0, 0, 0))
     pdf.setResolution(200)

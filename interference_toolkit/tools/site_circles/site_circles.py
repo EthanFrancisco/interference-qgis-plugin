@@ -12,11 +12,11 @@ import uuid
 from urllib.parse import quote, unquote
 
 from qgis.PyQt.QtCore import Qt, QDate, QDateTime, QEventLoop
-from qgis.PyQt.QtCore import QSize, QTimer, QUrl, QVariant
+from qgis.PyQt.QtCore import QTimer, QUrl, QVariant
 from qgis.PyQt.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen, QPixmap
 from qgis.PyQt.QtWidgets import QAbstractItemView, QAction, QApplication
 from qgis.PyQt.QtWidgets import QComboBox, QMenu
-from qgis.PyQt.QtWidgets import QSizePolicy, QToolBar
+from qgis.PyQt.QtWidgets import QSizePolicy
 from qgis.PyQt.QtWidgets import QToolButton, QCalendarWidget
 from qgis.PyQt.QtWidgets import QDateEdit, QDialog, QFileDialog, QFormLayout
 from qgis.PyQt.QtWidgets import QHBoxLayout, QInputDialog, QLabel, QLineEdit
@@ -31,13 +31,14 @@ from qgis.gui import QgsCollapsibleGroupBox
 from qgis.utils import iface
 
 from ... import site_names
-from ...exports import broken_xlsx
+from ...exports import broken_xlsx, write_layer
 from ...icons import tool_icon
 from ...layer_cache import LAYERS
 from ...territory import OTHER_RADIUS_M, RADIUS_M
 from ...turns import goes_first, in_turns
 from ...ui import motion
-from ...ui.widgets import PanelShell, StackBar, compact, counted, row
+from ...ui.widgets import Buttons, PanelShell, StackBar, compact, counted, row
+from ...weeks import week_name
 from . import days as day_rule
 from . import check, day_pictures, day_plan, paste, safety, sources
 from .drive import Drives
@@ -83,9 +84,9 @@ OUTLINE_WIDTH = '0.8'
 GPKG_NAME = 'circles.gpkg'     # site_circles.gpkg holds those from before 1.9.1
 SAVED_GPKG = 'selected_sources.gpkg'
 
-# layer tree: DT Scheduling > 2026WK53 > 12-28-2026 > site circle
+WEEK_GROUP = re.compile(r"\d{4}WK\d\d")
+# layer tree: DT Scheduling > 2027WK01 > 12-28-2026 > site circle
 SCHEDULE_GROUP = 'DT Scheduling'
-WEEK_FORMAT = '{}WK{:02d}'
 
 # circle colour depends on which basemap is switched on
 OSM_COLOR = '#FF0000'            # red on OpenStreetMap
@@ -720,7 +721,7 @@ def save_circle(site, date_text, geom, old):
         opts = QgsVectorFileWriter.SaveVectorOptions()
         opts.driverName = 'GPKG'
         opts.layerName = 'circles'
-        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+        result = write_layer(
             temp, path, QgsProject.instance().transformContext(), opts)
         if result[0] != QgsVectorFileWriter.NoError:
             raise OSError(str(result[1]))
@@ -734,8 +735,12 @@ def save_circle(site, date_text, geom, old):
     f['circle_id'], f['site'], f['date'] = key, site, date_text
     if not data.addFeatures([f])[0]:
         raise OSError('; '.join(data.errors()) or 'Could not write to ' + path)
-    if rows:                    # the new row is safe, so the old one can go
-        data.deleteFeatures(rows)
+    # the new row is safe, so the old one can go
+    if rows and not data.deleteFeatures(rows):
+        new = [x.id() for x in circle_rows(circle) if x.id() not in rows]
+        if data.deleteFeatures(new):            # as it was before
+            raise OSError('Could not write to ' + path)
+        # not even that: the new row counts, one_row_each() repairs the file
     circle.updateExtents()
     return circle
 
@@ -803,6 +808,8 @@ def read_circle(lyr):
     if known is not None and time.monotonic() - known[0] < READ_AGE:
         return known[1:]
     feats = circle_rows(lyr)
+    if len(feats) > 1 and CIRCLE_ID.fullmatch(lyr.subsetString().strip()):
+        feats = [max(feats, key=lambda f: f.id())]      # see one_row_each()
     date_text = ''
     if feats and 'date' in feats[0].fields().names():
         date_text = fmt(feats[0]['date'])
@@ -983,8 +990,7 @@ def week_of(date_text):
     d = QDate.fromString(date_text, DATE_FORMAT)
     if not d.isValid():
         return ''
-    week, year = d.weekNumber()
-    return WEEK_FORMAT.format(year, week)
+    return week_name(d)
 
 
 def day_key(date_text):
@@ -999,8 +1005,7 @@ def file_circle(layer, date):
     project = QgsProject.instance()
     root = project.layerTreeRoot()
     text = date.toString(DATE_FORMAT)
-    week, year = date.weekNumber()
-    week_name = WEEK_FORMAT.format(year, week)
+    week = week_name(date)
 
     old = root.findLayer(layer.id())
 
@@ -1009,9 +1014,9 @@ def file_circle(layer, date):
         dt_group = root.insertGroup(0, SCHEDULE_GROUP)
         draw_as_one()
 
-    week_group = dt_group.findGroup(week_name)
+    week_group = dt_group.findGroup(week)
     if week_group is None:
-        week_group = dt_group.insertGroup(0, week_name)
+        week_group = dt_group.insertGroup(0, week)
 
     day_group = week_group.findGroup(text)
     if day_group is None:
@@ -1023,6 +1028,16 @@ def file_circle(layer, date):
     # only now, because QGIS deletes a layer that leaves the layer tree
     if old is not None:
         old.parent().removeChildNode(old)
+
+
+def name_weeks():
+    """Until 1.16.1 the groups had the calendar week, see weeks.py."""
+    dt_group = QgsProject.instance().layerTreeRoot().findGroup(SCHEDULE_GROUP)
+    for group in dt_group.children() if dt_group is not None else ():
+        if QgsLayerTree.isGroup(group) and WEEK_GROUP.fullmatch(group.name()):
+            weeks = {week_of(day.name()) for day in group.children()} - {''}
+            if len(weeks) == 1 and group.name() not in weeks:
+                group.setName(weeks.pop())
 
 
 def cleanup_groups():
@@ -1589,7 +1604,7 @@ def write_xlsx(path, sheet, heads, rows):
         opts.driverName = 'XLSX'
         opts.layerName = sheet
         ctx = QgsProject.instance().transformContext()
-        result = QgsVectorFileWriter.writeAsVectorFormatV3(
+        result = write_layer(
             mem, path, ctx, opts)
         if result[0] != QgsVectorFileWriter.NoError:
             return False, str(result[1])
@@ -1944,17 +1959,9 @@ class SiteCirclesPanel(QWidget):
                                      'line: paste them in a chat')
         self.act_list = self.make_action(
             'Sources of selection', self.list_sources)
-        self.act_list.setIconText('Sources')        # short, so the toolbar fits
+        self.act_list.setIconText('Sources')        # short, so the row fits
         self.act_list.setToolTip('List the sources inside the selected week, '
                                  'day or circles')
-
-        bar = QToolBar()
-        bar.setMovable(False)
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        bar.setIconSize(QSize(16, 16))
-        bar.addAction(self.act_refresh)
-        bar.widgetForAction(self.act_refresh).setToolButtonStyle(
-            Qt.ToolButtonStyle.ToolButtonIconOnly)
 
         visit_menu = QMenu(self)
         for a in (self.act_plan, self.act_ongoing, self.act_done):
@@ -1965,7 +1972,6 @@ class SiteCirclesPanel(QWidget):
         self.visit_btn.setText('Visit')
         self.visit_btn.setMenu(visit_menu)
         self.visit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.visit_btn)
 
         edit_menu = QMenu(self)
         edit_menu.addAction(self.act_date)
@@ -1976,7 +1982,6 @@ class SiteCirclesPanel(QWidget):
         self.edit_btn.setText('Edit')
         self.edit_btn.setMenu(edit_menu)
         self.edit_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.edit_btn)
 
         route_menu = QMenu(self)
         route_menu.addAction(self.act_day)
@@ -1992,12 +1997,13 @@ class SiteCirclesPanel(QWidget):
         self.route_btn.setText('Route')
         self.route_btn.setMenu(route_menu)
         self.route_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        bar.addWidget(self.route_btn)
-        bar.addAction(self.act_list)
-        cl.addWidget(bar)
+        self.buttons = Buttons(self.act_refresh, self.visit_btn, self.edit_btn,
+                               self.route_btn, self.act_list)
+        cl.addWidget(self.buttons)
         self.visit_bar = StackBar()     # planned, ongoing, visited
         cl.addWidget(self.visit_bar)
         self.gone = {}                  # circles that just left the project
+        self.no_copy = False            # the safety copy could not be written the last time
         self.overdue = []               # circles whose day has passed without a visit
         self.overdue_btn = QPushButton()
         self.overdue_btn.setToolTip('Give all of them one new date. To move only '
@@ -3394,8 +3400,11 @@ class SiteCirclesPanel(QWidget):
     def copy_circles(self, layers, only_new=False):
         self.note_gone()
         problem = safety.record(circle_states(layers)[0], only_new=only_new)
-        if problem:
-            self.status.setText('No safety copy of the schedule: ' + problem)
+        if problem and not self.no_copy:   # the line below says something else a moment later, and once is enough
+            iface.messageBar().pushWarning(
+                'Interference Toolkit', 'The safety copy of the schedule '
+                'could not be saved: %s. Your circles are fine.' % problem)
+        self.no_copy = bool(problem)
 
     def circles_leave(self, ids):
         """Circles that are deleted, here or in the Layers panel. When the
@@ -4091,7 +4100,7 @@ class SiteCirclesPanel(QWidget):
         if os.path.exists(path):
             opts.actionOnExistingFile = writer.CreateOrOverwriteLayer
         ctx = project.transformContext()
-        result = writer.writeAsVectorFormatV3(temp, path, ctx, opts)
+        result = write_layer(temp, path, ctx, opts)
         if result[0] != writer.NoError:
             QMessageBox.warning(iface.mainWindow(), kind, str(result[1]))
             return
@@ -4140,6 +4149,7 @@ class SiteCirclesTool:
         self._connect(project.readProject, panel.restore_choices)
         self._connect(project.readProject, draw_as_one)
         self._connect(project.readProject, one_row_each)
+        self._connect(project.readProject, name_weeks)
         self._connect(project.layersWillBeRemoved, panel.circles_leave)
         self._connect(project.layersWillBeRemoved, panel.rows_leave)
         self._connect(project.cleared, panel.project_closed)

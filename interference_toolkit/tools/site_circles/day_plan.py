@@ -12,11 +12,11 @@ from qgis.core import QgsSettings
 from qgis.PyQt.QtCore import QLocale, QSize, Qt, QTimer
 from qgis.PyQt.QtGui import QPainter, QTextCursor
 from qgis.PyQt.QtWidgets import (
-    QApplication, QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QComboBox, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
     QPlainTextEdit, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWhatsThis, QWidget,
 )
 
-from ...ui.theme import choose, dress, flags, is_dark_theme
+from ...ui.theme import choose, dress, flags, is_dark_theme, room_of
 from ...ui.widgets import counted, hours_text
 from ...site_names import plaid_column
 from ..cells_interfered_wedge.core import set_plaid
@@ -558,7 +558,7 @@ class EditPlan(QDialog):
         self.show_options(False)
         (self.copy if not self.asked else self.dte if choice['project'] else self.project).setFocus()
         self.setSizeGripEnabled(True)
-        room = (parent.screen() if parent is not None else QApplication.primaryScreen()).availableGeometry()
+        room = room_of(parent)
         self.given = QSize(min(640, room.width() * 9 // 10), min(460, room.height() * 8 // 10))
         self.resize(self.given)
         self.refresh()
@@ -566,7 +566,7 @@ class EditPlan(QDialog):
 
     def grow(self):
         """As high as the whole day needs, up to the screen. A size that someone chose stays."""
-        room = self.screen().availableGeometry()
+        room = room_of(self)
         most = room.height() - 48                        # the title bar of the window
         own = self.size() != self.given
         self.ensurePolished()
@@ -610,7 +610,7 @@ class EditPlan(QDialog):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if self.isVisible() and event.size().width() != event.oldSize().width():
-            self.hold(self.screen().availableGeometry().height() - 48)     # the hint may need another line
+            self.hold(room_of(self).height() - 48)     # the hint may need another line
             self.scroll.fit()
 
     def side_least(self):

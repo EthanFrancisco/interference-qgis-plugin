@@ -82,15 +82,15 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     fs=[weekly_file('w50.csv',dates((2026,12,7)),lambda i,k:6 if i in (1,2,3,4) else 0),weekly_file('w51.csv',dates((2026,12,14)),lambda i,k:5 if i in (2,3,8) else 0),
         weekly_file('w53.csv',dates((2026,12,28)),lambda i,k:7 if i in (1,2,4,9,10,11,12,13,16,17,18,19,20,22,23,24,26) and k<=i%3 else 0),weekly_file('nodate.csv',list('ABCDEFG'),lambda i,k:5)]
     P.clear(); s,r=data(); pump(.3); c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id()))
-    T.panel.open('week_memory'); pump(.5); p=wm.page; ok('weeks page',T.panel.current()=='week_memory' and [w['week'] for w in p.weeks]==['2026WK52','2026WK53'],[w['week'] for w in p.weeks])
+    T.panel.open('week_memory'); pump(.5); p=wm.page; ok('weeks page',T.panel.current()=='week_memory' and [w['week'] for w in p.weeks]==['2026WK52','2027WK01'],[w['week'] for w in p.weeks])
     wm.import_files(fs,OUT+'/master.csv'); t=time.time()
     while wm.task is not None and time.time()-t<30: pump(.1)
-    pump(.5); ok('older weeks added',[w['week'] for w in p.weeks]==['2026WK50','2026WK51','2026WK52','2026WK53'] and 'no dates' in p.note.text() and p.slider.maximum()==3,p.note.text())
+    pump(.5); ok('older weeks added',[w['week'] for w in p.weeks]==['2026WK50','2026WK51','2026WK52','2027WK01'] and 'no dates' in p.note.text() and p.slider.maximum()==3,p.note.text())
     st=lambda n:{r['name']:r['state'] for r in p.weeks[n]['rows']}
     ok('states',st(1)['BCF001']=='Cleared' and st(1)['BCF002']=='Still' and st(1)['BCF008']=='New' and st(0)['BCF001']=='First week' and st(2)['BCF004']=='Came back',(st(0),st(1),st(2).get('BCF004')))
     lay=WL.find(); ok('weeks layer',lay is not None and lay.featureCount()==len([r for r in p.weeks[3]['rows'] if r['lat'] is not None])>10,lay and lay.featureCount())
     iface.mapCanvas().setExtent(s.extent()); p.slider.setValue(1); pump(.6); ok('slider changes map and list',{f['site'] for f in lay.getFeatures()}==set(st(1)) and p.tree.topLevelItemCount()==len(st(1)) and p.title.text()=='2026WK51',(p.title.text(),lay.featureCount()))
-    p.play.setChecked(True); pump(2.8); ok('play runs',p.title.text()=='2026WK53',p.title.text()); pump(1.5); ok('play stops',not p.play.isChecked() and not p.timer.isActive()); shot(win,'weeks_win'); shot(T.panel,'weeks')
+    p.play.setChecked(True); pump(2.8); ok('play runs',p.title.text()=='2027WK01',p.title.text()); pump(1.5); ok('play stops',not p.play.isChecked() and not p.timer.isActive()); shot(win,'weeks_win'); shot(T.panel,'weeks')
     p.state.setCurrentIndex(p.state.findData('New')); ok('filter by state',{p.tree.topLevelItem(i).text(1) for i in range(p.tree.topLevelItemCount())}=={'New'}); p.state.setCurrentIndex(0)
     P.removeMapLayer(WL.find().id()); pump(.2); p.slider.setValue(2); pump(.4); ok('a removed layer stays away',WL.find() is None and not p.on_map.isChecked()); p.on_map.setChecked(True); ok('back on the map',WL.find() is not None)
     # a week saved by mistake can be removed, and comes back with its file
@@ -151,7 +151,7 @@ def weeks_test(T,wm,wp,c,win,s,M,P,Mo):
     if q is None: c.make_circle('SITE003',QgsPointXY(120.56,16),QDate(2026,12,22)); q=[l for l in M.circle_layers() if l.customProperty('circle_site')=='SITE003']
     c.move_circles(q,QDate(2026,12,22)); q[0].setCustomProperty('visit_status','Visited'); q[0].setCustomProperty('visit_note','Booster switched off by the owner'); c.make_circle('SITE002',QgsPointXY(120.54,16),QDate(2026,12,22)); q2=[l for l in M.circle_layers() if l.customProperty('circle_site')=='SITE002'][0]; q2.setCustomProperty('visit_status','Visited')
     ok('the map draws again after saving circles',not iface.mapCanvas().isFrozen() and __import__('interference_toolkit.tools.site_circles.site_circles',fromlist=['x']).QuietMap.depth==0)
-    T.panel.open('week_memory'); p.tabs.setCurrentIndex(1); pump(.4); [pump(.2) for _ in range(75) if not p.cases]; res={x['name']:x for x in p.cases}; ok('proof is there soon',bool(res),'%d cases'%len(res)); ok('proof',res['SITE003']['verdict']=='Cleared' and res['SITE003']['before']=='2026WK51' and res['SITE003']['after']=='2026WK53' and res['SITE002']['verdict']=='Not yet',[(x['name'],x['verdict'],x['before'],x['after'],x['cleared'],x['bad']) for x in p.cases]); ok('known sources in the proof','(Appsheet)' in p.case_text.text(),p.case_text.text()); shot(T.panel,'proof')
+    T.panel.open('week_memory'); p.tabs.setCurrentIndex(1); pump(.4); [pump(.2) for _ in range(75) if not p.cases]; res={x['name']:x for x in p.cases}; ok('proof is there soon',bool(res),'%d cases'%len(res)); ok('proof',res['SITE003']['verdict']=='Cleared' and res['SITE003']['before']=='2026WK51' and res['SITE003']['after']=='2027WK01' and res['SITE002']['verdict']=='Not yet',[(x['name'],x['verdict'],x['before'],x['after'],x['cleared'],x['bad']) for x in p.cases]); ok('known sources in the proof','(Appsheet)' in p.case_text.text(),p.case_text.text()); shot(T.panel,'proof')
     from qgis.PyQt.QtCore import QSize
     im,at=R.map_picture(res['SITE003'],QSize(1030,560)); z=at(res['SITE003']['place']); ok('places on the report',(im.width(),im.height())==(1030,560) and abs(z.x()-515)<2 and abs(z.y()-280)<2 and res['SITE003']['radius']==1500,(im.width(),im.height(),z.x(),z.y()))
     for n in ('SITE003','SITE002'):
@@ -162,6 +162,7 @@ def helpers_test(T,P,WL,p):
     import re
     from interference_toolkit import helper_layers as HL
     l=WL.find(); view=iface.layerTreeView(); names=lambda:[view.model().index(i,0).data() for i in range(view.model().rowCount())]
+    if HL.PRIVATE is None: return          # QGIS before 3.18 has no hidden layers
     ok('not in the Layers panel',bool(l.flags()&HL.PRIVATE) and l.name() not in names() and len(names())>0,(l.name(),names())); ok('but on the map',l.id() in [x.id() for x in iface.mapCanvas().layers()])
     path=OUT+'/helpers.qgs'; was=P.fileName(); P.write(path); xml=open(path,encoding='utf-8').read(); flags=re.findall(r'<Private>(.*?)</Private>',xml)
     ok('ordinary layers in the file',flags and set(flags)=={'0'} and bool(l.flags()&HL.PRIVATE) and not P.isDirty(),(set(flags),P.isDirty())); P.write('/not/there/x.qgs'); pump(.2); ok('hidden again when saving fails',bool(l.flags()&HL.PRIVATE))
@@ -231,7 +232,7 @@ def territory_test(T,sc,cw,sf,wm,wp,P,win):
     rows=lambda l:sum(1 for _ in l.getFeatures()); ok('All shows everything, MGS too',sites()==want(0,30) and rows(wl)==3*len(want(0,30)) and rows(tl)==90 and not wl.subsetString(),(sorted(sites()),rows(wl),rows(tl)))
     press('T2'); ok('only T2 in the wedges and on the map',sites()==want(6,12) and {f[FIELD] for f in wl.getFeatures()}=={' T2 '} and rows(tl)==18 and 'in T2' in g.status.text() and note()=='3 cells without a territory: only under All.' and T.panel.territory_note.toolTip().startswith('3 cells of the last run'),(sorted(sites()),wl.subsetString(),g.status.text(),note())); shot(T.panel,'territory_wedges'); shot(win,'territory_win')
     ok('only T2 in the results of the diagram',w.tabs.tabText(0)=='Wedges (%d)'%(3*len(want(6,12))) and w.tabs.tabText(2)=='Table (18)',[w.tabs.tabText(n) for n in range(3)]); w.close()
-    T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks, no indoor site',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12) if i%5} and p.title.text()=='2027WK01',(p.title.text(),[r['name'] for r in p.rows]))
+    T.panel.go('week_memory'); wm.page.tabs.setCurrentIndex(0); pump(1); p=wm.page; ok('only T2 in the weeks, no indoor site',{r['name'] for r in p.rows}=={'BCF%03d'%i for i in range(6,12) if i%5} and p.title.text()=='2027WK02',(p.title.text(),[r['name'] for r in p.rows]))
     p.on_map.setChecked(True); pump(.5); ok('only T2 in the points of the weeks',{f['site'] for f in WL.find().getFeatures()}=={'BCF%03d'%i for i in range(6,12) if i%5}); shot(T.panel,'territory_weeks')
     # a province and a town in it
     pv,tn=T.panel.province,T.panel.town; ok('provinces of T2',names(pv)==['All provinces',"N'LAND",'NORTHLAND','S. COAST'] and not tn.isEnabled(),names(pv)); num=lambda *x:{'BCF%03d'%i for i in x}; pts=lambda:{f['site'] for f in WL.find().getFeatures()}
@@ -630,6 +631,7 @@ def again_test(T,sc,P):
     from interference_toolkit.tools.site_circles import site_circles as M
     from interference_toolkit.tools.week_memory import visits as V
     from interference_toolkit.tools.week_plan import planner as PL
+    from interference_toolkit import weeks as WE
     wk=lambda days:{'sites':{'a'},'cells':{'c%d'%i:('a',d,-90.) for i,d in enumerate(days) if d}}; B,C=(7,6),(1,0)
     look=lambda *w,**k:proof({'2026WK%02d'%(40+i):wk(x) for i,x in enumerate(w) if x},'2026WK41',**k); say=lambda r:V.since(r['results'])
     r=[look(B,None,C,C,B),look(B,None,B,B,C),look(B,None,B,B),look(B,None,C,C),look(B,B,(7,0),C,last_week='2026WK43')]
@@ -637,7 +639,7 @@ def again_test(T,sc,P):
     s=lambda la,lo,n,r=1500:dict(at=(la,lo),score=float(n),radius=r,name=n); G=PL.Ground([s(16,120,6),s(16.2,120,5),s(16.21,120,4),s(16.4,120,3)]); got=lambda *a:[(c['name'],c['score'],c['covers']) for c in G.shortlist(*a)]
     ok('the circle with the most cells comes first',got([],9)==[(5,9.,2),(6,6.,1),(3,3.,1)] and got([(16.2,120,1.5)],9)==[(6,6.,1),(3,3.,1)],got([],9))
     P.clear(); P.write(OUT+'/again.qgz'); M.new_circles_file(); s_,r_=data(); c=sc.panel; c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s_.id())); T.panel.go('site_circles'); c.tabs.setCurrentIndex(2); b=T.tool('week_plan').board; T.tool('week_plan').open(); pump(1.2); b.refresh(); pump(.3)
-    today=QDate.currentDate(); y,w=b.week_used.split('WK'); monday=QDate(dt.date.fromisocalendar(int(y),int(w),1)); before=monday.addDays(-14); card=next(x for x in b.cards.values() if x['draft'] and x['bcf']); name=card['name']; L('board',b.week_used,name,card['text'])
+    today=QDate.currentDate(); monday=QDate(WE.first_day(b.week_used)); before=monday.addDays(-14); card=next(x for x in b.cards.values() if x['draft'] and x['bcf']); name=card['name']; L('board',b.week_used,name,card['text'])
     one=lambda:next(l for l in M.circle_layers() if M.circle_info(l)[0]==name)
     c.make_circle(name,card['center'],before,1500); one().setCustomProperty('visit_status','Visited'); one().setCustomProperty('visit_logged',before.toString(M.DATE_FORMAT)); one().setCustomProperty('visit_note','first')
     b.stale=True; b.refresh(); pump(.4); i='again:'+name; x=b.cards.get(i); waiting=lambda:[b.columns[0].item(k).data(Qt.ItemDataRole.UserRole) for k in range(b.columns[0].count())]
@@ -753,7 +755,7 @@ def next_test(T,sc,cw,wm,P):
     d=lambda day:QDate(2026,3,day); wed=d(4); go=lambda *a:N.choose(*a)[:2]          # 4 March 2026 is a Wednesday, 2026WK10
     r=[go(wed,'',[]),go(wed,'2026WK09',[(wed,'Planned'),(d(2),'Planned')]),go(wed,'2026WK09',[(d(2),'Planned')]),go(wed,'2026WK08',[]),go(wed,'2026WK09',[]),go(wed,'2026WK09',[(d(6),'Planned'),(d(3),'Visited')]),go(wed,'2026WK09',[(d(3),'Visited')]),go(d(8),'2026WK09',[(d(3),'Visited')]),go(wed,'2026WK09',[(wed.addDays(-60),'Planned'),(d(3),'Visited')])]
     ok('next step of the week',[x[1] for x in r]==['wedges','schedule','schedule','wedges','board','schedule','proof','board','proof'] and '1 stop' in r[1][0] and r[2][0].startswith('1 circle to mark') and '2026WK08' in r[3][0] and '2026WK10' in r[4][0] and 'Fri 6 Mar' in r[5][0] and '2026WK11' in r[7][0],r)
-    ok('week numbers around New Year',[N.week_name(QDate(*x)) for x in ((2026,12,31),(2027,1,1),(2027,1,4),(2024,12,30))]==['2026WK53','2026WK53','2027WK01','2025WK01'])
+    ok('week numbers around New Year',[N.week_name(QDate(*x)) for x in ((2026,12,31),(2027,1,1),(2027,1,4),(2024,12,30))]==['2027WK01','2027WK01','2027WK02','2025WK01'])
     r=[N.choose(wed,'2026WK08',x,True)[:2] for x in ([],[(d(6),'Planned')],[(wed,'Planned')])]; ok('after a run of an older week it goes on',[x[1] for x in r]==['board','schedule','schedule'] and not any('WK08' in x[0] for x in r),r)
     # a real run: last week's file is not there yet, so the newest one is two weeks old
     import datetime
@@ -1057,7 +1059,7 @@ def main():
     while c.drives.task is not None and time.time()-t<20: pump(.05)
     ok('route',playing()==['Route'],playing()); pump(2); win.grab().save(OUT+'/m_route.png'); pump(2); win.grab().save(OUT+'/m_route2.png'); pump(8 if c.drives.ready() else 3); ok('idle after route',not Mo._item.timer.isActive())
     cost.sort(); L('paint ms: median %.1f, worst %.1f, frames %d'%(cost[len(cost)//2]*1e3,cost[-1]*1e3,len(cost))); ok('paint is light',cost[len(cost)//2]<.012)
-    sw=[a for a in T.menu.actions() if a.text()=='Animations'][0]; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
+    sw=T.help.switches['Animations']; sw.setChecked(False); c.do_select(s,feats[7]); d.text_box.setPlainText('booster 1'); d.search(); pump(.1); ok('switch off',playing()==[] and not d.shell.flow.timer.isActive() and d.shell.header.count.text()==str(len(d.matches)),playing()); d.clear_all(); sw.setChecked(True); c.tabs.setCurrentIndex(2)
     p=OUT+'/s.xlsx'; c.export_table(); ok('xlsx',os.path.isfile(p) and os.path.getsize(p)>1000,(c.status.text(),os.path.isfile(p) and os.path.getsize(p))); open(OUT+'/cut.xlsx','wb').write(open(p,'rb').read()[:900]); ok('a cut workbook is noticed',M.broken_xlsx(p)=='' and 'not complete, 900 bytes' in M.broken_xlsx(OUT+'/cut.xlsx'),M.broken_xlsx(OUT+'/cut.xlsx'))
     c.tabs.setCurrentIndex(1); c.save_layer(); ok('save tab',c.status.text().startswith('Saved'),c.status.text())
     c.setup_box.setCollapsed(False); cal=c.date_edit.calendarWidget(); cal.window().show(); shot(cal,'cal'); cal.window().hide() if cal.window() is not win else None; c.date_edit.setFocus(); shot(c,'setup')
@@ -1085,7 +1087,7 @@ def main():
     ok('failed save keeps the circle',made is False and where(names[1])==[121.15] and mine(names[1])[0].customProperty('visit_note')=='keep me')
     ok('all circles in one table',all('|layername=' not in l.source() and l.source().split('|')[0]==M.circles_file() and l.featureCount()==1 for l in M.circle_layers()),[l.source() for l in M.circle_layers()])
     # a circle from before 1.9.1 has its own table in another file: it can be read, and goes to the new file when it is made again
-    first=mine(names[0])[0]; o=M.QgsVectorFileWriter.SaveVectorOptions(); o.driverName='GPKG'; o.layerName='OLD_1'; older=OUT+'/site_circles.gpkg'; M.QgsVectorFileWriter.writeAsVectorFormatV3(first,older,QgsProject.instance().transformContext(),o)
+    first=mine(names[0])[0]; o=M.QgsVectorFileWriter.SaveVectorOptions(); o.driverName='GPKG'; o.layerName='OLD_1'; older=OUT+'/site_circles.gpkg'; (getattr(M.QgsVectorFileWriter, "writeAsVectorFormatV3", None) or M.QgsVectorFileWriter.writeAsVectorFormatV2)(first,older,QgsProject.instance().transformContext(),o)
     was=M.QgsVectorLayer(older+'|layername=OLD_1','OLD 1','ogr'); was.setCustomProperty('circle_site','OLD 1'); was.setCustomProperty('visit_note','from before'); QgsProject.instance().addMapLayer(was,False); M.file_circle(was,QDate(2026,12,30)); d0=M.circle_info(was)
     c.make_circle('OLD 1',QgsPointXY(121.4,17),QDate(2026,12,31)); now=mine('OLD 1'); ok('a circle of an older version',d0[1]=='12-30-2026' and len(now)==1 and now[0].source().startswith(M.circles_file()) and now[0].customProperty('visit_note')=='from before' and where('OLD 1')==[121.4],(d0,[l.source() for l in now])); QgsProject.instance().removeMapLayers([l.id() for l in now])
     for n in names: QgsProject.instance().removeMapLayers([l.id() for l in mine(n)])
@@ -1142,11 +1144,11 @@ def main():
     c.refresh_targets(); c.combo.setCurrentIndex(c.combo.findData('l:'+s.id())); c.src_combo.setCurrentIndex(c.src_combo.findData('l:'+r.id())); T.panel.go('site_circles')
     s.removeSelection(); s.selectByIds([next(f.id() for f in s.getFeatures() if f['BCF Name']=='BCF004')]); pump(.5); ok('card follows the map',card.bcf=='BCF004' and 'within' in card.values['Known sources'].text(),(card.bcf,[v.text() for v in card.values.values()]))
     mouse_test(T,sc,sg,cw,sf,wm,s,r,P); T.panel.go('site_circles'); T.show_site('BCF004'); pump(.3)
-    cells=[dict(cell='CELL004-1',bcf='BCF004',days=2,level=-108.,lat=16.,lon=120.58)]; T.history.save('2026WK53',cells); T.refresh_site(); ok('weeks in order',[x['week'] for x in T.history.site('BCF004')]==['2026WK52','2026WK53'] and card.bars.isVisible() and card.state.text()=='Cleared, 2026WK53'); shot(T.panel,'card')
-    T.history.save('2026WK53',cells); ok('same week replaced',len(T.history.site('BCF004'))==2)
+    cells=[dict(cell='CELL004-1',bcf='BCF004',days=2,level=-108.,lat=16.,lon=120.58)]; T.history.save('2027WK01',cells); T.refresh_site(); ok('weeks in order',[x['week'] for x in T.history.site('BCF004')]==['2026WK52','2027WK01'] and card.bars.isVisible() and card.state.text()=='Cleared, 2027WK01'); shot(T.panel,'card')
+    T.history.save('2027WK01',cells); ok('same week replaced',len(T.history.site('BCF004'))==2)
     dated=any(x for x in sc.planned(['BCF004']).values()); card.plan() if not dated else None; pump(.5); ok('plan from card',not card.plan_button.isEnabled() and card.values['Drive test'].text()!='Not planned',card.values['Drive test'].text())
     P.write(); P.read(OUT+'/proj.qgz'); pump(1); ok('sources after reopen',len(sf.page.found)==len(found) and sf.page.week=='2026WK52',len(sf.page.found))
-    sf.start(lambda:([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2026WK53',True,''),OUT,'x'); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
+    sf.start(lambda:([dict(x,outdoor=True,azimuths=[0],band='',days=7) for x in cells],'2027WK01',True,''),OUT,'x'); sf.cancel(); pump(1); ok('cancel',sf.task is None and not sf.page.shell.progress.isVisible(),sf.page.status.text())
     # an empty or weak result must explain itself, and a saved project must not lose it
     far=[dict(cell='C%d'%i,bcf='B%d'%i,days=7 if i<3 else 0,level=-90. if i<3 else -114.,lat=16.+i*.2,lon=120.58,azimuths=[0],outdoor=True,band='L') for i in range(6)]
     def run(cs,during=None):

@@ -6,7 +6,6 @@ T_PART=run stops after the source search, T_PART=map leaves the search out, T_PA
 and the plan board, with 12 saved weeks, T_PART=excel only the weekly run with Excel files. T_SITES=cells takes the masterlist CSV
 itself as the Sites layer, with a row for each cell, and T_SITES=csv takes CSV files for sites and sources."""
 import csv
-import faulthandler
 import json
 import math
 import os
@@ -14,6 +13,7 @@ import random
 import re
 import shutil
 import sys
+import threading
 import time
 import traceback
 import zipfile
@@ -34,7 +34,27 @@ SOURCES, CIRCLES = 6000, 60
 DAYS = ["12/%d/2026" % d for d in range(21, 28)]
 log = open(OUT + "/speed.txt", "w")
 SLOW = 0.1                                            # seconds that a turn may take during the search
-stuck = open(OUT + "/stuck.txt", "w")
+
+
+class Watch:
+    """Where the main thread was when a turn took long. faulthandler.dump_traceback_later() does that too, but in Python 3.12 it reads
+    the other threads while they run, and that closed QGIS twice on Windows."""
+    began, seen, main = None, [], threading.get_ident()
+
+    @classmethod
+    def look(cls):
+        last = None
+        while True:
+            time.sleep(SLOW / 4)
+            began = cls.began
+            if began is not None and began != last and time.perf_counter() - began > SLOW:
+                last = began
+                frame = sys._current_frames().get(cls.main)
+                if cls.began == began:
+                    cls.seen.append([x.name + ", line %d in %s" % (x.lineno, os.path.basename(x.filename)) for x in reversed(traceback.extract_stack(frame))])
+
+
+threading.Thread(target=Watch.look, daemon=True).start()
 results = []
 
 
@@ -500,14 +520,14 @@ def main():
     while sf.task is not None and time.perf_counter() - t < 300:   # QGIS is used while the search runs
         if len(clicked) < len(names) and time.perf_counter() - t > 3 * len(clicked) + 3:
             a = time.perf_counter()
-            faulthandler.dump_traceback_later(SLOW, file=stuck)
+            Watch.began = time.perf_counter()
             T.show_site(names[len(clicked)])
-            faulthandler.cancel_dump_traceback_later()
+            Watch.began = None
             clicked.append(time.perf_counter() - a)
         a = time.perf_counter()
-        faulthandler.dump_traceback_later(SLOW, file=stuck)
+        Watch.began = time.perf_counter()
         QApplication.processEvents()
-        faulthandler.cancel_dump_traceback_later()
+        Watch.began = None
         turns.append(time.perf_counter() - a)
         if turns[-1] > 2 * SLOW:
             say("    a turn of %.0f ms, %.1f s after the start" % (turns[-1] * 1000, a - t))
@@ -516,11 +536,8 @@ def main():
     say("%-46s %9.0f ms   frozen %7.0f ms   turns over 50 ms: %d of %d" % (
         "Source search in the background", results[-1][1], results[-1][2], sum(x > .05 for x in turns), len(turns)))
     say("    site card during the search: %s ms" % ", ".join("%.0f" % (x * 1000) for x in clicked))
-    stuck.flush()
-    with open(stuck.name) as f:               # where QGIS was when a turn took long
-        for part in f.read().split("Timeout")[1:]:
-            lines = [x.strip().replace("\\", "/").rsplit("/", 1)[-1] for x in part.split("most recent call first")[-1].split("\n") if "File" in x]
-            say("    slow in:", " < ".join(lines[:7]))
+    for lines in Watch.seen:                   # where QGIS was when a turn took long
+        say("    slow in:", " < ".join(lines[:7]))
     say("    found", len(sf.page.found), sf.page.status.text()[:80], "|", sf.page.read.text())
     settle()
     say("memory after the run and the search: %s" % memory())

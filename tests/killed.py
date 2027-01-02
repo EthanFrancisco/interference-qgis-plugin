@@ -244,6 +244,8 @@ def go():
     log.flush()
     if STEP == "2" or HOW == "kill" or here():
         os._exit(0)                           # else QGIS is closing by itself, which has to end well
+    if sys.platform == "darwin":              # closed from inside pump(), the loop of a Mac above it never hears of the end
+        QTimer.singleShot(0, lambda: QApplication.exit(0))
 
 
 exec(compile(source[source.index("def hook("):], "end", "exec"))
